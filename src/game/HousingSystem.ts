@@ -154,6 +154,7 @@ function getRemovalTier(u: Unit): number {
     u.path === null &&
     u.assignedBuilding === null &&
     u.constructionRole === null &&
+    u.recruitBarracksIndex === null &&
     u.carrying === null &&
     u.logisticsTargetItemId === null &&
     u.logisticsTargetBuildingIndex === null
@@ -163,12 +164,13 @@ function getRemovalTier(u: Unit): number {
   if (
     u.assignedBuilding === null &&
     u.constructionRole === null &&
+    u.recruitBarracksIndex === null &&
     u.carrying === null &&
     u.logisticsTargetItemId === null
   ) {
     return 1; // Free non-carrying settler
   }
-  if (u.assignedBuilding === null && u.constructionRole === null) {
+  if (u.assignedBuilding === null && u.constructionRole === null && u.recruitBarracksIndex === null) {
     return 2; // Free hauling settler
   }
   if (u.constructionRole !== null) {

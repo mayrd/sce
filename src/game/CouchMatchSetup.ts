@@ -317,7 +317,6 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
     stock[ResourceType.Weapons] = seat.nation === 'ottomans' ? 6 : 4;
     stock[ResourceType.Gold] =
       seat.nation === 'incas' ? 8 : seat.nation === 'greeks' ? 6 : 4;
-    stock[ResourceType.Beer] = 2;
 
     const castle = addBuilding(eco, BuildingType.Castle, a.x, a.y, seat.playerId);
     const castleStance = seat.kind === 'human' ? UnitStance.Defensive : UnitStance.StandGround;

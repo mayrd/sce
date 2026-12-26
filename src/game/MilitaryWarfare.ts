@@ -19,15 +19,13 @@ import { UnitKind, UnitState } from './types';
 
 import {
   MAX_SOLDIER_RANK,
+  SoldierPromotionCost,
   getNextRankPromotionCost,
 } from './SoldierRanks';
 
 export { MAX_SOLDIER_RANK };
 
-export interface PromotionCost {
-  gold: number;
-  beer: number;
-}
+export type PromotionCost = SoldierPromotionCost;
 
 export interface PromotionResult {
   ok: boolean;
@@ -60,8 +58,8 @@ export function getWarMachineLabel(nation: PlayableNation): string {
   }
 }
 
-export function getPromotionCost(currentRank: number): PromotionCost | null {
-  return getNextRankPromotionCost(currentRank);
+export function getPromotionCost(currentRank: number, nation?: PlayableNation): PromotionCost | null {
+  return getNextRankPromotionCost(currentRank, nation);
 }
 
 export function canPromoteUnit(unit: Unit): boolean {
@@ -74,29 +72,43 @@ export function canPromoteUnit(unit: Unit): boolean {
   );
 }
 
-/** Promote a soldier by 1 rank (Stufe 1 -> 5) using Gold + Beer. */
-export function promoteSoldier(unit: Unit, economy: Economy): PromotionResult {
+/** Promote a soldier by 1 rank (Stufe 1 -> 5): Gold-only for 0→3, Gold + faction drink for General (3→4). */
+export function promoteSoldier(
+  unit: Unit,
+  economy: Economy,
+  nation?: PlayableNation,
+): PromotionResult {
   if (!canPromoteUnit(unit)) {
     return { ok: false, newRank: unit.rank, reason: 'Already max level or non-promotable unit' };
   }
-  const cost = getPromotionCost(unit.rank);
+  const cost = getPromotionCost(unit.rank, nation);
   if (!cost) {
     return { ok: false, newRank: unit.rank, reason: 'Already max rank' };
   }
   const owner = unit.ownerId || 1;
+  if (economy.getResource(ResourceType.Gold, owner) < cost.gold) {
+    return {
+      ok: false,
+      newRank: unit.rank,
+      reason: `Needs ${cost.gold} Gold`,
+    };
+  }
   if (
-    economy.getResource(ResourceType.Gold, owner) < cost.gold ||
-    economy.getResource(ResourceType.Beer, owner) < cost.beer
+    cost.specialResource !== null &&
+    cost.specialAmount > 0 &&
+    economy.getResource(cost.specialResource, owner) < cost.specialAmount
   ) {
     return {
       ok: false,
       newRank: unit.rank,
-      reason: `Needs ${cost.gold} Gold & ${cost.beer} Beer`,
+      reason: `Needs ${cost.gold} Gold & ${cost.specialAmount} faction drink`,
     };
   }
 
   economy.removeResource(ResourceType.Gold, cost.gold, owner);
-  economy.removeResource(ResourceType.Beer, cost.beer, owner);
+  if (cost.specialResource !== null && cost.specialAmount > 0) {
+    economy.removeResource(cost.specialResource, cost.specialAmount, owner);
+  }
   unit.rank++;
   unit.hp = unit.getMaxHp();
   return { ok: true, newRank: unit.rank };

@@ -8,6 +8,7 @@ import { BuildingType, RESOURCE_COUNT, ResourceType } from '../economy/types';
 import { GameAlert } from '../game/AlertInbox';
 import type { BuildingHealthStatus } from '../game/BuildCapabilities';
 import type { BuildingProductionInfo } from '../game/WorkerActivity';
+import type { BarracksStatusSnapshot } from '../game/BarracksRecruitment';
 import { DecorationTier } from '../game/Decorations';
 import { DifficultyLevel } from '../game/EnemyAI';
 import { Terrain } from '../game/types';
@@ -24,6 +25,10 @@ import type { BuildSubTab } from '../economy/buildCategories';
 import type { MineralType } from '../game/GeologistSystem';
 import type { SelectedUnitDetail } from '../game/UnitInspector';
 import type { HQSpecialistStatus } from '../game/HQSpecialists';
+import type { TowerSoldierItem } from '../game/TowerWarfare';
+import type { TowerMedicineStatus } from '../game/TowerMedicine';
+
+export type { TowerSoldierItem, TowerMedicineStatus };
 
 export interface LatestPingInfo {
   id: number;
@@ -63,7 +68,8 @@ export interface CastlePromotionGroup {
   count: number;
   nextRank: number | null;
   goldCost: number;
-  beerCost: number;
+  specialResource: ResourceType | null;
+  specialCost: number;
   canAfford: boolean;
 }
 
@@ -98,6 +104,10 @@ export interface SelectedBuildingSnapshot {
   enRouteSwordsmen: number;
   enRouteBowmen: number;
   garrisonRoster: GarrisonRosterEntry[];
+  towerSoldiers: TowerSoldierItem[];
+  castleReserveSoldiers: TowerSoldierItem[];
+  hasCastleSpace: boolean;
+  towerMedicine: TowerMedicineStatus | null;
   castlePromotionGroups: CastlePromotionGroup[];
   assaultPlan: TowerAssaultSummary | null;
   workArea: { x: number; y: number } | null;
@@ -108,6 +118,7 @@ export interface SelectedBuildingSnapshot {
   production: BuildingProductionInfo | null;
   storageInventory: StorageInventoryEntry[] | null;
   storageCapacityBonus: number;
+  barracksStatus: BarracksStatusSnapshot | null;
 }
 
 export interface SelectedUnitsSnapshot {
@@ -202,6 +213,8 @@ export interface GameStoreState {
 
   // Alerts, Toasts & Couch Multiplayer
   alerts: GameAlert[];
+  /** Ephemeral top alert pill shown briefly when a new alert arrives (cleared automatically after ALERT_BANNER_DURATION_MS). */
+  bannerAlert: GameAlert | null;
   toast: string | null;
   pauseMenuOpen: boolean;
   sfxVolume: number;
@@ -269,6 +282,8 @@ export interface GameCommands {
   garrisonSelectedTower: () => void;
   ungarrisonSelectedTower: () => void;
   setTowerGarrisonTarget: (desiredSwordsmen: number, desiredBowmen: number) => void;
+  sendTowerSoldierToCastle: (unitId: number) => void;
+  callCastleSoldierToTower: (unitId: number) => void;
   promoteCastleSoldier: (kind: 'swordsman' | 'bowman', fromRank: number) => void;
   demolishSelectedBuilding: () => void;
   attackSelectedBuilding: (attackerCount?: number) => void;
@@ -327,11 +342,15 @@ export interface GameCommands {
 
 export type StoreListener = (state: GameStoreState) => void;
 
+export const ALERT_BANNER_DURATION_MS = 4000;
+
 export class GameStore {
   public state: GameStoreState;
   public commands!: GameCommands;
   private listeners = new Set<StoreListener>();
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private alertBannerTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastBannerAlertId = 0;
 
   constructor(hasSave: boolean) {
     this.state = {
@@ -379,6 +398,7 @@ export class GameStore {
         barracksCount: 0,
       },
       alerts: [],
+      bannerAlert: null,
       toast: null,
       pauseMenuOpen: false,
       sfxVolume: 0.7,
@@ -411,9 +431,54 @@ export class GameStore {
     return () => this.listeners.delete(fn);
   }
 
+  private clearAlertBannerTimer(): void {
+    if (this.alertBannerTimer) {
+      clearTimeout(this.alertBannerTimer);
+      this.alertBannerTimer = null;
+    }
+  }
+
   update(patch: Partial<GameStoreState>): void {
-    this.state = { ...this.state, ...patch };
+    let nextPatch: Partial<GameStoreState> = patch;
+
+    if (patch.screen === 'menu') {
+      this.clearAlertBannerTimer();
+      this.lastBannerAlertId = 0;
+      nextPatch = {
+        ...patch,
+        bannerAlert: null,
+        alerts: patch.alerts ?? [],
+      };
+    } else if (patch.alerts !== undefined && patch.bannerAlert === undefined) {
+      if (patch.alerts.length === 0) {
+        this.clearAlertBannerTimer();
+        this.lastBannerAlertId = 0;
+        nextPatch = { ...patch, bannerAlert: null };
+      } else {
+        const newest = patch.alerts[0];
+        if (newest.id !== this.lastBannerAlertId) {
+          this.lastBannerAlertId = newest.id;
+          nextPatch = { ...patch, bannerAlert: newest };
+          this.clearAlertBannerTimer();
+          this.alertBannerTimer = setTimeout(() => {
+            this.alertBannerTimer = null;
+            this.update({ bannerAlert: null });
+          }, ALERT_BANNER_DURATION_MS);
+        } else if (this.state.bannerAlert && this.state.bannerAlert.id === newest.id) {
+          nextPatch = { ...patch, bannerAlert: newest };
+        }
+      }
+    }
+
+    this.state = { ...this.state, ...nextPatch };
     for (const fn of this.listeners) fn(this.state);
+  }
+
+  dismissAlertBanner(): void {
+    this.clearAlertBannerTimer();
+    if (this.state.bannerAlert !== null) {
+      this.update({ bannerAlert: null });
+    }
   }
 
   showToast(message: string, durationMs = 2400): void {

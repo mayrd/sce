@@ -215,12 +215,45 @@ function renderResourceGlyph(resource: ResourceType) {
           <path d="M4.2 4.5 C4.6 3.2 6.2 3 7.4 3.4 C8.6 2.8 10.4 3.2 10.6 4.5 Z" fill="#fff4d6" />
         </>
       );
+    case ResourceType.Grapes:
+      return (
+        <>
+          <path d="M8 2.2 C8 3.6 7.5 4.4 7.1 4.9" stroke="#5d4037" stroke-width="1.2" stroke-linecap="round" fill="none" />
+          <path d="M7.6 3.5 C9.6 2.2 11.4 2.7 11.8 4.4 C10.2 5.2 8.7 4.9 7.6 3.5 Z" fill="#5da642" stroke="#2d571e" stroke-width="0.7" stroke-linejoin="round" />
+          <circle cx="5.7" cy="6.6" r="1.9" fill="#7c3599" stroke="#3b134d" stroke-width="0.75" />
+          <circle cx="8.2" cy="6.4" r="1.95" fill="#8f42b0" stroke="#3b134d" stroke-width="0.75" />
+          <circle cx="10.4" cy="7.2" r="1.85" fill="#6f2b8a" stroke="#3b134d" stroke-width="0.75" />
+          <circle cx="6.7" cy="9.1" r="1.95" fill="#994bba" stroke="#3b134d" stroke-width="0.75" />
+          <circle cx="9.2" cy="9.3" r="1.9" fill="#7c3599" stroke="#3b134d" stroke-width="0.75" />
+          <circle cx="8" cy="11.8" r="1.9" fill="#6c2987" stroke="#3b134d" stroke-width="0.75" />
+          <circle cx="7.4" cy="5.8" r="0.55" fill="#dcaaf0" />
+          <circle cx="6.1" cy="8.5" r="0.5" fill="#dcaaf0" />
+        </>
+      );
     case ResourceType.Wine:
       return (
         <>
           <rect x="6.6" y="2" width="2.8" height="3.2" rx="0.5" fill="#5e2138" stroke="#36101e" stroke-width="0.8" />
           <path d="M5 7 C5 5.8 6.6 5.2 6.6 5.2 H9.4 C9.4 5.2 11 5.8 11 7 V13.2 C11 13.8 10.5 14 9.8 14 H6.2 C5.5 14 5 13.8 5 13.2 Z" fill="#8f1d45" stroke="#3d0b1d" stroke-width="1" />
           <rect x="5.8" y="8.4" width="4.4" height="2.6" rx="0.4" fill="#f0d9a8" />
+        </>
+      );
+    case ResourceType.Agave:
+      return (
+        <>
+          <path d="M8 13 L3 7.5 L6.5 9.2 L5.2 3.8 L8 8 L10.8 3.8 L9.5 9.2 L13 7.5 Z" fill="#4f9e95" stroke="#1f4f49" stroke-width="0.9" stroke-linejoin="round" />
+          <ellipse cx="8" cy="10.2" rx="2.7" ry="3.1" fill="#e6cf85" stroke="#7d6522" stroke-width="0.9" />
+          <path d="M6.3 9.2 L9.7 11.4 M9.7 9.2 L6.3 11.4" stroke="#a68a3c" stroke-width="0.7" />
+        </>
+      );
+    case ResourceType.Tequila:
+      return (
+        <>
+          <rect x="6.4" y="2" width="3.2" height="2.6" rx="0.6" fill="#d4b079" stroke="#664b22" stroke-width="0.8" />
+          <path d="M10.4 5.2 H12.2 C13.2 5.2 13.5 6.8 12.2 8.2 H10.8" stroke="#c79e5e" stroke-width="1.2" fill="none" />
+          <path d="M5.6 5.8 C4.2 7.2 3.8 10.6 4.8 13 C5.2 13.8 6.4 14.1 8 14.1 C9.6 14.1 10.8 13.8 11.2 13 C12.2 10.6 11.8 7.2 10.4 5.8 Z" fill="#cf7f3d" stroke="#5e3210" stroke-width="0.9" />
+          <path d="M4.5 9.6 L6.2 8.4 L8 9.8 L9.8 8.4 L11.5 9.6" stroke="#4eb5a8" stroke-width="1.1" fill="none" stroke-linejoin="round" />
+          <circle cx="9.2" cy="11.6" r="0.9" fill="#ffd966" />
         </>
       );
     case ResourceType.Tools:

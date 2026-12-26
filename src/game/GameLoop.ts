@@ -19,7 +19,7 @@ import { ViewCuller } from '../core/ViewCuller';
 import { ConstructionManager, type PauseConstructionResult } from './ConstructionManager';
 import { DifficultyLevel, EnemyAI, type ProjectileEvent } from './EnemyAI';
 import { BuildingType, buildingName, ResourceType, resourceName } from '../economy/types';
-import { RoadNetwork } from './RoadNetwork';
+import { RoadNetwork, shouldUnitLeaveFootpath } from './RoadNetwork';
 import { EconomyDistribution } from './EconomyDistribution';
 import { GeologistSystem, isMountainTerrain } from './GeologistSystem';
 import { SCOUT_VISION_RADIUS, tickHQSpecialists } from './HQSpecialists';
@@ -35,6 +35,11 @@ import {
   tickTowerDuelsAndCapture,
   tickTowerStaffing,
 } from './TowerWarfare';
+import { tickBarracksRecruitment } from './BarracksRecruitment';
+import {
+  registerTowerMedicineDemands,
+  tickTowerMedicineHealing,
+} from './TowerMedicine';
 import {
   type CampaignRuntimeState,
   type PortalGate,
@@ -246,6 +251,8 @@ export class GameLoop {
       (r, b) => this.distribution.getPriority(r, b),
       (r) => this.distribution.isTargetMet(r, this.economy.getResource(r)),
     );
+    // Queue high-priority medicine barrel deliveries ONLY for towers/fortresses with wounded stationed soldiers
+    registerTowerMedicineDemands(this.economy, this.unitManager, this.seatNations);
 
     // Keep building footprints (and optional Ancient Portal Gate) blocked so settlers walk around them
     if (typeof this.map.syncBuildingBlockers === 'function' && Array.isArray(this.economy.buildings)) {
@@ -324,9 +331,9 @@ export class GameLoop {
     // and before WorkerAI logistics (so sites claim idle diggers/builders before carriers).
     this.constructionManager.tick(this.unitManager, this.economy, this.map);
 
-    // Record organic Settlers IV footpath/road wear under moving settlers
+    // Record organic Settlers IV footpath/road wear under free moving settlers (never forest/field workers or specialists)
     for (const u of this.unitManager.getAliveUnits()) {
-      if (u.state === UnitState.Moving && !u.isInsideBuilding) {
+      if (shouldUnitLeaveFootpath(u)) {
         const wearStep = u.carrying ? 0.018 : 0.013;
         this.roadNetwork.recordFootstep(u.x, u.y, wearStep, this.map);
       }
@@ -340,9 +347,12 @@ export class GameLoop {
       this.map.worldResources.tick(this.map);
     }
 
-    // Worker AI
+    // Worker AI & Barracks physical recruitment
     this.workerAI.tick();
     this.workerAI.logisticsTick();
+    if (Array.isArray(this.economy?.buildings) && typeof this.unitManager.getAliveUnits === 'function') {
+      tickBarracksRecruitment(this.economy, this.unitManager, this.map);
+    }
 
     // Combat AI & Live Building Siege
     this.combatAI.tick();
@@ -655,7 +665,8 @@ export class GameLoop {
           u.ownerId === ownerId &&
           (u.kind === UnitKind.Settler || u.kind === UnitKind.Worker) &&
           u.assignedBuilding === null &&
-          u.constructionRole === null,
+          u.constructionRole === null &&
+          u.recruitBarracksIndex === null,
       ).length;
   }
 
@@ -763,7 +774,7 @@ export class GameLoop {
 
   /**
    * Settlers II × IV hybrid military & defense rules:
-   * 1. Completed Healer huts heal nearby wounded friendly soldiers (+12 HP every 20 ticks).
+   * 1. Garrisoned towers/fortresses consume faction medicine barrels (+70 HP each) to heal wounded stationed soldiers.
    * 2. Garrisoned Bowmen fire real elevated arrows (with crit & double-shot) across all factions.
    * 3. GuardTowers/Fortresses auto-staff from owner's Castle & route idle soldiers back indoors.
    * 4. Strict 1:1 Swordsman duels outside attacked towers/castles & breach capture when Swordsmen fall.
@@ -774,24 +785,15 @@ export class GameLoop {
     for (const u of alive) {
       if (u.garrisonCooldownTicks > 0) u.garrisonCooldownTicks--;
     }
-    const completeBuildings = this.economy.buildings.filter(
-      (b) => b.hp > 0 && b.constructionProgress >= 1.0,
-    );
 
-    // 1. Healer huts restore HP to nearby wounded friendly soldiers
-    if (this.state.ticks % 20 === 0) {
-      for (const b of completeBuildings) {
-        if (b.kind !== BuildingType.Healer || !b.isActive) continue;
-        for (const u of alive) {
-          if (u.ownerId !== b.ownerId || !u.canFight() || u.isGarrisoned()) continue;
-          const max = u.getMaxHp();
-          if (u.hp < max && Math.hypot(u.x - b.x, u.y - b.y) <= 10) {
-            u.hp = Math.min(max, u.hp + 12);
-            this.combatVisualEvents.push({ type: 'heal', x: u.x, y: u.y, ownerId: u.ownerId });
-          }
-        }
-      }
-    }
+    // 1. Faction-specific medicine barrels heal wounded soldiers stationed in towers/fortresses
+    tickTowerMedicineHealing(
+      this.economy,
+      this.unitManager,
+      this.seatNations,
+      this.state.ticks,
+      this.combatVisualEvents,
+    );
 
     // 2. Elevated Bowmen arrow volleys fired by real garrisoned archers (all factions)
     tickTowerArcherFire(

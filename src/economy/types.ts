@@ -29,10 +29,13 @@ export enum ResourceType {
   Wine = 18,
   Livestock = 19,
   Beer = 20,
+  Agave = 21,
+  Tequila = 22,
+  Grapes = 23,
 }
-export const RESOURCE_COUNT = 29; // max discriminant + 1 (21 valid + 8 gaps)
+export const RESOURCE_COUNT = 29; // max discriminant + 1 (23 active + legacy Beer + 5 gaps)
 
-/** All 21 valid resource types in logical economy display order. */
+/** All 23 valid resource types in logical economy display order. */
 export const ALL_RESOURCES: readonly ResourceType[] = [
   ResourceType.Wood,
   ResourceType.Planks,
@@ -49,10 +52,12 @@ export const ALL_RESOURCES: readonly ResourceType[] = [
   ResourceType.Livestock,
   ResourceType.Meat,
   ResourceType.Water,
-  ResourceType.Beer,
   ResourceType.Honey,
   ResourceType.Mead,
+  ResourceType.Grapes,
   ResourceType.Wine,
+  ResourceType.Agave,
+  ResourceType.Tequila,
   ResourceType.Tools,
   ResourceType.Weapons,
 ] as const;
@@ -167,9 +172,10 @@ export enum BuildingType {
   LargeTemple = 86,
   SheepRanch = 87,
   Brewery = 88,
+  Winery = 89,
 }
 
-export const BUILDING_COUNT = 89;
+export const BUILDING_COUNT = 90;
 
 // ── Valid Building Discriminants ────────────────────────────────────
 export const VALID_BUILDING_DISCRIMINANTS: number[] = [
@@ -177,7 +183,7 @@ export const VALID_BUILDING_DISCRIMINANTS: number[] = [
   18, 19, 20, 21, 22, 27, 28, 31, 32, 33, 34, 35, 36, 37, 38, 39,
   40, 41, 42, 43, 44, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56,
   57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71,
-  72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88,
+  72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89,
 ];
 
 // ── Building Names (indexed by discriminant) ───────────────────────
@@ -208,7 +214,7 @@ export const BUILDING_NAMES: string[] = [
   "Trojan Farm", "Marketplace", "Landing Dock", "Vineyard",
   "Storage Yard",
   "Small Residence", "Medium Residence", "Large Residence",
-  "Small Temple", "Large Temple", "Sheep Ranch", "Brewery",
+  "Small Temple", "Large Temple", "Sheep Ranch", "Brewery", "Winery",
 ];
 
 // ── Utility Functions ──────────────────────────────────────────────
@@ -227,7 +233,7 @@ export function resourceName(r: ResourceType | number): string {
     5: "Sulfur", 6: "Fish", 7: "Grain", 8: "Meat", 9: "Water",
     10: "Honey", 11: "Planks", 12: "Tools", 13: "Weapons", 14: "Bread",
     15: "Flour", 16: "Iron Ingots", 17: "Mead", 18: "Wine", 19: "Livestock",
-    20: "Beer",
+    20: "Beer", 21: "Agave", 22: "Tequila", 23: "Grapes",
   };
   const disc = typeof r === 'number' ? r : (r as number);
   return names[disc] || `Resource#${disc}`;
@@ -281,6 +287,7 @@ export function buildCost(kind: BuildingType): CostItem[] {
     case BuildingType.WeaponFoundry: return [{ resource: ResourceType.Planks, amount: 4 }, { resource: ResourceType.Stone, amount: 4 }];
     // ── Divine & Special (Roman) ──
     case BuildingType.Vineyard: return [{ resource: ResourceType.Planks, amount: 4 }, { resource: ResourceType.Stone, amount: 2 }];
+    case BuildingType.Winery: return [{ resource: ResourceType.Planks, amount: 4 }, { resource: ResourceType.Stone, amount: 2 }];
     case BuildingType.SmallTemple: return [{ resource: ResourceType.Planks, amount: 4 }, { resource: ResourceType.Stone, amount: 5 }];
     case BuildingType.LargeTemple: return [{ resource: ResourceType.Planks, amount: 6 }, { resource: ResourceType.Stone, amount: 8 }];
     case BuildingType.TempleOfBacchus: return [{ resource: ResourceType.Planks, amount: 4 }, { resource: ResourceType.Stone, amount: 5 }];
@@ -403,8 +410,11 @@ export function buildingInputs(kind: BuildingType): ProdIO[] {
     case BuildingType.PowderMill: return [
       { resource: ResourceType.Sulfur, amount: 1 }, { resource: ResourceType.Coal, amount: 1 },
     ];
+    case BuildingType.Winery: return [{ resource: ResourceType.Grapes, amount: 1 }];
     case BuildingType.MeadMaker: return [{ resource: ResourceType.Honey, amount: 1 }];
-    case BuildingType.Distillery: return [{ resource: ResourceType.Water, amount: 1 }]; // Tequila: Agave + Water
+    case BuildingType.Distillery: return [
+      { resource: ResourceType.Agave, amount: 1 }, { resource: ResourceType.Water, amount: 1 },
+    ];
     // ── Other ──
     case BuildingType.SiegeWorkshop: return [
       { resource: ResourceType.IronIngots, amount: 2 }, { resource: ResourceType.Wood, amount: 3 },
@@ -467,14 +477,16 @@ export function buildingOutputs(kind: BuildingType): ProdIO[] {
       return [{ resource: ResourceType.Meat, amount: 1 }];
     case BuildingType.TrojanFarm:
       return [{ resource: ResourceType.Grain, amount: 2 }]; // Sunflowers
-    case BuildingType.Vineyard: return [{ resource: ResourceType.Wine, amount: 1 }];
+    case BuildingType.Vineyard: return [{ resource: ResourceType.Grapes, amount: 1 }];
+    case BuildingType.Winery: return [{ resource: ResourceType.Wine, amount: 1 }];
     case BuildingType.Apiary: return [{ resource: ResourceType.Honey, amount: 1 }];
     case BuildingType.MeadMaker: return [{ resource: ResourceType.Mead, amount: 1 }];
-    case BuildingType.Distillery: return [{ resource: ResourceType.Water, amount: 1 }]; // Tequila simplified
+    case BuildingType.Distillery: return [{ resource: ResourceType.Tequila, amount: 1 }];
     // ── Other ──
     case BuildingType.DarkGarden:
+      return [{ resource: ResourceType.Grain, amount: 2 }];
     case BuildingType.AgaveFarm:
-      return [{ resource: ResourceType.Grain, amount: 2 }]; // Agaves
+      return [{ resource: ResourceType.Agave, amount: 1 }];
     default: return [];
   }
 }
@@ -547,7 +559,8 @@ export function productionInterval(kind: BuildingType): number {
     case BuildingType.TrojanFarm: return 15;
     case BuildingType.Marketplace: return 20;
     case BuildingType.LandingDock: return 20;
-    case BuildingType.Vineyard: return 15;
+    case BuildingType.Vineyard: return 24;
+    case BuildingType.Winery: return 32;
     case BuildingType.StorageYard: return 12;
     case BuildingType.SmallResidence: return 12;
     case BuildingType.MediumResidence: return 15;
@@ -583,6 +596,7 @@ export function buildTime(kind: BuildingType): number {
     case BuildingType.Bakery:
       return 35;
     case BuildingType.Brewery:
+    case BuildingType.Winery:
       return 32;
     case BuildingType.Butcher:
     case BuildingType.Mill:
@@ -650,6 +664,7 @@ export function requiredTool(kind: BuildingType): ToolKind | null {
     case BuildingType.Waterworks:
     case BuildingType.TempleOfChac:
     case BuildingType.Distillery:
+    case BuildingType.Winery:
     case BuildingType.DarkTemple:
       return ToolKind.Bucket;
     case BuildingType.AgaveFarm:
@@ -755,7 +770,9 @@ export function maxHp(kind: BuildingType): number {
     case BuildingType.AgaveFarm:
       return 100;
     case BuildingType.RoadLayer: return 80;
-    case BuildingType.Distillery: return 120;
+    case BuildingType.Distillery:
+    case BuildingType.Winery:
+      return 120;
     case BuildingType.Brewery: return 130;
     default: return 150;
   }
@@ -773,7 +790,7 @@ export function maxSettlers(kind: BuildingType): number {
 /** If building is nation-locked, return the required nation (0–4) */
 export function nationForBuilding(kind: BuildingType): number | null {
   const n = kind as number;
-  if ((n >= 31 && n <= 34) || n === BuildingType.SheepRanch || n === BuildingType.Vineyard) return 0; // Roman
+  if ((n >= 31 && n <= 34) || n === BuildingType.SheepRanch || n === BuildingType.Vineyard || n === BuildingType.Winery) return 0; // Roman
   if ((n >= 35 && n <= 39) || n === BuildingType.PigRanch || n === BuildingType.Apiary || n === BuildingType.MeadMaker) return 1; // Viking
   if ((n >= 40 && n <= 46) || n === BuildingType.GoatRanch || n === BuildingType.AgaveFarm || n === BuildingType.Distillery || n === BuildingType.PowderMill) return 2; // Maya
   if (n === 47 || (n >= 50 && n <= 53) || n === BuildingType.GooseRanch || n === BuildingType.TrojanFarm || n === BuildingType.OilPress || n === BuildingType.WeaponFoundry) return 3; // Trojan

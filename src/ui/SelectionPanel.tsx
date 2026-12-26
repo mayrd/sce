@@ -4,6 +4,7 @@ import { BuildingType, ResourceType } from '../economy/types';
 import { hasOutdoorWorkArea } from '../game/BuildCapabilities';
 import { mineKindForMineral } from '../game/GeologistSystem';
 import { buildingHousingCapacity, isResidenceBuilding } from '../game/HousingSystem';
+import { getMedicineResourceForNation } from '../game/TowerMedicine';
 import { isMilitaryGarrisonBuilding, isTowerBuilding } from '../game/TowerWarfare';
 import { UnitKind } from '../game/types';
 import { useTranslation } from '../i18n/i18n';
@@ -23,6 +24,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
   const { locale, t } = useTranslation();
   const [confirmDemolish, setConfirmDemolish] = useState(false);
   const [attackCount, setAttackCount] = useState(1);
+  const [reserveFilter, setReserveFilter] = useState<'all' | 'swordsman' | 'bowman'>('all');
 
   const b = state.selectedBuilding;
   const u = state.selectedUnits;
@@ -31,6 +33,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
   const stone = state.selectedBorderStone;
   useEffect(() => {
     setConfirmDemolish(false);
+    setReserveFilter('all');
     if (b?.assaultPlan && b.assaultPlan.maxAttackers > 0) {
       setAttackCount(b.assaultPlan.maxAttackers);
     } else {
@@ -73,7 +76,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
       : null;
 
     return (
-      <section class={`m-context-sheet ${storageInv ? 'is-storage' : ''}`} data-testid="selection-sheet">
+      <section class={`m-context-sheet ${storageInv ? 'is-storage' : ''} ${isTower ? 'is-tower' : ''}`} data-testid="selection-sheet">
         <div class="m-sheet-header">
           <div>
             <strong class="m-sheet-title">{tBuildingName(b.kind, locale)}</strong>
@@ -174,10 +177,20 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                     {prod.inputs.map((slot) => (
                       <span
                         key={slot.resource}
-                        class="m-prod-chip"
-                        title={tResourceName(slot.resource, locale)}
+                        data-testid={`prod-input-${slot.resource}`}
+                        class={`m-prod-chip ${slot.isFavorite ? 'is-favorite' : ''}`}
+                        title={
+                          slot.isFavorite
+                            ? `${tResourceName(slot.resource, locale)} (${t('m.sel.favoriteFood')})`
+                            : tResourceName(slot.resource, locale)
+                        }
                       >
                         <ResourceIcon resource={slot.resource} size={13} />
+                        {slot.isFavorite && (
+                          <span class="m-prod-fav-star" aria-hidden="true">
+                            ★
+                          </span>
+                        )}
                         <b>
                           {slot.stored}/{slot.capacity}
                         </b>
@@ -304,10 +317,15 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                   <ResourceIcon resource={ResourceType.Gold} size={13} />
                   <b>{state.resources[ResourceType.Gold] ?? 0}</b>
                 </span>
-                <span class="m-prod-chip">
-                  <ResourceIcon resource={ResourceType.Beer} size={13} />
-                  <b>{state.resources[ResourceType.Beer] ?? 0}</b>
-                </span>
+                {(() => {
+                  const drinkRes = getMedicineResourceForNation(state.nation);
+                  return (
+                    <span class="m-prod-chip">
+                      <ResourceIcon resource={drinkRes} size={13} />
+                      <b>{state.resources[drinkRes] ?? 0}</b>
+                    </span>
+                  );
+                })()}
               </span>
             </div>
             {b.castlePromotionGroups.length === 0 ? (
@@ -344,9 +362,14 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                         >
                           ↑{' '}
                           <ResourceIcon resource={ResourceType.Gold} size={12} />
-                          {g.goldCost}{' '}
-                          <ResourceIcon resource={ResourceType.Beer} size={12} />
-                          {g.beerCost}
+                          {g.goldCost}
+                          {g.specialResource !== null && g.specialCost > 0 && (
+                            <>
+                              {' '}
+                              <ResourceIcon resource={g.specialResource} size={12} />
+                              {g.specialCost}
+                            </>
+                          )}
                         </button>
                       )}
                     </div>
@@ -447,17 +470,231 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                 </button>
               </div>
             </div>
-            {b.garrisonRoster.length > 0 && (
-              <div class="m-roster-pills">
-                {b.garrisonRoster.map((r) => (
-                  <span class="m-roster-pill" key={`${r.kind}-${r.rank}`}>
-                    <RankBadge rank={r.rank} size={14} />
-                    {r.kind === 'swordsman' ? '⚔️' : '🏹'} {tSoldierRank(r.rank, locale)} ×{r.count}
+            {b.towerMedicine && (
+              <div
+                class={`m-tower-medicine-row ${b.towerMedicine.woundedCount > 0 ? 'needs-med' : ''}`}
+                data-testid="tower-medicine-status"
+              >
+                <span class="m-tower-med-left">
+                  <ResourceIcon resource={b.towerMedicine.resource} size={15} />
+                  <span>
+                    {t('m.tower.medicineLabel', {
+                      res: tResourceName(b.towerMedicine.resource, locale),
+                    })}
                   </span>
-                ))}
+                  <b>{b.towerMedicine.buffered}</b>
+                  {b.towerMedicine.enRoute > 0 && (
+                    <small class="m-enroute-pill">+{b.towerMedicine.enRoute}</small>
+                  )}
+                </span>
+                <span class="m-tower-med-right">
+                  <small class="m-muted">
+                    {t('m.tower.medicineHealRate', { hp: b.towerMedicine.healPerBarrel })}
+                  </small>
+                  {b.towerMedicine.woundedCount > 0 ? (
+                    <span class="m-med-need-pill">
+                      {t('m.tower.medicineNeed', {
+                        count: b.towerMedicine.woundedCount,
+                        barrels: b.towerMedicine.barrelsNeeded,
+                      })}
+                    </span>
+                  ) : (
+                    <span class="m-med-ok-pill">{t('m.tower.medicineHealthy')}</span>
+                  )}
+                </span>
               </div>
             )}
+            {(() => {
+              const totalCommitted =
+                b.garrisonSwordsmen + b.garrisonBowmen + b.enRouteSwordsmen + b.enRouteBowmen;
+              const maxTotal = b.maxSwordsmen + b.maxBowmen;
+              const canCallSword =
+                totalCommitted < maxTotal &&
+                b.garrisonSwordsmen + b.enRouteSwordsmen < b.maxSwordsmen;
+              const canCallBow =
+                totalCommitted < maxTotal &&
+                b.garrisonBowmen + b.enRouteBowmen < b.maxBowmen;
+              const hasReserveSword = b.castleReserveSoldiers.some((s) => s.kind === 'swordsman');
+              const hasReserveBow = b.castleReserveSoldiers.some((s) => s.kind === 'bowman');
+              const showRoleFilters = hasReserveSword && hasReserveBow;
+              const visibleReserve = showRoleFilters && reserveFilter !== 'all'
+                ? b.castleReserveSoldiers.filter((s) => s.kind === reserveFilter)
+                : b.castleReserveSoldiers;
+
+              return (
+                <>
+                  <div class="m-soldier-section" data-testid="tower-stationed-list">
+                    <div class="m-soldier-section-head">
+                      <span class="m-soldier-section-title">
+                        🛡 {t('m.tower.stationedSection')}
+                      </span>
+                      <span class="m-status-pill">{b.towerSoldiers.length}</span>
+                    </div>
+                    {b.towerSoldiers.length === 0 ? (
+                      <div class="m-vein-hint">{t('m.tower.noneStationed')}</div>
+                    ) : (
+                      <div class="m-soldier-pick-list">
+                        {b.towerSoldiers.map((s) => (
+                          <div
+                            class={`m-soldier-pick-row ${s.enRoute ? 'is-enroute' : ''}`}
+                            key={s.id}
+                            data-testid={`tower-soldier-row-${s.id}`}
+                          >
+                            <div class="m-promo-info">
+                              <RankBadge rank={s.rank} size={20} />
+                              <div style={{ minWidth: 0 }}>
+                                <div class="m-promo-title">
+                                  {s.kind === 'swordsman' ? '⚔️' : '🏹'} {tSoldierRank(s.rank, locale)}{' '}
+                                  <small class="m-muted">#{s.id}</small>
+                                  {s.enRoute && (
+                                    <span class="m-enroute-pill" style={{ marginLeft: '4px' }}>
+                                      {t('m.tower.enRoute')}
+                                    </span>
+                                  )}
+                                </div>
+                                <div class="m-promo-sub">
+                                  <span class={s.hp < s.maxHp ? 'm-hp-wounded' : ''}>
+                                    ♥ {s.hp}/{s.maxHp}
+                                  </span>{' '}
+                                  · ⚔ {s.attack}
+                                </div>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              class="m-action-btn m-soldier-transfer-btn"
+                              data-testid={`btn-tower-send-castle-${s.id}`}
+                              disabled={!b.hasCastleSpace}
+                              onClick={() => store.commands.sendTowerSoldierToCastle(s.id)}
+                            >
+                              🏰 {t('m.tower.sendToCastle')}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div class="m-soldier-section" data-testid="tower-castle-reserve-list">
+                    <div class="m-soldier-section-head">
+                      <span class="m-soldier-section-title">
+                        🏰 {t('m.tower.castleReserveSection')}
+                      </span>
+                      <div class="m-soldier-filter-group">
+                        {showRoleFilters && (
+                          <>
+                            <button
+                              type="button"
+                              class={`m-soldier-filter-btn ${reserveFilter === 'all' ? 'active' : ''}`}
+                              data-testid="btn-reserve-filter-all"
+                              onClick={() => setReserveFilter('all')}
+                            >
+                              {t('m.tower.filterAll')}
+                            </button>
+                            <button
+                              type="button"
+                              class={`m-soldier-filter-btn ${reserveFilter === 'swordsman' ? 'active' : ''}`}
+                              data-testid="btn-reserve-filter-swordsman"
+                              onClick={() => setReserveFilter('swordsman')}
+                            >
+                              ⚔️
+                            </button>
+                            <button
+                              type="button"
+                              class={`m-soldier-filter-btn ${reserveFilter === 'bowman' ? 'active' : ''}`}
+                              data-testid="btn-reserve-filter-bowman"
+                              onClick={() => setReserveFilter('bowman')}
+                            >
+                              🏹
+                            </button>
+                          </>
+                        )}
+                        <span class="m-status-pill">{b.castleReserveSoldiers.length}</span>
+                      </div>
+                    </div>
+                    {visibleReserve.length === 0 ? (
+                      <div class="m-vein-hint">{t('m.tower.noCastleReserve')}</div>
+                    ) : (
+                      <div class="m-soldier-pick-list">
+                        {visibleReserve.map((s) => (
+                          <div
+                            class="m-soldier-pick-row"
+                            key={s.id}
+                            data-testid={`castle-reserve-row-${s.id}`}
+                          >
+                            <div class="m-promo-info">
+                              <RankBadge rank={s.rank} size={20} />
+                              <div style={{ minWidth: 0 }}>
+                                <div class="m-promo-title">
+                                  {s.kind === 'swordsman' ? '⚔️' : '🏹'} {tSoldierRank(s.rank, locale)}{' '}
+                                  <small class="m-muted">#{s.id}</small>
+                                </div>
+                                <div class="m-promo-sub">
+                                  <span class={s.hp < s.maxHp ? 'm-hp-wounded' : ''}>
+                                    ♥ {s.hp}/{s.maxHp}
+                                  </span>{' '}
+                                  · ⚔ {s.attack}
+                                </div>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              class="m-action-btn primary m-soldier-transfer-btn"
+                              data-testid={`btn-tower-call-soldier-${s.id}`}
+                              disabled={s.kind === 'swordsman' ? !canCallSword : !canCallBow}
+                              onClick={() => store.commands.callCastleSoldierToTower(s.id)}
+                            >
+                              🛡 {t('m.tower.callFromCastle')}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
             <div class="m-vein-hint">{t('m.tower.autoStaffHint')}</div>
+          </div>
+        )}
+
+        {isBarracks && b.barracksStatus && (
+          <div class="m-prod-card m-war-card" data-testid="barracks-weapons-card">
+            <div class="m-prod-top">
+              <span class="m-prod-lbl">{t('m.sel.inputStorage')}:</span>
+              <span class="m-prod-chip" data-testid="barracks-weapons-chip">
+                <ResourceIcon resource={ResourceType.Weapons} size={13} />
+                <b>
+                  {b.barracksStatus.weaponsStored}/{b.barracksStatus.weaponsCapacity}
+                </b>
+                {b.barracksStatus.weaponsEnRoute > 0 && (
+                  <small class="m-enroute-pill">+{b.barracksStatus.weaponsEnRoute}</small>
+                )}
+              </span>
+            </div>
+            {b.barracksStatus.trainingRecruits > 0 && (
+              <>
+                <div class="m-prod-track">
+                  <div
+                    class="m-prod-fill is-producing"
+                    style={{ width: `${Math.round(b.barracksStatus.trainingProgress * 100)}%` }}
+                  />
+                </div>
+                <div class="m-vein-hint" data-testid="barracks-training-hint">
+                  {t('m.barracks.training', { count: b.barracksStatus.trainingRecruits })}
+                </div>
+              </>
+            )}
+            {b.barracksStatus.enRouteRecruits > 0 && (
+              <div class="m-vein-hint" data-testid="barracks-enroute-hint">
+                {t('m.barracks.enRoute', { count: b.barracksStatus.enRouteRecruits })}
+              </div>
+            )}
+            {b.barracksStatus.availableWeapons < 1 && (
+              <div class="m-vein-hint" data-testid="barracks-noweapons-hint">
+                {t('m.barracks.needWeaponsOnSite')}
+              </div>
+            )}
           </div>
         )}
 
@@ -492,6 +729,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                 type="button"
                 class="m-action-btn primary"
                 data-testid="btn-train-swordsman"
+                disabled={!b.barracksStatus?.canRecruit}
                 onClick={() => store.commands.recruitFromSelected('swordsman')}
               >
                 ⚔️ {t('m.sel.trainSword')}
@@ -502,6 +740,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                 type="button"
                 class="m-action-btn primary"
                 data-testid="btn-train-archer"
+                disabled={!b.barracksStatus?.canRecruit}
                 onClick={() => store.commands.recruitFromSelected('archer')}
               >
                 🏹 {t('m.sel.trainBow')}

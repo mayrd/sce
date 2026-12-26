@@ -43,6 +43,33 @@ export function getLivestockRanchForNation(nation?: PlayableNation): BuildingMen
   }
 }
 
+/** Return the faction-specific medicine production building(s) replacing Healer's Hut. */
+export function getMedicineBuildingsForNation(nation?: PlayableNation): ReadonlyArray<BuildingMenuItem> {
+  switch (nation) {
+    case 'vikings':
+      return [
+        { kind: BuildingType.Apiary, icon: '🐝' },
+        { kind: BuildingType.MeadMaker, icon: '🍯' },
+      ];
+    case 'incas':
+      return [
+        { kind: BuildingType.AgaveFarm, icon: '🌵' },
+        { kind: BuildingType.Distillery, icon: '🥃' },
+      ];
+    case 'romans':
+    case 'egyptians':
+    case 'ottomans':
+    case 'greeks':
+    case 'trojans':
+    case 'dark':
+    default:
+      return [
+        { kind: BuildingType.Vineyard, icon: '🍇' },
+        { kind: BuildingType.Winery, icon: '🍷' },
+      ];
+  }
+}
+
 export const BUILD_MENU_ITEMS: Record<Exclude<BuildSubTab, 'decor'>, ReadonlyArray<BuildingMenuItem>> = {
   raw: [
     { kind: BuildingType.Woodcutter, icon: '🪓' },
@@ -59,7 +86,6 @@ export const BUILD_MENU_ITEMS: Record<Exclude<BuildSubTab, 'decor'>, ReadonlyArr
     { kind: BuildingType.Farm, icon: '🌾' },
     { kind: BuildingType.Mill, icon: '🌬️' },
     { kind: BuildingType.Bakery, icon: '🍞' },
-    { kind: BuildingType.Brewery, icon: '🍺' },
     { kind: BuildingType.SheepRanch, icon: '🐑' },
     { kind: BuildingType.Butcher, icon: '🥩' },
   ],
@@ -78,16 +104,18 @@ export const BUILD_MENU_ITEMS: Record<Exclude<BuildSubTab, 'decor'>, ReadonlyArr
     { kind: BuildingType.GuardTower, icon: '🗼' },
     { kind: BuildingType.Fortress, icon: '🏰' },
     { kind: BuildingType.Barracks, icon: '🛡️' },
-    { kind: BuildingType.Healer, icon: '💚' },
   ],
 };
 
-/** Resolve build menu items for a subtab with faction-specific livestock ranch swapping. */
+/** Resolve build menu items for a subtab with faction-specific livestock ranch & medicine buildings. */
 export function getBuildMenuItems(
   tab: Exclude<BuildSubTab, 'decor'>,
   nation?: PlayableNation,
 ): ReadonlyArray<BuildingMenuItem> {
   const items = BUILD_MENU_ITEMS[tab];
+  if (tab === 'military') {
+    return [...items, ...getMedicineBuildingsForNation(nation)];
+  }
   if (tab !== 'food' || !nation) return items;
   const ranch = getLivestockRanchForNation(nation);
   return items.map((item) => (item.kind === BuildingType.SheepRanch ? ranch : item));

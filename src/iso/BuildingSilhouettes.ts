@@ -182,6 +182,10 @@ export const BUILDING_SILHOUETTES: Readonly<Record<string, BuildingSilhouette>> 
   greeks_fortress: { frameW: 148, frameH: 138, contentTop: 17, contentBottom: 137, bands: [[-44.5, 46.5], [-57, 58.5], [-67.5, 68.5], [-66, 63.5], [-57.5, 59], [-57.5, 59], [-52, 49], [-17, 11]] },
   greeks_barracks: { frameW: 120, frameH: 114, contentTop: 27.5, contentBottom: 113, bands: [[-17.5, 16.5], [-34, 33.5], [-52, 51.5], [-49, 48.5], [-45.5, 46], [-40.5, 31.5], [-34.5, 18], [-14.5, 14]] },
   greeks_healer: { frameW: 106, frameH: 101, contentTop: 18, contentBottom: 100, bands: [[-21, 18.5], [-38, 35], [-47.5, 46.5], [-40, 41], [-32, 33], [-33.5, 33.5], [-33, 34.5], [-9, 24.5]] },
+  romans_vineyard: { frameW: 120, frameH: 114, contentTop: 33.5, contentBottom: 113, bands: [[-23, 14], [-41, 30], [-53.5, 46.5], [-49, 53], [-47, 49.5], [-47, 35.5], [-33, 17], [-22.5, -0.5]] },
+  romans_winery: { frameW: 120, frameH: 114, contentTop: 11, contentBottom: 113, bands: [[-32, 32.5], [-51.5, 52], [-54, 53.5], [-54.5, 54], [-52.5, 49.5], [-35.5, 29], [-34.5, 28.5], [-21.5, 22]] },
+  vikings_apiary: { frameW: 106, frameH: 101, contentTop: 11.5, contentBottom: 100, bands: [[-31.5, 27.5], [-44, 43], [-47, 47.5], [-37, 41.5], [-35, 37.5], [-26.5, 34.5], [-23, 28], [-10, 26]] },
+  incas_agave: { frameW: 120, frameH: 114, contentTop: 23, contentBottom: 113, bands: [[-18.5, 17.5], [-37, 36], [-53, 52], [-47, 49], [-34, 34], [-30.5, 32.5], [-18.5, 24], [-3.5, 18]] },
 };
 
 export function getBuildingSilhouette(key: string): BuildingSilhouette {
@@ -376,9 +380,15 @@ export function buildingSpriteSuffix(kind: BuildingType): string {
       return 'waterworks';
     case BuildingType.Farm:
     case BuildingType.TrojanFarm:
-    case BuildingType.AgaveFarm:
-    case BuildingType.Vineyard:
       return 'farm';
+    case BuildingType.Vineyard:
+      return 'vineyard';
+    case BuildingType.Winery:
+      return 'winery';
+    case BuildingType.Apiary:
+      return 'apiary';
+    case BuildingType.AgaveFarm:
+      return 'agave';
     case BuildingType.Mill:
       return 'mill';
     case BuildingType.Bakery:
@@ -394,6 +404,7 @@ export function buildingSpriteSuffix(kind: BuildingType): string {
       return 'ranch';
     case BuildingType.Brewery:
     case BuildingType.MeadMaker:
+    case BuildingType.Distillery:
       return 'brewery';
     case BuildingType.Smelter:
     case BuildingType.IronSmelter:
@@ -430,5 +441,9 @@ export function buildingSpriteKey(
   kind: BuildingType,
   nation: 'romans' | 'vikings' | 'incas' | 'egyptians' | 'ottomans' | 'greeks',
 ): string {
+  if (kind === BuildingType.Vineyard) return 'romans_vineyard';
+  if (kind === BuildingType.Winery) return 'romans_winery';
+  if (kind === BuildingType.Apiary) return 'vikings_apiary';
+  if (kind === BuildingType.AgaveFarm) return 'incas_agave';
   return `${nation}_${buildingSpriteSuffix(kind)}`;
 }

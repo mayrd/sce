@@ -1368,6 +1368,11 @@ def build_buildings_common_atlas() -> Dict[str, Image.Image]:
     for st in range(4):
         frames[f"construct_{st}"] = fit_building_to_frame(b_dir / f"construct_{st}.webp", 228, 214)
 
+    # Faction-unique medicine production buildings (placed in common atlas so every match has them)
+    frames["romans_vineyard"] = fit_building_to_frame(b_dir / "romans_vineyard.webp", 240, 228)
+    frames["romans_winery"] = fit_building_to_frame(b_dir / "romans_winery.webp", 240, 228)
+    frames["vikings_apiary"] = fit_building_to_frame(b_dir / "vikings_apiary.webp", 212, 202)
+    frames["incas_agave"] = fit_building_to_frame(b_dir / "incas_agave.webp", 240, 228)
     # Animated fountain (136x144)
     fnt_base = fit_building_to_frame(ART_DIR / "decor" / "fountain.webp", 136, 144, anchor_y=0.80)
     for f in range(4):
@@ -1541,7 +1546,8 @@ def build_units_atlases() -> Tuple[Dict[str, Image.Image], Dict[str, Image.Image
 
     for wkey in (
         "wood", "planks", "stone", "coal", "ironore", "iron", "gold",
-        "grain", "flour", "bread", "fish", "livestock", "meat", "water", "beer", "tools", "weapons",
+        "grain", "flour", "bread", "fish", "livestock", "meat", "water", "beer",
+        "grapes", "wine", "honey", "mead", "agave", "tequila", "tools", "weapons",
     ):
         frames[f"ware_{wkey}"] = make_painted_ware(wkey)
 

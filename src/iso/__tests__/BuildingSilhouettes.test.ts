@@ -45,7 +45,7 @@ describe('BuildingSilhouettes & Shape-Matched Progressive Construction', () => {
     expect(src).not.toMatch(/\b(document|window|HTMLElement)\b/);
   });
 
-  test('covers all 144 nation x building keys matching per-faction atlas logical dimensions', () => {
+  test('covers all 148 nation x building keys (144 per-faction + 4 common medicine) matching atlas logical dimensions', () => {
     const allKeys: string[] = [];
     for (const nation of NATIONS) {
       const atlasRaw = fs.readFileSync(
@@ -78,8 +78,30 @@ describe('BuildingSilhouettes & Shape-Matched Progressive Construction', () => {
         }
       }
     }
+    const commonRaw = fs.readFileSync(
+      path.resolve(__dirname, '../../../assets/sprites/buildings_common_atlas.json'),
+      'utf8',
+    );
+    const commonAtlas = JSON.parse(commonRaw) as {
+      meta: { scale: string };
+      frames: Record<string, { sourceSize: { w: number; h: number } }>;
+    };
+    const commonScale = Number(commonAtlas.meta.scale) || 2;
+    const extraKeys = ['romans_vineyard', 'romans_winery', 'vikings_apiary', 'incas_agave'] as const;
+    for (const key of extraKeys) {
+      const sil = BUILDING_SILHOUETTES[key];
+      expect(sil).toBeDefined();
+      const frame = commonAtlas.frames[key];
+      expect(frame).toBeDefined();
+      expect(sil.frameW).toBeCloseTo(frame.sourceSize.w / commonScale, 3);
+      expect(sil.frameH).toBeCloseTo(frame.sourceSize.h / commonScale, 3);
+      expect(sil.bands).toHaveLength(8);
+      for (const [l, r] of sil.bands) {
+        expect(l).toBeLessThanOrEqual(r);
+      }
+    }
     expect(allKeys).toHaveLength(144);
-    expect(Object.keys(BUILDING_SILHOUETTES)).toHaveLength(144);
+    expect(Object.keys(BUILDING_SILHOUETTES)).toHaveLength(148);
   });
 
   test('silhouettes preserve real shape distinctions (tower vs castle, tapered windmill)', () => {

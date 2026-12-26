@@ -50,6 +50,7 @@ BUILDING_KEYS = (
     "barracks",
     "healer",
 )
+EXTRA_BUILDING_KEYS = ("romans_vineyard", "romans_winery", "vikings_apiary", "incas_agave")
 NUM_BANDS = 8
 
 
@@ -145,6 +146,15 @@ def extract_all() -> Dict[str, Dict[str, object]]:
                 (frame["x"], frame["y"], frame["x"] + frame["w"], frame["y"] + frame["h"])
             )
             out[key] = measure_silhouette(np.asarray(crop), scale)
+    common_atlas = json.loads((sprites_dir / "buildings_common_atlas.json").read_text(encoding="utf-8"))
+    common_scale = float(common_atlas.get("meta", {}).get("scale", "2"))
+    common_sheet = Image.open(sprites_dir / "buildings_common_atlas.webp").convert("RGBA")
+    for key in EXTRA_BUILDING_KEYS:
+        frame = common_atlas["frames"][key]["frame"]
+        crop = common_sheet.crop(
+            (frame["x"], frame["y"], frame["x"] + frame["w"], frame["y"] + frame["h"])
+        )
+        out[key] = measure_silhouette(np.asarray(crop), common_scale)
     return out
 
 
@@ -396,9 +406,15 @@ def format_ts(silhouettes: Dict[str, Dict[str, object]]) -> str:
             "      return 'waterworks';",
             "    case BuildingType.Farm:",
             "    case BuildingType.TrojanFarm:",
-            "    case BuildingType.AgaveFarm:",
-            "    case BuildingType.Vineyard:",
             "      return 'farm';",
+            "    case BuildingType.Vineyard:",
+            "      return 'vineyard';",
+            "    case BuildingType.Winery:",
+            "      return 'winery';",
+            "    case BuildingType.Apiary:",
+            "      return 'apiary';",
+            "    case BuildingType.AgaveFarm:",
+            "      return 'agave';",
             "    case BuildingType.Mill:",
             "      return 'mill';",
             "    case BuildingType.Bakery:",
@@ -414,6 +430,7 @@ def format_ts(silhouettes: Dict[str, Dict[str, object]]) -> str:
             "      return 'ranch';",
             "    case BuildingType.Brewery:",
             "    case BuildingType.MeadMaker:",
+            "    case BuildingType.Distillery:",
             "      return 'brewery';",
             "    case BuildingType.Smelter:",
             "    case BuildingType.IronSmelter:",
@@ -450,6 +467,10 @@ def format_ts(silhouettes: Dict[str, Dict[str, object]]) -> str:
             "  kind: BuildingType,",
             "  nation: 'romans' | 'vikings' | 'incas' | 'egyptians' | 'ottomans' | 'greeks',",
             "): string {",
+            "  if (kind === BuildingType.Vineyard) return 'romans_vineyard';",
+            "  if (kind === BuildingType.Winery) return 'romans_winery';",
+            "  if (kind === BuildingType.Apiary) return 'vikings_apiary';",
+            "  if (kind === BuildingType.AgaveFarm) return 'incas_agave';",
             "  return `${nation}_${buildingSpriteSuffix(kind)}`;",
             "}",
             "",
