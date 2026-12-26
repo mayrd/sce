@@ -98,6 +98,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('build-drawer')).toBeVisible();
     await page.getByTestId('build-subtab-food').click();
     await expect(page.getByTestId('build-btn-7')).toBeVisible(); // BuildingType.Bakery
+    await expect(page.getByTestId('build-btn-88')).toHaveCount(0); // Brewery removed
     await expect(page.getByTestId('build-btn-74')).toBeVisible(); // BuildingType.PigRanch (Vikings)
     await expect(page.getByTestId('build-btn-8')).toBeVisible(); // BuildingType.Butcher
     await expect(page.getByTestId('build-btn-4')).toHaveCount(0); // Toolsmith moved to Smiths
@@ -127,7 +128,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('btn-cancel-mode').click();
     await expect(page.getByTestId('placement-bar')).not.toBeVisible();
 
-    // 5b. Select Player Castle -> 5/40 stationed, 0 loose soldiers, Castle Gold+Beer Promotion Card works
+    // 5b. Select Player Castle -> 5/40 stationed, 0 loose soldiers, Castle Gold-only Promotion Card (0->3) works
     const looseStartCount = await page.evaluate(() => {
       const s = (window as unknown as {
         s4wnSession?: {
@@ -144,6 +145,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('selection-sheet')).toBeVisible();
     await expect(page.getByTestId('selection-sheet')).toContainText('5/40');
     await expect(page.getByTestId('castle-promotion-card')).toBeVisible();
+    await expect(page.getByTestId('btn-promote-swordsman-0')).toHaveText(/↑\s*1$/);
     await page.getByTestId('btn-promote-swordsman-0').click();
     await expect(page.getByTestId('btn-promote-swordsman-1')).toBeVisible();
 
@@ -1032,6 +1034,9 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('build-subtab-military')).toContainText('Militär');
     await expect(page.getByTestId('build-subtab-decor')).toContainText('Deko');
     await expect(page.getByTestId('build-btn-12')).toContainText('Holzfällerhütte');
+    await page.getByTestId('build-subtab-military').click();
+    await expect(page.getByTestId('build-btn-80')).toContainText('Weinbauer');
+    await expect(page.getByTestId('build-btn-89')).toContainText('Winzer');
 
     // Emit a structured settlement alert and verify German alert pill & MapDrawer translation
     await page.evaluate(() => {

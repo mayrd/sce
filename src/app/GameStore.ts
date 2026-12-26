@@ -66,7 +66,8 @@ export interface CastlePromotionGroup {
   count: number;
   nextRank: number | null;
   goldCost: number;
-  beerCost: number;
+  specialResource: ResourceType | null;
+  specialCost: number;
   canAfford: boolean;
 }
 

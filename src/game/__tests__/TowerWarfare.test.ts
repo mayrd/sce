@@ -70,7 +70,7 @@ function stationSoldier(loop: GameLoop, b: ReturnType<typeof addBuilding>, kind:
 }
 
 describe('Settlers II × IV Hybrid Tower Warfare', () => {
-  test('defines 5 distinct soldier ranks with escalating stats, abilities, and Gold+Beer costs', () => {
+  test('defines 5 distinct soldier ranks with escalating stats, abilities, and Gold-only + General-drink costs', () => {
     expect(MAX_SOLDIER_RANK).toBe(4);
     expect(SOLDIER_RANK_SPECS).toHaveLength(5);
 
@@ -86,9 +86,23 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
       expect(cur.bowman.attackRange).toBeGreaterThan(prev.bowman.attackRange);
       expect(cur.visualScale).toBeGreaterThan(prev.visualScale);
 
-      const cost = getNextRankPromotionCost(r - 1);
-      expect(cost).toEqual({ gold: r, beer: r });
+      const cost = getNextRankPromotionCost(r - 1, 'romans');
+      if (r < 4) {
+        expect(cost).toEqual({ gold: r, specialResource: null, specialAmount: 0 });
+      } else {
+        expect(cost).toEqual({ gold: 4, specialResource: ResourceType.Wine, specialAmount: 2 });
+      }
     }
+    expect(getNextRankPromotionCost(3, 'vikings')).toEqual({
+      gold: 4,
+      specialResource: ResourceType.Mead,
+      specialAmount: 2,
+    });
+    expect(getNextRankPromotionCost(3, 'mayans')).toEqual({
+      gold: 4,
+      specialResource: ResourceType.Tequila,
+      specialAmount: 2,
+    });
     expect(getNextRankPromotionCost(4)).toBeNull();
     expect(SOLDIER_RANK_SPECS[4].duelVictoryHeal).toBe(30);
     expect(SOLDIER_RANK_SPECS[4].bowman.doubleShotChance).toBeGreaterThan(0);
@@ -106,44 +120,54 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     expect(hitVsGeneral.damage).toBeLessThan(22);
   });
 
-  test('promotes stationed soldiers strictly inside the starting Castle using Gold + Beer', () => {
+  test('promotes stationed soldiers strictly inside the starting Castle using Gold (0->3) and Gold + Wine for General (3->4)', () => {
     const loop = new GameLoop(makeFlatMap(32, 32));
     const castle = addBuilding(loop, BuildingType.Castle, 10, 10, 1);
     const tower = addBuilding(loop, BuildingType.GuardTower, 16, 10, 1);
     const castleSw = stationSoldier(loop, castle, UnitKind.Swordsman, 0);
     const towerSw = stationSoldier(loop, tower, UnitKind.Swordsman, 0);
 
-    // Fails inside a GuardTower even with plenty of Gold & Beer
+    // Fails inside a GuardTower even with plenty of Gold & Wine
     loop.economy.addResource(ResourceType.Gold, 15, 1);
-    loop.economy.addResource(ResourceType.Beer, 15, 1);
-    expect(promoteCastleSoldier(loop.economy, loop.unitManager, tower.index, 1, UnitKind.Swordsman, 0).ok).toBe(false);
+    loop.economy.addResource(ResourceType.Wine, 2, 1);
+    expect(promoteCastleSoldier(loop.economy, loop.unitManager, tower.index, 1, UnitKind.Swordsman, 0, 'romans').ok).toBe(false);
     expect(towerSw.rank).toBe(0);
 
-    // Promote Recruit (0) -> General (4) inside Castle: costs (1+2+3+4) = 10 Gold & 10 Beer
-    for (let r = 0; r < 4; r++) {
-      const res = promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, r);
+    // Ranks 0 -> 1 -> 2 -> 3 require ONLY Gold (even with 0 Wine)
+    loop.economy.removeResource(ResourceType.Wine, 2, 1);
+    for (let r = 0; r < 3; r++) {
+      const res = promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, r, 'romans');
       expect(res.ok).toBe(true);
       expect(res.newRank).toBe(r + 1);
     }
+    expect(castleSw.rank).toBe(3);
+    expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(9); // 15 - (1+2+3)
+
+    // Final rank 3 -> 4 (General) requires 4 Gold + 2 Wine for Romans
+    expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, 3, 'romans').ok).toBe(false);
+    loop.economy.addResource(ResourceType.Wine, 2, 1);
+    const finalRes = promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, 3, 'romans');
+    expect(finalRes.ok).toBe(true);
+    expect(finalRes.newRank).toBe(4);
     expect(castleSw.rank).toBe(4);
     expect(castleSw.hp).toBe(400);
-    expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(5);
-    expect(loop.economy.getResource(ResourceType.Beer, 1)).toBe(5);
+    expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(5); // 9 - 4
+    expect(loop.economy.getResource(ResourceType.Wine, 1)).toBe(0);
 
     // Cannot promote past Rank 4
-    expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, 4).ok).toBe(false);
+    expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, 4, 'romans').ok).toBe(false);
 
-    // Cannot promote without sufficient Beer
+    // Rank 0 -> 1 still succeeds with 0 Wine/Beer as long as Gold is available
     stationSoldier(loop, castle, UnitKind.Bowman, 0);
-    loop.economy.removeResource(ResourceType.Beer, 5, 1);
-    expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Bowman, 0).ok).toBe(false);
+    expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Bowman, 0, 'romans').ok).toBe(true);
+    expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(4);
   });
 
   test('starts with zero loose soldiers on the meadow in Skirmish, Couch, and Campaign modes', () => {
     const skirmish = createRomanSkirmish();
     const skirmishLoose = skirmish.unitManager.getAliveUnits().filter((u) => u.canFight() && !u.isGarrisoned());
     expect(skirmishLoose).toHaveLength(0);
-    expect(skirmish.economy.getResource(ResourceType.Beer, PLAYER_ID)).toBeGreaterThanOrEqual(2);
+    expect(skirmish.economy.getResource(ResourceType.Beer, PLAYER_ID)).toBe(0);
 
     const couch = createCouchMatch({
       width: 64,
@@ -285,13 +309,16 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     expect(defSw.isAlive()).toBe(false);
   });
 
-  test('Brewery turns Grain + Water into Beer', () => {
-    expect(buildingInputs(BuildingType.Brewery)).toEqual([
-      { resource: ResourceType.Grain, amount: 1 },
-      { resource: ResourceType.Water, amount: 1 },
+  test('Roman wine chain runs in 2 steps: Vineyard -> Grapes -> Winery -> Wine', () => {
+    expect(buildingInputs(BuildingType.Vineyard)).toEqual([]);
+    expect(buildingOutputs(BuildingType.Vineyard)).toEqual([
+      { resource: ResourceType.Grapes, amount: 1 },
     ]);
-    expect(buildingOutputs(BuildingType.Brewery)).toEqual([
-      { resource: ResourceType.Beer, amount: 1 },
+    expect(buildingInputs(BuildingType.Winery)).toEqual([
+      { resource: ResourceType.Grapes, amount: 1 },
+    ]);
+    expect(buildingOutputs(BuildingType.Winery)).toEqual([
+      { resource: ResourceType.Wine, amount: 1 },
     ]);
   });
 });

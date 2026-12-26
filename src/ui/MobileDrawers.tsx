@@ -3,6 +3,7 @@ import { GameStore, GameStoreState } from '../app/GameStore';
 import { getPlayerColor } from '../app/AssetManifest';
 import { BuildingType, ResourceType } from '../economy/types';
 import { getLivestockRanchForNation } from '../economy/buildCategories';
+import { getMedicineResourceForNation } from '../game/TowerMedicine';
 import { GIFT_BUNDLES, PING_INTENT_META } from '../game/CouchCoopActions';
 import type { PingIntent } from '../core/MultiplayerNetcode';
 import { UnitKind } from '../game/types';
@@ -206,7 +207,8 @@ export function EconomyDrawer({ state, store }: { state: GameStoreState; store: 
         · {tResourceName(ResourceType.Tools, locale)}: <b>{state.resources[ResourceType.Tools] ?? 0}</b>{' '}
         · {tResourceName(ResourceType.Bread, locale)}: <b>{state.resources[ResourceType.Bread] ?? 0}</b>{' '}
         · {tResourceName(ResourceType.Meat, locale)}: <b>{state.resources[ResourceType.Meat] ?? 0}</b>{' '}
-        · {tResourceName(ResourceType.Beer, locale)}: <b>{state.resources[ResourceType.Beer] ?? 0}</b>
+        · {tResourceName(getMedicineResourceForNation(state.nation), locale)}:{' '}
+        <b>{state.resources[getMedicineResourceForNation(state.nation)] ?? 0}</b>
       </div>
     </section>
   );

@@ -131,7 +131,7 @@ const FIELD_JOBS: Partial<Record<BuildingType, FieldJobSpec>> = {
   },
   [BuildingType.Vineyard]: {
     tool: 'scythe',
-    resource: ResourceType.Wine,
+    resource: ResourceType.Grapes,
     targetTerrain: Terrain.Grass,
     chipKind: 'grain',
     searchRadius: 6,
@@ -445,6 +445,7 @@ export function getBuildingWorkLayout(
     case BuildingType.Brewery:
     case BuildingType.MeadMaker:
     case BuildingType.Distillery:
+    case BuildingType.Winery:
       return {
         doorThreshold,
         doorFront,

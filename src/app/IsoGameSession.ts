@@ -1242,6 +1242,7 @@ export class IsoGameSession {
         const castleIdx = Number(p.buildingIndex);
         const kind = p.kind === 'bowman' ? UnitKind.Bowman : UnitKind.Swordsman;
         const fromRank = Number(p.fromRank);
+        const nation = this.loop.seatNations[ownerId] ?? 'romans';
         const res = promoteCastleSoldier(
           this.loop.economy,
           this.loop.unitManager,
@@ -1249,6 +1250,7 @@ export class IsoGameSession {
           ownerId,
           kind,
           fromRank,
+          nation,
         );
         if (res.ok && res.newRank !== undefined) {
           actionResult = `ok:rank${res.newRank + 1}`;
@@ -2449,17 +2451,26 @@ export class IsoGameSession {
         const castlePromotionGroups: CastlePromotionGroup[] = [];
         if (b.ownerId === localId && b.kind === BuildingType.Castle && b.constructionProgress >= 1.0) {
           const goldStock = this.loop.economy.getResource(ResourceType.Gold, localId);
-          const beerStock = this.loop.economy.getResource(ResourceType.Beer, localId);
+          const seatNation = this.loop.seatNations[localId] ?? 'romans';
           for (const entry of garrisonRoster) {
-            const cost = getNextRankPromotionCost(entry.rank);
+            const cost = getNextRankPromotionCost(entry.rank, seatNation);
+            const specialStock =
+              cost?.specialResource != null
+                ? this.loop.economy.getResource(cost.specialResource, localId)
+                : 0;
             castlePromotionGroups.push({
               kind: entry.kind,
               rank: entry.rank,
               count: entry.count,
               nextRank: entry.rank < MAX_SOLDIER_RANK ? entry.rank + 1 : null,
               goldCost: cost?.gold ?? 0,
-              beerCost: cost?.beer ?? 0,
-              canAfford: Boolean(cost && goldStock >= cost.gold && beerStock >= cost.beer),
+              specialResource: cost?.specialResource ?? null,
+              specialCost: cost?.specialAmount ?? 0,
+              canAfford: Boolean(
+                cost &&
+                  goldStock >= cost.gold &&
+                  (cost.specialResource === null || specialStock >= cost.specialAmount),
+              ),
             });
           }
         }

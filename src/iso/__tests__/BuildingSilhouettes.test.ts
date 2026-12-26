@@ -62,8 +62,8 @@ describe('BuildingSilhouettes & Shape-Matched Progressive Construction', () => {
       }
     }
     expect(allKeys).toHaveLength(69);
-    const extraKeys = ['romans_vineyard', 'vikings_apiary', 'mayans_agave'] as const;
-    expect(Object.keys(BUILDING_SILHOUETTES)).toHaveLength(75);
+    const extraKeys = ['romans_vineyard', 'romans_winery', 'vikings_apiary', 'mayans_agave'] as const;
+    expect(Object.keys(BUILDING_SILHOUETTES)).toHaveLength(76);
 
     for (const key of [...allKeys, ...extraKeys]) {
       const sil = BUILDING_SILHOUETTES[key];

@@ -268,8 +268,14 @@ describe('buildingInputs / buildingOutputs', () => {
     ]);
   });
 
-  test('Vineyard produces wine (not grain)', () => {
+  test('Vineyard produces grapes and Winery turns grapes into wine', () => {
     expect(buildingOutputs(BuildingType.Vineyard)).toEqual([
+      { resource: ResourceType.Grapes, amount: 1 },
+    ]);
+    expect(buildingInputs(BuildingType.Winery)).toEqual([
+      { resource: ResourceType.Grapes, amount: 1 },
+    ]);
+    expect(buildingOutputs(BuildingType.Winery)).toEqual([
       { resource: ResourceType.Wine, amount: 1 },
     ]);
   });

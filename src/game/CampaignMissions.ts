@@ -115,7 +115,6 @@ const FOOD_BUILDINGS: ReadonlySet<BuildingType> = new Set([
   BuildingType.Waterworks,
   BuildingType.Mill,
   BuildingType.Bakery,
-  BuildingType.Brewery,
   BuildingType.SheepRanch,
   BuildingType.PigRanch,
   BuildingType.GoatRanch,
@@ -167,7 +166,6 @@ const C1_STAGES: CampaignStageDefinition[] = [
       BuildingType.Farm,
       BuildingType.Mill,
       BuildingType.Bakery,
-      BuildingType.Brewery,
       BuildingType.SheepRanch,
       BuildingType.PigRanch,
       BuildingType.GoatRanch,
@@ -191,6 +189,7 @@ const C1_STAGES: CampaignStageDefinition[] = [
       BuildingType.Barracks,
       BuildingType.Fortress,
       BuildingType.Vineyard,
+      BuildingType.Winery,
       BuildingType.Apiary,
       BuildingType.MeadMaker,
       BuildingType.AgaveFarm,
@@ -488,7 +487,6 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   stock1[ResourceType.Coal] = 4;
   stock1[ResourceType.Weapons] = 4;
   stock1[ResourceType.Gold] = 4;
-  stock1[ResourceType.Beer] = 2;
 
   const p1X = isCh1 ? 15 : 16;
   const p1Y = isCh1 ? 16 : 16;

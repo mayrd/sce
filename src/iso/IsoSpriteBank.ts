@@ -172,6 +172,7 @@ export class IsoSpriteBank {
       case ResourceType.Meat: return 'ware_meat';
       case ResourceType.Water: return 'ware_water';
       case ResourceType.Beer: return 'ware_beer';
+      case ResourceType.Grapes: return 'ware_grapes';
       case ResourceType.Wine: return 'ware_wine';
       case ResourceType.Honey: return 'ware_honey';
       case ResourceType.Mead: return 'ware_mead';

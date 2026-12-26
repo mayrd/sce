@@ -864,6 +864,7 @@ export function classifyBuildingMechanism(kind: BuildingType): BuildingMechanism
     case BuildingType.Brewery:
     case BuildingType.MeadMaker:
     case BuildingType.Distillery:
+    case BuildingType.Winery:
       return 'brewery';
     case BuildingType.SmallResidence:
     case BuildingType.MediumResidence:

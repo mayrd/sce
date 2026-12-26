@@ -6,8 +6,10 @@
  * stay 100% unit-testable and lockstep-deterministic across Couch Multiplayer.
  */
 
+import type { PlayableNation } from '../app/AssetManifest';
 import { BuildingType, ResourceType } from '../economy/types';
 import type { Economy } from './Economy';
+import { getMedicineResourceForNation } from './TowerMedicine';
 import type { Unit } from './Unit';
 import type { UnitManager } from './UnitManager';
 import { UnitKind } from './types';
@@ -16,6 +18,12 @@ export const MAX_SOLDIER_RANK = 4; // 0..4 => Stufe 1..5
 
 export type SoldierRankId = 'recruit' | 'private' | 'sergeant' | 'captain' | 'general';
 export type SoldierRankVisualTier = 'iron' | 'bronze' | 'silver' | 'gold' | 'royal';
+
+export interface SoldierPromotionCost {
+  gold: number;
+  specialResource: ResourceType | null;
+  specialAmount: number;
+}
 
 export interface RankRoleStats {
   maxHp: number;
@@ -35,7 +43,7 @@ export interface SoldierRankSpec {
   visualTier: SoldierRankVisualTier;
   visualScale: number;
   /** Cost to upgrade FROM (rank - 1) TO this rank. Null for base rank 0. */
-  upgradeCostFromPrev: { gold: number; beer: number } | null;
+  upgradeCostFromPrev: { gold: number; drink?: number } | null;
   moraleAuraBonus: number;  // e.g. 0.12 => +12% allied tower volley dmg
   duelVictoryHeal: number;  // HP restored to Swordsman upon winning a 1:1 duel
   swordsman: RankRoleStats;
@@ -79,7 +87,7 @@ export const SOLDIER_RANK_SPECS: readonly SoldierRankSpec[] = [
     id: 'private',
     visualTier: 'bronze',
     visualScale: 1.04,
-    upgradeCostFromPrev: { gold: 1, beer: 1 },
+    upgradeCostFromPrev: { gold: 1 },
     moraleAuraBonus: 0,
     duelVictoryHeal: 0,
     swordsman: {
@@ -109,7 +117,7 @@ export const SOLDIER_RANK_SPECS: readonly SoldierRankSpec[] = [
     id: 'sergeant',
     visualTier: 'silver',
     visualScale: 1.08,
-    upgradeCostFromPrev: { gold: 2, beer: 2 },
+    upgradeCostFromPrev: { gold: 2 },
     moraleAuraBonus: 0,
     duelVictoryHeal: 0,
     swordsman: {
@@ -139,7 +147,7 @@ export const SOLDIER_RANK_SPECS: readonly SoldierRankSpec[] = [
     id: 'captain',
     visualTier: 'gold',
     visualScale: 1.12,
-    upgradeCostFromPrev: { gold: 3, beer: 3 },
+    upgradeCostFromPrev: { gold: 3 },
     moraleAuraBonus: 0.12,
     duelVictoryHeal: 0,
     swordsman: {
@@ -169,7 +177,7 @@ export const SOLDIER_RANK_SPECS: readonly SoldierRankSpec[] = [
     id: 'general',
     visualTier: 'royal',
     visualScale: 1.17,
-    upgradeCostFromPrev: { gold: 4, beer: 4 },
+    upgradeCostFromPrev: { gold: 4, drink: 2 },
     moraleAuraBonus: 0.15,
     duelVictoryHeal: 30,
     swordsman: {
@@ -214,14 +222,24 @@ export function getSoldierStatsForKindAndRank(
   return null;
 }
 
-/** Cost to promote a soldier from `currentRank` to `currentRank + 1` (Gold + Beer). */
+/**
+ * Cost to promote a soldier from `currentRank` to `currentRank + 1`:
+ * Gold-only for ranks 0→1, 1→2, 2→3; Gold + faction drink (Wine/Mead/Tequila) for Captain→General (3→4).
+ */
 export function getNextRankPromotionCost(
   currentRank: number,
-): { gold: number; beer: number } | null {
+  nation?: PlayableNation,
+): SoldierPromotionCost | null {
   const next = Math.floor(currentRank) + 1;
   if (next < 1 || next > MAX_SOLDIER_RANK) return null;
   const cost = SOLDIER_RANK_SPECS[next].upgradeCostFromPrev;
-  return cost ? { gold: cost.gold, beer: cost.beer } : null;
+  if (!cost) return null;
+  const drink = cost.drink ?? 0;
+  return {
+    gold: cost.gold,
+    specialResource: drink > 0 ? getMedicineResourceForNation(nation) : null,
+    specialAmount: drink,
+  };
 }
 
 /** Pure deterministic [0, 1) pseudo-random roll safe for lockstep multiplayer. */
@@ -257,8 +275,8 @@ export interface CastlePromotionResult {
 }
 
 /**
- * Promote one garrisoned Swordsman or Bowman of `fromRank` strictly inside the owner's Castle
- * using Gold + Beer from the owner's stockpile.
+ * Promote one garrisoned Swordsman or Bowman of `fromRank` strictly inside the owner's Castle.
+ * Ranks 0→3 require only Gold; the final promotion to General (3→4) also requires the faction's drink.
  */
 export function promoteCastleSoldier(
   economy: Economy,
@@ -267,6 +285,7 @@ export function promoteCastleSoldier(
   ownerId: number,
   kind: UnitKind.Swordsman | UnitKind.Bowman,
   fromRank: number,
+  nation?: PlayableNation,
 ): CastlePromotionResult {
   const castle = economy.getBuilding(castleIndex);
   if (!castle || castle.ownerId !== ownerId || castle.hp <= 0) {
@@ -275,14 +294,19 @@ export function promoteCastleSoldier(
   if (castle.kind !== BuildingType.Castle || castle.constructionProgress < 1.0) {
     return { ok: false, reason: 'Promotions require the starting Castle' };
   }
-  const cost = getNextRankPromotionCost(fromRank);
+  const cost = getNextRankPromotionCost(fromRank, nation);
   if (!cost) {
     return { ok: false, reason: 'Soldier is already at max rank' };
   }
   const gold = economy.getResource(ResourceType.Gold, ownerId);
-  const beer = economy.getResource(ResourceType.Beer, ownerId);
-  if (gold < cost.gold || beer < cost.beer) {
-    return { ok: false, reason: `Needs ${cost.gold} Gold & ${cost.beer} Beer` };
+  if (gold < cost.gold) {
+    return { ok: false, reason: `Needs ${cost.gold} Gold` };
+  }
+  if (cost.specialResource !== null && cost.specialAmount > 0) {
+    const special = economy.getResource(cost.specialResource, ownerId);
+    if (special < cost.specialAmount) {
+      return { ok: false, reason: `Needs ${cost.gold} Gold & ${cost.specialAmount} faction drink` };
+    }
   }
 
   const target = (castle.garrisonUnitIds ?? [])
@@ -296,7 +320,9 @@ export function promoteCastleSoldier(
   }
 
   economy.removeResource(ResourceType.Gold, cost.gold, ownerId);
-  economy.removeResource(ResourceType.Beer, cost.beer, ownerId);
+  if (cost.specialResource !== null && cost.specialAmount > 0) {
+    economy.removeResource(cost.specialResource, cost.specialAmount, ownerId);
+  }
   target.rank = fromRank + 1;
   target.hp = target.getMaxHp();
   return { ok: true, unitId: target.id, newRank: target.rank };

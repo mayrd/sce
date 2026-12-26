@@ -289,7 +289,7 @@ export class Economy {
       76: 'donkey_ranch', 77: 'trojan_farm', 78: 'marketplace', 79: 'landing_dock',
       80: 'vineyard', 81: 'storage_yard', 82: 'small_residence', 83: 'medium_residence',
       84: 'large_residence', 85: 'small_temple', 86: 'large_temple', 87: 'sheep_ranch',
-      88: 'brewery',
+      88: 'brewery', 89: 'winery',
     };
     return typeMap[kind as number] || `building_${kind}`;
   }

@@ -21,7 +21,6 @@ const BASE_EXPANDED_RESOURCES: ResourceType[] = [
   ResourceType.Livestock,
   ResourceType.Meat,
   ResourceType.Water,
-  ResourceType.Beer,
   ResourceType.Tools,
   ResourceType.Weapons,
 ];

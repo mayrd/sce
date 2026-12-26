@@ -84,11 +84,12 @@ describe('Faction-Specific Medicine Chains & Tower/Fortress Healing', () => {
     expect(getMedicineResourceForNation('vikings')).toBe(ResourceType.Mead);
     expect(getMedicineResourceForNation('mayans')).toBe(ResourceType.Tequila);
 
-    expect(getMedicineChainResourcesForNation('romans')).toEqual([ResourceType.Wine]);
+    expect(getMedicineChainResourcesForNation('romans')).toEqual([ResourceType.Grapes, ResourceType.Wine]);
     expect(getMedicineChainResourcesForNation('vikings')).toEqual([ResourceType.Honey, ResourceType.Mead]);
     expect(getMedicineChainResourcesForNation('mayans')).toEqual([ResourceType.Agave, ResourceType.Tequila]);
 
-    expect(buildingOutputs(BuildingType.Vineyard)).toEqual([{ resource: ResourceType.Wine, amount: 1 }]);
+    expect(buildingOutputs(BuildingType.Vineyard)).toEqual([{ resource: ResourceType.Grapes, amount: 1 }]);
+    expect(buildingOutputs(BuildingType.Winery)).toEqual([{ resource: ResourceType.Wine, amount: 1 }]);
     expect(buildingOutputs(BuildingType.Apiary)).toEqual([{ resource: ResourceType.Honey, amount: 1 }]);
     expect(buildingOutputs(BuildingType.MeadMaker)).toEqual([{ resource: ResourceType.Mead, amount: 1 }]);
     expect(buildingOutputs(BuildingType.AgaveFarm)).toEqual([{ resource: ResourceType.Agave, amount: 1 }]);

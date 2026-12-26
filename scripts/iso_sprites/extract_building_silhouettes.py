@@ -52,7 +52,7 @@ BUILDING_KEYS = (
     "barracks",
     "healer",
 )
-EXTRA_BUILDING_KEYS = ("romans_vineyard", "vikings_apiary", "mayans_agave")
+EXTRA_BUILDING_KEYS = ("romans_vineyard", "romans_winery", "vikings_apiary", "mayans_agave")
 NUM_BANDS = 8
 
 
@@ -406,6 +406,8 @@ def format_ts(silhouettes: Dict[str, Dict[str, object]]) -> str:
             "      return 'farm';",
             "    case BuildingType.Vineyard:",
             "      return 'vineyard';",
+            "    case BuildingType.Winery:",
+            "      return 'winery';",
             "    case BuildingType.Apiary:",
             "      return 'apiary';",
             "    case BuildingType.AgaveFarm:",
@@ -463,6 +465,7 @@ def format_ts(silhouettes: Dict[str, Dict[str, object]]) -> str:
             "  nation: 'romans' | 'vikings' | 'mayans',",
             "): string {",
             "  if (kind === BuildingType.Vineyard) return 'romans_vineyard';",
+            "  if (kind === BuildingType.Winery) return 'romans_winery';",
             "  if (kind === BuildingType.Apiary) return 'vikings_apiary';",
             "  if (kind === BuildingType.AgaveFarm) return 'mayans_agave';",
             "  return `${nation}_${buildingSpriteSuffix(kind)}`;",

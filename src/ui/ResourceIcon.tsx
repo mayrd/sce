@@ -215,6 +215,21 @@ function renderResourceGlyph(resource: ResourceType) {
           <path d="M4.2 4.5 C4.6 3.2 6.2 3 7.4 3.4 C8.6 2.8 10.4 3.2 10.6 4.5 Z" fill="#fff4d6" />
         </>
       );
+    case ResourceType.Grapes:
+      return (
+        <>
+          <path d="M8 2.2 C8 3.6 7.5 4.4 7.1 4.9" stroke="#5d4037" stroke-width="1.2" stroke-linecap="round" fill="none" />
+          <path d="M7.6 3.5 C9.6 2.2 11.4 2.7 11.8 4.4 C10.2 5.2 8.7 4.9 7.6 3.5 Z" fill="#5da642" stroke="#2d571e" stroke-width="0.7" stroke-linejoin="round" />
+          <circle cx="5.7" cy="6.6" r="1.9" fill="#7c3599" stroke="#3b134d" stroke-width="0.75" />
+          <circle cx="8.2" cy="6.4" r="1.95" fill="#8f42b0" stroke="#3b134d" stroke-width="0.75" />
+          <circle cx="10.4" cy="7.2" r="1.85" fill="#6f2b8a" stroke="#3b134d" stroke-width="0.75" />
+          <circle cx="6.7" cy="9.1" r="1.95" fill="#994bba" stroke="#3b134d" stroke-width="0.75" />
+          <circle cx="9.2" cy="9.3" r="1.9" fill="#7c3599" stroke="#3b134d" stroke-width="0.75" />
+          <circle cx="8" cy="11.8" r="1.9" fill="#6c2987" stroke="#3b134d" stroke-width="0.75" />
+          <circle cx="7.4" cy="5.8" r="0.55" fill="#dcaaf0" />
+          <circle cx="6.1" cy="8.5" r="0.5" fill="#dcaaf0" />
+        </>
+      );
     case ResourceType.Wine:
       return (
         <>

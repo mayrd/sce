@@ -137,24 +137,14 @@ export const PRODUCTION_CHAINS: readonly ProductionChainDef[] = [
     ],
   },
   {
-    id: 'beer',
-    title: 'Beer & Soldier Promotions',
-    icon: '🍺',
-    accent: '#f5b963',
-    steps: [
-      { building: BuildingType.Farm, inputs: [], outputs: [ResourceType.Grain] },
-      { building: BuildingType.Waterworks, inputs: [], outputs: [ResourceType.Water] },
-      { building: BuildingType.Brewery, inputs: [ResourceType.Grain, ResourceType.Water], outputs: [ResourceType.Beer] },
-    ],
-  },
-  {
     id: 'divine_romans',
     title: 'Roman Wine Medicine',
     icon: '🍷',
     accent: '#ce93d8',
     nation: 'romans',
     steps: [
-      { building: BuildingType.Vineyard, inputs: [], outputs: [ResourceType.Wine] },
+      { building: BuildingType.Vineyard, inputs: [], outputs: [ResourceType.Grapes] },
+      { building: BuildingType.Winery, inputs: [ResourceType.Grapes], outputs: [ResourceType.Wine] },
       { building: BuildingType.GuardTower, inputs: [ResourceType.Wine], outputs: [] },
     ],
   },
@@ -230,6 +220,8 @@ function resourceColorHex(r: ResourceType): string {
       return '#66b2a3';
     case ResourceType.Tequila:
       return '#f2a65a';
+    case ResourceType.Grapes:
+      return '#9c4dcc';
     case ResourceType.Honey:
     case ResourceType.Mead:
       return '#ffb74d';

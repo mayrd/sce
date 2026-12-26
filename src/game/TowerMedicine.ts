@@ -3,7 +3,7 @@
  *
  * Pure simulation module (zero PixiJS/DOM imports):
  * - Replaces the passive Healer's Hut aura with physical supply logistics:
- *   - Romans:  Winzer (Vineyard) → Wine
+ *   - Romans:  Weinbauer (Vineyard) → Trauben (Grapes) → Winzer (Winery) → Wine
  *   - Vikings: Imkerei (Apiary) → Honey → Metbrauerei (MeadMaker) → Mead
  *   - Mayans:  Agavenfarm (AgaveFarm) → Agave → Tequilabrennerei (Distillery) → Tequila
  * - GuardTowers / Fortresses only register a high-priority demand when at least one
@@ -60,7 +60,7 @@ export function getMedicineChainResourcesForNation(nation?: PlayableNation): Res
     case 'trojans':
     case 'dark':
     default:
-      return [ResourceType.Wine];
+      return [ResourceType.Grapes, ResourceType.Wine];
   }
 }
 

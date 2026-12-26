@@ -57,7 +57,10 @@ export function getMedicineBuildingsForNation(nation?: PlayableNation): Readonly
     case 'trojans':
     case 'dark':
     default:
-      return [{ kind: BuildingType.Vineyard, icon: '🍷' }];
+      return [
+        { kind: BuildingType.Vineyard, icon: '🍇' },
+        { kind: BuildingType.Winery, icon: '🍷' },
+      ];
   }
 }
 
@@ -77,7 +80,6 @@ export const BUILD_MENU_ITEMS: Record<Exclude<BuildSubTab, 'decor'>, ReadonlyArr
     { kind: BuildingType.Farm, icon: '🌾' },
     { kind: BuildingType.Mill, icon: '🌬️' },
     { kind: BuildingType.Bakery, icon: '🍞' },
-    { kind: BuildingType.Brewery, icon: '🍺' },
     { kind: BuildingType.SheepRanch, icon: '🐑' },
     { kind: BuildingType.Butcher, icon: '🥩' },
   ],

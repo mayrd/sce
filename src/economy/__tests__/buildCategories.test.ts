@@ -18,7 +18,7 @@ describe('Building menu categories catalog', () => {
     ]);
   });
 
-  test('covers all 25 base buildable structures without duplicates across categories', () => {
+  test('covers all 24 base buildable structures without duplicates across categories', () => {
     const allKinds: BuildingType[] = [];
     for (const tab of BUILD_SUBTAB_ORDER) {
       if (tab === 'decor') continue;
@@ -26,8 +26,8 @@ describe('Building menu categories catalog', () => {
         allKinds.push(item.kind);
       }
     }
-    expect(allKinds.length).toBe(25);
-    expect(new Set(allKinds).size).toBe(25);
+    expect(allKinds.length).toBe(24);
+    expect(new Set(allKinds).size).toBe(24);
   });
 
   test('separates food buildings from smelters and smiths', () => {
@@ -40,10 +40,10 @@ describe('Building menu categories catalog', () => {
       BuildingType.Farm,
       BuildingType.Mill,
       BuildingType.Bakery,
-      BuildingType.Brewery,
       BuildingType.SheepRanch,
       BuildingType.Butcher,
     ]);
+    expect(foodKinds).not.toContain(BuildingType.Brewery);
     expect(smithKinds).toEqual([
       BuildingType.IronSmelter,
       BuildingType.GoldSmelter,
@@ -67,7 +67,6 @@ describe('Building menu categories catalog', () => {
       BuildingType.Farm,
       BuildingType.Mill,
       BuildingType.Bakery,
-      BuildingType.Brewery,
       BuildingType.PigRanch,
       BuildingType.Butcher,
     ]);
@@ -96,6 +95,7 @@ describe('Building menu categories catalog', () => {
       BuildingType.Fortress,
       BuildingType.Barracks,
       BuildingType.Vineyard,
+      BuildingType.Winery,
     ]);
     expect(getBuildMenuItems('military', 'vikings').map((b) => b.kind)).toEqual([
       BuildingType.GuardTower,
