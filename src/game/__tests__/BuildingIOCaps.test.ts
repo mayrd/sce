@@ -1,0 +1,345 @@
+import { BuildingType, ALL_RESOURCES, ResourceType, productionInterval } from '../../economy/types';
+import { evaluateBuildingStatus } from '../BuildCapabilities';
+import { Economy, MINE_FOODS, getMineFavoriteFood } from '../Economy';
+import { Map as GameMap } from '../Map';
+import { UnitManager } from '../UnitManager';
+import { WorkerAI } from '../WorkerAI';
+import {
+  computeBuildingProductionInfo,
+  resolveDoorwayDropTile,
+  tickWorkerActivity,
+} from '../WorkerActivity';
+import { Terrain, UnitKind, UnitState } from '../types';
+
+function makeMountainMap(w = 24, h = 24): GameMap {
+  const map = new GameMap(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const tile = map.get(x, y);
+      if (!tile) continue;
+      tile.terrain = x >= 8 && x <= 16 && y >= 8 && y <= 16 ? Terrain.Mountain : Terrain.Grass;
+      tile.elevation = tile.terrain === Terrain.Mountain ? 1 : 0;
+      tile.territory = 1;
+    }
+  }
+  return map;
+}
+
+function makeGrassMap(w = 24, h = 24): GameMap {
+  const map = new GameMap(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const tile = map.get(x, y);
+      if (!tile) continue;
+      tile.terrain = Terrain.Grass;
+      tile.elevation = 0;
+      tile.territory = 1;
+    }
+  }
+  return map;
+}
+
+describe('Strict Building Input & Output Caps', () => {
+  test('GoldMine with full global storage NEVER exceeds 8/8 outputs (reproduces 19/8 bug)', () => {
+    const map = makeMountainMap();
+    const economy = new Economy();
+    const um = new UnitManager();
+
+    // Fill Gold storage to BASE_STORAGE so Economy.tick() keeps addResource(Gold) returning 0
+    economy.storageCapacity = Economy.BASE_STORAGE;
+    economy.resources[ResourceType.Gold] = Economy.BASE_STORAGE;
+    expect(economy.addResource(ResourceType.Gold, 1, 1)).toBe(0);
+
+    const mine = economy.tryPlaceBuilding(BuildingType.GoldMine, 12, 12, map, 1)!;
+    mine.constructionProgress = 1.0;
+    mine.isActive = true;
+    mine.inputBuffer[ResourceType.Fish] = 2; // GoldMine favorite food (+3 Gold/cycle)
+
+    const drop = resolveDoorwayDropTile(map, mine.x, mine.y, true);
+    const miner = um.spawnUnit(UnitKind.Settler, drop.x, drop.y);
+    miner.ownerId = 1;
+    miner.assignedBuilding = mine.index;
+    mine.assignedSettlers.push(miner.id);
+
+    const events: Array<any> = [];
+    for (let t = 0; t < 350; t++) {
+      // Keep mine fed so it tries to keep producing every cycle
+      if (mine.inputBuffer[ResourceType.Fish] < 1) {
+        mine.inputBuffer[ResourceType.Fish] = 2;
+      }
+      tickWorkerActivity(miner, mine, economy, map, events, t, 'romans');
+      economy.tick(1.0);
+
+      const total = economy.getBuildingOutputTotal(mine, drop.x, drop.y);
+      expect(total).toBeLessThanOrEqual(Economy.BUILDING_OUTPUT_LIMIT);
+      const status = evaluateBuildingStatus(mine, total, Economy.BUILDING_OUTPUT_LIMIT, 5);
+      const info = computeBuildingProductionInfo(mine, economy, map, um.units, status, 0.4);
+      expect(info!.outputTotalStored).toBeLessThanOrEqual(Economy.BUILDING_OUTPUT_LIMIT);
+    }
+
+    // Reached exact cap (8/8) and stopped rather than overflowing to 19/8
+    expect(economy.getBuildingOutputTotal(mine, drop.x, drop.y)).toBe(Economy.BUILDING_OUTPUT_LIMIT);
+    expect(mine.outputBuffer[ResourceType.Gold]).toBe(Economy.BUILDING_OUTPUT_LIMIT);
+
+    // Once global storage frees up, buffered Gold flushes cleanly without exceeding 8/8
+    economy.storageCapacity = 200;
+    economy.flushBuildingOutputBuffer(mine, drop.x, drop.y);
+    expect(mine.outputBuffer[ResourceType.Gold]).toBe(0);
+    expect(economy.getBuildingOutputTotal(mine, drop.x, drop.y)).toBe(Economy.BUILDING_OUTPUT_LIMIT);
+  });
+
+  test('favorite-food GoldMine (+3 Gold/cycle) starting at 6/8 clamps cleanly at 8/8', () => {
+    const map = makeMountainMap();
+    const economy = new Economy();
+    const um = new UnitManager();
+    economy.storageCapacity = 200;
+
+    const mine = economy.tryPlaceBuilding(BuildingType.GoldMine, 12, 12, map, 1)!;
+    mine.constructionProgress = 1.0;
+    mine.isActive = true;
+    mine.inputBuffer[ResourceType.Fish] = 2; // GoldMine favorite food
+
+    const drop = resolveDoorwayDropTile(map, mine.x, mine.y, true);
+    for (let i = 0; i < 6; i++) {
+      economy.logistics.spawnItem(ResourceType.Gold, drop.x, drop.y);
+    }
+
+    const miner = um.spawnUnit(UnitKind.Settler, drop.x, drop.y);
+    miner.ownerId = 1;
+    miner.assignedBuilding = mine.index;
+    mine.assignedSettlers.push(miner.id);
+    // Simulate miner returning from an already-completed cycle with +3 Gold pending
+    miner.workPhase = 'depositing';
+    miner.workTimer = 0;
+    miner.pendingWorkshopOutputs = [{ resource: ResourceType.Gold, amount: 3 }];
+
+    tickWorkerActivity(miner, mine, economy, map, [], 1, 'romans');
+    expect(economy.getBuildingOutputTotal(mine, drop.x, drop.y)).toBe(Economy.BUILDING_OUTPUT_LIMIT);
+    expect(mine.outputBuffer[ResourceType.Gold]).toBe(0);
+  });
+
+  test('workshop inputBuffer never exceeds 2/2 on concurrent carrier delivery or worker pause refund', () => {
+    const map = makeGrassMap();
+    const economy = new Economy();
+    const um = new UnitManager();
+    const ai = new WorkerAI(economy, um, map);
+
+    const sawmill = economy.tryPlaceBuilding(BuildingType.Sawmill, 10, 10, map, 1)!;
+    sawmill.constructionProgress = 1.0;
+    sawmill.isActive = true;
+    sawmill.inputBuffer[ResourceType.Wood] = 2;
+
+    // Two carriers arriving simultaneously with Wood while Sawmill is already 2/2
+    for (let i = 0; i < 2; i++) {
+      const c = um.spawnUnit(UnitKind.Settler, sawmill.x, sawmill.y + 1);
+      c.ownerId = 1;
+      c.carrying = { resource: ResourceType.Wood, amount: 1 };
+      c.logisticsTargetBuildingIndex = sawmill.index;
+      c.state = UnitState.Idle;
+    }
+
+    ai.logisticsTick();
+    expect(sawmill.inputBuffer[ResourceType.Wood]).toBe(2);
+    // Both overflow logs must be dropped safely unreserved on the ground (zero loss)
+    expect(economy.logistics.getItems().filter((i) => i.type === ResourceType.Wood)).toHaveLength(2);
+
+    // Worker pause refund while inputBuffer is already 2/2 must NOT push it to 3/2
+    const worker = um.spawnUnit(UnitKind.Settler, sawmill.x, sawmill.y + 1);
+    worker.ownerId = 1;
+    worker.assignedBuilding = sawmill.index;
+    worker.workPhase = 'working';
+    worker.pendingWorkshopInputs = [{ resource: ResourceType.Wood, amount: 1 }];
+    sawmill.assignedSettlers.push(worker.id);
+    sawmill.isActive = false; // pause
+
+    tickWorkerActivity(worker, sawmill, economy, map, [], 1, 'romans');
+    expect(sawmill.inputBuffer[ResourceType.Wood]).toBe(2);
+    expect(economy.logistics.getItems().filter((i) => i.type === ResourceType.Wood)).toHaveLength(3);
+  });
+
+  test('all 5 mine types accept and demand Bread/Fish/Meat up to 2 per food, prioritizing favorite', () => {
+    const allMineTypes: BuildingType[] = [
+      BuildingType.CoalMine,
+      BuildingType.IronOreMine,
+      BuildingType.GoldMine,
+      BuildingType.SulfurMine,
+      BuildingType.Mine,
+    ];
+
+    for (const kind of allMineTypes) {
+      const map = makeMountainMap();
+      const economy = new Economy();
+      const um = new UnitManager();
+      const ai = new WorkerAI(economy, um, map);
+
+      const mine = economy.tryPlaceBuilding(kind, 12, 12, map, 1)!;
+      mine.constructionProgress = 1.0;
+      mine.isActive = true;
+
+      const fav = getMineFavoriteFood(kind);
+      economy.resources[ResourceType.Bread] = 5;
+      economy.resources[ResourceType.Fish] = 5;
+      economy.resources[ResourceType.Meat] = 5;
+
+      // Verify Economy.tick registers demands for all 3 foods with favorite strictly higher priority
+      economy.tick(1.0);
+      const demands = economy.logistics.getDemands().filter((d) => d.buildingIndex === mine.index);
+      expect(demands).toHaveLength(MINE_FOODS.length);
+      const favDemand = demands.find((d) => d.type === fav)!;
+      expect(favDemand).toBeDefined();
+      expect(favDemand.amount).toBe(2);
+      for (const food of MINE_FOODS) {
+        const d = demands.find((x) => x.type === food)!;
+        expect(d).toBeDefined();
+        expect(d.amount).toBe(2);
+        if (food !== fav) {
+          expect(d.priority ?? 0).toBeLessThan(favDemand.priority ?? 0);
+        }
+      }
+
+      // Place 3 crates of every food near the mine (more than the 2-per-food cap)
+      for (const food of MINE_FOODS) {
+        for (let k = 0; k < 3; k++) {
+          economy.logistics.spawnItem(food, 11 + k, 13);
+        }
+      }
+
+      // Spawn 9 idle carriers — each food must still obey stored + inFlight <= 2
+      for (let i = 0; i < 9; i++) {
+        const c = um.spawnUnit(UnitKind.Settler, 11 + (i % 3), 14);
+        c.ownerId = 1;
+        c.state = UnitState.Idle;
+      }
+
+      for (let t = 0; t < 40; t++) {
+        economy.tick(1.0);
+        ai.logisticsTick();
+        for (const food of MINE_FOODS) {
+          const stored = mine.inputBuffer[food] ?? 0;
+          expect(stored).toBeLessThanOrEqual(2);
+          const enRoute = um.units.filter((u) => {
+            if (u.logisticsTargetBuildingIndex !== mine.index) return false;
+            if (u.carrying) return u.carrying.resource === food;
+            if (u.logisticsTargetItemId !== null) {
+              const it = economy.logistics.getItems().find((item) => item.id === u.logisticsTargetItemId);
+              return it?.type === food;
+            }
+            return false;
+          }).length;
+          expect(stored + enRoute).toBeLessThanOrEqual(2);
+        }
+      }
+    }
+  });
+
+  test('all 5 mine types always display all 3 foods in production info (favorite first) and produce with any food', () => {
+    const allMineTypes: BuildingType[] = [
+      BuildingType.CoalMine,
+      BuildingType.IronOreMine,
+      BuildingType.GoldMine,
+      BuildingType.SulfurMine,
+      BuildingType.Mine,
+    ];
+
+    for (const kind of allMineTypes) {
+      const map = makeMountainMap();
+      const economy = new Economy();
+      economy.storageCapacity = 200;
+
+      const mine = economy.tryPlaceBuilding(kind, 12, 12, map, 1)!;
+      mine.constructionProgress = 1.0;
+      mine.isActive = true;
+      mine.assignedSettlers = [1];
+
+      const fav = getMineFavoriteFood(kind);
+      const outRes = economy.getBuildingOutputs(kind)[0];
+      const interval = productionInterval(kind);
+
+      // Even with 0/2 stored, ALL 3 mine foods must be listed, favorite first
+      const emptyInfo = computeBuildingProductionInfo(mine, economy, map, [], 'no_inputs', 0.4)!;
+      expect(emptyInfo.inputs).toHaveLength(MINE_FOODS.length);
+      expect(emptyInfo.inputs[0].resource).toBe(fav);
+      expect(emptyInfo.inputs[0].isFavorite).toBe(true);
+      for (const slot of emptyInfo.inputs) {
+        expect(slot.stored).toBe(0);
+        expect(slot.capacity).toBe(2);
+        expect(slot.requiredPerCycle).toBe(1);
+        if (slot.resource !== fav) {
+          expect(slot.isFavorite).toBe(false);
+        }
+      }
+      const listed = emptyInfo.inputs.map((s) => s.resource).sort((a, b) => a - b);
+      expect(listed).toEqual([...MINE_FOODS].sort((a, b) => a - b));
+
+      // Verify each food triggers production; favorite yields +1 bonus ore
+      for (const food of MINE_FOODS) {
+        const foodEco = new Economy();
+        foodEco.storageCapacity = 200;
+        const foodMine = foodEco.tryPlaceBuilding(kind, 12, 12, makeMountainMap(), 1)!;
+        foodMine.constructionProgress = 1.0;
+        foodMine.isActive = true;
+        foodMine.assignedSettlers = [1];
+        foodMine.inputBuffer[food] = 1;
+        foodEco.resources[outRes.resource] = 0;
+
+        for (let t = 0; t < interval; t++) {
+          foodEco.tick(1.0);
+        }
+        const expectedYield = outRes.amount + (food === fav ? 1 : 0);
+        expect(foodEco.getResource(outRes.resource)).toBe(expectedYield);
+        expect(foodMine.inputBuffer[food]).toBe(0);
+      }
+    }
+  });
+
+  test('StorageYard never exceeds STORAGE_PER_YARD (60) total stored items', () => {
+    const map = makeGrassMap();
+    const economy = new Economy();
+    const um = new UnitManager();
+    const ai = new WorkerAI(economy, um, map);
+
+    const yard = economy.tryPlaceBuilding(BuildingType.StorageYard, 10, 10, map, 1)!;
+    yard.constructionProgress = 1.0;
+    yard.isActive = true;
+    yard.inputBuffer[ResourceType.Wood] = Economy.STORAGE_PER_YARD - 1;
+
+    // Spawn 3 carriers arriving at the yard with Stone while only 1 slot remains
+    for (let i = 0; i < 3; i++) {
+      const c = um.spawnUnit(UnitKind.Settler, yard.x, yard.y + 1);
+      c.ownerId = 1;
+      c.carrying = { resource: ResourceType.Stone, amount: 1 };
+      c.logisticsTargetBuildingIndex = yard.index;
+    }
+
+    ai.logisticsTick();
+    const totalStored = ALL_RESOURCES.reduce((s, r) => s + (yard.inputBuffer[r] ?? 0), 0);
+    expect(totalStored).toBe(Economy.STORAGE_PER_YARD);
+    expect(economy.logistics.getItems().filter((i) => i.type === ResourceType.Stone)).toHaveLength(2);
+
+    // No new StorageYard demands may be registered once full
+    economy.logistics.clearDemands();
+    economy.registerStorageYardDemands();
+    expect(economy.logistics.getDemands().filter((d) => d.buildingIndex === yard.index)).toHaveLength(0);
+  });
+
+  test('construction site never exceeds required build material cost', () => {
+    const map = makeGrassMap();
+    const economy = new Economy();
+    const um = new UnitManager();
+    const ai = new WorkerAI(economy, um, map);
+
+    // Woodcutter costs 2 Planks + 1 Stone
+    const site = economy.tryPlaceBuilding(BuildingType.Woodcutter, 10, 10, map, 1)!;
+    expect(site.constructionProgress).toBe(0);
+    site.inputBuffer[ResourceType.Stone] = 1; // already fulfilled
+
+    const extra = um.spawnUnit(UnitKind.Settler, site.x, site.y + 1);
+    extra.ownerId = 1;
+    extra.carrying = { resource: ResourceType.Stone, amount: 1 };
+    extra.logisticsTargetBuildingIndex = site.index;
+
+    ai.logisticsTick();
+    expect(site.inputBuffer[ResourceType.Stone]).toBe(1);
+    expect(economy.logistics.getItems().filter((i) => i.type === ResourceType.Stone)).toHaveLength(1);
+  });
+});

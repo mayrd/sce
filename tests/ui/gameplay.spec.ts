@@ -389,6 +389,85 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('prod-outputs')).toContainText(/\d+\/8/);
     await expect(page.getByTestId('btn-work-area')).toBeHidden();
 
+    // All mine types must always display all 3 foods (Bread=14, Fish=6, Meat=8) at 0/2 and output 0/8
+    await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          selectedBuildingIndex: number | null;
+          selectedUnitIds: Set<number>;
+          syncStore: () => void;
+          loop: {
+            economy: {
+              nextBuildingIndex: number;
+              buildings: Array<{
+                index: number;
+                kind: number;
+                x: number;
+                y: number;
+                hp: number;
+                maxHp: number;
+                constructionProgress: number;
+                isActive: boolean;
+                productionProgress: number;
+                productionCounter: number;
+                inputBuffer: number[];
+                outputBuffer: number[];
+                assignedSettlers: number[];
+                maxSettlers: number;
+                destructionTimer: null;
+                destructionProgress: null;
+                ownerId: number;
+                garrisonUnitIds: number[];
+              }>;
+            };
+          };
+        };
+      }).s4wnSession;
+      if (!s) throw new Error('Missing window.s4wnSession');
+      const econ = s.loop.economy;
+      const castle = econ.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && b.hp > 0);
+      const gm = {
+        index: econ.nextBuildingIndex++,
+        kind: 61, // BuildingType.GoldMine
+        x: (castle?.x ?? 20) + 4,
+        y: (castle?.y ?? 20) + 4,
+        hp: 40,
+        maxHp: 40,
+        constructionProgress: 1.0,
+        isActive: true,
+        productionProgress: 0,
+        productionCounter: 0,
+        inputBuffer: new Array(29).fill(0),
+        outputBuffer: new Array(29).fill(0),
+        assignedSettlers: [],
+        maxSettlers: 1,
+        destructionTimer: null,
+        destructionProgress: null,
+        ownerId: 1,
+        garrisonUnitIds: [],
+      };
+      econ.buildings.push(gm);
+      s.selectedUnitIds.clear();
+      s.selectedBuildingIndex = gm.index;
+      s.syncStore();
+    });
+    await expect(page.getByTestId('prod-input-14')).toContainText('0/2'); // Bread
+    await expect(page.getByTestId('prod-input-6')).toContainText('0/2');  // Fish (GoldMine favorite)
+    await expect(page.getByTestId('prod-input-8')).toContainText('0/2');  // Meat
+    await expect(page.getByTestId('prod-outputs')).toContainText('0/8');
+    await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          selectedBuildingIndex: number | null;
+          loop: { economy: { buildings: Array<{ index: number }> } };
+        };
+      }).s4wnSession;
+      if (!s) return;
+      const idx = s.loop.economy.buildings.findIndex((b) => b.index === s.selectedBuildingIndex);
+      if (idx >= 0) s.loop.economy.buildings.splice(idx, 1);
+      s.selectedBuildingIndex = null;
+    });
+
     // Castle must NOT show Work Area; completed outdoor Woodcutter MUST show "Work Area"
     await page.evaluate(() => {
       const s = (window as unknown as {

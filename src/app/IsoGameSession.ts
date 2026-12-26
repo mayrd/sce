@@ -2392,13 +2392,19 @@ export class IsoGameSession {
     if (this.selectedBuildingIndex !== null) {
       const b = this.loop.economy.getBuilding(this.selectedBuildingIndex);
       if (b && b.hp > 0) {
-        const outputPileCount = this.loop.economy.logistics
-          .getItems()
-          .filter((it) => !it.isReserved && Math.hypot(it.x - b.x, it.y - b.y) <= 2.5).length;
+        const allowMountain =
+          b.kind === BuildingType.Mine ||
+          b.kind === BuildingType.CoalMine ||
+          b.kind === BuildingType.IronOreMine ||
+          b.kind === BuildingType.GoldMine ||
+          b.kind === BuildingType.SulfurMine ||
+          Pathfinder.isMountainTile(this.loop.map, b.x, b.y);
+        const drop = resolveDoorwayDropTile(this.loop.map, b.x, b.y, allowMountain);
+        const outputPileCount = this.loop.economy.getBuildingOutputTotal(b, drop.x, drop.y);
         const status = evaluateBuildingStatus(
           b,
           outputPileCount,
-          8,
+          Economy.BUILDING_OUTPUT_LIMIT,
           this.loop.economy.getResource(ResourceType.Tools, localId),
         );
         const secondsPerTick =

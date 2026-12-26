@@ -174,10 +174,20 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                     {prod.inputs.map((slot) => (
                       <span
                         key={slot.resource}
-                        class="m-prod-chip"
-                        title={tResourceName(slot.resource, locale)}
+                        data-testid={`prod-input-${slot.resource}`}
+                        class={`m-prod-chip ${slot.isFavorite ? 'is-favorite' : ''}`}
+                        title={
+                          slot.isFavorite
+                            ? `${tResourceName(slot.resource, locale)} (${t('m.sel.favoriteFood')})`
+                            : tResourceName(slot.resource, locale)
+                        }
                       >
                         <ResourceIcon resource={slot.resource} size={13} />
+                        {slot.isFavorite && (
+                          <span class="m-prod-fav-star" aria-hidden="true">
+                            ★
+                          </span>
+                        )}
                         <b>
                           {slot.stored}/{slot.capacity}
                         </b>
