@@ -895,6 +895,18 @@ button:disabled {
   font-weight: 700;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
   z-index: 16;
+  animation: mAlertPop 180ms ease-out;
+}
+
+@keyframes mAlertPop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .m-toast {
@@ -1610,6 +1622,8 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  max-height: 146px;
+  overflow-y: auto;
 }
 
 .m-alert-item {

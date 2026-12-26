@@ -213,6 +213,8 @@ export interface GameStoreState {
 
   // Alerts, Toasts & Couch Multiplayer
   alerts: GameAlert[];
+  /** Ephemeral top alert pill shown briefly when a new alert arrives (cleared automatically after ALERT_BANNER_DURATION_MS). */
+  bannerAlert: GameAlert | null;
   toast: string | null;
   pauseMenuOpen: boolean;
   sfxVolume: number;
@@ -340,11 +342,15 @@ export interface GameCommands {
 
 export type StoreListener = (state: GameStoreState) => void;
 
+export const ALERT_BANNER_DURATION_MS = 4000;
+
 export class GameStore {
   public state: GameStoreState;
   public commands!: GameCommands;
   private listeners = new Set<StoreListener>();
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private alertBannerTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastBannerAlertId = 0;
 
   constructor(hasSave: boolean) {
     this.state = {
@@ -392,6 +398,7 @@ export class GameStore {
         barracksCount: 0,
       },
       alerts: [],
+      bannerAlert: null,
       toast: null,
       pauseMenuOpen: false,
       sfxVolume: 0.7,
@@ -424,9 +431,54 @@ export class GameStore {
     return () => this.listeners.delete(fn);
   }
 
+  private clearAlertBannerTimer(): void {
+    if (this.alertBannerTimer) {
+      clearTimeout(this.alertBannerTimer);
+      this.alertBannerTimer = null;
+    }
+  }
+
   update(patch: Partial<GameStoreState>): void {
-    this.state = { ...this.state, ...patch };
+    let nextPatch: Partial<GameStoreState> = patch;
+
+    if (patch.screen === 'menu') {
+      this.clearAlertBannerTimer();
+      this.lastBannerAlertId = 0;
+      nextPatch = {
+        ...patch,
+        bannerAlert: null,
+        alerts: patch.alerts ?? [],
+      };
+    } else if (patch.alerts !== undefined && patch.bannerAlert === undefined) {
+      if (patch.alerts.length === 0) {
+        this.clearAlertBannerTimer();
+        this.lastBannerAlertId = 0;
+        nextPatch = { ...patch, bannerAlert: null };
+      } else {
+        const newest = patch.alerts[0];
+        if (newest.id !== this.lastBannerAlertId) {
+          this.lastBannerAlertId = newest.id;
+          nextPatch = { ...patch, bannerAlert: newest };
+          this.clearAlertBannerTimer();
+          this.alertBannerTimer = setTimeout(() => {
+            this.alertBannerTimer = null;
+            this.update({ bannerAlert: null });
+          }, ALERT_BANNER_DURATION_MS);
+        } else if (this.state.bannerAlert && this.state.bannerAlert.id === newest.id) {
+          nextPatch = { ...patch, bannerAlert: newest };
+        }
+      }
+    }
+
+    this.state = { ...this.state, ...nextPatch };
     for (const fn of this.listeners) fn(this.state);
+  }
+
+  dismissAlertBanner(): void {
+    this.clearAlertBannerTimer();
+    if (this.state.bannerAlert !== null) {
+      this.update({ bannerAlert: null });
+    }
   }
 
   showToast(message: string, durationMs = 2400): void {
