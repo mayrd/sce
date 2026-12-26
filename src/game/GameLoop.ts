@@ -33,6 +33,7 @@ import {
   tickTowerDuelsAndCapture,
   tickTowerStaffing,
 } from './TowerWarfare';
+import { tickBarracksRecruitment } from './BarracksRecruitment';
 import {
   registerTowerMedicineDemands,
   tickTowerMedicineHealing,
@@ -344,9 +345,12 @@ export class GameLoop {
       this.map.worldResources.tick(this.map);
     }
 
-    // Worker AI
+    // Worker AI & Barracks physical recruitment
     this.workerAI.tick();
     this.workerAI.logisticsTick();
+    if (Array.isArray(this.economy?.buildings) && typeof this.unitManager.getAliveUnits === 'function') {
+      tickBarracksRecruitment(this.economy, this.unitManager, this.map);
+    }
 
     // Combat AI & Live Building Siege
     this.combatAI.tick();
@@ -659,7 +663,8 @@ export class GameLoop {
           u.ownerId === ownerId &&
           (u.kind === UnitKind.Settler || u.kind === UnitKind.Worker) &&
           u.assignedBuilding === null &&
-          u.constructionRole === null,
+          u.constructionRole === null &&
+          u.recruitBarracksIndex === null,
       ).length;
   }
 

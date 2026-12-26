@@ -1276,6 +1276,17 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+.m-prod-chip.is-favorite {
+  border-color: rgba(245, 194, 73, 0.55);
+  background: rgba(245, 194, 73, 0.12);
+}
+
+.m-prod-fav-star {
+  color: #f5c249;
+  font-size: 9px;
+  line-height: 1;
+}
+
 .m-context-sheet.is-storage {
   max-height: 48vh;
 }

@@ -177,10 +177,20 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                     {prod.inputs.map((slot) => (
                       <span
                         key={slot.resource}
-                        class="m-prod-chip"
-                        title={tResourceName(slot.resource, locale)}
+                        data-testid={`prod-input-${slot.resource}`}
+                        class={`m-prod-chip ${slot.isFavorite ? 'is-favorite' : ''}`}
+                        title={
+                          slot.isFavorite
+                            ? `${tResourceName(slot.resource, locale)} (${t('m.sel.favoriteFood')})`
+                            : tResourceName(slot.resource, locale)
+                        }
                       >
                         <ResourceIcon resource={slot.resource} size={13} />
+                        {slot.isFavorite && (
+                          <span class="m-prod-fav-star" aria-hidden="true">
+                            ★
+                          </span>
+                        )}
                         <b>
                           {slot.stored}/{slot.capacity}
                         </b>
@@ -648,6 +658,46 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           </div>
         )}
 
+        {isBarracks && b.barracksStatus && (
+          <div class="m-prod-card m-war-card" data-testid="barracks-weapons-card">
+            <div class="m-prod-top">
+              <span class="m-prod-lbl">{t('m.sel.inputStorage')}:</span>
+              <span class="m-prod-chip" data-testid="barracks-weapons-chip">
+                <ResourceIcon resource={ResourceType.Weapons} size={13} />
+                <b>
+                  {b.barracksStatus.weaponsStored}/{b.barracksStatus.weaponsCapacity}
+                </b>
+                {b.barracksStatus.weaponsEnRoute > 0 && (
+                  <small class="m-enroute-pill">+{b.barracksStatus.weaponsEnRoute}</small>
+                )}
+              </span>
+            </div>
+            {b.barracksStatus.trainingRecruits > 0 && (
+              <>
+                <div class="m-prod-track">
+                  <div
+                    class="m-prod-fill is-producing"
+                    style={{ width: `${Math.round(b.barracksStatus.trainingProgress * 100)}%` }}
+                  />
+                </div>
+                <div class="m-vein-hint" data-testid="barracks-training-hint">
+                  {t('m.barracks.training', { count: b.barracksStatus.trainingRecruits })}
+                </div>
+              </>
+            )}
+            {b.barracksStatus.enRouteRecruits > 0 && (
+              <div class="m-vein-hint" data-testid="barracks-enroute-hint">
+                {t('m.barracks.enRoute', { count: b.barracksStatus.enRouteRecruits })}
+              </div>
+            )}
+            {b.barracksStatus.availableWeapons < 1 && (
+              <div class="m-vein-hint" data-testid="barracks-noweapons-hint">
+                {t('m.barracks.needWeaponsOnSite')}
+              </div>
+            )}
+          </div>
+        )}
+
         {isOwn && (
           <div class="m-action-row">
             <button
@@ -679,6 +729,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                 type="button"
                 class="m-action-btn primary"
                 data-testid="btn-train-swordsman"
+                disabled={!b.barracksStatus?.canRecruit}
                 onClick={() => store.commands.recruitFromSelected('swordsman')}
               >
                 ⚔️ {t('m.sel.trainSword')}
@@ -689,6 +740,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                 type="button"
                 class="m-action-btn primary"
                 data-testid="btn-train-archer"
+                disabled={!b.barracksStatus?.canRecruit}
                 onClick={() => store.commands.recruitFromSelected('archer')}
               >
                 🏹 {t('m.sel.trainBow')}

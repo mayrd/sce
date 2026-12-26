@@ -339,7 +339,8 @@ export function recruitPlayerUnit(
           u.ownerId === PLAYER_ID &&
           (u.kind === UnitKind.Settler || u.kind === UnitKind.Worker) &&
           u.assignedBuilding === null &&
-          u.constructionRole === null,
+          u.constructionRole === null &&
+          u.recruitBarracksIndex === null,
       )
     : undefined;
 

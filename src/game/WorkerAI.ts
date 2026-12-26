@@ -5,7 +5,7 @@
  * Fully migrated from engine/src/worker_ai.rs
  */
 
-import { Economy, BuildingData } from './Economy';
+import { Economy, BuildingData, MINE_FOODS, isFoodMine, getMineFavoriteFood } from './Economy';
 import { UnitManager } from './UnitManager';
 import { Map as GameMap } from './Map';
 import { UnitKind, UnitState } from './types';
@@ -179,12 +179,22 @@ export class WorkerAI {
             ? 3.4
             : 2.95;
         if (dist <= arrivalDist) {
-          // Deliver resource and play bend-down put-down animation before heading off
+          // Deliver resource up to building's strict input cap; drop any overflow unreserved
           const res = unit.carrying.resource;
           const amount = unit.carrying.amount;
-          building.inputBuffer[res as number] += amount;
-          if (building.constructionProgress < 1.0 && building.constructionDeferredPayment) {
-            this.economy.removeResource(res, amount, building.ownerId);
+          const accepted = this.economy.depositBuildingInput(building, res, amount);
+          if (building.constructionProgress < 1.0 && building.constructionDeferredPayment && accepted > 0) {
+            this.economy.removeResource(res, accepted, building.ownerId);
+          }
+          const overflow = amount - accepted;
+          if (overflow > 0) {
+            const dx = Math.round(unit.x);
+            const dy = Math.round(unit.y);
+            for (let k = 0; k < overflow; k++) {
+              if (!this.economy.logistics.spawnItem(res, dx, dy)) {
+                this.economy.logistics.spawnItem(res, dx, dy, true);
+              }
+            }
           }
           unit.carrying = null;
           unit.logisticsTargetBuildingIndex = null;
@@ -224,8 +234,8 @@ export class WorkerAI {
       }
     }
 
-    // 2. Count in-flight deliveries per (buildingIndex, resourceType) so multiple idle carriers
-    // never stampede a single demand while starving constructions & other workshops.
+    // 2. Count in-flight deliveries per (buildingIndex, resourceType) and building total
+    // so carriers never over-deliver past a building's input cap or starve other sites.
     const allItems = this.economy.logistics.getItems();
     const itemTypeById = new Map<number, number>();
     for (const it of allItems) {
@@ -233,9 +243,11 @@ export class WorkerAI {
     }
 
     const inFlightCounts = new Map<string, number>();
+    const inFlightByBuildingTotal = new Map<number, number>();
     const bumpInFlight = (buildingIndex: number, res: number) => {
       const key = `${buildingIndex}:${res}`;
       inFlightCounts.set(key, (inFlightCounts.get(key) ?? 0) + 1);
+      inFlightByBuildingTotal.set(buildingIndex, (inFlightByBuildingTotal.get(buildingIndex) ?? 0) + 1);
     };
 
     for (const u of this.unitManager.getAliveUnits()) {
@@ -255,6 +267,7 @@ export class WorkerAI {
       u => (u.kind === UnitKind.Settler || u.kind === UnitKind.Worker) &&
            u.assignedBuilding === null &&
            u.constructionRole === null &&
+           u.recruitBarracksIndex === null &&
            u.logisticsTargetItemId === null &&
            u.logisticsTargetBuildingIndex === null &&
            u.carrying === null &&
@@ -273,9 +286,17 @@ export class WorkerAI {
           const b = this.economy.getBuilding(d.buildingIndex);
           if (!b || b.ownerId !== ownerId) return false;
           if (b.constructionProgress < 1.0 && b.constructionPaused) return false;
+          const room = this.economy.getRemainingInputRoom(b, d.type);
+          if (room <= 0) return false;
           const key = `${d.buildingIndex}:${d.type as number}`;
           const alreadyEnRoute = inFlightCounts.get(key) ?? 0;
-          return alreadyEnRoute < d.amount;
+          if (this.economy.isStorageBuilding(b.kind)) {
+            return (
+              (inFlightByBuildingTotal.get(d.buildingIndex) ?? 0) < room &&
+              alreadyEnRoute < d.amount
+            );
+          }
+          return alreadyEnRoute < Math.min(d.amount, room);
         }, (item) => {
           // Carriers only fetch crates lying on their own nation's land — never walk
           // across the map to haul wares out of a rival's castle stockpile.
@@ -406,12 +427,22 @@ export class WorkerAI {
   private handleDelivery(unit: any, building: BuildingData): void {
     const dist = Math.sqrt((unit.x - building.x) ** 2 + (unit.y - building.y) ** 2);
     if (dist < 1.5) {
-      // Deliver resource
+      // Deliver resource up to building's strict input cap; drop any overflow unreserved
       const res = unit.carrying.resource;
       const amount = unit.carrying.amount;
-      building.inputBuffer[res as number] += amount;
-      if (building.constructionProgress < 1.0 && building.constructionDeferredPayment) {
-        this.economy.removeResource(res, amount, building.ownerId);
+      const accepted = this.economy.depositBuildingInput(building, res, amount);
+      if (building.constructionProgress < 1.0 && building.constructionDeferredPayment && accepted > 0) {
+        this.economy.removeResource(res, accepted, building.ownerId);
+      }
+      const overflow = amount - accepted;
+      if (overflow > 0) {
+        const dx = Math.round(unit.x);
+        const dy = Math.round(unit.y);
+        for (let k = 0; k < overflow; k++) {
+          if (!this.economy.logistics.spawnItem(res, dx, dy)) {
+            this.economy.logistics.spawnItem(res, dx, dy, true);
+          }
+        }
       }
       unit.carrying = null;
       unit.state = UnitState.Idle;
@@ -435,11 +466,19 @@ export class WorkerAI {
   }
 
   private handleGathering(unit: any, building: BuildingData): void {
-    const inputs = buildingInputs(building.kind);
+    const inputs = isFoodMine(building.kind)
+      ? (() => {
+          const fav = getMineFavoriteFood(building.kind);
+          return [fav, ...MINE_FOODS.filter((f) => f !== fav)].map((resource) => ({
+            resource,
+            amount: 1,
+          }));
+        })()
+      : buildingInputs(building.kind);
     if (inputs.length === 0) return;
 
-    // Find first needed input that isn't full in buffer
-    const needed = inputs.find(inp => building.inputBuffer[inp.resource as number] < 10);
+    // Find first needed input that still has remaining capacity in buffer
+    const needed = inputs.find((inp) => this.economy.getRemainingInputRoom(building, inp.resource) > 0);
     if (!needed) return;
 
     const resourcePos = this.findNearestResource(needed.resource, unit.x, unit.y);
@@ -489,6 +528,7 @@ export class WorkerAI {
            u.isIdle() &&
            u.assignedBuilding === null &&
            u.constructionRole === null &&
+           u.recruitBarracksIndex === null &&
            u.carrying === null &&
            u.logisticsTargetItemId === null &&
            u.logisticsTargetBuildingIndex === null

@@ -8,6 +8,7 @@ import { BuildingType, RESOURCE_COUNT, ResourceType } from '../economy/types';
 import { GameAlert } from '../game/AlertInbox';
 import type { BuildingHealthStatus } from '../game/BuildCapabilities';
 import type { BuildingProductionInfo } from '../game/WorkerActivity';
+import type { BarracksStatusSnapshot } from '../game/BarracksRecruitment';
 import { DecorationTier } from '../game/Decorations';
 import { DifficultyLevel } from '../game/EnemyAI';
 import { Terrain } from '../game/types';
@@ -117,6 +118,7 @@ export interface SelectedBuildingSnapshot {
   production: BuildingProductionInfo | null;
   storageInventory: StorageInventoryEntry[] | null;
   storageCapacityBonus: number;
+  barracksStatus: BarracksStatusSnapshot | null;
 }
 
 export interface SelectedUnitsSnapshot {
