@@ -347,7 +347,7 @@ export function MapDrawer({ state, store }: { state: GameStoreState; store: Game
             {state.alerts.length === 0 ? (
               <div class="m-muted">{t('m.drawer.allQuiet')}</div>
             ) : (
-              state.alerts.slice(0, 3).map((a) => {
+              state.alerts.slice(0, 6).map((a) => {
                 const loc = tGameAlert(a, locale);
                 return (
                   <button
