@@ -137,49 +137,39 @@ export const PRODUCTION_CHAINS: readonly ProductionChainDef[] = [
     ],
   },
   {
-    id: 'beer',
-    title: 'Beer & Soldier Promotions',
-    icon: '🍺',
-    accent: '#f5b963',
-    steps: [
-      { building: BuildingType.Farm, inputs: [], outputs: [ResourceType.Grain] },
-      { building: BuildingType.Waterworks, inputs: [], outputs: [ResourceType.Water] },
-      { building: BuildingType.Brewery, inputs: [ResourceType.Grain, ResourceType.Water], outputs: [ResourceType.Beer] },
-    ],
-  },
-  {
     id: 'divine_romans',
-    title: 'Roman Wine & Mana',
+    title: 'Roman Wine Medicine',
     icon: '🍷',
     accent: '#ce93d8',
     nation: 'romans',
     steps: [
-      { building: BuildingType.Vineyard, inputs: [], outputs: [ResourceType.Wine] },
-      { building: BuildingType.SmallTemple, inputs: [ResourceType.Wine], outputs: [] },
+      { building: BuildingType.Vineyard, inputs: [], outputs: [ResourceType.Grapes] },
+      { building: BuildingType.Winery, inputs: [ResourceType.Grapes], outputs: [ResourceType.Wine] },
+      { building: BuildingType.GuardTower, inputs: [ResourceType.Wine], outputs: [] },
     ],
   },
   {
     id: 'divine_vikings',
-    title: 'Viking Mead & Mana',
+    title: 'Viking Mead Medicine',
     icon: '🍯',
     accent: '#ffb74d',
     nation: 'vikings',
     steps: [
       { building: BuildingType.Apiary, inputs: [], outputs: [ResourceType.Honey] },
-      { building: BuildingType.MeadMaker, inputs: [ResourceType.Honey, ResourceType.Water], outputs: [ResourceType.Mead] },
-      { building: BuildingType.SmallTemple, inputs: [ResourceType.Mead], outputs: [] },
+      { building: BuildingType.MeadMaker, inputs: [ResourceType.Honey], outputs: [ResourceType.Mead] },
+      { building: BuildingType.GuardTower, inputs: [ResourceType.Mead], outputs: [] },
     ],
   },
   {
     id: 'divine_mayans',
-    title: 'Mayan Agave & Mana',
+    title: 'Mayan Tequila Medicine',
     icon: '🌵',
     accent: '#80cbc4',
     nation: 'mayans',
     steps: [
-      { building: BuildingType.AgaveFarm, inputs: [], outputs: [ResourceType.Grain] },
-      { building: BuildingType.Distillery, inputs: [ResourceType.Grain, ResourceType.Water], outputs: [ResourceType.Wine] },
-      { building: BuildingType.SmallTemple, inputs: [ResourceType.Wine], outputs: [] },
+      { building: BuildingType.AgaveFarm, inputs: [], outputs: [ResourceType.Agave] },
+      { building: BuildingType.Distillery, inputs: [ResourceType.Agave, ResourceType.Water], outputs: [ResourceType.Tequila] },
+      { building: BuildingType.GuardTower, inputs: [ResourceType.Tequila], outputs: [] },
     ],
   },
   {
@@ -226,6 +216,15 @@ function resourceColorHex(r: ResourceType): string {
       return '#ffd54f';
     case ResourceType.Water:
       return '#4fc3f7';
+    case ResourceType.Agave:
+      return '#66b2a3';
+    case ResourceType.Tequila:
+      return '#f2a65a';
+    case ResourceType.Grapes:
+      return '#9c4dcc';
+    case ResourceType.Honey:
+    case ResourceType.Mead:
+      return '#ffb74d';
     default:
       return '#ce93d8';
   }

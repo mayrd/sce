@@ -4,6 +4,7 @@ import { BuildingType, ResourceType } from '../economy/types';
 import { hasOutdoorWorkArea } from '../game/BuildCapabilities';
 import { mineKindForMineral } from '../game/GeologistSystem';
 import { buildingHousingCapacity, isResidenceBuilding } from '../game/HousingSystem';
+import { getMedicineResourceForNation } from '../game/TowerMedicine';
 import { isMilitaryGarrisonBuilding, isTowerBuilding } from '../game/TowerWarfare';
 import { UnitKind } from '../game/types';
 import { useTranslation } from '../i18n/i18n';
@@ -306,10 +307,15 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                   <ResourceIcon resource={ResourceType.Gold} size={13} />
                   <b>{state.resources[ResourceType.Gold] ?? 0}</b>
                 </span>
-                <span class="m-prod-chip">
-                  <ResourceIcon resource={ResourceType.Beer} size={13} />
-                  <b>{state.resources[ResourceType.Beer] ?? 0}</b>
-                </span>
+                {(() => {
+                  const drinkRes = getMedicineResourceForNation(state.nation);
+                  return (
+                    <span class="m-prod-chip">
+                      <ResourceIcon resource={drinkRes} size={13} />
+                      <b>{state.resources[drinkRes] ?? 0}</b>
+                    </span>
+                  );
+                })()}
               </span>
             </div>
             {b.castlePromotionGroups.length === 0 ? (
@@ -346,9 +352,14 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                         >
                           ↑{' '}
                           <ResourceIcon resource={ResourceType.Gold} size={12} />
-                          {g.goldCost}{' '}
-                          <ResourceIcon resource={ResourceType.Beer} size={12} />
-                          {g.beerCost}
+                          {g.goldCost}
+                          {g.specialResource !== null && g.specialCost > 0 && (
+                            <>
+                              {' '}
+                              <ResourceIcon resource={g.specialResource} size={12} />
+                              {g.specialCost}
+                            </>
+                          )}
                         </button>
                       )}
                     </div>
@@ -449,6 +460,40 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                 </button>
               </div>
             </div>
+            {b.towerMedicine && (
+              <div
+                class={`m-tower-medicine-row ${b.towerMedicine.woundedCount > 0 ? 'needs-med' : ''}`}
+                data-testid="tower-medicine-status"
+              >
+                <span class="m-tower-med-left">
+                  <ResourceIcon resource={b.towerMedicine.resource} size={15} />
+                  <span>
+                    {t('m.tower.medicineLabel', {
+                      res: tResourceName(b.towerMedicine.resource, locale),
+                    })}
+                  </span>
+                  <b>{b.towerMedicine.buffered}</b>
+                  {b.towerMedicine.enRoute > 0 && (
+                    <small class="m-enroute-pill">+{b.towerMedicine.enRoute}</small>
+                  )}
+                </span>
+                <span class="m-tower-med-right">
+                  <small class="m-muted">
+                    {t('m.tower.medicineHealRate', { hp: b.towerMedicine.healPerBarrel })}
+                  </small>
+                  {b.towerMedicine.woundedCount > 0 ? (
+                    <span class="m-med-need-pill">
+                      {t('m.tower.medicineNeed', {
+                        count: b.towerMedicine.woundedCount,
+                        barrels: b.towerMedicine.barrelsNeeded,
+                      })}
+                    </span>
+                  ) : (
+                    <span class="m-med-ok-pill">{t('m.tower.medicineHealthy')}</span>
+                  )}
+                </span>
+              </div>
+            )}
             {(() => {
               const totalCommitted =
                 b.garrisonSwordsmen + b.garrisonBowmen + b.enRouteSwordsmen + b.enRouteBowmen;

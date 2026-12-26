@@ -25,8 +25,9 @@ import type { MineralType } from '../game/GeologistSystem';
 import type { SelectedUnitDetail } from '../game/UnitInspector';
 import type { HQSpecialistStatus } from '../game/HQSpecialists';
 import type { TowerSoldierItem } from '../game/TowerWarfare';
+import type { TowerMedicineStatus } from '../game/TowerMedicine';
 
-export type { TowerSoldierItem };
+export type { TowerSoldierItem, TowerMedicineStatus };
 
 export interface LatestPingInfo {
   id: number;
@@ -66,7 +67,8 @@ export interface CastlePromotionGroup {
   count: number;
   nextRank: number | null;
   goldCost: number;
-  beerCost: number;
+  specialResource: ResourceType | null;
+  specialCost: number;
   canAfford: boolean;
 }
 
@@ -104,6 +106,7 @@ export interface SelectedBuildingSnapshot {
   towerSoldiers: TowerSoldierItem[];
   castleReserveSoldiers: TowerSoldierItem[];
   hasCastleSpace: boolean;
+  towerMedicine: TowerMedicineStatus | null;
   castlePromotionGroups: CastlePromotionGroup[];
   assaultPlan: TowerAssaultSummary | null;
   workArea: { x: number; y: number } | null;

@@ -174,6 +174,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('build-drawer')).toBeVisible();
     await page.getByTestId('build-subtab-food').click();
     await expect(page.getByTestId('build-btn-7')).toBeVisible(); // BuildingType.Bakery
+    await expect(page.getByTestId('build-btn-88')).toHaveCount(0); // Brewery removed
     await expect(page.getByTestId('build-btn-74')).toBeVisible(); // BuildingType.PigRanch (Vikings)
     await expect(page.getByTestId('build-btn-8')).toBeVisible(); // BuildingType.Butcher
     await expect(page.getByTestId('build-btn-4')).toHaveCount(0); // Toolsmith moved to Smiths
@@ -188,6 +189,9 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('build-subtab-military').click();
     await expect(page.getByTestId('build-btn-18')).toBeVisible(); // GuardTower
     await expect(page.getByTestId('build-btn-16')).toBeVisible(); // Barracks
+    await expect(page.getByTestId('build-btn-72')).toHaveCount(0); // Healer replaced by medicine chain
+    await expect(page.getByTestId('build-btn-27')).toBeVisible(); // Apiary (Vikings)
+    await expect(page.getByTestId('build-btn-28')).toBeVisible(); // MeadMaker (Vikings)
     await page.getByTestId('build-subtab-decor').click();
     await expect(page.getByTestId('build-btn-road')).toHaveCount(0);
     await page.getByTestId('build-subtab-raw').click();
@@ -200,7 +204,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('btn-cancel-mode').click();
     await expect(page.getByTestId('placement-bar')).not.toBeVisible();
 
-    // 5b. Select Player Castle -> 5/40 stationed, 0 loose soldiers, Castle Gold+Beer Promotion Card works
+    // 5b. Select Player Castle -> 5/40 stationed, 0 loose soldiers, Castle Gold-only Promotion Card (0->3) works
     const looseStartCount = await page.evaluate(() => {
       const s = (window as unknown as {
         s4wnSession?: {
@@ -217,6 +221,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('selection-sheet')).toBeVisible();
     await expect(page.getByTestId('selection-sheet')).toContainText('5/40');
     await expect(page.getByTestId('castle-promotion-card')).toBeVisible();
+    await expect(page.getByTestId('btn-promote-swordsman-0')).toHaveText(/↑\s*1$/);
     await page.getByTestId('btn-promote-swordsman-0').click();
     await expect(page.getByTestId('btn-promote-swordsman-1')).toBeVisible();
 
@@ -354,6 +359,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
         }).__exactTransferTestIds,
     );
     await expect(page.getByTestId('tower-garrison-card')).toBeVisible();
+    await expect(page.getByTestId('tower-medicine-status')).toBeVisible();
     await expect(page.getByTestId('tower-stationed-list')).toBeVisible();
     await expect(page.getByTestId('tower-castle-reserve-list')).toBeVisible();
     await expect(page.getByTestId(`tower-soldier-row-${exactIds.towerSendId}`)).toBeVisible();
@@ -434,7 +440,6 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       tw.desiredBowmen = 1;
       s.syncStore();
     }, exactIds);
-
     await page.getByTestId('btn-tower-sword-plus').click();
     await expect(page.getByTestId('tower-sword-target')).toHaveText('3');
     await page.getByTestId('btn-tower-bow-plus').click();
@@ -1235,6 +1240,9 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('build-subtab-military')).toContainText('Militär');
     await expect(page.getByTestId('build-subtab-decor')).toContainText('Deko');
     await expect(page.getByTestId('build-btn-12')).toContainText('Holzfällerhütte');
+    await page.getByTestId('build-subtab-military').click();
+    await expect(page.getByTestId('build-btn-80')).toContainText('Weinbauer');
+    await expect(page.getByTestId('build-btn-89')).toContainText('Winzer');
 
     // Emit a structured settlement alert and verify German alert pill & MapDrawer translation
     await page.evaluate(() => {
