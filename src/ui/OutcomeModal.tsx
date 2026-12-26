@@ -7,7 +7,10 @@ import { CrossedSwordsIcon, FactionEmblem, PlayIcon, TrophyIcon } from './MenuIc
 const NATION_NAME_KEYS: Record<string, TranslationKey> = {
   romans: 'nation.romans',
   vikings: 'nation.vikings',
-  mayans: 'nation.mayans',
+  incas: 'nation.incas',
+  egyptians: 'nation.egyptians',
+  ottomans: 'nation.ottomans',
+  greeks: 'nation.greeks',
 };
 
 export function OutcomeModal({ state, store }: { state: GameStoreState; store: GameStore }) {

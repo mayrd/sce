@@ -25,7 +25,10 @@ export type UIAudioEvent =
 export type MusicTrackId =
   | 'music_romans_pastoral'
   | 'music_vikings_nordic'
-  | 'music_mayans_jungle'
+  | 'music_incas_andes'
+  | 'music_egyptians_nile'
+  | 'music_ottomans_bazaar'
+  | 'music_greeks_aegean'
   | 'music_menu_theme'
   | 'music_skirmish_tension';
 
@@ -88,7 +91,10 @@ export const AMBIENCE_BIRD_KEYS: readonly BirdCallId[] = [
 export const TRACK_LABELS: Readonly<Record<MusicTrackId, string>> = {
   music_romans_pastoral: 'Sunlit Pastoral (Romans)',
   music_vikings_nordic: 'Fjord & Hearth (Vikings)',
-  music_mayans_jungle: 'Canopy Dawn (Mayans)',
+  music_incas_andes: 'Highland Andes Dawn (Incas)',
+  music_egyptians_nile: 'Nile Golden Sun (Egyptians)',
+  music_ottomans_bazaar: 'Bosphorus Bazaar (Ottomans)',
+  music_greeks_aegean: 'Aegean Marble Coast (Greeks)',
   music_menu_theme: 'Founding March (Overture)',
   music_skirmish_tension: 'Iron & Drums (Skirmish)',
 };
@@ -100,39 +106,83 @@ export function getTrackLabel(trackId: MusicTrackId | string): string {
 export function getFactionMusicPlaylist(nation?: string | null): MusicTrackId[] {
   switch (nation) {
     case 'romans':
-    case 'trojans':
       return [
         'music_romans_pastoral',
+        'music_greeks_aegean',
         'music_menu_theme',
         'music_vikings_nordic',
-        'music_mayans_jungle',
+        'music_incas_andes',
+        'music_egyptians_nile',
+        'music_ottomans_bazaar',
       ];
     case 'vikings':
       return [
         'music_vikings_nordic',
         'music_romans_pastoral',
         'music_menu_theme',
-        'music_mayans_jungle',
+        'music_incas_andes',
+        'music_greeks_aegean',
+        'music_ottomans_bazaar',
+        'music_egyptians_nile',
       ];
+    case 'incas':
     case 'mayans':
       return [
-        'music_mayans_jungle',
+        'music_incas_andes',
         'music_romans_pastoral',
         'music_menu_theme',
+        'music_egyptians_nile',
         'music_vikings_nordic',
+        'music_ottomans_bazaar',
+        'music_greeks_aegean',
+      ];
+    case 'egyptians':
+      return [
+        'music_egyptians_nile',
+        'music_ottomans_bazaar',
+        'music_menu_theme',
+        'music_greeks_aegean',
+        'music_incas_andes',
+        'music_romans_pastoral',
+        'music_vikings_nordic',
+      ];
+    case 'ottomans':
+      return [
+        'music_ottomans_bazaar',
+        'music_egyptians_nile',
+        'music_menu_theme',
+        'music_greeks_aegean',
+        'music_romans_pastoral',
+        'music_incas_andes',
+        'music_vikings_nordic',
+      ];
+    case 'greeks':
+    case 'trojans':
+      return [
+        'music_greeks_aegean',
+        'music_romans_pastoral',
+        'music_menu_theme',
+        'music_ottomans_bazaar',
+        'music_egyptians_nile',
+        'music_vikings_nordic',
+        'music_incas_andes',
       ];
     case 'dark':
       return [
         'music_skirmish_tension',
         'music_vikings_nordic',
-        'music_mayans_jungle',
+        'music_egyptians_nile',
+        'music_ottomans_bazaar',
       ];
     default:
       return [
         'music_menu_theme',
         'music_romans_pastoral',
         'music_vikings_nordic',
-        'music_mayans_jungle',
+        'music_incas_andes',
+        'music_egyptians_nile',
+        'music_ottomans_bazaar',
+        'music_greeks_aegean',
       ];
   }
 }

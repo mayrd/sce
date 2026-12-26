@@ -44,7 +44,10 @@ BUDGET_BYTES = {
 LOOP_NAMES = {
     "music_romans_pastoral",
     "music_vikings_nordic",
-    "music_mayans_jungle",
+    "music_incas_andes",
+    "music_egyptians_nile",
+    "music_ottomans_bazaar",
+    "music_greeks_aegean",
     "music_menu_theme",
     "music_skirmish_tension",
     "amb_meadow",
@@ -192,22 +195,22 @@ def run_qa(render_sheet: bool = True, qa_png: Path = DEFAULT_QA_PNG) -> bool:
     if render_sheet:
         qa_png.parent.mkdir(parents=True, exist_ok=True)
         showcase_keys = [
-            # Row 1-2: All 5 music tracks + 3 biome ambience
+            # Row 1-2: All 8 music tracks
             "music_menu_theme",
             "music_romans_pastoral",
             "music_vikings_nordic",
-            "music_mayans_jungle",
+            "music_incas_andes",
+            "music_egyptians_nile",
+            "music_ottomans_bazaar",
+            "music_greeks_aegean",
             "music_skirmish_tension",
+            # Row 3-4: Biome ambience + representative SFX
             "amb_meadow",
             "amb_forest",
             "amb_water",
-            # Row 3-4: Birdsong + 7 representative SFX
             "amb_bird_0",
             "ui_victory",
-            "ui_complete",
             "axe_chop_0",
-            "tree_fall",
-            "anvil_clang_0",
             "war_horn",
             "siege_hit",
         ]

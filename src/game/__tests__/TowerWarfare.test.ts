@@ -101,7 +101,7 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
       specialResource: ResourceType.Mead,
       specialAmount: 2,
     });
-    expect(getNextRankPromotionCost(3, 'mayans')).toEqual({
+    expect(getNextRankPromotionCost(3, 'incas')).toEqual({
       gold: 4,
       specialResource: ResourceType.Tequila,
       specialAmount: 2,

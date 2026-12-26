@@ -28,7 +28,11 @@ describe('AudioCatalog', () => {
   test('getFactionMusicPlaylist prioritizes the active faction theme', () => {
     expect(getFactionMusicPlaylist('romans')[0]).toBe('music_romans_pastoral');
     expect(getFactionMusicPlaylist('vikings')[0]).toBe('music_vikings_nordic');
-    expect(getFactionMusicPlaylist('mayans')[0]).toBe('music_mayans_jungle');
+    expect(getFactionMusicPlaylist('incas')[0]).toBe('music_incas_andes');
+    expect(getFactionMusicPlaylist('mayans')[0]).toBe('music_incas_andes');
+    expect(getFactionMusicPlaylist('egyptians')[0]).toBe('music_egyptians_nile');
+    expect(getFactionMusicPlaylist('ottomans')[0]).toBe('music_ottomans_bazaar');
+    expect(getFactionMusicPlaylist('greeks')[0]).toBe('music_greeks_aegean');
     expect(getFactionMusicPlaylist('dark')[0]).toBe('music_skirmish_tension');
     expect(getFactionMusicPlaylist(null)[0]).toBe('music_menu_theme');
   });
@@ -37,7 +41,10 @@ describe('AudioCatalog', () => {
     const ids: MusicTrackId[] = [
       'music_romans_pastoral',
       'music_vikings_nordic',
-      'music_mayans_jungle',
+      'music_incas_andes',
+      'music_egyptians_nile',
+      'music_ottomans_bazaar',
+      'music_greeks_aegean',
       'music_menu_theme',
       'music_skirmish_tension',
     ];
@@ -93,6 +100,6 @@ describe('AudioCatalog', () => {
     for (const bird of AMBIENCE_BIRD_KEYS) {
       expect(ambKeys.has(bird)).toBe(true);
     }
-    expect(Object.keys(AUDIO_MUSIC)).toHaveLength(5);
+    expect(Object.keys(AUDIO_MUSIC)).toHaveLength(8);
   });
 });

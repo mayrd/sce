@@ -496,8 +496,8 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
     expect(emptyWc.nextReadySeconds).toBeNull();
   });
 
-  test('all 15 worker buildings x 3 factions project doorThreshold directly onto doorPx and respect faction doorway sides & styles', () => {
-    const nations: BuildingSpriteNation[] = ['romans', 'vikings', 'mayans'];
+  test('all 16 worker buildings x 6 factions project doorThreshold directly onto doorPx and respect faction doorway sides & styles', () => {
+    const nations: BuildingSpriteNation[] = ['romans', 'vikings', 'incas', 'egyptians', 'ottomans', 'greeks'];
     const kinds: BuildingType[] = [
       BuildingType.Woodcutter,
       BuildingType.Forester,
@@ -517,9 +517,9 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
       BuildingType.Weaponsmith,
     ];
 
-    expect(Object.keys(BUILDING_DOOR_ANCHORS.romans)).toHaveLength(16);
-    expect(Object.keys(BUILDING_DOOR_ANCHORS.vikings)).toHaveLength(16);
-    expect(Object.keys(BUILDING_DOOR_ANCHORS.mayans)).toHaveLength(16);
+    for (const n of nations) {
+      expect(Object.keys(BUILDING_DOOR_ANCHORS[n])).toHaveLength(16);
+    }
 
     for (const nation of nations) {
       for (const kind of kinds) {
@@ -546,11 +546,17 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
     // Faction-specific doorway faces match each faction's painted sprite architecture
     expect(getBuildingWorkLayout(BuildingType.Toolsmith, 'romans').doorPx.side).toBe('right');
     expect(getBuildingWorkLayout(BuildingType.Toolsmith, 'vikings').doorPx.side).toBe('right');
-    expect(getBuildingWorkLayout(BuildingType.Toolsmith, 'mayans').doorPx.side).toBe('left');
+    expect(getBuildingWorkLayout(BuildingType.Toolsmith, 'incas').doorPx.side).toBe('left');
+    expect(getBuildingWorkLayout(BuildingType.Toolsmith, 'egyptians').doorPx.side).toBe('right');
+    expect(getBuildingWorkLayout(BuildingType.Toolsmith, 'ottomans').doorPx.side).toBe('left');
+    expect(getBuildingWorkLayout(BuildingType.Toolsmith, 'greeks').doorPx.side).toBe('left');
 
     expect(getBuildingWorkLayout(BuildingType.Smelter, 'romans').doorPx.side).toBe('left');
     expect(getBuildingWorkLayout(BuildingType.Smelter, 'vikings').doorPx.side).toBe('right');
-    expect(getBuildingWorkLayout(BuildingType.Smelter, 'mayans').doorPx.side).toBe('right');
+    expect(getBuildingWorkLayout(BuildingType.Smelter, 'incas').doorPx.side).toBe('right');
+    expect(getBuildingWorkLayout(BuildingType.Smelter, 'egyptians').doorPx.side).toBe('left');
+    expect(getBuildingWorkLayout(BuildingType.Smelter, 'ottomans').doorPx.side).toBe('left');
+    expect(getBuildingWorkLayout(BuildingType.Smelter, 'greeks').doorPx.side).toBe('right');
 
     // Open-air wells omit hinged wooden doors; cave mines render archways without wooden door leaves
     for (const nation of nations) {
@@ -578,19 +584,19 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
     worker.workTimer = 0;
     smelter.assignedSettlers.push(worker.id);
 
-    const mayanSmelterDoor = getBuildingWorkLayout(BuildingType.Smelter, 'mayans');
-    const ai = new WorkerAI(economy, um, map, (ownerId) => (ownerId === 1 ? 'mayans' : 'romans'));
-    let exitedAtMayanDoor = false;
+    const incaSmelterDoor = getBuildingWorkLayout(BuildingType.Smelter, 'incas');
+    const ai = new WorkerAI(economy, um, map, (ownerId) => (ownerId === 1 ? 'incas' : 'romans'));
+    let exitedAtIncaDoor = false;
     for (let t = 0; t < 12; t++) {
       ai.tick();
       if ((worker.workPhase as string) === 'exiting_door') {
-        expect(Math.abs(worker.x - (smelter.x + mayanSmelterDoor.doorThreshold.dx))).toBeLessThan(0.25);
-        expect(Math.abs(worker.y - (smelter.y + mayanSmelterDoor.doorThreshold.dy))).toBeLessThan(0.25);
-        exitedAtMayanDoor = true;
+        expect(Math.abs(worker.x - (smelter.x + incaSmelterDoor.doorThreshold.dx))).toBeLessThan(0.25);
+        expect(Math.abs(worker.y - (smelter.y + incaSmelterDoor.doorThreshold.dy))).toBeLessThan(0.25);
+        exitedAtIncaDoor = true;
         break;
       }
     }
-    expect(exitedAtMayanDoor).toBe(true);
+    expect(exitedAtIncaDoor).toBe(true);
   });
 
   test('woodcutter skips tree-less forest tiles, chops directly beside rendered trunk, emits fallDir, and releases log mid-crouch beside dropTile', () => {
@@ -683,7 +689,7 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
     expect(fallEv!.fallDir === 1 || fallEv!.fallDir === -1).toBe(true);
   });
 
-  test.each<BuildingSpriteNation>(['romans', 'vikings', 'mayans'])(
+  test.each<BuildingSpriteNation>(['romans', 'vikings', 'incas', 'egyptians', 'ottomans', 'greeks'])(
     '%s forester plants multiple saplings and returns cleanly through its door without getting stuck',
     (nation) => {
       const map = createFlatGrassMap(28);

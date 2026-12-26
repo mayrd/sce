@@ -36,7 +36,13 @@ export interface WorkerVisualEvent {
   treeKind?: ForestTreeKind;
 }
 
-export type BuildingSpriteNation = 'romans' | 'vikings' | 'mayans';
+export type BuildingSpriteNation =
+  | 'romans'
+  | 'vikings'
+  | 'incas'
+  | 'egyptians'
+  | 'ottomans'
+  | 'greeks';
 
 export type DoorVisualStyle = 'door' | 'arch' | 'open';
 
@@ -315,23 +321,77 @@ export const BUILDING_DOOR_ANCHORS: Record<
     toolsmith: { x: 17, y: -8, w: 8, h: 12, side: 'right', style: 'door' },
     weaponsmith: { x: -21, y: -9, w: 8, h: 12, side: 'left', style: 'door' },
   },
-  mayans: {
-    woodcutter: { x: 10, y: -10, w: 8, h: 12, side: 'right', style: 'door' },
-    forester: { x: -14, y: -5, w: 8, h: 13, side: 'left', style: 'door' },
-    sawmill: { x: -27, y: -5, w: 9, h: 13, side: 'left', style: 'door' },
-    stonecutter: { x: -8, y: -6, w: 8, h: 12, side: 'left', style: 'open' },
-    mine: { x: 0, y: -3, w: 13, h: 15, side: 'left', style: 'arch' },
-    fisherman: { x: 10, y: -9, w: 8, h: 12, side: 'right', style: 'door' },
-    waterworks: { x: -10, y: -2, w: 8, h: 12, side: 'left', style: 'open' },
-    farm: { x: 8, y: -8, w: 8, h: 12, side: 'right', style: 'door' },
-    mill: { x: -14, y: -1, w: 9, h: 13, side: 'left', style: 'door' },
-    bakery: { x: -27, y: -8, w: 8, h: 13, side: 'left', style: 'door' },
-    butcher: { x: -13, y: -4, w: 8, h: 13, side: 'left', style: 'door' },
-    ranch: { x: -17, y: -17, w: 10, h: 13, side: 'left', style: 'arch' },
-    brewery: { x: -16, y: -6, w: 9, h: 13, side: 'left', style: 'door' },
-    smelter: { x: 21, y: -11, w: 8, h: 12, side: 'right', style: 'door' },
-    toolsmith: { x: -24, y: -5, w: 8, h: 13, side: 'left', style: 'door' },
-    weaponsmith: { x: -22, y: -7, w: 8, h: 12, side: 'left', style: 'door' },
+  incas: {
+    woodcutter: { x: -18, y: -3, w: 8, h: 12, side: 'left', style: 'door' },
+    forester: { x: -18, y: -9, w: 8, h: 12, side: 'left', style: 'door' },
+    sawmill: { x: -33, y: -10, w: 8, h: 13, side: 'left', style: 'door' },
+    stonecutter: { x: -19, y: -7, w: 8, h: 12, side: 'left', style: 'door' },
+    mine: { x: -2, y: -5, w: 13, h: 15, side: 'left', style: 'arch' },
+    fisherman: { x: -17, y: -4, w: 8, h: 13, side: 'left', style: 'door' },
+    waterworks: { x: -8, y: 0, w: 9, h: 12, side: 'left', style: 'open' },
+    farm: { x: -19, y: -11, w: 8, h: 12, side: 'left', style: 'door' },
+    mill: { x: -17, y: -1, w: 8, h: 13, side: 'left', style: 'door' },
+    bakery: { x: -29, y: -10, w: 8, h: 12, side: 'left', style: 'door' },
+    butcher: { x: -22, y: -7, w: 8, h: 13, side: 'left', style: 'door' },
+    ranch: { x: -2, y: -16, w: 8, h: 12, side: 'left', style: 'door' },
+    brewery: { x: -25, y: -3, w: 9, h: 13, side: 'left', style: 'door' },
+    smelter: { x: 4, y: -13, w: 8, h: 12, side: 'right', style: 'door' },
+    toolsmith: { x: -9, y: -6, w: 8, h: 13, side: 'left', style: 'door' },
+    weaponsmith: { x: -5, y: -9, w: 8, h: 12, side: 'left', style: 'open' },
+  },
+  egyptians: {
+    woodcutter: { x: -7, y: -5, w: 8, h: 12, side: 'right', style: 'door' },
+    forester: { x: 9, y: -6, w: 8, h: 13, side: 'right', style: 'door' },
+    sawmill: { x: -14, y: -11, w: 9, h: 13, side: 'right', style: 'open' },
+    stonecutter: { x: 14, y: -8, w: 9, h: 13, side: 'right', style: 'door' },
+    mine: { x: -1, y: -7, w: 12, h: 15, side: 'left', style: 'arch' },
+    fisherman: { x: 1, y: -9, w: 8, h: 12, side: 'right', style: 'door' },
+    waterworks: { x: 0, y: -2, w: 9, h: 12, side: 'left', style: 'open' },
+    farm: { x: 12, y: -17, w: 8, h: 12, side: 'right', style: 'door' },
+    mill: { x: 14, y: -2, w: 8, h: 13, side: 'right', style: 'door' },
+    bakery: { x: 1, y: -17, w: 8, h: 12, side: 'right', style: 'door' },
+    butcher: { x: -16, y: -6, w: 9, h: 13, side: 'left', style: 'door' },
+    ranch: { x: -5, y: -15, w: 8, h: 13, side: 'left', style: 'open' },
+    brewery: { x: 7, y: -9, w: 9, h: 13, side: 'right', style: 'door' },
+    smelter: { x: -20, y: -6, w: 8, h: 12, side: 'left', style: 'door' },
+    toolsmith: { x: -7, y: -10, w: 8, h: 12, side: 'right', style: 'open' },
+    weaponsmith: { x: -12, y: -9, w: 9, h: 13, side: 'left', style: 'arch' },
+  },
+  ottomans: {
+    woodcutter: { x: 13, y: -3, w: 8, h: 12, side: 'right', style: 'door' },
+    forester: { x: 11, y: -4, w: 8, h: 13, side: 'right', style: 'arch' },
+    sawmill: { x: -19, y: -9, w: 9, h: 13, side: 'left', style: 'arch' },
+    stonecutter: { x: -18, y: -5, w: 9, h: 13, side: 'left', style: 'arch' },
+    mine: { x: -4, y: -7, w: 12, h: 15, side: 'left', style: 'arch' },
+    fisherman: { x: -19, y: -7, w: 8, h: 13, side: 'left', style: 'arch' },
+    waterworks: { x: 0, y: -1, w: 8, h: 12, side: 'left', style: 'open' },
+    farm: { x: -8, y: -8, w: 9, h: 13, side: 'left', style: 'arch' },
+    mill: { x: -15, y: -3, w: 8, h: 13, side: 'left', style: 'arch' },
+    bakery: { x: 3, y: -10, w: 8, h: 13, side: 'right', style: 'arch' },
+    butcher: { x: -17, y: -6, w: 9, h: 13, side: 'left', style: 'arch' },
+    ranch: { x: -27, y: -8, w: 8, h: 12, side: 'left', style: 'arch' },
+    brewery: { x: 15, y: -5, w: 9, h: 13, side: 'right', style: 'arch' },
+    smelter: { x: -20, y: -6, w: 9, h: 13, side: 'left', style: 'arch' },
+    toolsmith: { x: -22, y: -6, w: 9, h: 13, side: 'left', style: 'arch' },
+    weaponsmith: { x: -22, y: -7, w: 9, h: 13, side: 'left', style: 'arch' },
+  },
+  greeks: {
+    woodcutter: { x: 4, y: -4, w: 8, h: 12, side: 'right', style: 'door' },
+    forester: { x: -18, y: -10, w: 8, h: 13, side: 'left', style: 'door' },
+    sawmill: { x: -28, y: -9, w: 9, h: 13, side: 'left', style: 'door' },
+    stonecutter: { x: 15, y: -7, w: 8, h: 12, side: 'right', style: 'open' },
+    mine: { x: -3, y: -6, w: 13, h: 15, side: 'left', style: 'arch' },
+    fisherman: { x: -19, y: -8, w: 8, h: 12, side: 'left', style: 'door' },
+    waterworks: { x: -8, y: -3, w: 9, h: 12, side: 'left', style: 'open' },
+    farm: { x: 4, y: -9, w: 8, h: 12, side: 'right', style: 'door' },
+    mill: { x: 11, y: -4, w: 8, h: 13, side: 'right', style: 'door' },
+    bakery: { x: -25, y: -7, w: 9, h: 13, side: 'left', style: 'door' },
+    butcher: { x: -24, y: -6, w: 9, h: 13, side: 'left', style: 'door' },
+    ranch: { x: -26, y: -9, w: 9, h: 13, side: 'left', style: 'door' },
+    brewery: { x: -26, y: -5, w: 8, h: 13, side: 'left', style: 'door' },
+    smelter: { x: 13, y: -7, w: 9, h: 13, side: 'right', style: 'arch' },
+    toolsmith: { x: -17, y: -6, w: 8, h: 13, side: 'left', style: 'door' },
+    weaponsmith: { x: 10, y: -8, w: 9, h: 13, side: 'right', style: 'arch' },
   },
 };
 

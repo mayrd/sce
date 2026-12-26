@@ -12,7 +12,7 @@ import { BuildingType, ResourceType } from '../economy/types';
 import type { Economy } from './Economy';
 import type { DiplomacyManager } from './Diplomacy';
 import type { PingIntent, PlayerSlotId } from '../core/MultiplayerNetcode';
-import type { CouchNation, SeatPlayerId } from './CouchMatchSetup';
+import { normalizeCouchNation, type CouchNation, type SeatPlayerId } from './CouchMatchSetup';
 import type { GameLoop } from './GameLoop';
 
 export interface GiftBundle {
@@ -200,7 +200,7 @@ export function loadReconnectSession(
     return {
       roomCode: parsed.roomCode.toUpperCase(),
       playerId: parsed.playerId as PlayerSlotId,
-      nation: (parsed.nation as CouchNation) || 'romans',
+      nation: normalizeCouchNation(parsed.nation),
       savedAt: parsed.savedAt,
     };
   } catch {

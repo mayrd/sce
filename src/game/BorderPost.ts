@@ -5,7 +5,7 @@
  * Each nation has a distinct color-coded post with a pennant flag.
  *
   * Model: assets/nations/{nation}/models/decorations/borderpost.obj
- * Nation colors: Roman #CC3333, Viking #3366CC, Mayan #33CC33, Trojan #CC9933, Dark #9933CC
+ * Nation colors: Roman #CC3333, Viking #3366CC, Inca #2DB87A, Trojan #CC9933, Dark #9933CC, Egyptian #E8B838, Ottoman #C93B6B, Greek #3B9ED8
  */
 
 import { NationType } from './Nation';
@@ -24,9 +24,12 @@ export function borderPostModelName(nationId: number): string {
   const names: Record<number, string> = {
     [NationType.Romans]: 'borderpost_roman',
     [NationType.Vikings]: 'borderpost_viking',
-    [NationType.Mayans]: 'borderpost_mayan',
+    [NationType.Incas]: 'borderpost_inca',
     [NationType.Trojans]: 'borderpost_trojan',
     [NationType.DarkTribe]: 'borderpost_dark',
+    [NationType.Egyptians]: 'borderpost_egyptian',
+    [NationType.Ottomans]: 'borderpost_ottoman',
+    [NationType.Greeks]: 'borderpost_greek',
   };
   return names[nationId] ?? 'borderpost_roman';
 }
@@ -52,9 +55,12 @@ export function borderPostColor(nationId: number): string {
   const colors: Record<number, string> = {
     [NationType.Romans]: '#CC3333',
     [NationType.Vikings]: '#3366CC',
-    [NationType.Mayans]: '#33CC33',
+    [NationType.Incas]: '#2DB87A',
     [NationType.Trojans]: '#CC9933',
     [NationType.DarkTribe]: '#9933CC',
+    [NationType.Egyptians]: '#E8B838',
+    [NationType.Ottomans]: '#C93B6B',
+    [NationType.Greeks]: '#3B9ED8',
   };
   return colors[nationId] ?? '#CC3333';
 }
@@ -64,9 +70,12 @@ export function borderPostNationName(nationId: number): string {
   const names: Record<number, string> = {
     [NationType.Romans]: 'Romans',
     [NationType.Vikings]: 'Vikings',
-    [NationType.Mayans]: 'Mayans',
+    [NationType.Incas]: 'Incas',
     [NationType.Trojans]: 'Trojans',
     [NationType.DarkTribe]: 'Dark Tribe',
+    [NationType.Egyptians]: 'Egyptians',
+    [NationType.Ottomans]: 'Ottomans',
+    [NationType.Greeks]: 'Greeks',
   };
   return names[nationId] ?? 'Unknown';
 }

@@ -43,7 +43,7 @@ describe('BorderPostManager', () => {
   test('getPosts returns all posts when no filter', () => {
     manager.placePost(1, 1, NationType.Romans);
     manager.placePost(2, 2, NationType.Vikings);
-    manager.placePost(3, 3, NationType.Mayans);
+    manager.placePost(3, 3, NationType.Incas);
     expect(manager.getPosts().length).toBe(3);
   });
 
@@ -53,7 +53,7 @@ describe('BorderPostManager', () => {
     manager.placePost(3, 3, NationType.Vikings);
     expect(manager.getPosts(NationType.Romans).length).toBe(2);
     expect(manager.getPosts(NationType.Vikings).length).toBe(1);
-    expect(manager.getPosts(NationType.Mayans).length).toBe(0);
+    expect(manager.getPosts(NationType.Incas).length).toBe(0);
   });
 
   test('clearNation removes only matching posts', () => {
@@ -82,7 +82,7 @@ describe('BorderPostManager', () => {
     expect(counts.get(NationType.Romans)).toBe(2);
     expect(counts.get(NationType.Vikings)).toBe(1);
     expect(counts.get(NationType.DarkTribe)).toBe(1);
-    expect(counts.get(NationType.Mayans)).toBeUndefined();
+    expect(counts.get(NationType.Incas)).toBeUndefined();
   });
 
   test('empty manager returns empty posts array', () => {
@@ -95,7 +95,10 @@ describe('BorderPost utility functions', () => {
   test('borderPostModelName returns correct model names', () => {
     expect(borderPostModelName(NationType.Romans)).toBe('borderpost_roman');
     expect(borderPostModelName(NationType.Vikings)).toBe('borderpost_viking');
-    expect(borderPostModelName(NationType.Mayans)).toBe('borderpost_mayan');
+    expect(borderPostModelName(NationType.Incas)).toBe('borderpost_inca');
+    expect(borderPostModelName(NationType.Egyptians)).toBe('borderpost_egyptian');
+    expect(borderPostModelName(NationType.Ottomans)).toBe('borderpost_ottoman');
+    expect(borderPostModelName(NationType.Greeks)).toBe('borderpost_greek');
     expect(borderPostModelName(NationType.Trojans)).toBe('borderpost_trojan');
     expect(borderPostModelName(NationType.DarkTribe)).toBe('borderpost_dark');
   });
@@ -107,7 +110,7 @@ describe('BorderPost utility functions', () => {
   test('borderPostColor returns correct colors', () => {
     expect(borderPostColor(NationType.Romans)).toBe('#CC3333');
     expect(borderPostColor(NationType.Vikings)).toBe('#3366CC');
-    expect(borderPostColor(NationType.Mayans)).toBe('#33CC33');
+    expect(borderPostColor(NationType.Incas)).toBe('#2DB87A');
     expect(borderPostColor(NationType.Trojans)).toBe('#CC9933');
     expect(borderPostColor(NationType.DarkTribe)).toBe('#9933CC');
   });
@@ -115,7 +118,10 @@ describe('BorderPost utility functions', () => {
   test('borderPostNationName returns correct names', () => {
     expect(borderPostNationName(NationType.Romans)).toBe('Romans');
     expect(borderPostNationName(NationType.Vikings)).toBe('Vikings');
-    expect(borderPostNationName(NationType.Mayans)).toBe('Mayans');
+    expect(borderPostNationName(NationType.Incas)).toBe('Incas');
+    expect(borderPostNationName(NationType.Egyptians)).toBe('Egyptians');
+    expect(borderPostNationName(NationType.Ottomans)).toBe('Ottomans');
+    expect(borderPostNationName(NationType.Greeks)).toBe('Greeks');
     expect(borderPostNationName(NationType.Trojans)).toBe('Trojans');
     expect(borderPostNationName(NationType.DarkTribe)).toBe('Dark Tribe');
   });
@@ -124,7 +130,7 @@ describe('BorderPost utility functions', () => {
     NationRegistry.instance.reset();
     expect(borderPostModelPath(NationType.Romans)).toBe('/models/borderpost_roman.obj');
     expect(borderPostModelPath(NationType.Vikings)).toBe('/models/borderpost_viking.obj');
-    expect(borderPostModelPath(NationType.Mayans)).toBe('/models/borderpost_mayan.obj');
+    expect(borderPostModelPath(NationType.Incas)).toBe('/models/borderpost_inca.obj');
     expect(borderPostModelPath(NationType.Trojans)).toBe('/models/borderpost_trojan.obj');
     expect(borderPostModelPath(NationType.DarkTribe)).toBe('/models/borderpost_dark.obj');
   });
@@ -187,8 +193,8 @@ describe('BorderPost class', () => {
   });
 
   test('getColor delegates to utility', () => {
-    const post = new BorderPost({ id: 1, x: 0, y: 0, nationId: NationType.Mayans });
-    expect(post.getColor()).toBe('#33CC33');
+    const post = new BorderPost({ id: 1, x: 0, y: 0, nationId: NationType.Incas });
+    expect(post.getColor()).toBe('#2DB87A');
   });
 
   test('getNationName delegates to utility', () => {

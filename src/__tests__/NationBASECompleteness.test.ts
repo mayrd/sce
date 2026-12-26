@@ -44,11 +44,10 @@ const NATION_BUILDING_OVERRIDES: Record<string, string[]> = {
     'apiary',         // "Apiary / Imker"
     'mead_maker',     // "Mead Brewery"
   ],
-  mayans: [
-    'goat_ranch',     // Mayans breed goats
-    'agave_farm',
-    'tequila_distillery',
-    'powder_mill',
+  incas: [
+    'llama_ranch',
+    'maize_terrace',
+    'chicha_brewery',
   ],
   trojans: [
     'goose_ranch',    // Trojans breed geese
@@ -63,7 +62,7 @@ const NATION_BUILDING_OVERRIDES: Record<string, string[]> = {
 const NATION_ZIEROBJEKTE: Record<string, string[]> = {
   romans: ['Bust', 'Monument', 'Standard / Banner', 'Obelisk', 'Bench', 'Archways'],
   vikings: ['Small Axe Statue', 'Large Axe Statue', 'Standing Stone', 'Throne', 'Wood Carving', 'Ship Prow'],
-  mayans:  ['Feather Ornament', 'Jaguar Statue', 'Stela', 'Stone Pillar', 'Flower Bed', 'Sun Wheel'],
+  incas:   ['Feather Ornament', 'Jaguar Statue', 'Stela', 'Stone Pillar', 'Flower Bed', 'Sun Wheel'],
   trojans: ['Small Eagle Statue', 'Large Eagle Statue', 'Trojan Horse', 'Pillar', 'Round Well', 'Triumphal Arch'],
 };
 
@@ -86,7 +85,7 @@ const NATION_ECONOMY: Record<string, EconomyExpectation> = {
     divine: { crop: 'honey', rawResource: 'honey', processedInto: 'mead', building: 'apiary', processor: 'mead_maker' },
     munitions: false,
   },
-  mayans: {
+  incas: {
     livestock: { kind: 'goat', building: 'goat_ranch' },
     divine: { crop: 'agave', rawResource: 'agave', processedInto: 'tequila', building: 'agave_farm', processor: 'tequila_distillery' },
     munitions: true, // gunpowder
@@ -105,7 +104,7 @@ const REQUIRED_UNIT_KINDS = ['worker', 'soldier', 'archer', 'settler'];
 const NATION_SPECIAL_UNITS: Record<string, { kind: string }> = {
   romans: { kind: 'medic' },
   vikings: { kind: 'axe_warrior' },
-  mayans:  { kind: 'blowgunner' },
+  incas:   { kind: 'blowgunner' },
   trojans: { kind: 'backpack_catapult' },
   dark:    { kind: 'dark_mage' },
 };
@@ -125,7 +124,7 @@ const COMMON_SETTLERS = [
 const NATION_SETTLERS: Record<string, string[]> = {
   romans:   ['Vintner', 'Medic'],
   vikings:  ['Beekeeper', 'Mead Brewer', 'Axe Warrior'],
-  mayans:   ['Agave Farmer', 'Tequila Distiller', 'Blowgun Warrior', 'Powder Maker'],
+  incas:    ['Agave Farmer', 'Tequila Distiller', 'Blowgun Warrior', 'Powder Maker'],
   trojans:  ['Sunflower Farmer', 'Oil Miller', 'Weapon Foundry', 'Backpack Catapultist'],
   dark:     ['Dark Digger', 'Dark Farmer', 'Cultist', 'Shaman', 'Shadow Soldier'],
 };
@@ -268,42 +267,41 @@ describe('Nation Pack BASE.md Completeness', () => {
     });
   });
 
-  // ── Mayans ──────────────────────────────────────────────────
+  // ── Incas ───────────────────────────────────────────────────
 
-  describe('Mayans', () => {
-    const m = () => getManifest('mayans');
+  describe('Incas', () => {
+    const m = () => getManifest('incas');
 
     test('has correct id and name', () => {
-      expect(m().id).toBe('mayans');
-      expect(m().name.en).toBe('Mayans');
+      expect(m().id).toBe('incas');
+      expect(m().name.en).toBe('Incas');
     });
 
-    test.each(NATION_BUILDING_OVERRIDES.mayans)('covers nation-specific building: %s', (bld) => {
+    test.each(NATION_BUILDING_OVERRIDES.incas)('covers nation-specific building: %s', (bld) => {
       const normalized = bld.toLowerCase().replace(/[^a-z0-9_]/g, '_');
       expect(Object.keys(m().buildings.overrides)).toContain(normalized);
     });
 
-    test('has correct economy — Mayan livestock (goat)', () => {
-      expect(m().economy.livestock.kind).toBe('goat');
+    test('has correct economy — Inca livestock (llama)', () => {
+      expect(m().economy.livestock.kind).toBe('llama');
     });
 
-    test('has correct economy — Mayan divine (agave → tequila)', () => {
-      expect(m().economy.divine.crop).toBe('agave');
-      expect(m().economy.divine.processedInto).toBe('tequila');
+    test('has correct economy — Inca divine (maize → chicha)', () => {
+      expect(m().economy.divine.crop).toBe('maize');
+      expect(m().economy.divine.processedInto).toBe('chicha');
     });
 
-    test('has munitions (gunpowder)', () => {
-      expect(m().economy.munitions).not.toBeNull();
-      expect(m().economy.munitions!.kind).toBe('gunpowder');
+    test('has no munitions', () => {
+      expect(m().economy.munitions).toBeNull();
     });
 
-    test('has Mayan special unit: Blowgunner', () => {
-      expect(m().units.special.kind).toBe('blowgunner');
-      expect(m().units.special.stats.paralyzeDuration).toBeGreaterThan(0);
+    test('has Inca special unit: Slinger', () => {
+      expect(m().units.special.kind).toBe('slinger');
+      expect(m().units.special.stats.range).toBeGreaterThanOrEqual(5);
     });
 
     test('legacy NationType matches', () => {
-      expect(NationRegistry.instance.getByNumber(2)?.info.id).toBe('mayans');
+      expect(NationRegistry.instance.getByNumber(2)?.info.id).toBe('incas');
     });
   });
 
@@ -387,17 +385,46 @@ describe('Nation Pack BASE.md Completeness', () => {
     });
   });
 
+  // ── Egyptians / Ottomans / Greeks ───────────────────────────
+
+  describe.each([
+    { id: 'egyptians', en: 'Egyptians', de: 'Ägypter', legacyNum: 5 },
+    { id: 'ottomans', en: 'Ottomans', de: 'Osmanen', legacyNum: 6 },
+    { id: 'greeks', en: 'Greeks', de: 'Griechen', legacyNum: 7 },
+  ])('$en', ({ id, en, de, legacyNum }) => {
+    const m = () => getManifest(id);
+
+    test('has correct id and localized names', () => {
+      expect(m().id).toBe(id);
+      expect(m().name.en).toBe(en);
+      expect(m().name.de).toBe(de);
+    });
+
+    test.each(REQUIRED_UNIT_KINDS)('has required unit: %s', (kind) => {
+      expect((m().units as any)[kind]).toBeDefined();
+    });
+
+    test('has valid balancing values', () => {
+      expect(m().balancing.buildSpeedMultiplier).toBeGreaterThan(0);
+      expect(m().balancing.startingUnits.worker).toBeGreaterThanOrEqual(0);
+    });
+
+    test('legacy NationType matches', () => {
+      expect(NationRegistry.instance.getByNumber(legacyNum)?.info.id).toBe(id);
+    });
+  });
+
   // ── Cross-Nation Consistency ─────────────────────────────────
 
   describe('Cross-Nation Consistency', () => {
-    test('all five nations have unique colors', () => {
+    test('all eight nations have unique colors', () => {
       const colors = NationRegistry.instance.list().map((n: { info: { color: string } }) => n.info.color);
-      expect(new Set(colors).size).toBe(5);
+      expect(new Set(colors).size).toBe(8);
     });
 
-    test('all five nations have unique emojis', () => {
+    test('all eight nations have unique emojis', () => {
       const emojis = NationRegistry.instance.list().map((n: { info: { emoji: string } }) => n.info.emoji);
-      expect(new Set(emojis).size).toBe(5);
+      expect(new Set(emojis).size).toBe(8);
     });
 
     test('all five nations have ai values in [0,1]', () => {

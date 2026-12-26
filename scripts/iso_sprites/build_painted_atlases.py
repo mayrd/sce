@@ -1326,7 +1326,40 @@ def make_portal_gate_sprites(b_dir: Path) -> Dict[str, Image.Image]:
     return sprites
 
 
-def build_buildings_atlas() -> Dict[str, Image.Image]:
+ALL_BUILDING_FACTIONS = ("romans", "vikings", "incas", "egyptians", "ottomans", "greeks")
+BUILDING_KEYS = (
+    "castle", "woodcutter", "forester", "sawmill", "stonecutter", "mine",
+    "fisherman", "waterworks", "farm", "mill", "bakery", "butcher", "ranch", "brewery",
+    "smelter", "toolsmith", "weaponsmith", "residence_s", "residence_m",
+    "storage", "tower", "fortress", "barracks", "healer",
+)
+
+
+def build_faction_buildings_atlas(faction: str) -> Dict[str, Image.Image]:
+    frames: Dict[str, Image.Image] = {}
+    b_dir = ART_DIR / "buildings"
+
+    for bkey in BUILDING_KEYS:
+        if bkey in GRAND_BUILDINGS:
+            fw, fh = 296, 276
+        elif bkey in MEDIUM_BUILDINGS:
+            fw, fh = 240, 228
+        else:
+            fw, fh = 212, 202
+        frame = fit_building_to_frame(b_dir / f"{faction}_{bkey}.webp", fw, fh)
+        if bkey == "ranch":
+            frame = _neutralize_pink_soil_fringe(frame, edge_only=True)
+        frames[f"{faction}_{bkey}"] = frame
+
+    for tier, (dw, dh) in (("small", (104, 116)), ("medium", (124, 136)), ("grand", (144, 156))):
+        frames[f"{faction}_decor_{tier}"] = fit_building_to_frame(
+            ART_DIR / "decor" / f"{faction}_monument.webp", dw, dh, anchor_y=0.80,
+        )
+
+    return frames
+
+
+def build_buildings_common_atlas() -> Dict[str, Image.Image]:
     frames: Dict[str, Image.Image] = {}
     b_dir = ART_DIR / "buildings"
 
@@ -1335,36 +1368,11 @@ def build_buildings_atlas() -> Dict[str, Image.Image]:
     for st in range(4):
         frames[f"construct_{st}"] = fit_building_to_frame(b_dir / f"construct_{st}.webp", 228, 214)
 
-    bkeys = [
-        "castle", "woodcutter", "forester", "sawmill", "stonecutter", "mine",
-        "fisherman", "waterworks", "farm", "mill", "bakery", "butcher", "ranch", "brewery",
-        "smelter", "toolsmith", "weaponsmith", "residence_s", "residence_m",
-        "storage", "tower", "fortress", "barracks", "healer",
-    ]
-    for faction in ("romans", "vikings", "mayans"):
-        for bkey in bkeys:
-            if bkey in GRAND_BUILDINGS:
-                fw, fh = 296, 276
-            elif bkey in MEDIUM_BUILDINGS:
-                fw, fh = 240, 228
-            else:
-                fw, fh = 212, 202
-            frame = fit_building_to_frame(b_dir / f"{faction}_{bkey}.webp", fw, fh)
-            if bkey == "ranch":
-                frame = _neutralize_pink_soil_fringe(frame, edge_only=True)
-            frames[f"{faction}_{bkey}"] = frame
-
-        for tier, (dw, dh) in (("small", (104, 116)), ("medium", (124, 136)), ("grand", (144, 156))):
-            frames[f"{faction}_decor_{tier}"] = fit_building_to_frame(
-                ART_DIR / "decor" / f"{faction}_monument.webp", dw, dh, anchor_y=0.80,
-            )
-
-    # Faction-unique medicine production buildings
+    # Faction-unique medicine production buildings (placed in common atlas so every match has them)
     frames["romans_vineyard"] = fit_building_to_frame(b_dir / "romans_vineyard.webp", 240, 228)
     frames["romans_winery"] = fit_building_to_frame(b_dir / "romans_winery.webp", 240, 228)
     frames["vikings_apiary"] = fit_building_to_frame(b_dir / "vikings_apiary.webp", 212, 202)
-    frames["mayans_agave"] = fit_building_to_frame(b_dir / "mayans_agave.webp", 240, 228)
-
+    frames["incas_agave"] = fit_building_to_frame(b_dir / "incas_agave.webp", 240, 228)
     # Animated fountain (136x144)
     fnt_base = fit_building_to_frame(ART_DIR / "decor" / "fountain.webp", 136, 144, anchor_y=0.80)
     for f in range(4):
@@ -1649,11 +1657,22 @@ def main() -> None:
     ap.add_argument(
         "--buildings-only",
         action="store_true",
-        help="Rebuild only buildings_atlas (skips terrain/nature/units).",
+        help="Rebuild only buildings_common_atlas and all per-faction building atlases.",
+    )
+    ap.add_argument(
+        "--faction",
+        type=str,
+        choices=ALL_BUILDING_FACTIONS,
+        default=None,
+        help="Rebuild only the specified faction's building atlas.",
     )
     args = ap.parse_args()
 
-    if args.nature_only:
+    if args.faction:
+        atlases = [
+            (f"buildings_{args.faction}_atlas", build_faction_buildings_atlas(args.faction)),
+        ]
+    elif args.nature_only:
         atlases = [
             ("nature_atlas", build_nature_atlas()),
         ]
@@ -1663,7 +1682,11 @@ def main() -> None:
         ]
     elif args.buildings_only:
         atlases = [
-            ("buildings_atlas", build_buildings_atlas()),
+            ("buildings_common_atlas", build_buildings_common_atlas()),
+            *[
+                (f"buildings_{f}_atlas", build_faction_buildings_atlas(f))
+                for f in ALL_BUILDING_FACTIONS
+            ],
         ]
     elif args.units_base_only:
         unit_frames, unit_tunic_frames = build_units_atlases()
@@ -1686,7 +1709,11 @@ def main() -> None:
         atlases = [
             ("terrain_atlas", build_terrain_atlas()),
             ("nature_atlas", build_nature_atlas()),
-            ("buildings_atlas", build_buildings_atlas()),
+            ("buildings_common_atlas", build_buildings_common_atlas()),
+            *[
+                (f"buildings_{f}_atlas", build_faction_buildings_atlas(f))
+                for f in ALL_BUILDING_FACTIONS
+            ],
             ("units_atlas", unit_frames),
             ("units_tunic_atlas", unit_tunic_frames),
             ("units_walk_atlas", walk_frames),

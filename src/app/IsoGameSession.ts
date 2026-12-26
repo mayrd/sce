@@ -285,7 +285,10 @@ export class IsoGameSession {
   }
 
   async start(): Promise<void> {
-    await this.renderer.init(this.canvas);
+    const activeFactions = [
+      ...new Set(Object.values(this.loop.seatNations).map((n) => spriteNationKey(n))),
+    ];
+    await this.renderer.init(this.canvas, activeFactions);
     if (this.disposed) return;
 
     this.camera.setViewport(this.renderer.app.screen.width, this.renderer.app.screen.height);

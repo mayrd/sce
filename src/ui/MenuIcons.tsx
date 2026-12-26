@@ -4,6 +4,8 @@
  * button names remain clean localized text.
  */
 
+import type { CouchNation } from '../game/CouchMatchSetup';
+
 export interface IconProps {
   size?: number;
 }
@@ -61,7 +63,7 @@ export function FactionEmblem({
   nation,
   size = 30,
 }: {
-  nation: 'romans' | 'vikings' | 'mayans';
+  nation: CouchNation;
   size?: number;
 }) {
   if (nation === 'romans') {
@@ -74,12 +76,7 @@ export function FactionEmblem({
           stroke-width="2"
           stroke-linejoin="round"
         />
-        <path
-          d="M16 6.2 L16 24.5"
-          stroke="#f5d784"
-          stroke-width="1.6"
-          stroke-linecap="round"
-        />
+        <path d="M16 6.2 L16 24.5" stroke="#f5d784" stroke-width="1.6" stroke-linecap="round" />
         <path
           d="M9.6 11.4 L16 14.8 L22.4 11.4 L21 15.6 L16 18 L11 15.6 Z"
           fill="#f5d784"
@@ -111,13 +108,91 @@ export function FactionEmblem({
       </svg>
     );
   }
+  if (nation === 'incas') {
+    return (
+      <svg class="m-svg-emblem" width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <circle cx="16" cy="16" r="12.5" fill="#2a7a5c" stroke="#e8b84a" stroke-width="2" />
+        {/* Inti sun rays */}
+        <path
+          d="M16 5.2 V7.6 M22 7.7 L20.4 9.5 M10 7.7 L11.6 9.5 M7.8 13 H10.2 M21.8 13 H24.2"
+          stroke="#ffd966"
+          stroke-width="1.4"
+          stroke-linecap="round"
+        />
+        <circle cx="16" cy="12.6" r="3.8" fill="#f7cf5d" stroke="#7a4c0c" stroke-width="0.9" />
+        {/* Stepped Andean terraces */}
+        <path
+          d="M6.8 23.4 H25.2 V20.4 H22.4 V17.8 H9.6 V20.4 H6.8 Z"
+          fill="#d9c6a3"
+          stroke="#4f3d23"
+          stroke-width="0.9"
+          stroke-linejoin="round"
+        />
+        <path d="M12.2 23.4 V19.6 H19.8 V23.4" stroke="#4f3d23" stroke-width="0.9" />
+      </svg>
+    );
+  }
+  if (nation === 'egyptians') {
+    return (
+      <svg class="m-svg-emblem" width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path
+          d="M16 2.5 L27.5 6.4 V15.4 C27.5 22.4 22.2 27.1 16 29.6 C9.8 27.1 4.5 22.4 4.5 15.4 V6.4 Z"
+          fill="#1f4e8c"
+          stroke="#efc150"
+          stroke-width="2"
+          stroke-linejoin="round"
+        />
+        {/* Golden sun disc above pyramid */}
+        <circle cx="16" cy="10.2" r="3.2" fill="#ffd966" stroke="#7d500d" stroke-width="0.8" />
+        <path d="M8.5 23 L16 12.6 L23.5 23 Z" fill="#e8ba58" stroke="#6c4510" stroke-width="1" stroke-linejoin="round" />
+        <path d="M16 12.6 L19.2 23 H23.5 Z" fill="#c69334" opacity="0.8" />
+        {/* Small ankh silhouette on pyramid */}
+        <circle cx="16" cy="17.8" r="1.2" stroke="#1f4e8c" stroke-width="0.9" />
+        <path d="M16 19 V22.2 M14.6 20.2 H17.4" stroke="#1f4e8c" stroke-width="0.9" stroke-linecap="round" />
+      </svg>
+    );
+  }
+  if (nation === 'ottomans') {
+    return (
+      <svg class="m-svg-emblem" width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <circle cx="16" cy="16" r="12.5" fill="#9c2432" stroke="#ecc058" stroke-width="2" />
+        {/* Subtle teal Iznik inner ring */}
+        <circle cx="16" cy="16" r="10.2" stroke="#3aa8a2" stroke-width="1" opacity="0.7" />
+        {/* Crescent */}
+        <path
+          d="M18.6 9.8 A6.2 6.2 0 1 0 18.6 22.2 A4.8 4.8 0 1 1 18.6 9.8 Z"
+          fill="#f6d57a"
+          stroke="#5c360b"
+          stroke-width="0.6"
+        />
+        {/* Star */}
+        <path
+          d="M20.8 13.6 L21.5 15.3 L23.3 15.4 L21.9 16.5 L22.4 18.2 L20.8 17.2 L19.2 18.2 L19.7 16.5 L18.3 15.4 L20.1 15.3 Z"
+          fill="#fff0ba"
+        />
+      </svg>
+    );
+  }
+  // Greeks — Aegean blue medallion with marble column/Corinthian crest & meander rim
   return (
     <svg class="m-svg-emblem" width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <circle cx="16" cy="16" r="12.5" fill="#1c593b" stroke="#e4b34e" stroke-width="2" />
-      <circle cx="16" cy="11.5" r="3.4" fill="#f7d782" stroke="#6c450d" stroke-width="0.9" />
-      <path d="M16 5.5 V7 M10.6 7.8 L11.7 8.9 M21.4 7.8 L20.3 8.9 M8.8 12 H10.6 M21.4 12 H23.2" stroke="#f7d782" stroke-width="1.2" stroke-linecap="round" />
-      <path d="M7.5 23.8 H24.5 V20.8 H21.8 V18 H19.2 V15.6 H12.8 V18 H10.2 V20.8 H7.5 Z" fill="#3ec985" stroke="#103622" stroke-width="1" stroke-linejoin="round" />
-      <rect x="14.4" y="18.2" width="3.2" height="5.6" fill="#154029" />
+      <circle cx="16" cy="16" r="12.5" fill="#1e6ea8" stroke="#f0efe8" stroke-width="2.1" />
+      <circle cx="16" cy="16" r="10" stroke="#9fd3f5" stroke-width="0.9" stroke-dasharray="2.4 1.6" />
+      {/* Corinthian crested helmet silhouette */}
+      <path
+        d="M11 9.5 C13.5 6.8 18.5 6.8 21.5 10.5 L19.5 12 C17.5 9.8 13.8 9.8 12.2 11.4 Z"
+        fill="#f0d27a"
+        stroke="#4f3710"
+        stroke-width="0.6"
+      />
+      <path
+        d="M11.6 13.4 C11.6 10.6 13.7 9.4 16.2 9.4 C18.8 9.4 20.6 11.2 20.6 14.2 V22.4 H17.4 L16.2 18.6 L15 22.4 H11.6 Z"
+        fill="#f7f5ee"
+        stroke="#274763"
+        stroke-width="0.9"
+        stroke-linejoin="round"
+      />
+      <path d="M13 15.2 H15.4 M17.2 15.2 H19.4" stroke="#1e6ea8" stroke-width="1.3" stroke-linecap="round" />
     </svg>
   );
 }

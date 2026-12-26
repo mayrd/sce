@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { GameStore, GameStoreState, MapSizeOption } from '../app/GameStore';
-import { CouchNation } from '../game/CouchMatchSetup';
+import { COUCH_NATIONS, CouchNation } from '../game/CouchMatchSetup';
 import { CAMPAIGN_MISSION_LIST } from '../game/CampaignMissions';
 import { DifficultyLevel } from '../game/EnemyAI';
 import { getPlayerColor, NATION_META, UI_ASSETS, versionedAssetUrl } from '../app/AssetManifest';
@@ -18,16 +18,22 @@ import { useTranslation } from '../i18n/i18n';
 import type { TranslationKey } from '../i18n/translations';
 import { Locale } from '../i18n/types';
 
-const NATIONS: CouchNation[] = ['romans', 'vikings', 'mayans'];
+const NATIONS: readonly CouchNation[] = COUCH_NATIONS;
 const NATION_NAME_KEYS: Record<CouchNation, TranslationKey> = {
   romans: 'nation.romans',
   vikings: 'nation.vikings',
-  mayans: 'nation.mayans',
+  incas: 'nation.incas',
+  egyptians: 'nation.egyptians',
+  ottomans: 'nation.ottomans',
+  greeks: 'nation.greeks',
 };
 const NATION_TAG_KEYS: Record<CouchNation, TranslationKey> = {
   romans: 'm.nation.romans.tag',
   vikings: 'm.nation.vikings.tag',
-  mayans: 'm.nation.mayans.tag',
+  incas: 'm.nation.incas.tag',
+  egyptians: 'm.nation.egyptians.tag',
+  ottomans: 'm.nation.ottomans.tag',
+  greeks: 'm.nation.greeks.tag',
 };
 const DIFF_KEYS: Record<DifficultyLevel, TranslationKey> = {
   easy: 'menu.diff.easy',
@@ -62,8 +68,8 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
   const [localSeats, setLocalSeats] = useState<RoomSeatInfo[]>([
     { playerId: 1, kind: 'human', nation: 'romans', team: 1, connected: true },
     { playerId: 2, kind: 'human', nation: 'vikings', team: 1, connected: false },
-    { playerId: 3, kind: 'ai', nation: 'mayans', team: 2, difficulty: 'normal' },
-    { playerId: 4, kind: 'ai', nation: 'romans', team: 2, difficulty: 'normal' },
+    { playerId: 3, kind: 'ai', nation: 'incas', team: 2, difficulty: 'normal' },
+    { playerId: 4, kind: 'ai', nation: 'egyptians', team: 2, difficulty: 'normal' },
   ]);
 
   useEffect(() => {

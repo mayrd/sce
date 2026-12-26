@@ -82,11 +82,11 @@ describe('Faction-Specific Medicine Chains & Tower/Fortress Healing', () => {
   test('maps each faction to its dedicated medicine resource and production chain', () => {
     expect(getMedicineResourceForNation('romans')).toBe(ResourceType.Wine);
     expect(getMedicineResourceForNation('vikings')).toBe(ResourceType.Mead);
-    expect(getMedicineResourceForNation('mayans')).toBe(ResourceType.Tequila);
+    expect(getMedicineResourceForNation('incas')).toBe(ResourceType.Tequila);
 
     expect(getMedicineChainResourcesForNation('romans')).toEqual([ResourceType.Grapes, ResourceType.Wine]);
     expect(getMedicineChainResourcesForNation('vikings')).toEqual([ResourceType.Honey, ResourceType.Mead]);
-    expect(getMedicineChainResourcesForNation('mayans')).toEqual([ResourceType.Agave, ResourceType.Tequila]);
+    expect(getMedicineChainResourcesForNation('incas')).toEqual([ResourceType.Agave, ResourceType.Tequila]);
 
     expect(buildingOutputs(BuildingType.Vineyard)).toEqual([{ resource: ResourceType.Grapes, amount: 1 }]);
     expect(buildingOutputs(BuildingType.Winery)).toEqual([{ resource: ResourceType.Wine, amount: 1 }]);
@@ -189,7 +189,7 @@ describe('Faction-Specific Medicine Chains & Tower/Fortress Healing', () => {
     const map = makeFlatMap();
     const loop = new GameLoop(map);
     loop.seatNations[1] = 'vikings';
-    loop.seatNations[2] = 'mayans';
+    loop.seatNations[2] = 'incas';
 
     const vFort = addCompleteBuilding(loop, BuildingType.Fortress, 12, 12, 1);
     const vSoldier = stationSoldier(loop, vFort, UnitKind.Swordsman, 0, 60);

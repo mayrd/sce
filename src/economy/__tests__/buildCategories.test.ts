@@ -58,7 +58,7 @@ describe('Building menu categories catalog', () => {
   test('swaps livestock ranch per nation cleanly in the food tab', () => {
     expect(getLivestockRanchForNation('romans').kind).toBe(BuildingType.SheepRanch);
     expect(getLivestockRanchForNation('vikings').kind).toBe(BuildingType.PigRanch);
-    expect(getLivestockRanchForNation('mayans').kind).toBe(BuildingType.GoatRanch);
+    expect(getLivestockRanchForNation('incas').kind).toBe(BuildingType.GoatRanch);
     expect(getLivestockRanchForNation('trojans').kind).toBe(BuildingType.GooseRanch);
 
     expect(getBuildMenuItems('food', 'vikings').map((b) => b.kind)).toEqual([
@@ -70,7 +70,7 @@ describe('Building menu categories catalog', () => {
       BuildingType.PigRanch,
       BuildingType.Butcher,
     ]);
-    expect(getBuildMenuItems('food', 'mayans').some((b) => b.kind === BuildingType.GoatRanch)).toBe(true);
+    expect(getBuildMenuItems('food', 'incas').some((b) => b.kind === BuildingType.GoatRanch)).toBe(true);
     expect(getBuildMenuItems('food', 'romans').some((b) => b.kind === BuildingType.SheepRanch)).toBe(true);
   });
 
@@ -104,7 +104,7 @@ describe('Building menu categories catalog', () => {
       BuildingType.Apiary,
       BuildingType.MeadMaker,
     ]);
-    expect(getBuildMenuItems('military', 'mayans').map((b) => b.kind)).toEqual([
+    expect(getBuildMenuItems('military', 'incas').map((b) => b.kind)).toEqual([
       BuildingType.GuardTower,
       BuildingType.Fortress,
       BuildingType.Barracks,

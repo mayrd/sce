@@ -92,7 +92,7 @@ describe('HousingSystem — Exact 1:1 Wohnraum = Siedler rule', () => {
       seats: [
         { playerId: 1, kind: 'human', nation: 'romans', team: 1 },
         { playerId: 2, kind: 'human', nation: 'vikings', team: 1 },
-        { playerId: 3, kind: 'ai', nation: 'mayans', team: 2, difficulty: 'normal' },
+        { playerId: 3, kind: 'ai', nation: 'incas', team: 2, difficulty: 'normal' },
       ],
     });
     expect(couch.getHousingCap(1)).toBe(28);
@@ -299,7 +299,7 @@ describe('HousingSystem — Exact 1:1 Wohnraum = Siedler rule', () => {
       seats: [
         { playerId: 1, kind: 'human', nation: 'romans', team: 1 },
         { playerId: 2, kind: 'human', nation: 'vikings', team: 1 },
-        { playerId: 3, kind: 'ai', nation: 'mayans', team: 2, difficulty: 'normal' },
+        { playerId: 3, kind: 'ai', nation: 'incas', team: 2, difficulty: 'normal' },
       ],
     });
     const p2Castle = loop.economy.buildings.find(

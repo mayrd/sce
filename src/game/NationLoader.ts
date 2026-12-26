@@ -60,29 +60,138 @@ const BUILT_IN_MANIFESTS: NationManifest[] = [
     ai: { aggression: 0.8, expansionism: 0.6, economyFocus: 0.4, preferredUnits: ['axe_warrior', 'soldier'] },
   },
   {
-    version: 1, id: 'mayans',
-    name: { en: 'Mayans', de: 'Maya' },
-    description: { en: 'Maya Civilization — masters of agriculture and gunpowder.' },
-    visuals: { color: '#33cc33', secondary: '#66ff66', emoji: '🌿', uiTheme: 'gold',
-      particles: { dustColor: [0.55, 0.6, 0.4], magicColor: [0.2, 0.8, 0.2], constructionSpark: [0.3, 1, 0.3] },
+    version: 1, id: 'incas',
+    name: { en: 'Incas', de: 'Inka', fr: 'Incas', es: 'Incas' },
+    description: {
+      en: 'Inca Empire — masters of polygonal stonework, mountain terraces, and gold.',
+      de: 'Inka-Reich — Meister der Quaderstein-Baukunst, Bergterrassen und des Goldes.',
+    },
+    visuals: { color: '#2db87a', secondary: '#66e0a8', emoji: '☀️', uiTheme: 'gold',
+      particles: { dustColor: [0.6, 0.55, 0.42], magicColor: [0.2, 0.85, 0.5], constructionSpark: [1, 0.85, 0.3] },
+      terrainModifiers: {} },
+    economy: { livestock: { kind: 'llama', building: 'llama_ranch', product: 'meat' },
+      divine: { crop: 'maize', rawResource: 'maize', processedInto: 'chicha', building: 'maize_terrace', processor: 'chicha_brewery' },
+      munitions: null,
+      startingResources: { wood: 35, stone: 40, food: 25, gold: 8, iron: 0, coal: 5, sulfur: 0 },
+      resourceBonuses: { wood: 0.95, stone: 1.2, food: 1.15, gold: 1.2, iron: 0.95 } },
+    units: { worker: { model: '', texture: '', animations: '', icon: '', stats: { hp: 50, speed: 2.5, carryCapacity: 10 } },
+      soldier: { model: '', texture: '', animations: '', icon: '', stats: { hp: 80, speed: 3.1, attack: 12, defence: 8, range: 1 } },
+      archer: { model: '', texture: '', animations: '', icon: '', stats: { hp: 60, speed: 2.9, attack: 10, defence: 4, range: 6 } },
+      settler: { model: '', texture: '', animations: '', icon: '', stats: { hp: 40, speed: 2.1, carryCapacity: 15 } },
+      special: { kind: 'slinger', displayName: { en: 'Andean Slinger', de: 'Anden-Schleuderer' }, description: { en: 'Hurls high-impact mountain stones at enemies.' },
+        model: '', texture: '', animations: '', icon: '', stats: { hp: 55, speed: 3.0, attack: 11, defence: 4, range: 6 } } },
+    buildings: { categories: [], overrides: {
+      keep: { category: 'military', model: 'models/buildings/keep.glb', texture: 'textures/buildings/stone.png', icon: 'icons/buildings/keep.png' },
+      llama_ranch: { category: 'food', model: 'models/buildings/llama_ranch.glb', texture: 'textures/buildings/thatch.png', icon: 'icons/buildings/llama_ranch.png' },
+      maize_terrace: { category: 'food', model: 'models/buildings/maize_terrace.glb', texture: 'textures/buildings/stone.png', icon: 'icons/buildings/maize_terrace.png' },
+      chicha_brewery: { category: 'food', model: 'models/buildings/chicha_brewery.glb', texture: 'textures/buildings/thatch.png', icon: 'icons/buildings/chicha_brewery.png' },
+    } },
+    balancing: { buildSpeedMultiplier: 1.05, unitTrainSpeedMultiplier: 1, resourceGatherMultiplier: 1.05,
+      combatDamageMultiplier: 1, territoryExpansionRate: 1.05, populationGrowthRate: 1,
+      startingUnits: { worker: 6, soldier: 4, settler: 2 } },
+    specialResources: {}, techTree: { nodes: [] },
+    ai: { aggression: 0.45, expansionism: 0.75, economyFocus: 0.75, preferredUnits: ['slinger', 'soldier'] },
+  },
+  {
+    version: 1, id: 'egyptians',
+    name: { en: 'Egyptians', de: 'Ägypter', fr: 'Égyptiens', es: 'Egipcios' },
+    description: {
+      en: 'Kingdom of the Nile — builders of sandstone pyramids and fertile granaries.',
+      de: 'Reich am Nil — Erbauer von Sandsteinpyramiden und reichen Kornspeichern.',
+    },
+    visuals: { color: '#e8b838', secondary: '#ffd86b', emoji: '🔺', uiTheme: 'gold',
+      particles: { dustColor: [0.78, 0.68, 0.45], magicColor: [0.95, 0.8, 0.25], constructionSpark: [1, 0.88, 0.35] },
       terrainModifiers: {} },
     economy: { livestock: { kind: 'goat', building: 'goat_ranch', product: 'meat' },
-      divine: { crop: 'agave', rawResource: 'agave', processedInto: 'tequila', building: 'agave_farm', processor: 'tequila_distillery' },
-      munitions: { kind: 'gunpowder', building: 'powder_mill', inputs: { sulfur: 2, coal: 1 }, outputs: { gunpowder: 1 } },
-      startingResources: { wood: 40, stone: 25, food: 25, gold: 0, iron: 0, coal: 10, sulfur: 5 },
-      resourceBonuses: { wood: 1, stone: 1, food: 1.15, gold: 1, iron: 0.9, coal: 1.2, sulfur: 1.2 } },
+      divine: { crop: 'dates', rawResource: 'dates', processedInto: 'date_beer', building: 'date_grove', processor: 'date_brewery' },
+      munitions: null,
+      startingResources: { wood: 30, stone: 42, food: 30, gold: 4, iron: 0, coal: 0, sulfur: 0 },
+      resourceBonuses: { wood: 0.9, stone: 1.15, food: 1.2, gold: 1.05, iron: 0.95 } },
     units: { worker: { model: '', texture: '', animations: '', icon: '', stats: { hp: 50, speed: 2.5, carryCapacity: 10 } },
-      soldier: { model: '', texture: '', animations: '', icon: '', stats: { hp: 75, speed: 3.2, attack: 10, defence: 7, range: 1 } },
-      archer: { model: '', texture: '', animations: '', icon: '', stats: { hp: 60, speed: 2.8, attack: 10, defence: 4, range: 6 } },
+      soldier: { model: '', texture: '', animations: '', icon: '', stats: { hp: 82, speed: 2.9, attack: 13, defence: 8, range: 1 } },
+      archer: { model: '', texture: '', animations: '', icon: '', stats: { hp: 60, speed: 2.8, attack: 11, defence: 4, range: 6 } },
       settler: { model: '', texture: '', animations: '', icon: '', stats: { hp: 40, speed: 2, carryCapacity: 15 } },
-      special: { kind: 'blowgunner', displayName: { en: 'Blowgunner' }, description: { en: 'Fires paralytic darts.' },
-        model: '', texture: '', animations: '', icon: '', stats: { hp: 50, speed: 3, attack: 6, defence: 3, range: 5, paralyzeDuration: 3 } } },
-    buildings: { categories: [], overrides: { keep: { category: 'military', model: 'models/buildings/keep.glb', texture: 'textures/buildings/adobe.png', icon: 'icons/buildings/keep.png' }, goat_ranch: { category: 'food', model: 'models/buildings/goat_ranch.glb', texture: 'textures/buildings/thatch.png', icon: 'icons/buildings/goat_ranch.png' }, agave_farm: { category: 'food', model: 'models/buildings/agave_farm.glb', texture: 'textures/buildings/adobe.png', icon: 'icons/buildings/agave_farm.png' }, tequila_distillery: { category: 'food', model: 'models/buildings/tequila_distillery.glb', texture: 'textures/buildings/stone.png', icon: 'icons/buildings/tequila_distillery.png' }, powder_mill: { category: 'mining', model: 'models/buildings/powder_mill.glb', texture: 'textures/buildings/metal.png', icon: 'icons/buildings/powder_mill.png' } } }, balancing: { buildSpeedMultiplier: 1, unitTrainSpeedMultiplier: 1, resourceGatherMultiplier: 1.05,
-      combatDamageMultiplier: 0.9, territoryExpansionRate: 1.1, populationGrowthRate: 1,
-      startingUnits: { worker: 7, soldier: 3, settler: 3 } },
+      special: { kind: 'khopesh_guard', displayName: { en: 'Khopesh Guard', de: 'Chopesche-Wache' }, description: { en: 'Elite guard armed with curved bronze blades.' },
+        model: '', texture: '', animations: '', icon: '', stats: { hp: 95, speed: 2.9, attack: 17, defence: 9, range: 1 } } },
+    buildings: { categories: [], overrides: {
+      keep: { category: 'military', model: 'models/buildings/keep.glb', texture: 'textures/buildings/sandstone.png', icon: 'icons/buildings/keep.png' },
+      goat_ranch: { category: 'food', model: 'models/buildings/goat_ranch.glb', texture: 'textures/buildings/adobe.png', icon: 'icons/buildings/goat_ranch.png' },
+      date_grove: { category: 'food', model: 'models/buildings/date_grove.glb', texture: 'textures/buildings/adobe.png', icon: 'icons/buildings/date_grove.png' },
+      date_brewery: { category: 'food', model: 'models/buildings/date_brewery.glb', texture: 'textures/buildings/sandstone.png', icon: 'icons/buildings/date_brewery.png' },
+    } },
+    balancing: { buildSpeedMultiplier: 1.05, unitTrainSpeedMultiplier: 1, resourceGatherMultiplier: 1.05,
+      combatDamageMultiplier: 1, territoryExpansionRate: 1, populationGrowthRate: 1.05,
+      startingUnits: { worker: 6, soldier: 4, settler: 2 } },
+    specialResources: {}, techTree: { nodes: [] },
+    ai: { aggression: 0.45, expansionism: 0.7, economyFocus: 0.8, preferredUnits: ['khopesh_guard', 'archer'] },
+  },
+  {
+    version: 1, id: 'ottomans',
+    name: { en: 'Ottomans', de: 'Osmanen', fr: 'Ottomans', es: 'Otomanos' },
+    description: {
+      en: 'Ottoman Sultanate — masters of domed architecture, forged steel, and gunpowder.',
+      de: 'Osmanisches Sultanat — Meister der Kuppelbaukunst, des Stahls und des Schießpulvers.',
+    },
+    visuals: { color: '#c93b6b', secondary: '#e86f99', emoji: '🌙', uiTheme: 'stone',
+      particles: { dustColor: [0.68, 0.58, 0.48], magicColor: [0.9, 0.3, 0.45], constructionSpark: [1, 0.82, 0.32] },
+      terrainModifiers: {} },
+    economy: { livestock: { kind: 'sheep', building: 'sheep_ranch', product: 'meat' },
+      divine: { crop: 'coffee', rawResource: 'coffee', processedInto: 'spiced_coffee', building: 'coffee_house', processor: 'roastery' },
+      munitions: { kind: 'gunpowder', building: 'powder_mill', inputs: { sulfur: 2, coal: 1 }, outputs: { gunpowder: 1 } },
+      startingResources: { wood: 35, stone: 30, food: 20, gold: 4, iron: 6, coal: 6, sulfur: 5 },
+      resourceBonuses: { wood: 1, stone: 1, food: 1, gold: 1.05, iron: 1.15, coal: 1.15, sulfur: 1.2 } },
+    units: { worker: { model: '', texture: '', animations: '', icon: '', stats: { hp: 50, speed: 2.5, carryCapacity: 10 } },
+      soldier: { model: '', texture: '', animations: '', icon: '', stats: { hp: 85, speed: 3, attack: 13, defence: 9, range: 1 } },
+      archer: { model: '', texture: '', animations: '', icon: '', stats: { hp: 60, speed: 2.9, attack: 12, defence: 4, range: 6 } },
+      settler: { model: '', texture: '', animations: '', icon: '', stats: { hp: 40, speed: 2, carryCapacity: 15 } },
+      special: { kind: 'janissary', displayName: { en: 'Janissary', de: 'Janitschar' }, description: { en: 'Disciplined elite musketeer and saber guard.' },
+        model: '', texture: '', animations: '', icon: '', stats: { hp: 88, speed: 2.8, attack: 19, defence: 7, range: 5 } } },
+    buildings: { categories: [], overrides: {
+      keep: { category: 'military', model: 'models/buildings/keep.glb', texture: 'textures/buildings/marble.png', icon: 'icons/buildings/keep.png' },
+      sheep_ranch: { category: 'food', model: 'models/buildings/sheep_ranch.glb', texture: 'textures/buildings/stone.png', icon: 'icons/buildings/sheep_ranch.png' },
+      coffee_house: { category: 'food', model: 'models/buildings/coffee_house.glb', texture: 'textures/buildings/stone.png', icon: 'icons/buildings/coffee_house.png' },
+      roastery: { category: 'food', model: 'models/buildings/roastery.glb', texture: 'textures/buildings/stone.png', icon: 'icons/buildings/roastery.png' },
+      powder_mill: { category: 'mining', model: 'models/buildings/powder_mill.glb', texture: 'textures/buildings/metal.png', icon: 'icons/buildings/powder_mill.png' },
+    } },
+    balancing: { buildSpeedMultiplier: 1, unitTrainSpeedMultiplier: 1.05, resourceGatherMultiplier: 1,
+      combatDamageMultiplier: 1.05, territoryExpansionRate: 1, populationGrowthRate: 1,
+      startingUnits: { worker: 6, soldier: 4, settler: 2 } },
     specialResources: { gunpowder: { displayName: { en: 'Gunpowder' }, craftedAt: 'powder_mill', inputs: { sulfur: 2, coal: 1 }, outputs: { gunpowder: 1 }, icon: '' } },
     techTree: { nodes: [] },
-    ai: { aggression: 0.3, expansionism: 0.8, economyFocus: 0.8, preferredUnits: ['blowgunner', 'archer'] },
+    ai: { aggression: 0.7, expansionism: 0.65, economyFocus: 0.6, preferredUnits: ['janissary', 'soldier'] },
+  },
+  {
+    version: 1, id: 'greeks',
+    name: { en: 'Greeks', de: 'Griechen', fr: 'Grecs', es: 'Griegos' },
+    description: {
+      en: 'Greek City-States — builders of marble temples, olive groves, and stalwart phalanxes.',
+      de: 'Griechische Stadtstaaten — Erbauer von Marmortempeln, Olivenhainen und Phalanxen.',
+    },
+    visuals: { color: '#3b9ed8', secondary: '#74c2f0', emoji: '🏺', uiTheme: 'stone',
+      particles: { dustColor: [0.75, 0.75, 0.72], magicColor: [0.25, 0.65, 0.95], constructionSpark: [0.95, 0.92, 0.55] },
+      terrainModifiers: {} },
+    economy: { livestock: { kind: 'goat', building: 'goat_ranch', product: 'meat' },
+      divine: { crop: 'olives', rawResource: 'olives', processedInto: 'olive_oil', building: 'olive_grove', processor: 'olive_press' },
+      munitions: null,
+      startingResources: { wood: 35, stone: 38, food: 22, gold: 6, iron: 2, coal: 0, sulfur: 0 },
+      resourceBonuses: { wood: 1, stone: 1.15, food: 1.05, gold: 1.1, iron: 1 } },
+    units: { worker: { model: '', texture: '', animations: '', icon: '', stats: { hp: 50, speed: 2.5, carryCapacity: 10 } },
+      soldier: { model: '', texture: '', animations: '', icon: '', stats: { hp: 85, speed: 2.9, attack: 12, defence: 10, range: 1 } },
+      archer: { model: '', texture: '', animations: '', icon: '', stats: { hp: 60, speed: 2.8, attack: 11, defence: 4, range: 6 } },
+      settler: { model: '', texture: '', animations: '', icon: '', stats: { hp: 40, speed: 2, carryCapacity: 15 } },
+      special: { kind: 'hoplite', displayName: { en: 'Hoplite', de: 'Hoplit' }, description: { en: 'Bronze-shielded spearman unbreakable in formation.' },
+        model: '', texture: '', animations: '', icon: '', stats: { hp: 100, speed: 2.7, attack: 15, defence: 13, range: 1 } } },
+    buildings: { categories: [], overrides: {
+      keep: { category: 'military', model: 'models/buildings/keep.glb', texture: 'textures/buildings/marble.png', icon: 'icons/buildings/keep.png' },
+      goat_ranch: { category: 'food', model: 'models/buildings/goat_ranch.glb', texture: 'textures/buildings/stone.png', icon: 'icons/buildings/goat_ranch.png' },
+      olive_grove: { category: 'food', model: 'models/buildings/olive_grove.glb', texture: 'textures/buildings/stone.png', icon: 'icons/buildings/olive_grove.png' },
+      olive_press: { category: 'food', model: 'models/buildings/olive_press.glb', texture: 'textures/buildings/marble.png', icon: 'icons/buildings/olive_press.png' },
+    } },
+    balancing: { buildSpeedMultiplier: 1, unitTrainSpeedMultiplier: 1, resourceGatherMultiplier: 1,
+      combatDamageMultiplier: 1, territoryExpansionRate: 1, populationGrowthRate: 1,
+      startingUnits: { worker: 6, soldier: 4, settler: 2 } },
+    specialResources: {}, techTree: { nodes: [] },
+    ai: { aggression: 0.5, expansionism: 0.65, economyFocus: 0.7, preferredUnits: ['hoplite', 'archer'] },
   },
   {
     version: 1, id: 'trojans',
@@ -128,8 +237,12 @@ export class NationLoader {
     const registry = NationRegistry.instance;
     registry.reset();
 
-    // 1. Register built-in fallbacks — always available (validated inline).
-    for (const m of BUILT_IN_MANIFESTS) {
+    // 1. Register base 4 built-in fallbacks (indices 0..3: romans, vikings, incas, trojans).
+    const baseIds = new Set(['romans', 'vikings', 'incas', 'trojans']);
+    const orderedBase = ['romans', 'vikings', 'incas', 'trojans']
+      .map((id) => BUILT_IN_MANIFESTS.find((m) => m.id === id))
+      .filter((m): m is NationManifest => Boolean(m));
+    for (const m of orderedBase) {
       const report = NationValidator.validateManifest(m);
       if (report.valid) {
         registry.register(m, `nations/${m.id}/`);
@@ -138,10 +251,21 @@ export class NationLoader {
       }
     }
 
-    // 2. Try to load external nation packs from /nations/ directory.
-    //    In production, these are static files served by Caddy/Vite.
-    //    We attempt to fetch a manifest listing or probe known IDs.
+    // 2. Register Dark Tribe at index 4 (external pack or fallback).
     await this.discoverExternal(registry);
+
+    // 3. Register expansion playable factions (indices 5..7: egyptians, ottomans, greeks).
+    const orderedExpansion = ['egyptians', 'ottomans', 'greeks']
+      .map((id) => BUILT_IN_MANIFESTS.find((m) => m.id === id))
+      .filter((m): m is NationManifest => Boolean(m) && !baseIds.has(m!.id));
+    for (const m of orderedExpansion) {
+      const report = NationValidator.validateManifest(m);
+      if (report.valid) {
+        registry.register(m, `nations/${m.id}/`);
+      } else {
+        console.warn(`[NationLoader] Built-in "${m.id}" failed validation:`, report.errors);
+      }
+    }
   }
 
   /** Get the manifest for a specific nation ID */

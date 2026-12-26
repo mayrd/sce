@@ -110,9 +110,10 @@ function generateRoomCode() {
   return code;
 }
 
-const VALID_NATIONS = new Set(['romans', 'vikings', 'mayans']);
+const VALID_NATIONS = new Set(['romans', 'vikings', 'incas', 'egyptians', 'ottomans', 'greeks']);
 
 function sanitizeNation(n, fallback = 'romans') {
+  if (n === 'mayans') return 'incas';
   return VALID_NATIONS.has(n) ? n : fallback;
 }
 
@@ -120,8 +121,8 @@ function defaultSeats(hostNation, mode) {
   return [
     { playerId: 1, kind: 'human', nation: sanitizeNation(hostNation, 'romans'), team: 1, connected: true },
     { playerId: 2, kind: 'human', nation: 'vikings', team: mode === 'coop' ? 1 : 2, connected: false },
-    { playerId: 3, kind: 'ai', nation: 'mayans', team: 2, difficulty: 'normal' },
-    { playerId: 4, kind: 'ai', nation: 'romans', team: 2, difficulty: 'normal' },
+    { playerId: 3, kind: 'ai', nation: 'incas', team: 2, difficulty: 'normal' },
+    { playerId: 4, kind: 'ai', nation: 'egyptians', team: 2, difficulty: 'normal' },
   ];
 }
 

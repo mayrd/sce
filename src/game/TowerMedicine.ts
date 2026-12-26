@@ -39,9 +39,12 @@ export function getMedicineResourceForNation(nation?: PlayableNation): ResourceT
   switch (nation) {
     case 'vikings':
       return ResourceType.Mead;
-    case 'mayans':
+    case 'incas':
       return ResourceType.Tequila;
     case 'romans':
+    case 'egyptians':
+    case 'ottomans':
+    case 'greeks':
     case 'trojans':
     case 'dark':
     default:
@@ -54,9 +57,12 @@ export function getMedicineChainResourcesForNation(nation?: PlayableNation): Res
   switch (nation) {
     case 'vikings':
       return [ResourceType.Honey, ResourceType.Mead];
-    case 'mayans':
+    case 'incas':
       return [ResourceType.Agave, ResourceType.Tequila];
     case 'romans':
+    case 'egyptians':
+    case 'ottomans':
+    case 'greeks':
     case 'trojans':
     case 'dark':
     default:

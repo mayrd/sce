@@ -15,9 +15,12 @@ import { NationRegistry, NationInfo } from './NationRegistry';
 export enum NationType {
   Romans = 0,
   Vikings = 1,
-  Mayans = 2,
+  Incas = 2,
   Trojans = 3,
   DarkTribe = 4,
+  Egyptians = 5,
+  Ottomans = 6,
+  Greeks = 7,
 }
 
 /** Legacy constant — computed from registry at runtime. */
@@ -48,15 +51,27 @@ export function getNationEmoji(discriminant: number): string {
 // ── Legacy constants (eager — pre-filled from fallbacks) ───────────
 
 /** Legacy name array — indices match NationType values. */
-export let NATION_NAMES: string[] = ['Romans', 'Vikings', 'Mayans', 'Trojans', 'Dark Tribe'];
+export let NATION_NAMES: string[] = [
+  'Romans',
+  'Vikings',
+  'Incas',
+  'Trojans',
+  'Dark Tribe',
+  'Egyptians',
+  'Ottomans',
+  'Greeks',
+];
 
 /** Legacy info map — keys are numeric NationType values. */
 export let NATION_INFO: Record<number, NationInfo> = {
-  0: { id: 'romans', name: 'Romans', color: '#cc3333', secondary: '#ff6644', emoji: '🏛️', displayName: { en: 'Romans', de: 'Römer' } },
-  1: { id: 'vikings', name: 'Vikings', color: '#3366cc', secondary: '#6699ff', emoji: '⚔️', displayName: { en: 'Vikings', de: 'Wikinger' } },
-  2: { id: 'mayans', name: 'Mayans', color: '#33cc33', secondary: '#66ff66', emoji: '🌿', displayName: { en: 'Mayans', de: 'Maya' } },
-  3: { id: 'trojans', name: 'Trojans', color: '#cc9933', secondary: '#ffcc66', emoji: '🐴', displayName: { en: 'Trojans', de: 'Trojaner' } },
-  4: { id: 'dark', name: 'Dark Tribe', color: '#9933cc', secondary: '#cc66ff', emoji: '🌑', displayName: { en: 'Dark Tribe', de: 'Dunkler Stamm' } },
+  0: { id: 'romans', name: 'Romans', color: '#cc3333', secondary: '#ff6644', emoji: '🏛️', displayName: { en: 'Romans', de: 'Römer', fr: 'Romains', es: 'Romanos' } },
+  1: { id: 'vikings', name: 'Vikings', color: '#3366cc', secondary: '#6699ff', emoji: '⚔️', displayName: { en: 'Vikings', de: 'Wikinger', fr: 'Vikings', es: 'Vikingos' } },
+  2: { id: 'incas', name: 'Incas', color: '#2db87a', secondary: '#66e0a8', emoji: '☀️', displayName: { en: 'Incas', de: 'Inka', fr: 'Incas', es: 'Incas' } },
+  3: { id: 'trojans', name: 'Trojans', color: '#cc9933', secondary: '#ffcc66', emoji: '🐴', displayName: { en: 'Trojans', de: 'Trojaner', fr: 'Troyens', es: 'Troyanos' } },
+  4: { id: 'dark', name: 'Dark Tribe', color: '#9933cc', secondary: '#cc66ff', emoji: '🌑', displayName: { en: 'Dark Tribe', de: 'Dunkler Stamm', fr: 'Tribu Sombre', es: 'Tribu Oscura' } },
+  5: { id: 'egyptians', name: 'Egyptians', color: '#e8b838', secondary: '#ffd86b', emoji: '🔺', displayName: { en: 'Egyptians', de: 'Ägypter', fr: 'Égyptiens', es: 'Egipcios' } },
+  6: { id: 'ottomans', name: 'Ottomans', color: '#c93b6b', secondary: '#e86f99', emoji: '🌙', displayName: { en: 'Ottomans', de: 'Osmanen', fr: 'Ottomans', es: 'Otomanos' } },
+  7: { id: 'greeks', name: 'Greeks', color: '#3b9ed8', secondary: '#74c2f0', emoji: '🏺', displayName: { en: 'Greeks', de: 'Griechen', fr: 'Grecs', es: 'Griegos' } },
 };
 
 /** Rebuild legacy constants from the registry. Called after boot. */
@@ -100,9 +115,12 @@ export class Nation {
     const nationSpecific: Record<number, number[]> = {
       0: [31, 32, 33, 34],       // Romans
       1: [35, 36, 37, 38, 39],   // Vikings
-      2: [40, 41, 42, 43, 44, 45, 46], // Mayans
+      2: [40, 41, 42, 43, 44, 45, 46], // Incas
       3: [47, 50, 51, 52, 53],   // Trojans
       4: [54, 55, 56, 57, 58, 59, 60], // Dark Tribe
+      5: [40, 41, 42, 46],       // Egyptians
+      6: [31, 32, 33, 34],       // Ottomans
+      7: [47, 50, 51, 52, 53],   // Greeks
     };
     result.push(...(nationSpecific[this.selectedNation] || []));
     // Extra buildings 61+

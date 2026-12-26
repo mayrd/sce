@@ -22,8 +22,11 @@ if str(HERE) not in sys.path:
 from build_ambience import build_all_ambience
 from build_sfx import build_all_sfx
 from compose_music import (
-    build_mayans_jungle,
+    build_egyptians_nile,
+    build_greeks_aegean,
+    build_incas_andes,
     build_menu_theme,
+    build_ottomans_bazaar,
     build_romans_pastoral,
     build_skirmish_tension,
     build_vikings_nordic,
@@ -41,7 +44,10 @@ def main() -> int:
     music_sizes = {
         "music_romans_pastoral": build_romans_pastoral(),
         "music_vikings_nordic": build_vikings_nordic(),
-        "music_mayans_jungle": build_mayans_jungle(),
+        "music_incas_andes": build_incas_andes(),
+        "music_egyptians_nile": build_egyptians_nile(),
+        "music_ottomans_bazaar": build_ottomans_bazaar(),
+        "music_greeks_aegean": build_greeks_aegean(),
         "music_menu_theme": build_menu_theme(),
         "music_skirmish_tension": build_skirmish_tension(),
     }

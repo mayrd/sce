@@ -29,11 +29,14 @@ export function getLivestockRanchForNation(nation?: PlayableNation): BuildingMen
   switch (nation) {
     case 'vikings':
       return { kind: BuildingType.PigRanch, icon: '🐖' };
-    case 'mayans':
+    case 'incas':
+    case 'egyptians':
+    case 'greeks':
       return { kind: BuildingType.GoatRanch, icon: '🐐' };
     case 'trojans':
       return { kind: BuildingType.GooseRanch, icon: '🪿' };
     case 'romans':
+    case 'ottomans':
     case 'dark':
     default:
       return { kind: BuildingType.SheepRanch, icon: '🐑' };
@@ -48,12 +51,15 @@ export function getMedicineBuildingsForNation(nation?: PlayableNation): Readonly
         { kind: BuildingType.Apiary, icon: '🐝' },
         { kind: BuildingType.MeadMaker, icon: '🍯' },
       ];
-    case 'mayans':
+    case 'incas':
       return [
         { kind: BuildingType.AgaveFarm, icon: '🌵' },
         { kind: BuildingType.Distillery, icon: '🥃' },
       ];
     case 'romans':
+    case 'egyptians':
+    case 'ottomans':
+    case 'greeks':
     case 'trojans':
     case 'dark':
     default:

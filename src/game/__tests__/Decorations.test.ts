@@ -27,7 +27,7 @@ function makeOwnedGrassMap(size = 20): GameMap {
 
 describe('Faction Decorations (Zierobjekte)', () => {
   it('provides 3 localized monuments per playable nation with ascending combat bonuses', () => {
-    const nations: PlayableNation[] = ['romans', 'vikings', 'mayans', 'trojans'];
+    const nations: PlayableNation[] = ['romans', 'vikings', 'incas', 'egyptians', 'ottomans', 'greeks', 'trojans'];
     for (const nation of nations) {
       const specs = getDecorationsForNation(nation);
       expect(specs).toHaveLength(3);

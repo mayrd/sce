@@ -9,6 +9,8 @@ import { Economy } from './Economy';
 import { UnitManager } from './UnitManager';
 import { Map as GameMap } from './Map';
 import { Nation } from './Nation';
+import type { CouchNation } from './CouchMatchSetup';
+import { COUCH_NATIONS, normalizeCouchNation } from './CouchMatchSetup';
 import { WorkerAI } from './WorkerAI';
 import { CombatAI } from './CombatAI';
 import { TerritoryManager } from './TerritoryManager';
@@ -87,11 +89,11 @@ export class GameLoop {
   /** Local human player's seat ID (1..4). Defaults to 1 for solo play. */
   localPlayerId: number = 1;
   /** Faction architecture per seat ID (1..4). */
-  seatNations: Record<number, 'romans' | 'vikings' | 'mayans'> = {
+  seatNations: Record<number, CouchNation> = {
     1: 'romans',
     2: 'vikings',
-    3: 'mayans',
-    4: 'romans',
+    3: 'incas',
+    4: 'egyptians',
   };
   constructionManager: ConstructionManager;
   roadNetwork: RoadNetwork;
@@ -1096,17 +1098,23 @@ export class GameLoop {
       this.localPlayerId = data.localPlayerId;
     }
     if (data.seatNations && typeof data.seatNations === 'object') {
-      const nextNations: Record<number, 'romans' | 'vikings' | 'mayans'> = {};
+      const nextNations: Record<number, CouchNation> = {};
       for (const [k, v] of Object.entries(data.seatNations)) {
-        if (v === 'romans' || v === 'vikings' || v === 'mayans') {
-          nextNations[Number(k)] = v;
+        if (
+          v === 'mayans' ||
+          (typeof v === 'string' && (COUCH_NATIONS as readonly string[]).includes(v))
+        ) {
+          nextNations[Number(k)] = normalizeCouchNation(v);
         }
       }
       if (Object.keys(nextNations).length > 0) {
         this.seatNations = nextNations;
       }
-    } else if (data.nation === 'romans' || data.nation === 'vikings' || data.nation === 'mayans') {
-      this.seatNations[this.localPlayerId] = data.nation;
+    } else if (
+      data.nation === 'mayans' ||
+      (typeof data.nation === 'string' && (COUCH_NATIONS as readonly string[]).includes(data.nation))
+    ) {
+      this.seatNations[this.localPlayerId] = normalizeCouchNation(data.nation);
     }
 
     this.diplomacy = new DiplomacyManager();

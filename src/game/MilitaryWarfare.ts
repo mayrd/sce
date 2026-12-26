@@ -43,8 +43,14 @@ export function getWarMachineLabel(nation: PlayableNation): string {
       return 'Roman Catapult';
     case 'vikings':
       return 'Viking Battering Ram';
-    case 'mayans':
-      return 'Mayan Cannon';
+    case 'incas':
+      return 'Inca Stone Thrower';
+    case 'egyptians':
+      return 'Egyptian Chariot Ballista';
+    case 'ottomans':
+      return 'Ottoman Great Bombard';
+    case 'greeks':
+      return 'Greek Helepolis';
     case 'trojans':
       return 'Trojan Ballista';
     case 'dark':

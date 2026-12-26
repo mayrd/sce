@@ -149,7 +149,7 @@ describe('NationValidator.validateManifest', () => {
   });
 
   test.each([
-    'romans', 'vikings', 'mayans', 'trojans', 'dark', 'egyptians',
+    'romans', 'vikings', 'incas', 'egyptians', 'ottomans', 'greeks', 'trojans', 'dark',
     'camelot', 'norse2', 'great_empire',
   ])('accepts valid id "%s"', (id) => {
     const r = NationValidator.validateManifest(mockManifest({ id } as any));

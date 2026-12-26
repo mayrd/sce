@@ -17,7 +17,25 @@ import { applySeededMapVariation } from './VictoryConditions';
 import { spawnHQSpecialists } from './HQSpecialists';
 
 export type SeatPlayerId = 1 | 2 | 3 | 4;
-export type CouchNation = 'romans' | 'vikings' | 'mayans';
+export type CouchNation = 'romans' | 'vikings' | 'incas' | 'egyptians' | 'ottomans' | 'greeks';
+
+export const COUCH_NATIONS: readonly CouchNation[] = [
+  'romans',
+  'vikings',
+  'incas',
+  'egyptians',
+  'ottomans',
+  'greeks',
+] as const;
+
+/** Normalize a serialized/untrusted nation string into a valid CouchNation (migrating legacy 'mayans' to 'incas'). */
+export function normalizeCouchNation(value: unknown): CouchNation {
+  if (value === 'mayans') return 'incas';
+  if (typeof value === 'string' && (COUCH_NATIONS as readonly string[]).includes(value)) {
+    return value as CouchNation;
+  }
+  return 'romans';
+}
 
 export interface CouchSeatConfig {
   playerId: SeatPlayerId;
@@ -282,14 +300,23 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
     const stock = eco.getStockpile(seat.playerId);
     stock.fill(0);
     stock[ResourceType.Wood] = seat.nation === 'vikings' ? 30 : 24;
-    stock[ResourceType.Planks] = seat.nation === 'vikings' ? 22 : 18;
-    stock[ResourceType.Stone] = seat.nation === 'mayans' ? 26 : 18;
-    stock[ResourceType.Bread] = 10;
+    stock[ResourceType.Planks] =
+      seat.nation === 'vikings' ? 22 : seat.nation === 'greeks' ? 20 : 18;
+    stock[ResourceType.Stone] =
+      seat.nation === 'incas'
+        ? 26
+        : seat.nation === 'egyptians'
+          ? 24
+          : seat.nation === 'greeks'
+            ? 22
+            : 18;
+    stock[ResourceType.Bread] = seat.nation === 'egyptians' ? 14 : 10;
     stock[ResourceType.Tools] = STARTING_TOOLS;
-    stock[ResourceType.IronIngots] = 4;
-    stock[ResourceType.Coal] = 4;
-    stock[ResourceType.Weapons] = 4;
-    stock[ResourceType.Gold] = seat.nation === 'mayans' ? 8 : 4;
+    stock[ResourceType.IronIngots] = seat.nation === 'ottomans' ? 6 : 4;
+    stock[ResourceType.Coal] = seat.nation === 'ottomans' ? 6 : 4;
+    stock[ResourceType.Weapons] = seat.nation === 'ottomans' ? 6 : 4;
+    stock[ResourceType.Gold] =
+      seat.nation === 'incas' ? 8 : seat.nation === 'greeks' ? 6 : 4;
 
     const castle = addBuilding(eco, BuildingType.Castle, a.x, a.y, seat.playerId);
     const castleStance = seat.kind === 'human' ? UnitStance.Defensive : UnitStance.StandGround;
