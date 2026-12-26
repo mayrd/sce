@@ -363,8 +363,20 @@ export class IsoWorldRenderer {
     this.syncViewportSize();
   }
 
-  async init(canvas: HTMLCanvasElement): Promise<void> {
-    if (this.initialized || this.disposed) return;
+  async ensureFactionsLoaded(factions: readonly BuildingSpriteNation[]): Promise<void> {
+    if (this.disposed || factions.length === 0) return;
+    await this.sprites.loadFactions(factions);
+  }
+
+  async init(
+    canvas: HTMLCanvasElement,
+    activeNations?: readonly BuildingSpriteNation[],
+  ): Promise<void> {
+    if (this.disposed) return;
+    if (this.initialized) {
+      if (activeNations?.length) await this.sprites.loadFactions(activeNations);
+      return;
+    }
     this.boundCanvas = canvas;
     const baseOpts = {
       canvas,
@@ -400,7 +412,7 @@ export class IsoWorldRenderer {
     this.app.stage.addChild(this.worldRoot);
     this.app.stage.addChild(this.fogOverlay.sprite);
 
-    await this.sprites.load();
+    await this.sprites.load(activeNations);
     if (this.disposed) return;
     this.initialized = true;
   }

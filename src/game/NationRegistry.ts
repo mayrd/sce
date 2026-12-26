@@ -243,7 +243,7 @@ export class NationRegistry {
 
   /** Check if a nation is built-in (ships with S4WN). */
   isBuiltIn(id: string): boolean {
-    return ['romans', 'vikings', 'mayans', 'trojans', 'dark'].includes(id);
+    return ['romans', 'vikings', 'incas', 'egyptians', 'ottomans', 'greeks', 'trojans', 'dark'].includes(id);
   }
 
   /** Number of registered nations. */

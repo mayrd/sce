@@ -62,10 +62,25 @@ const FACTION_NAMES: Record<PlayableNation, Record<DecorationTier, Record<Locale
     medium: { en: 'Axe Statue', de: 'Axtstatue', fr: 'Statue de hache', es: 'Estatua de hacha' },
     grand: { en: 'Dragon Ship Prow', de: 'Schiffsschnabel', fr: 'Proue de drakkar', es: 'Proa de drakkar' },
   },
-  mayans: {
-    small: { en: 'Carved Stela', de: 'Maya-Stele', fr: 'Stèle gravée', es: 'Estela maya' },
-    medium: { en: 'Jaguar Statue', de: 'Jaguarstatue', fr: 'Statue de jaguar', es: 'Estatua de jaguar' },
-    grand: { en: 'Golden Sun Wheel', de: 'Sonnenrad', fr: 'Roue solaire', es: 'Rueda solar' },
+  incas: {
+    small: { en: 'Intihuatana Stela', de: 'Intihuatana-Stele', fr: "Stèle d'Intihuatana", es: 'Estela Intihuatana' },
+    medium: { en: 'Condor Statue', de: 'Kondorstatue', fr: 'Statue de condor', es: 'Estatua de cóndor' },
+    grand: { en: 'Golden Sun Disc', de: 'Goldene Sonnenscheibe', fr: "Disque solaire d'or", es: 'Disco solar de oro' },
+  },
+  egyptians: {
+    small: { en: 'Lotus Pillar', de: 'Lotos-Säule', fr: 'Pilier de lotus', es: 'Pilar de loto' },
+    medium: { en: 'Sphinx Statue', de: 'Sphinx-Statue', fr: 'Statue du sphinx', es: 'Estatua de esfinge' },
+    grand: { en: 'Golden Obelisk', de: 'Goldener Obelisk', fr: 'Obélisque doré', es: 'Obelisco dorado' },
+  },
+  ottomans: {
+    small: { en: 'Iznik Fountain', de: 'Iznik-Brunnen', fr: "Fontaine d'Iznik", es: 'Fuente de Iznik' },
+    medium: { en: 'Crescent Stela', de: 'Halbmond-Stele', fr: 'Stèle du croissant', es: 'Estela de media luna' },
+    grand: { en: "Sultan's Pavilion", de: 'Sultan-Pavillon', fr: 'Pavillon du sultan', es: 'Pabellón del sultán' },
+  },
+  greeks: {
+    small: { en: 'Doric Pillar', de: 'Dorische Säule', fr: 'Colonne dorique', es: 'Columna dórica' },
+    medium: { en: 'Owl Statue', de: 'Eulenstatue', fr: 'Statue de chouette', es: 'Estatua de búho' },
+    grand: { en: 'Marble Temple Arch', de: 'Marmor-Tempelbogen', fr: 'Arc du temple en marbre', es: 'Arco de mármol' },
   },
   trojans: {
     small: { en: 'Marble Pillar', de: 'Marmorsäule', fr: 'Pilier de marbre', es: 'Pilar de mármol' },
@@ -204,10 +219,19 @@ export class DecorationManager {
     this.nextId = Math.max(1, Number(data.nextId) || 1);
     for (const d of data.items) {
       const tier: DecorationTier = d.tier === 'medium' || d.tier === 'grand' ? d.tier : 'small';
+      const rawNation = d.nation as string;
       const nation: PlayableNation =
-        d.nation === 'vikings' || d.nation === 'mayans' || d.nation === 'trojans'
-          ? d.nation
-          : 'romans';
+        rawNation === 'mayans'
+          ? 'incas'
+          : rawNation === 'vikings' ||
+              rawNation === 'incas' ||
+              rawNation === 'egyptians' ||
+              rawNation === 'ottomans' ||
+              rawNation === 'greeks' ||
+              rawNation === 'trojans' ||
+              rawNation === 'dark'
+            ? rawNation
+            : 'romans';
       this.items.push({
         id: Number(d.id) || this.nextId++,
         tier,

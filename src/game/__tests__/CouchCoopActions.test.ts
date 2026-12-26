@@ -145,7 +145,7 @@ describe('CouchCoopActions (Pure Simulation Helpers)', () => {
         unitManager,
         diplomacy,
         localPlayerId: 1,
-        seatNations: { 1: 'romans', 2: 'vikings', 3: 'mayans', 4: 'romans' },
+        seatNations: { 1: 'romans', 2: 'vikings', 3: 'incas', 4: 'romans' },
       },
       [1, 2, 3],
       [1, 2],
@@ -175,7 +175,7 @@ describe('CouchCoopActions (Pure Simulation Helpers)', () => {
     });
     expect(standings[2]).toMatchObject({
       playerId: 3,
-      nation: 'mayans',
+      nation: 'incas',
       team: 2,
       isHuman: false,
       castleAlive: false,
@@ -213,7 +213,7 @@ describe('CouchCoopActions (Pure Simulation Helpers)', () => {
     expect(loadReconnectSession(storage, t0)).toBeNull();
 
     // Clear helper
-    saveReconnectSession({ roomCode: 'zz99', playerId: 1, nation: 'mayans' }, storage, t0);
+    saveReconnectSession({ roomCode: 'zz99', playerId: 1, nation: 'incas' }, storage, t0);
     clearReconnectSession(storage);
     expect(loadReconnectSession(storage, t0)).toBeNull();
   });

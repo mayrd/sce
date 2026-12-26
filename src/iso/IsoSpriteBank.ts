@@ -6,7 +6,13 @@
  */
 
 import { Assets, Rectangle, Spritesheet, Texture } from 'pixi.js';
-import { SPRITE_ATLASES, versionedAssetUrl } from '../app/AssetManifest';
+import {
+  FACTION_BUILDING_ATLASES,
+  SPRITE_ATLASES,
+  SPRITE_BUILDING_NATIONS,
+  type SpriteBuildingNation,
+  versionedAssetUrl,
+} from '../app/AssetManifest';
 import { BuildingType, ResourceType } from '../economy/types';
 import { Terrain, UnitKind, UnitState } from '../game/types';
 import {
@@ -22,30 +28,53 @@ export class IsoSpriteBank {
   private textures = new Map<string, Texture>();
   private sliceCache = new Map<string, Texture>();
   private loaded = false;
+  private loadedFactions = new Set<SpriteBuildingNation>();
 
-  async load(): Promise<void> {
-    if (this.loaded) return;
-    const urls = [
-      versionedAssetUrl(SPRITE_ATLASES.terrainJson),
-      versionedAssetUrl(SPRITE_ATLASES.natureJson),
-      versionedAssetUrl(SPRITE_ATLASES.buildingsJson),
-      versionedAssetUrl(SPRITE_ATLASES.unitsJson),
-      versionedAssetUrl(SPRITE_ATLASES.unitsTunicJson),
-      versionedAssetUrl(SPRITE_ATLASES.unitsWalkJson),
-      versionedAssetUrl(SPRITE_ATLASES.unitsWalkTunicJson),
-    ];
+  async load(factions?: readonly SpriteBuildingNation[]): Promise<void> {
+    if (!this.loaded) {
+      const urls = [
+        versionedAssetUrl(SPRITE_ATLASES.terrainJson),
+        versionedAssetUrl(SPRITE_ATLASES.natureJson),
+        versionedAssetUrl(SPRITE_ATLASES.buildingsCommonJson),
+        versionedAssetUrl(SPRITE_ATLASES.unitsJson),
+        versionedAssetUrl(SPRITE_ATLASES.unitsTunicJson),
+        versionedAssetUrl(SPRITE_ATLASES.unitsWalkJson),
+        versionedAssetUrl(SPRITE_ATLASES.unitsWalkTunicJson),
+      ];
+
+      const sheets = await Promise.all(
+        urls.map((u) => Assets.load<Spritesheet>(u).catch(() => null)),
+      );
+
+      for (const sheet of sheets) {
+        if (!sheet?.textures) continue;
+        for (const [key, tex] of Object.entries(sheet.textures)) {
+          this.textures.set(key, tex);
+        }
+      }
+      this.loaded = true;
+    }
+    await this.loadFactions(factions ?? SPRITE_BUILDING_NATIONS);
+  }
+
+  /** Lazily load building sprite atlases for only the requested factions. */
+  async loadFactions(factions: readonly SpriteBuildingNation[]): Promise<void> {
+    const missing = [...new Set(factions)].filter((f) => !this.loadedFactions.has(f));
+    if (missing.length === 0) return;
 
     const sheets = await Promise.all(
-      urls.map((u) => Assets.load<Spritesheet>(u).catch(() => null)),
+      missing.map((f) =>
+        Assets.load<Spritesheet>(versionedAssetUrl(FACTION_BUILDING_ATLASES[f].json)).catch(() => null),
+      ),
     );
-
-    for (const sheet of sheets) {
+    for (let i = 0; i < missing.length; i++) {
+      const sheet = sheets[i];
       if (!sheet?.textures) continue;
       for (const [key, tex] of Object.entries(sheet.textures)) {
         this.textures.set(key, tex);
       }
+      this.loadedFactions.add(missing[i]);
     }
-    this.loaded = true;
   }
 
   get(key: string): Texture {
@@ -84,7 +113,7 @@ export class IsoSpriteBank {
   }
 
   /** Full sprite key for a finished building (`nation_kind`). */
-  buildingKey(kind: BuildingType, nation: 'romans' | 'vikings' | 'mayans'): string {
+  buildingKey(kind: BuildingType, nation: SpriteBuildingNation): string {
     return buildingSpriteKey(kind, nation);
   }
 
@@ -139,7 +168,7 @@ export class IsoSpriteBank {
   /** Map BuildingType + faction + constructionProgress to sprite texture. */
   buildingTexture(
     kind: BuildingType,
-    nation: 'romans' | 'vikings' | 'mayans',
+    nation: SpriteBuildingNation,
     constructionProgress: number,
   ): Texture {
     const key = this.buildingKey(kind, nation);

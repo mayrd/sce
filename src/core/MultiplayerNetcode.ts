@@ -49,10 +49,12 @@ export interface RoomPeerInfo {
   team?: number;
 }
 
+export type NetNation = 'romans' | 'vikings' | 'incas' | 'egyptians' | 'ottomans' | 'greeks';
+
 export interface RoomSeatInfo {
   playerId: PlayerSlotId;
   kind: 'human' | 'ai' | 'empty';
-  nation: 'romans' | 'vikings' | 'mayans';
+  nation: NetNation;
   team: number;
   difficulty?: 'easy' | 'normal' | 'hard';
   connected?: boolean;
@@ -73,7 +75,7 @@ export type NetMessage =
   | { type: 'create_room'; nation: string; mode: MultiplayerMode; mapSize: number; theme: string; seats?: RoomSeatInfo[] }
   | { type: 'join_room'; roomCode: string; nation: string; reconnectPlayerId?: PlayerSlotId }
   | { type: 'update_seats'; seats: RoomSeatInfo[] }
-  | { type: 'update_my_seat'; nation?: 'romans' | 'vikings' | 'mayans'; ready?: boolean }
+  | { type: 'update_my_seat'; nation?: NetNation; ready?: boolean }
   | { type: 'room_state'; room: RoomStatePayload; assignedPlayerId: PlayerSlotId }
   | { type: 'start_match'; room: RoomStatePayload }
   | { type: 'rematch' }
@@ -478,7 +480,7 @@ export class MultiplayerClient {
     return this.send({ type: 'update_seats', seats });
   }
 
-  updateMySeat(patch: { nation?: 'romans' | 'vikings' | 'mayans'; ready?: boolean }): boolean {
+  updateMySeat(patch: { nation?: NetNation; ready?: boolean }): boolean {
     return this.send({ type: 'update_my_seat', ...patch });
   }
 

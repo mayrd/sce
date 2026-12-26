@@ -82,8 +82,8 @@ describe('IsoPortalGate — Settlers II portal animations & atlas integrity', ()
     expect(sawNonTrivialFlameBlend).toBe(true);
   });
 
-  test('buildings_atlas.json contains portal_gate and every animation frame with valid dimensions', () => {
-    const atlasPath = path.resolve(process.cwd(), 'assets/sprites/buildings_atlas.json');
+  test('buildings_common_atlas.json contains portal_gate and every animation frame with valid dimensions', () => {
+    const atlasPath = path.resolve(process.cwd(), 'assets/sprites/buildings_common_atlas.json');
     const atlas = JSON.parse(fs.readFileSync(atlasPath, 'utf8')) as {
       frames: Record<string, { frame: { w: number; h: number } }>;
     };

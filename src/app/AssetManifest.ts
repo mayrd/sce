@@ -5,27 +5,50 @@
  * and PWA UI asset. Validated at build time by `scripts/validate_assets.mjs`.
  */
 
-export const ASSET_VERSION = 'iso-v20';
+export const ASSET_VERSION = 'iso-v21';
 
 export function versionedAssetUrl(url: string): string {
   return `${url}?v=${ASSET_VERSION}`;
 }
 
-export type PlayableNation = 'romans' | 'vikings' | 'mayans' | 'trojans' | 'dark';
+export type SpriteBuildingNation =
+  | 'romans'
+  | 'vikings'
+  | 'incas'
+  | 'egyptians'
+  | 'ottomans'
+  | 'greeks';
+
+export const SPRITE_BUILDING_NATIONS: readonly SpriteBuildingNation[] = [
+  'romans',
+  'vikings',
+  'incas',
+  'egyptians',
+  'ottomans',
+  'greeks',
+] as const;
+
+export type PlayableNation = SpriteBuildingNation | 'trojans' | 'dark';
 
 export const ALL_NATIONS: readonly PlayableNation[] = [
   'romans',
   'vikings',
-  'mayans',
+  'incas',
+  'egyptians',
+  'ottomans',
+  'greeks',
   'trojans',
   'dark',
 ] as const;
 
 /** Playable factions in the streamlined Mobile Isometric Couch Edition. */
-export const HUMAN_NATIONS: readonly PlayableNation[] = [
+export const HUMAN_NATIONS: readonly SpriteBuildingNation[] = [
   'romans',
   'vikings',
-  'mayans',
+  'incas',
+  'egyptians',
+  'ottomans',
+  'greeks',
 ] as const;
 
 export interface NationMeta {
@@ -54,20 +77,44 @@ export const NATION_META: Record<PlayableNation, NationMeta> = {
     opposing: 'romans',
     warriorName: 'Viking Axe Warrior',
   },
-  mayans: {
-    id: 'mayans',
-    label: 'Mayans',
-    tagline: 'Pyramids & Gold',
-    color: '#3ec985',
+  incas: {
+    id: 'incas',
+    label: 'Incas',
+    tagline: 'Terraces & Gold',
+    color: '#2db87a',
     opposing: 'romans',
-    warriorName: 'Jaguar Warrior',
+    warriorName: 'Inca Sun Warrior',
+  },
+  egyptians: {
+    id: 'egyptians',
+    label: 'Egyptians',
+    tagline: 'Pyramids & Nile',
+    color: '#e8b838',
+    opposing: 'ottomans',
+    warriorName: 'Khopesh Warrior',
+  },
+  ottomans: {
+    id: 'ottomans',
+    label: 'Ottomans',
+    tagline: 'Domes & Steel',
+    color: '#c93b6b',
+    opposing: 'greeks',
+    warriorName: 'Ottoman Janissary',
+  },
+  greeks: {
+    id: 'greeks',
+    label: 'Greeks',
+    tagline: 'Marble & Phalanx',
+    color: '#3b9ed8',
+    opposing: 'ottomans',
+    warriorName: 'Greek Hoplite',
   },
   trojans: {
     id: 'trojans',
     label: 'Trojans',
     tagline: 'Marble & Powder',
     color: '#e6b85c',
-    opposing: 'mayans',
+    opposing: 'greeks',
     warriorName: 'Trojan Hoplite',
   },
   dark: {
@@ -96,10 +143,18 @@ export function getOpposingNation(nation: PlayableNation): PlayableNation {
   return NATION_META[nation]?.opposing ?? 'vikings';
 }
 
-/** Map any PlayableNation to one of the 3 sprite-sheet architectural styles. */
-export function spriteNationKey(nation: PlayableNation): 'romans' | 'vikings' | 'mayans' {
-  if (nation === 'vikings') return 'vikings';
-  if (nation === 'mayans') return 'mayans';
+/** Map any PlayableNation (or legacy save ID like 'mayans') to one of the 6 building atlas architectural styles. */
+export function spriteNationKey(nation: PlayableNation | string): SpriteBuildingNation {
+  if (
+    nation === 'vikings' ||
+    nation === 'incas' ||
+    nation === 'egyptians' ||
+    nation === 'ottomans' ||
+    nation === 'greeks'
+  ) {
+    return nation;
+  }
+  if (nation === 'mayans') return 'incas';
   return 'romans';
 }
 
@@ -108,8 +163,20 @@ export const SPRITE_ATLASES = {
   terrainImage: '/sprites/terrain_atlas.webp',
   natureJson: '/sprites/nature_atlas.json',
   natureImage: '/sprites/nature_atlas.webp',
-  buildingsJson: '/sprites/buildings_atlas.json',
-  buildingsImage: '/sprites/buildings_atlas.webp',
+  buildingsCommonJson: '/sprites/buildings_common_atlas.json',
+  buildingsCommonImage: '/sprites/buildings_common_atlas.webp',
+  buildingsRomansJson: '/sprites/buildings_romans_atlas.json',
+  buildingsRomansImage: '/sprites/buildings_romans_atlas.webp',
+  buildingsVikingsJson: '/sprites/buildings_vikings_atlas.json',
+  buildingsVikingsImage: '/sprites/buildings_vikings_atlas.webp',
+  buildingsIncasJson: '/sprites/buildings_incas_atlas.json',
+  buildingsIncasImage: '/sprites/buildings_incas_atlas.webp',
+  buildingsEgyptiansJson: '/sprites/buildings_egyptians_atlas.json',
+  buildingsEgyptiansImage: '/sprites/buildings_egyptians_atlas.webp',
+  buildingsOttomansJson: '/sprites/buildings_ottomans_atlas.json',
+  buildingsOttomansImage: '/sprites/buildings_ottomans_atlas.webp',
+  buildingsGreeksJson: '/sprites/buildings_greeks_atlas.json',
+  buildingsGreeksImage: '/sprites/buildings_greeks_atlas.webp',
   unitsJson: '/sprites/units_atlas.json',
   unitsImage: '/sprites/units_atlas.webp',
   unitsTunicJson: '/sprites/units_tunic_atlas.json',
@@ -119,6 +186,33 @@ export const SPRITE_ATLASES = {
   unitsWalkTunicJson: '/sprites/units_walk_tunic_atlas.json',
   unitsWalkTunicImage: '/sprites/units_walk_tunic_atlas.webp',
 } as const;
+
+export const FACTION_BUILDING_ATLASES: Readonly<Record<SpriteBuildingNation, { json: string; image: string }>> = {
+  romans: {
+    json: SPRITE_ATLASES.buildingsRomansJson,
+    image: SPRITE_ATLASES.buildingsRomansImage,
+  },
+  vikings: {
+    json: SPRITE_ATLASES.buildingsVikingsJson,
+    image: SPRITE_ATLASES.buildingsVikingsImage,
+  },
+  incas: {
+    json: SPRITE_ATLASES.buildingsIncasJson,
+    image: SPRITE_ATLASES.buildingsIncasImage,
+  },
+  egyptians: {
+    json: SPRITE_ATLASES.buildingsEgyptiansJson,
+    image: SPRITE_ATLASES.buildingsEgyptiansImage,
+  },
+  ottomans: {
+    json: SPRITE_ATLASES.buildingsOttomansJson,
+    image: SPRITE_ATLASES.buildingsOttomansImage,
+  },
+  greeks: {
+    json: SPRITE_ATLASES.buildingsGreeksJson,
+    image: SPRITE_ATLASES.buildingsGreeksImage,
+  },
+};
 
 export const UI_ASSETS = {
   favicon: '/ui/favicon.ico',
@@ -136,13 +230,19 @@ export const UI_ASSETS = {
 export const NATION_PACKS = {
   romans: '/nations/romans/nation.json',
   vikings: '/nations/vikings/nation.json',
-  mayans: '/nations/mayans/nation.json',
+  incas: '/nations/incas/nation.json',
+  egyptians: '/nations/egyptians/nation.json',
+  ottomans: '/nations/ottomans/nation.json',
+  greeks: '/nations/greeks/nation.json',
 } as const;
 
 export const AUDIO_MUSIC = {
   music_romans_pastoral: '/audio/music/music_romans_pastoral.ogg',
   music_vikings_nordic: '/audio/music/music_vikings_nordic.ogg',
-  music_mayans_jungle: '/audio/music/music_mayans_jungle.ogg',
+  music_incas_andes: '/audio/music/music_incas_andes.ogg',
+  music_egyptians_nile: '/audio/music/music_egyptians_nile.ogg',
+  music_ottomans_bazaar: '/audio/music/music_ottomans_bazaar.ogg',
+  music_greeks_aegean: '/audio/music/music_greeks_aegean.ogg',
   music_menu_theme: '/audio/music/music_menu_theme.ogg',
   music_skirmish_tension: '/audio/music/music_skirmish_tension.ogg',
 } as const;

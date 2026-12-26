@@ -1391,6 +1391,61 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     expect(consoleErrors, `Console errors:\n${consoleErrors.join('\n')}`).toEqual([]);
   });
 
+  test('portrait phone (390x844): shows all 6 factions cleanly in 3x2 grid and launches Egyptians match with zero errors', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    const failedResponses: string[] = [];
+
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('response', (res) => {
+      if (res.status() >= 400) failedResponses.push(`${res.status()} ${res.url()}`);
+    });
+
+    await page.goto('/');
+    await expect(page.getByTestId('main-menu')).toBeVisible();
+
+    const nations = ['romans', 'vikings', 'incas', 'egyptians', 'ottomans', 'greeks'] as const;
+    for (const id of nations) {
+      const btn = page.getByTestId(`nation-${id}`);
+      await expect(btn).toBeVisible();
+      const box = await btn.boundingBox();
+      expect(box, `Missing boundingBox for nation-${id}`).not.toBeNull();
+      expect(box!.x, `nation-${id} clipped on left`).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width, `nation-${id} overflows 390px viewport`).toBeLessThanOrEqual(390);
+      expect(box!.height, `nation-${id} below 44px touch target`).toBeGreaterThanOrEqual(44);
+    }
+
+    await page.getByTestId('nation-egyptians').click();
+    await page.getByTestId('btn-start-solo').click();
+    await expect(page.locator('#renderCanvas')).toBeVisible();
+    await expect(page.getByTestId('topbar-resources')).toBeVisible({ timeout: 15000 });
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Boolean(
+            (
+              window as unknown as {
+                s4wnSession?: { renderer?: { initialized?: boolean } };
+              }
+            ).s4wnSession?.renderer?.initialized,
+          ),
+        ),
+        { timeout: 15000 },
+      )
+      .toBe(true);
+
+    expect(failedResponses, `Failed HTTP responses:\n${failedResponses.join('\n')}`).toEqual([]);
+    expect(pageErrors, `Uncaught page errors:\n${pageErrors.join('\n')}`).toEqual([]);
+    expect(consoleErrors, `Console errors:\n${consoleErrors.join('\n')}`).toEqual([]);
+  });
+
   test('URL deep-link ?room=K7MP pre-fills the Couch Join input automatically', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/?room=K7MP');

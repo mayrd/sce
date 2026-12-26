@@ -131,10 +131,10 @@ describe('SkirmishSetup & Core Fixes', () => {
     expect(loop.economy.resources[ResourceType.Mead]).toBe(4);
   });
 
-  test('Mayans, Trojans, and Dark Tribe skirmishes start with faction bonuses', () => {
-    const mayans = createRomanSkirmish({ width: 80, height: 80, nation: 'mayans' });
-    expect(mayans.economy.resources[ResourceType.Gold]).toBe(8);
-    expect(mayans.economy.resources[ResourceType.Stone]).toBe(28);
+  test('Incas, Trojans, and Dark Tribe skirmishes start with faction bonuses', () => {
+    const incas = createRomanSkirmish({ width: 80, height: 80, nation: 'incas' });
+    expect(incas.economy.resources[ResourceType.Gold]).toBe(8);
+    expect(incas.economy.resources[ResourceType.Stone]).toBe(28);
 
     const trojans = createRomanSkirmish({ width: 80, height: 80, nation: 'trojans' });
     expect(trojans.economy.resources[ResourceType.Sulfur]).toBe(6);

@@ -11,7 +11,7 @@ describe('CouchMatchSetup (2–4 Players + AI + Teams)', () => {
       seats: [
         { playerId: 1, kind: 'human', nation: 'romans', team: 1 },
         { playerId: 2, kind: 'human', nation: 'vikings', team: 1 },
-        { playerId: 3, kind: 'ai', nation: 'mayans', team: 2, difficulty: 'normal' },
+        { playerId: 3, kind: 'ai', nation: 'incas', team: 2, difficulty: 'normal' },
         { playerId: 4, kind: 'ai', nation: 'romans', team: 2, difficulty: 'hard' },
       ],
     });
@@ -73,7 +73,7 @@ describe('CouchMatchSetup (2–4 Players + AI + Teams)', () => {
       seats: [
         { playerId: 1, kind: 'human', nation: 'romans', team: 1 },
         { playerId: 2, kind: 'ai', nation: 'vikings', team: 2, difficulty: 'easy' },
-        { playerId: 3, kind: 'ai', nation: 'mayans', team: 3, difficulty: 'normal' },
+        { playerId: 3, kind: 'ai', nation: 'incas', team: 3, difficulty: 'normal' },
       ],
     });
     for (let i = 0; i < 30; i++) {
@@ -91,7 +91,7 @@ describe('CouchMatchSetup (2–4 Players + AI + Teams)', () => {
       seats: [
         { playerId: 1, kind: 'human', nation: 'romans', team: 1 },
         { playerId: 2, kind: 'human', nation: 'vikings', team: 1 },
-        { playerId: 3, kind: 'ai', nation: 'mayans', team: 2, difficulty: 'normal' },
+        { playerId: 3, kind: 'ai', nation: 'incas', team: 2, difficulty: 'normal' },
       ],
     });
 

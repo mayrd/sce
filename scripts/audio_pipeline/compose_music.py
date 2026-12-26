@@ -385,18 +385,18 @@ def build_vikings_nordic() -> int:
 
 
 # ───────────────────────────────────────────────────────────────────────────
-# 3. MAYANS — JUNGLE TEMPLE DAWN (96 BPM, 4/4 A Dorian/Pentatonic, 30 Bars)
+# 3. INCAS — HIGHLAND ANDES DAWN (96 BPM, 4/4 A Dorian/Pentatonic, 28 Bars)
 # ───────────────────────────────────────────────────────────────────────────
 
-def build_mayans_jungle() -> int:
+def build_incas_andes() -> int:
     m = MidiBuilder(bpm=96.0, seed=303)
-    m.setup_channel(0, 12, pan=44, reverb=58, volume=98)   # Wooden Marimba
-    m.setup_channel(1, 24, pan=84, reverb=54, volume=92)   # Nylon Guitar
-    m.setup_channel(2, 75, pan=64, reverb=72, volume=102)  # Breathy Pan Flute
-    m.setup_channel(3, 74, pan=52, reverb=68, volume=92)   # Recorder harmony
-    m.setup_channel(4, 46, pan=74, reverb=62, volume=90)   # Harp
-    m.setup_channel(5, 49, pan=64, reverb=78, volume=82)   # Slow Strings atmospheric pad
-    m.setup_channel(9, 0, pan=64, reverb=45, volume=82)    # Tribal Shakers/Woodblocks/Drums
+    m.setup_channel(0, 12, pan=44, reverb=58, volume=96)   # Wooden Marimba
+    m.setup_channel(1, 24, pan=84, reverb=54, volume=94)   # Charango / Nylon Guitar
+    m.setup_channel(2, 75, pan=62, reverb=74, volume=104)  # Zampona Pan Flute
+    m.setup_channel(3, 73, pan=50, reverb=68, volume=92)   # Quena Flute harmony
+    m.setup_channel(4, 46, pan=74, reverb=64, volume=90)   # Andean Harp
+    m.setup_channel(5, 49, pan=64, reverb=78, volume=80)   # Slow Strings highland pad
+    m.setup_channel(9, 0, pan=64, reverb=46, volume=82)    # Bombo / Shaker / Woodblock
 
     chords = {
         "Am": (A2, [A3, C4, E4, G4, A4]),
@@ -405,70 +405,68 @@ def build_mayans_jungle() -> int:
         "Em7": (E2, [E3, G3, B3, D4, G4]),
         "C": (C3, [C3, G3, C4, E4, G4]),
         "Dm7": (D3, [D3, A3, C4, F4, A4]),
-        "E7": (E2, [E3, Gs3, B3, D4, E4]),
     }
 
     seq = (
-        ["Am", "G", "Fmaj7", "Em7"]  # 0..3 Jungle Mist Intro
-        + ["Am", "G", "Fmaj7", "Em7", "Am", "C", "Dm7", "Em7"]  # 4..11 Theme A
-        + ["Fmaj7", "G", "Am", "C", "Dm7", "G", "C", "Em7", "Am", "G"]  # 12..21 Ceremonial Groove
-        + ["Fmaj7", "Em7", "Dm7", "G", "Am", "Em7", "Am", "G"]  # 22..29 Twilight Return
+        ["Am", "G", "Fmaj7", "Em7"]
+        + ["Am", "G", "Fmaj7", "Em7", "Am", "C", "Dm7", "Em7"]
+        + ["Fmaj7", "G", "Am", "C", "Dm7", "G", "C", "Em7"]
+        + ["Fmaj7", "Em7", "Dm7", "G", "Am", "C", "Em7", "G"]
     )
-    assert len(seq) == 30
+    assert len(seq) == 28
 
     for bi, cname in enumerate(seq):
         b0 = bi * 4.0
         bass, notes = chords[cname]
-        sec = "intro" if bi < 4 else "A" if bi < 12 else "B" if bi < 22 else "out"
+        sec = "intro" if bi < 4 else "A" if bi < 12 else "B" if bi < 20 else "out"
 
-        # Syncopated warm Marimba ostinato (3+3+2 clave pattern!)
-        marimba_hits = (
-            [(0.0, 0, 76), (0.75, 2, 64), (1.5, 1, 74), (2.5, 3, 70), (3.0, 2, 68), (3.5, 4, 72)]
+        # Huayno-inspired charango / nylon guitar strums
+        m.note(1, bass + 12, b0, 1.8, velocity=72)
+        if sec in ("A", "B"):
+            m.rolled_chord(1, notes[1:4], b0 + 0.5, 0.45, velocity=64, strum_ms=14.0)
+            m.rolled_chord(1, notes[1:4], b0 + 1.0, 0.45, velocity=56, strum_ms=14.0)
+            m.rolled_chord(1, notes[1:4], b0 + 2.0, 0.45, velocity=66, strum_ms=14.0)
+            m.rolled_chord(1, notes[1:4], b0 + 3.0, 0.6, velocity=60, strum_ms=14.0)
+        else:
+            m.rolled_chord(1, notes[1:4], b0 + 1.5, 1.6, velocity=58, strum_ms=22.0)
+
+        # Warm marimba ostinato
+        hits = (
+            [(0.0, 0, 72), (0.75, 2, 62), (1.5, 1, 70), (2.5, 3, 66), (3.0, 2, 64), (3.5, 4, 68)]
             if sec != "out"
-            else [(0.0, 0, 68), (1.5, 1, 62), (3.0, 2, 60)]
+            else [(0.0, 0, 62), (1.5, 1, 56), (3.0, 2, 54)]
         )
-        for boff, nidx, vel in marimba_hits:
+        for boff, nidx, vel in hits:
             m.note(0, notes[min(nidx, len(notes) - 1)], b0 + boff, 0.45, velocity=vel)
 
-        # Nylon Guitar warm bass + gentle chords
-        m.note(1, bass + 12, b0, 2.0, velocity=72)
-        if sec in ("A", "B"):
-            m.rolled_chord(1, notes[1:4], b0 + 1.5, 1.5, velocity=64, strum_ms=20.0)
         if bi % 2 == 0:
             m.rolled_chord(4, notes[2:], b0, 2.8, velocity=62, strum_ms=24.0)
 
-        # Lush Slow Strings atmospheric pad
-        m.expression_arc(5, b0, 4.0, 58, 96 if sec == "B" else 84, 62, steps=4)
+        m.expression_arc(5, b0, 4.0, 56, 94 if sec == "B" else 82, 60, steps=4)
         for p in notes[1:4]:
-            m.note(5, p, b0, 3.85, velocity=48 if sec == "intro" else 56)
+            m.note(5, p, b0, 3.85, velocity=46 if sec == "intro" else 54)
 
-        # Jungle shaker, claves, woodblocks & deep hand drums
         if sec in ("A", "B"):
             for sh in (0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5):
-                m.drum(70, b0 + sh, 40 if sh % 1.0 == 0 else 28)  # Maracas shaker
-            m.drum(41, b0, 58)
-            m.drum(43, b0 + 1.5, 48)
+                m.drum(70, b0 + sh, 38 if sh % 1.0 == 0 else 26)
+            m.drum(41, b0, 62)       # Low bombo pulse
+            m.drum(43, b0 + 2.0, 52)
+            m.drum(43, b0 + 2.5, 46)
             if sec == "B":
-                m.drum(75, b0 + 0.75, 42)  # Claves
-                m.drum(76, b0 + 2.25, 38)  # Hi Woodblock
-                m.drum(63, b0 + 2.5, 56)   # Open Hi Conga
-                m.drum(64, b0 + 3.5, 52)   # Low Conga
+                m.drum(76, b0 + 1.5, 38)
+                m.drum(64, b0 + 3.5, 50)
 
-    # Theme A (bars 4..11): Singing Pan Flute solo
     _emit_phrase(m, 2, [
-        (E5, 0.0, 1.5, 90), (G5, 1.5, 0.5, 86), (A5, 2.0, 1.5, 96), (G5, 3.5, 0.5, 86),
-        (E5, 4.0, 1.5, 90), (D5, 5.5, 0.5, 82), (C5, 6.0, 1.8, 84),
+        (E5, 0.0, 1.5, 92), (G5, 1.5, 0.5, 86), (A5, 2.0, 1.5, 98), (G5, 3.5, 0.5, 86),
+        (E5, 4.0, 1.5, 90), (D5, 5.5, 0.5, 82), (C5, 6.0, 1.8, 86),
         (A4, 8.5, 0.5, 82), (C5, 9.0, 1.0, 88), (D5, 10.0, 1.0, 90), (E5, 11.0, 1.0, 92),
         (B4, 12.0, 2.6, 84),
+        (A4, 16.0, 1.0, 86), (C5, 17.0, 1.0, 90), (E5, 18.0, 2.0, 96),
+        (G5, 20.0, 1.5, 96), (E5, 21.5, 0.5, 86), (C5, 22.0, 1.5, 86),
+        (D5, 24.0, 1.5, 90), (C5, 25.5, 0.5, 84), (A4, 26.0, 1.0, 84), (G4, 27.0, 1.0, 80),
+        (A4, 28.0, 2.8, 86),
     ], 4 * 4.0)
-    _emit_phrase(m, 2, [
-        (A4, 0.0, 1.0, 86), (C5, 1.0, 1.0, 90), (E5, 2.0, 2.0, 96),
-        (G5, 4.0, 1.5, 96), (E5, 5.5, 0.5, 86), (C5, 6.0, 1.5, 86),
-        (D5, 8.0, 1.5, 90), (C5, 9.5, 0.5, 84), (A4, 10.0, 1.0, 84), (G4, 11.0, 1.0, 80),
-        (A4, 12.0, 2.8, 86),
-    ], 8 * 4.0)
 
-    # Theme B (bars 12..21): Ceremonial Flute + Recorder duet
     _emit_phrase(m, 2, [
         (A5, 0.0, 1.0, 94), (G5, 1.0, 0.5, 88), (E5, 1.5, 0.5, 86), (C5, 2.0, 1.5, 90),
         (D5, 4.0, 1.0, 90), (E5, 5.0, 1.0, 92), (G5, 6.0, 1.5, 96),
@@ -477,8 +475,7 @@ def build_mayans_jungle() -> int:
         (F5, 16.0, 1.5, 92), (E5, 17.5, 0.5, 86), (D5, 18.0, 1.0, 86), (C5, 19.0, 1.0, 84),
         (D5, 20.0, 2.0, 90), (B4, 22.0, 1.5, 82),
         (C5, 24.0, 1.5, 90), (E5, 25.5, 0.5, 88), (G5, 26.0, 2.0, 94),
-        (E5, 28.0, 2.5, 88),
-        (A5, 32.0, 2.0, 90), (G5, 34.0, 1.5, 84), (E5, 36.0, 2.5, 80),
+        (E5, 28.0, 2.5, 86),
     ], 12 * 4.0)
     _emit_phrase(m, 3, [
         (E5, 0.0, 1.5, 72), (A4, 2.0, 1.5, 70),
@@ -486,13 +483,309 @@ def build_mayans_jungle() -> int:
         (E5, 8.0, 2.0, 76), (C5, 10.0, 1.5, 72), (B4, 12.0, 2.5, 70),
     ], 12 * 4.0, arc_peak=98)
 
-    # Twilight gentle outro flute
     _emit_phrase(m, 2, [
-        (A5, 0.0, 2.0, 82), (G5, 4.0, 2.0, 78), (E5, 8.0, 2.5, 76), (C5, 12.0, 2.0, 72),
-        (A4, 16.0, 3.0, 74),
-    ], 22 * 4.0, arc_peak=98)
+        (A5, 0.0, 2.0, 82), (G5, 4.0, 2.0, 78), (E5, 8.0, 2.5, 74), (C5, 12.0, 2.0, 70),
+        (A4, 16.0, 3.0, 72),
+    ], 20 * 4.0, arc_peak=96)
 
-    return _master_and_save_music(m, 30 * 4.0, MUSIC_DIR / "music_mayans_jungle.ogg", rt60=1.8, wet=0.23)
+    return _master_and_save_music(m, 28 * 4.0, MUSIC_DIR / "music_incas_andes.ogg", rt60=1.85, wet=0.23)
+
+
+# ───────────────────────────────────────────────────────────────────────────
+# 4. EGYPTIANS — NILE GOLDEN SUN (90 BPM, 4/4 D Hijaz / Phrygian Dom, 28 Bars)
+# ───────────────────────────────────────────────────────────────────────────
+
+def build_egyptians_nile() -> int:
+    m = MidiBuilder(bpm=90.0, seed=606)
+    m.setup_channel(0, 46, pan=38, reverb=68, volume=98)   # Nile Harp
+    m.setup_channel(1, 25, pan=86, reverb=56, volume=92)   # Steel/Oud-style plucked Lute
+    m.setup_channel(2, 68, pan=60, reverb=70, volume=96)   # Oboe / Double-reed lead
+    m.setup_channel(3, 73, pan=72, reverb=72, volume=92)   # Ney-style Flute harmony
+    m.setup_channel(4, 42, pan=76, reverb=62, volume=90)   # Solo Cello drone
+    m.setup_channel(5, 49, pan=64, reverb=80, volume=82)   # Warm Strings pad
+    m.setup_channel(9, 0, pan=64, reverb=46, volume=80)    # Frame drum / Darbuka / Tambourine
+
+    # D Hijaz: D, Eb, F#, G, A, Bb, C
+    chords = {
+        "D": (D2, [D3, Fs3, A3, D4, Fs4]),
+        "Eb": (Eb4 - 24, [Eb4 - 12, G3, Bb3, Eb4, G4]),
+        "Cm": (C3 - 12, [C3, Eb4 - 12, G3, C4, Eb4]),
+        "Gm": (G2, [G3, Bb3, D4, G4, Bb4]),
+        "A": (A2, [A3, Cs5 - 12, E4, G4, A4]),
+    }
+
+    seq = (
+        ["D", "D", "Eb", "D"]
+        + ["D", "Eb", "Cm", "D", "D", "Gm", "Eb", "D"]
+        + ["Eb", "D", "Gm", "Eb", "Cm", "D", "Eb", "D"]
+        + ["Gm", "Eb", "Cm", "D", "Eb", "D", "Eb", "D"]
+    )
+    assert len(seq) == 28
+
+    for bi, cname in enumerate(seq):
+        b0 = bi * 4.0
+        bass, notes = chords[cname]
+        sec = "intro" if bi < 4 else "A" if bi < 12 else "B" if bi < 20 else "out"
+
+        # Flowing Egyptian harp arpeggio
+        m.note(0, bass + 12, b0, 2.2, velocity=72)
+        pat = [0, 1, 2, 3, 4, 3, 2, 1] if sec != "out" else [0, 1, 2, 3]
+        step = 0.5 if sec != "out" else 1.0
+        for si, idx in enumerate(pat):
+            m.note(0, notes[idx], b0 + si * step, step * 1.4, velocity=62 + (6 if si % 2 == 0 else 0))
+
+        # Plucked oud rhythmic drone
+        if sec in ("A", "B"):
+            for boff, vel in ((0.0, 68), (1.5, 62), (2.5, 64), (3.5, 58)):
+                m.note(1, notes[0] if boff in (0.0, 2.5) else notes[2], b0 + boff, 0.55, velocity=vel)
+
+        m.note(4, bass + 12, b0, 3.85, velocity=64 if sec != "B" else 74)
+        m.expression_arc(5, b0, 4.0, 56, 94 if sec == "B" else 80, 60, steps=4)
+        for p in notes[1:4]:
+            m.note(5, p, b0, 3.85, velocity=48 if sec == "intro" else 56)
+
+        # Maqsum frame drum groove (DUM tek _ tek DUM _ tek _)
+        if sec in ("A", "B"):
+            m.drum(64, b0 + 0.0, 62)   # Low dum
+            m.drum(63, b0 + 0.5, 44)   # High tek
+            m.drum(63, b0 + 1.5, 42)
+            m.drum(64, b0 + 2.0, 56)
+            m.drum(63, b0 + 3.0, 46)
+            if sec == "B":
+                m.drum(54, b0 + 1.0, 38)  # Tambourine shimmer
+                m.drum(54, b0 + 2.5, 36)
+                m.drum(54, b0 + 3.5, 40)
+
+    # Theme A: Oboe in D Hijaz
+    Fs5 = 78
+    _emit_phrase(m, 2, [
+        (D5, 0.0, 1.5, 88), (Eb5, 1.5, 0.5, 84), (Fs5, 2.0, 1.5, 96), (G5, 3.5, 0.5, 90),
+        (A5, 4.0, 2.0, 98), (G5, 6.0, 1.0, 88), (Fs5, 7.0, 1.0, 86),
+        (Eb5, 8.0, 1.5, 84), (D5, 9.5, 0.5, 80), (C5, 10.0, 1.5, 82),
+        (D5, 12.0, 2.8, 86),
+        (A4, 16.0, 1.0, 82), (Bb4, 17.0, 1.0, 86), (D5, 18.0, 1.5, 92), (Eb5, 19.5, 0.5, 88),
+        (Fs5, 20.0, 2.0, 96), (G5, 22.0, 1.5, 92),
+        (Eb5, 24.0, 1.5, 86), (Fs5, 25.5, 0.5, 88), (Eb5, 26.0, 1.0, 82), (D5, 27.0, 1.0, 80),
+        (D5, 28.0, 2.8, 84),
+    ], 4 * 4.0, arc_peak=114)
+
+    # Theme B: Ney Flute + Oboe duet
+    _emit_phrase(m, 3, [
+        (G5, 0.0, 1.5, 92), (Fs5, 1.5, 0.5, 86), (Eb5, 2.0, 1.5, 84),
+        (D5, 4.0, 1.5, 86), (Fs5, 5.5, 0.5, 90), (A5, 6.0, 1.8, 96),
+        (Bb5, 8.0, 1.5, 98), (A5, 9.5, 0.5, 92), (G5, 10.0, 1.5, 90),
+        (Fs5, 12.0, 2.5, 92),
+        (Eb5, 16.0, 1.5, 88), (G5, 17.5, 0.5, 90), (Fs5, 18.0, 1.5, 92),
+        (D5, 20.0, 2.0, 88), (C5, 22.0, 1.5, 82),
+        (Eb5, 24.0, 1.5, 86), (Fs5, 25.5, 0.5, 88), (D5, 26.0, 3.0, 84),
+    ], 12 * 4.0, arc_peak=112)
+
+    _emit_phrase(m, 3, [
+        (A5, 0.0, 2.0, 80), (Fs5, 4.0, 2.0, 76), (Eb5, 8.0, 2.5, 74), (D5, 12.0, 3.0, 72),
+    ], 20 * 4.0, arc_peak=96)
+
+    return _master_and_save_music(m, 28 * 4.0, MUSIC_DIR / "music_egyptians_nile.ogg", rt60=2.1, wet=0.25)
+
+
+# ───────────────────────────────────────────────────────────────────────────
+# 5. OTTOMANS — BOSPHORUS BAZAAR (100 BPM, 4/4 E Hijaz/Phrygian, 28 Bars)
+# ───────────────────────────────────────────────────────────────────────────
+
+def build_ottomans_bazaar() -> int:
+    m = MidiBuilder(bpm=100.0, seed=707)
+    m.setup_channel(0, 105, pan=44, reverb=58, volume=92)  # Oud/Sitar-like plucked melody
+    m.setup_channel(1, 24, pan=82, reverb=56, volume=92)   # Acoustic Lute accompaniment
+    m.setup_channel(2, 71, pan=58, reverb=68, volume=98)   # Clarinet lead
+    m.setup_channel(3, 46, pan=72, reverb=64, volume=92)   # Kanun / Harp arpeggio
+    m.setup_channel(4, 42, pan=76, reverb=58, volume=90)   # Solo Cello
+    m.setup_channel(5, 48, pan=64, reverb=74, volume=82)   # String Ensemble
+    m.setup_channel(9, 0, pan=64, reverb=44, volume=84)    # Darbuka / Tambourine / Hand drums
+
+    Fs5 = 78
+    Gs5 = 80
+    chords = {
+        "E": (E2, [E3, Gs3, B3, E4, Gs4]),
+        "F": (F2, [F3, A3, C4, F4, A4]),
+        "Dm": (D3 - 12, [D3, F3, A3, D4, F4]),
+        "Am": (A2, [A3, C4, E4, A4, C5]),
+        "G": (G2, [G3, B3, D4, G4, B4]),
+    }
+
+    seq = (
+        ["E", "F", "E", "Dm"]
+        + ["E", "F", "G", "E", "E", "Am", "F", "E"]
+        + ["F", "G", "Am", "E", "Dm", "F", "G", "E"]
+        + ["Am", "F", "Dm", "E", "F", "E", "Dm", "E"]
+    )
+    assert len(seq) == 28
+
+    for bi, cname in enumerate(seq):
+        b0 = bi * 4.0
+        bass, notes = chords[cname]
+        sec = "intro" if bi < 4 else "A" if bi < 12 else "B" if bi < 20 else "out"
+
+        # Kanun/harp sparkling shimmer arpeggio
+        m.note(3, bass + 12, b0, 1.5, velocity=70)
+        for si, idx in enumerate([0, 2, 3, 4, 3, 2, 1, 2]):
+            if sec == "out" and si % 2 == 1:
+                continue
+            m.note(3, notes[idx], b0 + si * 0.5, 0.55, velocity=62 + (6 if si % 2 == 0 else 0))
+
+        # Lute off-beat rhythm
+        if sec in ("A", "B"):
+            m.rolled_chord(1, notes[1:4], b0 + 0.5, 0.45, velocity=62, strum_ms=12.0)
+            m.rolled_chord(1, notes[1:4], b0 + 2.0, 0.45, velocity=66, strum_ms=12.0)
+            m.rolled_chord(1, notes[1:4], b0 + 3.0, 0.45, velocity=60, strum_ms=12.0)
+
+        m.note(4, bass + 12, b0, 3.8, velocity=68)
+        m.expression_arc(5, b0, 4.0, 58, 98 if sec == "B" else 84, 62, steps=4)
+        for p in notes[1:4]:
+            m.note(5, p, b0, 3.8, velocity=48 if sec == "intro" else 56)
+
+        # Lively Turkish Ciftetelli / Darbuka percussion
+        if sec in ("A", "B"):
+            m.drum(64, b0 + 0.0, 64)
+            m.drum(63, b0 + 0.75, 48)
+            m.drum(63, b0 + 1.5, 50)
+            m.drum(64, b0 + 2.0, 60)
+            m.drum(63, b0 + 2.5, 46)
+            m.drum(63, b0 + 3.25, 48)
+            m.drum(54, b0 + 0.5, 38)
+            m.drum(54, b0 + 2.5, 40)
+            if sec == "B":
+                for sub in (1.0, 1.5, 3.0, 3.5):
+                    m.drum(54, b0 + sub, 36)
+
+    # Theme A: Oud melodic motif
+    _emit_phrase(m, 0, [
+        (E5, 0.0, 0.75, 88), (F5, 0.75, 0.25, 84), (Gs5, 1.0, 1.0, 94), (A5, 2.0, 1.0, 96), (Gs5, 3.0, 1.0, 88),
+        (F5, 4.0, 1.0, 86), (E5, 5.0, 1.0, 84), (D5, 6.0, 1.8, 82),
+        (E5, 8.0, 1.0, 88), (F5, 9.0, 0.5, 86), (Gs5, 9.5, 0.5, 90), (A5, 10.0, 1.5, 94),
+        (E5, 12.0, 2.6, 86),
+        (B4, 16.0, 1.0, 84), (C5, 17.0, 1.0, 86), (E5, 18.0, 1.0, 92), (F5, 19.0, 1.0, 90),
+        (Gs5, 20.0, 1.5, 96), (A5, 21.5, 0.5, 92), (G5, 22.0, 1.5, 88),
+        (F5, 24.0, 1.0, 88), (E5, 25.0, 1.0, 84), (F5, 26.0, 1.0, 86), (E5, 27.0, 1.0, 82),
+        (E5, 28.0, 2.8, 86),
+    ], 4 * 4.0, arc_peak=112)
+
+    # Theme B: Expressive Clarinet solo
+    _emit_phrase(m, 2, [
+        (A5, 0.0, 1.0, 96), (Gs5, 1.0, 0.5, 90), (F5, 1.5, 0.5, 88), (E5, 2.0, 1.5, 92),
+        (F5, 4.0, 1.0, 90), (G5, 5.0, 1.0, 92), (A5, 6.0, 1.8, 98),
+        (B5, 8.0, 1.0, 100), (A5, 9.0, 1.0, 94), (Gs5, 10.0, 1.5, 92),
+        (E5, 12.0, 2.5, 90),
+        (D5, 16.0, 1.0, 88), (F5, 17.0, 1.0, 90), (Gs5, 18.0, 1.5, 94), (A5, 19.5, 0.5, 96),
+        (F5, 20.0, 1.5, 92), (E5, 21.5, 0.5, 86), (D5, 22.0, 1.5, 84),
+        (F5, 24.0, 1.5, 88), (E5, 25.5, 0.5, 86), (Gs5, 26.0, 2.0, 92),
+        (E5, 28.0, 2.6, 86),
+    ], 12 * 4.0, arc_peak=116)
+
+    _emit_phrase(m, 2, [
+        (Gs5, 0.0, 2.0, 80), (F5, 4.0, 2.0, 76), (E5, 8.0, 2.5, 74), (E5, 12.0, 3.0, 70),
+    ], 20 * 4.0, arc_peak=96)
+
+    return _master_and_save_music(m, 28 * 4.0, MUSIC_DIR / "music_ottomans_bazaar.ogg", rt60=1.75, wet=0.22)
+
+
+# ───────────────────────────────────────────────────────────────────────────
+# 6. GREEKS — AEGEAN MARBLE COAST (94 BPM, 4/4 G Major / Mixolydian, 28 Bars)
+# ───────────────────────────────────────────────────────────────────────────
+
+def build_greeks_aegean() -> int:
+    m = MidiBuilder(bpm=94.0, seed=808)
+    m.setup_channel(0, 24, pan=38, reverb=58, volume=96)   # Plucked Bouzouki / Acoustic Guitar
+    m.setup_channel(1, 46, pan=82, reverb=66, volume=94)   # Lyre / Orchestral Harp
+    m.setup_channel(2, 73, pan=56, reverb=70, volume=102)  # Concert Flute lead
+    m.setup_channel(3, 74, pan=70, reverb=68, volume=92)   # Recorder harmony
+    m.setup_channel(4, 42, pan=74, reverb=60, volume=90)   # Solo Cello
+    m.setup_channel(5, 48, pan=64, reverb=74, volume=84)   # Warm String Ensemble
+    m.setup_channel(9, 0, pan=64, reverb=44, volume=76)    # Light tambourine & frame drum
+
+    Fs5 = 78
+    chords = {
+        "G": (G2, [G3, B3, D4, G4, B4]),
+        "F": (F2, [F3, A3, C4, F4, A4]),
+        "C": (C3, [C3, G3, C4, E4, G4]),
+        "D": (D3, [D3, A3, D4, Fs4, A4]),
+        "Em": (E2, [E3, G3, B3, E4, G4]),
+        "Am": (A2, [A3, C4, E4, A4, C5]),
+    }
+
+    seq = (
+        ["G", "F", "C", "G"]
+        + ["G", "D", "Em", "C", "G", "F", "C", "D"]
+        + ["Em", "C", "G", "D", "Am", "Em", "F", "D"]
+        + ["G", "F", "Em", "C", "Am", "D", "C", "G"]
+    )
+    assert len(seq) == 28
+
+    for bi, cname in enumerate(seq):
+        b0 = bi * 4.0
+        bass, notes = chords[cname]
+        sec = "intro" if bi < 4 else "A" if bi < 12 else "B" if bi < 20 else "out"
+
+        # Sunlit lyre harp broken chords
+        m.note(1, bass + 12, b0, 2.0, velocity=70)
+        for si, idx in enumerate([0, 1, 2, 3, 2, 1, 2, 3]):
+            if sec == "out" and si % 2 == 1:
+                continue
+            m.note(1, notes[idx], b0 + si * 0.5, 0.7, velocity=62 + (6 if si % 2 == 0 else 0))
+
+        # Bouzouki-style rhythmic plucked pulse
+        if sec in ("A", "B"):
+            for boff, nidx, vel in ((0.0, 2, 70), (0.5, 3, 56), (1.0, 2, 62), (1.5, 4, 68), (2.0, 3, 60), (3.0, 2, 64), (3.5, 3, 58)):
+                m.note(0, notes[nidx], b0 + boff, 0.42, velocity=vel)
+        else:
+            m.rolled_chord(0, notes[1:4], b0, 2.4, velocity=60, strum_ms=22.0)
+
+        m.note(4, bass + 12, b0, 3.85, velocity=66)
+        m.expression_arc(5, b0, 4.0, 58, 96 if sec == "B" else 82, 62, steps=4)
+        for p in notes[1:4]:
+            m.note(5, p, b0, 3.85, velocity=48 if sec == "intro" else 56)
+
+        if sec in ("A", "B"):
+            m.drum(64, b0 + 0.0, 54)
+            m.drum(54, b0 + 1.0, 38)
+            m.drum(63, b0 + 2.0, 46)
+            m.drum(54, b0 + 3.0, 38)
+            if sec == "B":
+                m.drum(54, b0 + 1.5, 30)
+                m.drum(54, b0 + 3.5, 32)
+
+    # Theme A: Bright sunlit Aegean flute melody
+    _emit_phrase(m, 2, [
+        (D5, 0.0, 1.0, 88), (G5, 1.0, 1.0, 94), (Fs5, 2.0, 1.0, 90), (E5, 3.0, 1.0, 86),
+        (D5, 4.0, 1.5, 88), (C5, 5.5, 0.5, 84), (B4, 6.0, 1.8, 84),
+        (C5, 8.0, 1.0, 86), (D5, 9.0, 1.0, 90), (E5, 10.0, 1.0, 92), (G5, 11.0, 1.0, 94),
+        (D5, 12.0, 2.8, 88),
+        (G5, 16.0, 1.5, 94), (F5, 17.5, 0.5, 88), (E5, 18.0, 1.0, 90), (D5, 19.0, 1.0, 86),
+        (C5, 20.0, 1.5, 86), (E5, 21.5, 0.5, 88), (G5, 22.0, 1.5, 92),
+        (F5, 24.0, 1.5, 88), (E5, 25.5, 0.5, 84), (D5, 26.0, 1.0, 84), (C5, 27.0, 1.0, 82),
+        (D5, 28.0, 2.8, 86),
+    ], 4 * 4.0)
+
+    # Theme B: Flute + Recorder joyful coastal duet
+    _emit_phrase(m, 2, [
+        (B5, 0.0, 1.5, 96), (A5, 1.5, 0.5, 90), (G5, 2.0, 1.5, 92),
+        (E5, 4.0, 1.0, 88), (G5, 5.0, 1.0, 92), (C6, 6.0, 1.8, 98),
+        (B5, 8.0, 1.5, 96), (G5, 9.5, 0.5, 88), (D5, 10.0, 1.5, 88),
+        (Fs5, 12.0, 2.5, 90),
+        (A5, 16.0, 1.5, 94), (G5, 17.5, 0.5, 88), (E5, 18.0, 1.5, 90),
+        (G5, 20.0, 1.5, 92), (Fs5, 21.5, 0.5, 86), (E5, 22.0, 1.5, 84),
+        (F5, 24.0, 1.5, 88), (G5, 25.5, 0.5, 90), (A5, 26.0, 2.0, 94),
+        (Fs5, 28.0, 2.6, 86),
+    ], 12 * 4.0)
+    _emit_phrase(m, 3, [
+        (G5, 0.0, 1.5, 74), (E5, 2.0, 1.5, 72),
+        (C5, 4.0, 1.5, 72), (G5, 6.0, 1.5, 76),
+        (G5, 8.0, 2.0, 76), (D5, 10.0, 2.0, 72),
+    ], 12 * 4.0, arc_peak=98)
+
+    _emit_phrase(m, 2, [
+        (G5, 0.0, 2.0, 82), (E5, 4.0, 2.0, 78), (D5, 8.0, 2.5, 76), (B4, 12.0, 3.0, 72),
+    ], 20 * 4.0, arc_peak=96)
+
+    return _master_and_save_music(m, 28 * 4.0, MUSIC_DIR / "music_greeks_aegean.ogg", rt60=1.9, wet=0.23)
 
 
 # ───────────────────────────────────────────────────────────────────────────
@@ -670,12 +963,15 @@ def main() -> None:
     for fn in (
         build_romans_pastoral,
         build_vikings_nordic,
-        build_mayans_jungle,
+        build_incas_andes,
+        build_egyptians_nile,
+        build_ottomans_bazaar,
+        build_greeks_aegean,
         build_menu_theme,
         build_skirmish_tension,
     ):
         total += fn()
-    print(f"✅ Composed 5 seamless Ogg Vorbis music tracks ({total / 1024:.1f} KB total) in {MUSIC_DIR}")
+    print(f"✅ Composed 8 seamless Ogg Vorbis music tracks ({total / 1024:.1f} KB total) in {MUSIC_DIR}")
 
 
 if __name__ == "__main__":

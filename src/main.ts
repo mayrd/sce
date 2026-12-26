@@ -15,7 +15,14 @@ import {
   RoomStatePayload,
   resolveDefaultRelayUrl,
 } from './core/MultiplayerNetcode';
-import { CouchMatchConfig, CouchNation, CouchSeatConfig, SeatPlayerId } from './game/CouchMatchSetup';
+import {
+  COUCH_NATIONS,
+  CouchMatchConfig,
+  CouchNation,
+  CouchSeatConfig,
+  SeatPlayerId,
+  normalizeCouchNation,
+} from './game/CouchMatchSetup';
 import {
   CAMPAIGN_MISSIONS,
   CampaignMissionId,
@@ -294,7 +301,7 @@ function ensureMpClient(): MultiplayerClient {
 
 store.commands = {
   startSoloMatch: (nation, mapSize, aiCount, difficulty) => {
-    const aiNations: CouchNation[] = ['vikings', 'mayans', 'romans'].filter((n) => n !== nation) as CouchNation[];
+    const aiNations: CouchNation[] = COUCH_NATIONS.filter((n) => n !== nation);
     aiNations.push(nation);
     const seats: CouchSeatConfig[] = [
       { playerId: 1, kind: 'human', nation, team: 1 },
@@ -329,20 +336,33 @@ store.commands = {
     const rawMap = saved.map as { width?: number; height?: number } | undefined;
     const width = typeof rawMap?.width === 'number' && rawMap.width >= 16 ? rawMap.width : 72;
     const height = typeof rawMap?.height === 'number' && rawMap.height >= 16 ? rawMap.height : width;
-    const savedNation: CouchNation =
-      saved.nation === 'vikings' || saved.nation === 'mayans' ? saved.nation : 'romans';
+    const savedNation: CouchNation = normalizeCouchNation(saved.nation);
     const localPlayerId: SeatPlayerId =
       saved.localPlayerId === 2 || saved.localPlayerId === 3 || saved.localPlayerId === 4
         ? saved.localPlayerId
         : 1;
+    const seats: CouchSeatConfig[] = [{ playerId: 1, kind: 'human', nation: savedNation, team: 1 }];
+    if (saved.seatNations && typeof saved.seatNations === 'object') {
+      for (const [idStr, nat] of Object.entries(saved.seatNations)) {
+        const pid = Number(idStr) as SeatPlayerId;
+        if (pid === 1 || (pid !== 2 && pid !== 3 && pid !== 4)) continue;
+        seats.push({
+          playerId: pid,
+          kind: pid === localPlayerId ? 'human' : 'ai',
+          nation: normalizeCouchNation(nat),
+          team: pid,
+          difficulty: 'normal',
+        });
+      }
+    }
+    if (seats.length === 1) {
+      seats.push({ playerId: 2, kind: 'ai', nation: savedNation === 'vikings' ? 'romans' : 'vikings', team: 2, difficulty: 'normal' });
+    }
     void bootSession(
       {
         width,
         height,
-        seats: [
-          { playerId: 1, kind: 'human', nation: savedNation, team: 1 },
-          { playerId: 2, kind: 'ai', nation: 'vikings', team: 2, difficulty: 'normal' },
-        ],
+        seats,
         localPlayerId,
       },
       true,

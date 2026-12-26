@@ -275,13 +275,13 @@ describe('MultiplayerNetcode (Track 4 — 2P Lockstep & Relay Client)', () => {
     };
     mockSock.receive({ type: 'room_state', room, assignedPlayerId: 2 });
 
-    expect(client.updateMySeat({ nation: 'mayans', ready: true })).toBe(true);
+    expect(client.updateMySeat({ nation: 'incas', ready: true })).toBe(true);
     expect(client.requestRematch()).toBe(true);
     expect(client.returnToLobby()).toBe(true);
     expect(client.sendMapPing(15, 22, 'Attack here!', 'attack')).toBe(true);
 
     const parsed = mockSock.sent.map((s) => JSON.parse(s));
-    expect(parsed[0]).toEqual({ type: 'update_my_seat', nation: 'mayans', ready: true });
+    expect(parsed[0]).toEqual({ type: 'update_my_seat', nation: 'incas', ready: true });
     expect(parsed[1]).toEqual({ type: 'rematch' });
     expect(parsed[2]).toEqual({ type: 'return_to_lobby' });
     expect(parsed[3]).toEqual({

@@ -29,11 +29,14 @@ export function getLivestockRanchForNation(nation?: PlayableNation): BuildingMen
   switch (nation) {
     case 'vikings':
       return { kind: BuildingType.PigRanch, icon: '🐖' };
-    case 'mayans':
+    case 'incas':
+    case 'egyptians':
+    case 'greeks':
       return { kind: BuildingType.GoatRanch, icon: '🐐' };
     case 'trojans':
       return { kind: BuildingType.GooseRanch, icon: '🪿' };
     case 'romans':
+    case 'ottomans':
     case 'dark':
     default:
       return { kind: BuildingType.SheepRanch, icon: '🐑' };

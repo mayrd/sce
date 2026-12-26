@@ -2,9 +2,9 @@
 """
 S4WN v3 — Building Silhouette Profile Extractor
 
-Reads `assets/sprites/buildings_atlas.json` and `assets/sprites/buildings_atlas.webp`
+Reads `assets/sprites/buildings_{faction}_atlas.{json,webp}` for all 6 factions
 and measures exact logical (@2x -> /2) content bounds + 8 horizontal width bands
-from bottom (`i=0`) to top (`i=7`) for every faction building key (`3 factions × 23 keys = 69`).
+from bottom (`i=0`) to top (`i=7`) for every faction building key (`6 factions × 24 keys = 144`).
 
 Writes pure, PixiJS/DOM-free TypeScript to `src/iso/BuildingSilhouettes.ts` so runtime
 construction rendering matches every building's exact architectural silhouette without
@@ -21,11 +21,9 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-ATLAS_JSON = ROOT / "assets" / "sprites" / "buildings_atlas.json"
-ATLAS_WEBP = ROOT / "assets" / "sprites" / "buildings_atlas.webp"
 OUT_TS = ROOT / "src" / "iso" / "BuildingSilhouettes.ts"
 
-FACTIONS = ("romans", "vikings", "mayans")
+FACTIONS = ("romans", "vikings", "incas", "egyptians", "ottomans", "greeks")
 BUILDING_KEYS = (
     "castle",
     "woodcutter",
@@ -132,12 +130,14 @@ def measure_silhouette(crop_rgba: np.ndarray, scale: float) -> Dict[str, object]
 
 
 def extract_all() -> Dict[str, Dict[str, object]]:
-    atlas = json.loads(ATLAS_JSON.read_text(encoding="utf-8"))
-    scale = float(atlas.get("meta", {}).get("scale", "2"))
-    sheet = Image.open(ATLAS_WEBP).convert("RGBA")
-
     out: Dict[str, Dict[str, object]] = {}
+    sprites_dir = ROOT / "assets" / "sprites"
     for faction in FACTIONS:
+        atlas_json = sprites_dir / f"buildings_{faction}_atlas.json"
+        atlas_webp = sprites_dir / f"buildings_{faction}_atlas.webp"
+        atlas = json.loads(atlas_json.read_text(encoding="utf-8"))
+        scale = float(atlas.get("meta", {}).get("scale", "2"))
+        sheet = Image.open(atlas_webp).convert("RGBA")
         for bkey in BUILDING_KEYS:
             key = f"{faction}_{bkey}"
             frame = atlas["frames"][key]["frame"]
@@ -448,7 +448,7 @@ def format_ts(silhouettes: Dict[str, Dict[str, object]]) -> str:
             "/** Full sprite key for a finished building (`nation_kind`). */",
             "export function buildingSpriteKey(",
             "  kind: BuildingType,",
-            "  nation: 'romans' | 'vikings' | 'mayans',",
+            "  nation: 'romans' | 'vikings' | 'incas' | 'egyptians' | 'ottomans' | 'greeks',",
             "): string {",
             "  return `${nation}_${buildingSpriteSuffix(kind)}`;",
             "}",

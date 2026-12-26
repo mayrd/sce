@@ -22,7 +22,15 @@ export const PLAYER_ID = 1;
 export const ENEMY_ID = 2;
 
 export type MatchOutcome = 'playing' | 'victory' | 'defeat';
-export type SkirmishNation = 'romans' | 'vikings' | 'mayans' | 'trojans' | 'dark';
+export type SkirmishNation =
+  | 'romans'
+  | 'vikings'
+  | 'incas'
+  | 'egyptians'
+  | 'ottomans'
+  | 'greeks'
+  | 'trojans'
+  | 'dark';
 
 export interface SkirmishConfig {
   width: number;
@@ -108,10 +116,21 @@ export function createRomanSkirmish(config: SkirmishConfig = DEFAULT_CONFIG): Ga
     eco.resources[ResourceType.Bread] = 8;
     eco.resources[ResourceType.Honey] = 6;
     eco.resources[ResourceType.Mead] = 4;
-  } else if (nation === 'mayans') {
+  } else if (nation === 'incas') {
     eco.resources[ResourceType.Stone] = 28;
     eco.resources[ResourceType.Gold] = 8;
     eco.resources[ResourceType.Planks] = 18;
+  } else if (nation === 'egyptians') {
+    eco.resources[ResourceType.Stone] = 24;
+    eco.resources[ResourceType.Bread] = 14;
+  } else if (nation === 'ottomans') {
+    eco.resources[ResourceType.IronIngots] = 6;
+    eco.resources[ResourceType.Coal] = 6;
+    eco.resources[ResourceType.Weapons] = 6;
+  } else if (nation === 'greeks') {
+    eco.resources[ResourceType.Stone] = 22;
+    eco.resources[ResourceType.Planks] = 20;
+    eco.resources[ResourceType.Gold] = 6;
   } else if (nation === 'trojans') {
     eco.resources[ResourceType.Stone] = 24;
     eco.resources[ResourceType.Sulfur] = 6;

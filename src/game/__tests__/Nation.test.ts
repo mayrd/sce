@@ -16,7 +16,10 @@ describe('getNationName', () => {
   test('returns correct name for valid discriminants', () => {
     expect(getNationName(NationType.Romans)).toBe('Romans');
     expect(getNationName(NationType.Vikings)).toBe('Vikings');
-    expect(getNationName(NationType.Mayans)).toBe('Mayans');
+    expect(getNationName(NationType.Incas)).toBe('Incas');
+    expect(getNationName(NationType.Egyptians)).toBe('Egyptians');
+    expect(getNationName(NationType.Ottomans)).toBe('Ottomans');
+    expect(getNationName(NationType.Greeks)).toBe('Greeks');
     expect(getNationName(NationType.Trojans)).toBe('Trojans');
     expect(getNationName(NationType.DarkTribe)).toBe('Dark Tribe');
   });
@@ -61,9 +64,9 @@ describe('Nation class', () => {
 
   test('getInfo returns info matching the selected nation', () => {
     const nation = new Nation();
-    nation.setNation(NationType.Mayans);
+    nation.setNation(NationType.Incas);
     const info = nation.getInfo();
-    expect(info.id).toBe('mayans');
+    expect(info.id).toBe('incas');
   });
 
   test('getInfo falls back to Roman info if selectedNation somehow invalid', () => {
