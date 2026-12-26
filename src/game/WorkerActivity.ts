@@ -131,7 +131,16 @@ const FIELD_JOBS: Partial<Record<BuildingType, FieldJobSpec>> = {
   },
   [BuildingType.Vineyard]: {
     tool: 'scythe',
-    resource: ResourceType.Wine,
+    resource: ResourceType.Grapes,
+    targetTerrain: Terrain.Grass,
+    chipKind: 'grain',
+    searchRadius: 6,
+    insideTicks: 8,
+    workTicks: 18,
+  },
+  [BuildingType.Apiary]: {
+    tool: 'scythe',
+    resource: ResourceType.Honey,
     targetTerrain: Terrain.Grass,
     chipKind: 'grain',
     searchRadius: 6,
@@ -140,7 +149,7 @@ const FIELD_JOBS: Partial<Record<BuildingType, FieldJobSpec>> = {
   },
   [BuildingType.AgaveFarm]: {
     tool: 'scythe',
-    resource: ResourceType.Grain,
+    resource: ResourceType.Agave,
     targetTerrain: Terrain.Grass,
     chipKind: 'grain',
     searchRadius: 6,
@@ -228,6 +237,7 @@ export function buildingDoorSuffix(kind: BuildingType): BuildingDoorSuffix {
     case BuildingType.TrojanFarm:
     case BuildingType.AgaveFarm:
     case BuildingType.Vineyard:
+    case BuildingType.Apiary:
     case BuildingType.MushroomFarm:
       return 'farm';
     case BuildingType.Mill:
@@ -245,6 +255,7 @@ export function buildingDoorSuffix(kind: BuildingType): BuildingDoorSuffix {
       return 'ranch';
     case BuildingType.Brewery:
     case BuildingType.MeadMaker:
+    case BuildingType.Distillery:
       return 'brewery';
     case BuildingType.Smelter:
     case BuildingType.IronSmelter:
@@ -433,6 +444,8 @@ export function getBuildingWorkLayout(
       };
     case BuildingType.Brewery:
     case BuildingType.MeadMaker:
+    case BuildingType.Distillery:
+    case BuildingType.Winery:
       return {
         doorThreshold,
         doorFront,
@@ -501,6 +514,7 @@ export function getBuildingWorkLayout(
     case BuildingType.Farm:
     case BuildingType.TrojanFarm:
     case BuildingType.Vineyard:
+    case BuildingType.Apiary:
     case BuildingType.AgaveFarm:
     case BuildingType.MushroomFarm:
       return {
@@ -1060,13 +1074,20 @@ function consumeWorkshopPlan(building: BuildingData, economy: Economy, plan: Wor
   }
 }
 
-function refundWorkshopInputs(unit: Unit, building: BuildingData, economy: Economy): void {
+function refundWorkshopInputs(unit: Unit, building: BuildingData, economy: Economy, map: GameMap): void {
   if (!unit.pendingWorkshopInputs) return;
+  const allowMountain = isFoodMine(building.kind) || Pathfinder.isMountainTile(map, building.x, building.y);
+  const drop = resolveDoorwayDropTile(map, building.x, building.y, allowMountain);
   for (const inp of unit.pendingWorkshopInputs) {
-    const disc = inp.resource as number;
-    building.inputBuffer[disc] = (building.inputBuffer[disc] ?? 0) + inp.amount;
+    const accepted = economy.depositBuildingInput(building, inp.resource, inp.amount);
+    const overflow = inp.amount - accepted;
     if (building.ownerId === 1) {
       economy.addResource(inp.resource, inp.amount);
+    }
+    for (let i = 0; i < overflow; i++) {
+      if (!economy.logistics.spawnItem(inp.resource, drop.x, drop.y)) {
+        economy.logistics.spawnItem(inp.resource, drop.x, drop.y, true);
+      }
     }
   }
   unit.pendingWorkshopInputs = null;
@@ -1083,31 +1104,40 @@ function depositProductionLoot(
   const allowMountain = isFoodMine(building.kind) || Pathfinder.isMountainTile(map, building.x, building.y);
   const drop = resolveDoorwayDropTile(map, building.x, building.y, allowMountain);
   let deposited = false;
+  let remainingRoom = Math.max(
+    0,
+    Economy.BUILDING_OUTPUT_LIMIT - economy.getBuildingOutputTotal(building, drop.x, drop.y),
+  );
 
   if (unit.pendingWorkshopOutputs && unit.pendingWorkshopOutputs.length > 0) {
     for (const out of unit.pendingWorkshopOutputs) {
       const disc = out.resource as number;
-      building.outputBuffer[disc] += out.amount;
-      while (building.outputBuffer[disc] > 0) {
-        const transferred = economy.addResource(out.resource, 1, building.ownerId);
-        if (transferred > 0) {
-          building.outputBuffer[disc]--;
-          economy.logistics.spawnItem(out.resource, drop.x, drop.y);
-          deposited = true;
-        } else {
-          break;
-        }
+      const toDeposit = Math.min(out.amount, remainingRoom);
+      remainingRoom -= toDeposit;
+      if (toDeposit > 0) {
+        building.outputBuffer[disc] = (building.outputBuffer[disc] ?? 0) + toDeposit;
+        deposited = true;
       }
+    }
+    if (economy.flushBuildingOutputBuffer(building, drop.x, drop.y) > 0) {
+      deposited = true;
     }
     unit.pendingWorkshopOutputs = null;
     unit.pendingWorkshopInputs = null;
     unit.carrying = null;
   } else if (unit.carrying) {
     const res = unit.carrying.resource;
-    economy.addResource(res, unit.carrying.amount, building.ownerId);
-    economy.logistics.spawnItem(res, drop.x, drop.y);
+    const toDeposit = Math.min(unit.carrying.amount, remainingRoom);
+    for (let i = 0; i < toDeposit; i++) {
+      if (economy.addResource(res, 1, building.ownerId) > 0) {
+        economy.logistics.spawnItem(res, drop.x, drop.y);
+      } else {
+        const disc = res as number;
+        building.outputBuffer[disc] = (building.outputBuffer[disc] ?? 0) + 1;
+      }
+      deposited = true;
+    }
     unit.carrying = null;
-    deposited = true;
   }
 
   building.productionCounter = 0;
@@ -1173,12 +1203,13 @@ export function tickWorkerActivity(
   const dropTile = resolveDoorwayDropTile(map, building.x, building.y, allowMountain);
 
   const outputs = economy.getBuildingOutputs(building.kind);
+  if (outputs.length > 0) {
+    economy.flushBuildingOutputBuffer(building, dropTile.x, dropTile.y);
+  }
   const outputPileFull =
     outputs.length > 0 &&
     !job?.plantsTree &&
-    (isFoodMine(building.kind)
-      ? economy.logistics.getStackCountNear(dropTile.x, dropTile.y, 1.1)
-      : economy.logistics.getStackCountNear(building.x, building.y, 2.5)) >= Economy.BUILDING_OUTPUT_LIMIT;
+    economy.getBuildingOutputTotal(building, dropTile.x, dropTile.y) >= Economy.BUILDING_OUTPUT_LIMIT;
 
   const enterWorkshopStationOrIndoor = (): void => {
     if (layout.station !== null) {
@@ -1442,7 +1473,7 @@ export function tickWorkerActivity(
     building.workerInside = false;
 
     if (isPaused) {
-      refundWorkshopInputs(unit, building, economy);
+      refundWorkshopInputs(unit, building, economy, map);
       unit.carrying = null;
       unit.workshopIndoorWork = false;
       unit.workPhase = 'walking_to_door';
@@ -1672,7 +1703,7 @@ export function tickWorkerActivity(
 
     // Workshop working phase (either outdoor workstation OR indoor Mill/Mine)
     if (isPaused) {
-      refundWorkshopInputs(unit, building, economy);
+      refundWorkshopInputs(unit, building, economy, map);
       unit.workTool = null;
       unit.carrying = null;
       building.activelyProducing = false;
@@ -1932,6 +1963,7 @@ export interface ProductionSlotInfo {
   stored: number;
   capacity: number;
   requiredPerCycle: number;
+  isFavorite?: boolean;
 }
 
 export interface BuildingProductionInfo {
@@ -1974,27 +2006,19 @@ export function computeBuildingProductionInfo(
   const reqInputs = economy.getBuildingInputs(building.kind);
   const reqOutputs = economy.getBuildingOutputs(building.kind);
 
-  // Build input storage slots (food mines accept any MINE_FOODS with favorite capped at 2)
+  // Build input storage slots (all food mines accept and always display all 3 MINE_FOODS, favorite first)
   const inputs: ProductionSlotInfo[] = [];
   if (isFoodMine(building.kind)) {
     const fav = getMineFavoriteFood(building.kind);
-    inputs.push({
-      resource: fav,
-      stored: building.inputBuffer[fav as number] ?? 0,
-      capacity: 2,
-      requiredPerCycle: 1,
-    });
-    for (const alt of MINE_FOODS) {
-      if (alt === fav) continue;
-      const altStored = building.inputBuffer[alt as number] ?? 0;
-      if (altStored > 0) {
-        inputs.push({
-          resource: alt,
-          stored: altStored,
-          capacity: 2,
-          requiredPerCycle: 1,
-        });
-      }
+    const orderedFoods = [fav, ...MINE_FOODS.filter((f) => f !== fav)];
+    for (const food of orderedFoods) {
+      inputs.push({
+        resource: food,
+        stored: building.inputBuffer[food as number] ?? 0,
+        capacity: 2,
+        requiredPerCycle: 1,
+        isFavorite: food === fav,
+      });
     }
   } else {
     for (const inp of reqInputs) {
@@ -2010,26 +2034,13 @@ export function computeBuildingProductionInfo(
   const allowMountain = isFoodMine(building.kind) || Pathfinder.isMountainTile(map, building.x, building.y);
   const dropTile = resolveDoorwayDropTile(map, building.x, building.y, allowMountain);
 
-  // Build output storage slots (front ground items near drop tile for mines, 2.5 tiles for others)
-  const allItems = economy.logistics.getItems();
-  const outputs: ProductionSlotInfo[] = reqOutputs.map((out) => {
-    let nearCount = 0;
-    const countX = isFoodMine(building.kind) ? dropTile.x : building.x;
-    const countY = isFoodMine(building.kind) ? dropTile.y : building.y;
-    const countRadius = isFoodMine(building.kind) ? 1.1 : 2.5;
-    for (const it of allItems) {
-      if (it.type === out.resource && Math.hypot(it.x - countX, it.y - countY) <= countRadius) {
-        nearCount++;
-      }
-    }
-    const buffered = building.outputBuffer[out.resource as number] ?? 0;
-    return {
-      resource: out.resource,
-      stored: nearCount + buffered,
-      capacity: Economy.BUILDING_OUTPUT_LIMIT,
-      requiredPerCycle: out.amount,
-    };
-  });
+  // Build output storage slots using unified Economy helper (matches simulation cap 100%)
+  const outputs: ProductionSlotInfo[] = reqOutputs.map((out) => ({
+    resource: out.resource,
+    stored: economy.getBuildingOutputCountForResource(building, out.resource, dropTile.x, dropTile.y),
+    capacity: Economy.BUILDING_OUTPUT_LIMIT,
+    requiredPerCycle: out.amount,
+  }));
   const outputTotalStored = outputs.reduce((sum, slot) => sum + slot.stored, 0);
 
   if (!building.isActive || status === 'paused') {

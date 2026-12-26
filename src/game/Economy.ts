@@ -9,6 +9,10 @@ import { BuildingType, ResourceType, RESOURCE_COUNT, ALL_RESOURCES, buildCost, b
 import { BlockedLandmark, hasBuildingCorridorClearance } from './BuildCapabilities';
 import { Map as GameMap } from './Map';
 import { LogisticsManager } from './Logistics';
+import {
+  BARRACKS_WEAPON_CAPACITY,
+  registerBarracksWeaponDemands,
+} from './BarracksRecruitment';
 
 export type DemolishErrorCode = 'not_found' | 'last_castle';
 
@@ -289,7 +293,7 @@ export class Economy {
       76: 'donkey_ranch', 77: 'trojan_farm', 78: 'marketplace', 79: 'landing_dock',
       80: 'vineyard', 81: 'storage_yard', 82: 'small_residence', 83: 'medium_residence',
       84: 'large_residence', 85: 'small_temple', 86: 'large_temple', 87: 'sheep_ranch',
-      88: 'brewery',
+      88: 'brewery', 89: 'winery',
     };
     return typeMap[kind as number] || `building_${kind}`;
   }
@@ -568,12 +572,18 @@ export class Economy {
     }
   }
 
-  /** Register demand for allowed resource types at StorageYards (accept loose outputs) */
+  /** Register demand for allowed resource types at StorageYards (accept loose outputs up to free capacity) */
   registerStorageYardDemands(): void {
     for (const building of this.buildings) {
       if (building.constructionProgress < 1.0 || !building.isActive) continue;
 
       if (this.isStorageBuilding(building.kind)) {
+        const totalStored = ALL_RESOURCES.reduce(
+          (sum, r) => sum + (building.inputBuffer[r as number] ?? 0),
+          0,
+        );
+        const freeCap = Math.max(0, Economy.STORAGE_PER_YARD - totalStored);
+        if (freeCap <= 0) continue;
         // StorageYards accept allowed resource types (for centralized storage).
         // Castles are NOT general resource sinks — raw Wood goes to Sawmills or StorageYards.
         for (const r of ALL_RESOURCES) {
@@ -581,7 +591,7 @@ export class Economy {
           this.logistics.registerDemand(
             building.index,
             r,
-            4,
+            Math.min(4, freeCap),
             building.x,
             building.y,
             true, // isStorageYard = true
@@ -590,6 +600,119 @@ export class Economy {
         }
       }
     }
+  }
+
+  // ── Unified Input / Output Capacity Helpers ──────────────────────
+
+  /** Maximum allowed stored units of `resource` inside `building.inputBuffer`. */
+  getBuildingInputCap(building: BuildingData, resource: ResourceType): number {
+    if (building.constructionProgress < 1.0) {
+      const costItem = this.getBuildingCost(building.kind).find((c) => c.resource === resource);
+      return costItem ? costItem.amount : 0;
+    }
+    if (this.isStorageBuilding(building.kind)) {
+      return Economy.STORAGE_PER_YARD;
+    }
+    if (
+      building.kind === BuildingType.GuardTower ||
+      building.kind === BuildingType.Fortress ||
+      building.kind === BuildingType.DarkFortress
+    ) {
+      return 3;
+    }
+    if (building.kind === BuildingType.Barracks) {
+      return resource === ResourceType.Weapons ? BARRACKS_WEAPON_CAPACITY : 0;
+    }
+    if (isFoodMine(building.kind)) {
+      return MINE_FOODS.includes(resource) ? 2 : 0;
+    }
+    const inp = this.getBuildingInputs(building.kind).find((i) => i.resource === resource);
+    return inp ? Math.max(inp.amount, 2) : 0;
+  }
+
+  /** Remaining capacity available in `building.inputBuffer` for `resource` (respecting shared caps). */
+  getRemainingInputRoom(building: BuildingData, resource: ResourceType): number {
+    if (building.constructionProgress < 1.0) {
+      const cap = this.getBuildingInputCap(building, resource);
+      return Math.max(0, cap - (building.inputBuffer[resource as number] ?? 0));
+    }
+    if (this.isStorageBuilding(building.kind)) {
+      if (building.storageAllowed?.[resource] === false) return 0;
+      const totalStored = ALL_RESOURCES.reduce(
+        (sum, r) => sum + (building.inputBuffer[r as number] ?? 0),
+        0,
+      );
+      return Math.max(0, Economy.STORAGE_PER_YARD - totalStored);
+    }
+    if (isFoodMine(building.kind)) {
+      if (!MINE_FOODS.includes(resource)) return 0;
+      return Math.max(0, 2 - (building.inputBuffer[resource as number] ?? 0));
+    }
+    const cap = this.getBuildingInputCap(building, resource);
+    return Math.max(0, cap - (building.inputBuffer[resource as number] ?? 0));
+  }
+
+  /** Deposit up to `amount` units of `resource` into `building.inputBuffer` without exceeding its max cap. */
+  depositBuildingInput(building: BuildingData, resource: ResourceType, amount: number): number {
+    const want = Math.max(0, Math.floor(amount));
+    if (want <= 0) return 0;
+    const room = this.getRemainingInputRoom(building, resource);
+    const accepted = Math.min(want, room);
+    if (accepted > 0) {
+      const disc = resource as number;
+      building.inputBuffer[disc] = (building.inputBuffer[disc] ?? 0) + accepted;
+    }
+    return accepted;
+  }
+
+  /** Count output items of `resource` belonging to `building` (ground pile + buffered output). */
+  getBuildingOutputCountForResource(
+    building: BuildingData,
+    resource: ResourceType,
+    dropX?: number,
+    dropY?: number,
+  ): number {
+    const mine = isFoodMine(building.kind);
+    const countX = mine && dropX !== undefined ? dropX : building.x;
+    const countY = mine && dropY !== undefined ? dropY : building.y;
+    const radius = mine ? 1.1 : 2.5;
+    let nearCount = 0;
+    for (const it of this.logistics.getItems()) {
+      if (it.type === resource && Math.hypot(it.x - countX, it.y - countY) <= radius) {
+        nearCount++;
+      }
+    }
+    return nearCount + (building.outputBuffer[resource as number] ?? 0);
+  }
+
+  /** Total output count across all output resources of `building` (ground pile + buffered output). */
+  getBuildingOutputTotal(building: BuildingData, dropX?: number, dropY?: number): number {
+    const outputs = this.getBuildingOutputs(building.kind);
+    let total = 0;
+    for (const out of outputs) {
+      total += this.getBuildingOutputCountForResource(building, out.resource, dropX, dropY);
+    }
+    return total;
+  }
+
+  /** Flush buffered outputs to global storage and spawn world items at `(dropX, dropY)` when space allows. */
+  flushBuildingOutputBuffer(building: BuildingData, dropX: number, dropY: number): number {
+    let flushed = 0;
+    const outputs = this.getBuildingOutputs(building.kind);
+    for (const out of outputs) {
+      const disc = out.resource as number;
+      while ((building.outputBuffer[disc] ?? 0) > 0) {
+        const transferred = this.addResource(out.resource, 1, building.ownerId);
+        if (transferred > 0) {
+          building.outputBuffer[disc]--;
+          this.logistics.spawnItem(out.resource, dropX, dropY);
+          flushed++;
+        } else {
+          break; // Global storage full — remain strictly capped inside outputBuffer
+        }
+      }
+    }
+    return flushed;
   }
 
   // ── Garrison / Defender Logic ────────────────────────────────────
@@ -726,21 +849,23 @@ export class Economy {
             canProduce = false;
           }
         }
-        // Keep mine food buffer topped up to 2
-        if ((building.inputBuffer[fav as number] ?? 0) < 2) {
-          const prio = priorityResolver ? priorityResolver(fav, building.kind) : 3;
-          this.logistics.registerDemand(building.index, fav, 2 - (building.inputBuffer[fav as number] ?? 0), building.x, building.y, false, 0, prio);
-          this.dispatchStockpileForDemand(fav, building.ownerId, building.x, building.y);
-        }
-        if (!canProduce) {
-          for (const alt of MINE_FOODS) {
-            if (alt === fav) continue;
-            if ((this.resources[alt as number] ?? 0) > 0) {
-              const prio = priorityResolver ? priorityResolver(alt, building.kind) : 3;
-              this.logistics.registerDemand(building.index, alt, 1, building.x, building.y, false, 0, Math.max(1, prio - 1));
-              this.dispatchStockpileForDemand(alt, building.ownerId, building.x, building.y);
-            }
-          }
+        // Keep each accepted mine food slot topped up to 2 (favorite prioritized)
+        for (const food of MINE_FOODS) {
+          const room = this.getRemainingInputRoom(building, food);
+          if (room <= 0) continue;
+          const basePrio = priorityResolver ? priorityResolver(food, building.kind) : 3;
+          const prio = food === fav ? basePrio : Math.max(1, basePrio - 1);
+          this.logistics.registerDemand(
+            building.index,
+            food,
+            room,
+            building.x,
+            building.y,
+            false,
+            0,
+            prio,
+          );
+          this.dispatchStockpileForDemand(food, building.ownerId, building.x, building.y);
         }
       } else {
         canProduce = inputs.every(inp => {
@@ -749,8 +874,7 @@ export class Economy {
         });
         for (const inp of inputs) {
           const disc = inp.resource as number;
-          const targetBuf = Math.max(inp.amount, 2);
-          const needed = targetBuf - (building.inputBuffer[disc] ?? 0);
+          const needed = this.getRemainingInputRoom(building, inp.resource);
           if (needed > 0) {
             const prio = priorityResolver ? priorityResolver(disc as ResourceType, building.kind) : 3;
             this.logistics.registerDemand(
@@ -778,9 +902,14 @@ export class Economy {
         continue;
       }
 
-      // WorkerActivity drives physical door/pickup/work/drop cycles for assigned workers
+      // WorkerActivity drives physical door/pickup/work/drop cycles and outputBuffer flushing
       if (building.workerDriven) {
         continue;
+      }
+
+      // Flush any previously buffered outputs for non-workerDriven buildings when global storage frees up
+      if (buildingOutputs.length > 0) {
+        this.flushBuildingOutputBuffer(building, building.x, building.y);
       }
 
       // Foresters plant saplings rather than passively spawning Wood crates
@@ -795,11 +924,10 @@ export class Economy {
         continue;
       }
 
-      // Settlers IV rule: every production building has an output pile limit of 8 items.
-      // Pause production until carriers haul items away.
+      // Settlers IV rule: every production building has an output cap of 8 items (ground pile + outputBuffer).
       if (
         buildingOutputs.length > 0 &&
-        this.logistics.getStackCountNear(building.x, building.y, 1.8) >= Economy.BUILDING_OUTPUT_LIMIT
+        this.getBuildingOutputTotal(building, building.x, building.y) >= Economy.BUILDING_OUTPUT_LIMIT
       ) {
         continue;
       }
@@ -828,27 +956,21 @@ export class Economy {
             }
           }
 
-          // Produce outputs (from nation.json or hardcoded fallback; +1 bonus ore for favorite mine food)
+          // Produce outputs strictly clamped to remaining capacity (<= BUILDING_OUTPUT_LIMIT)
           const outputs = this.getBuildingOutputs(building.kind);
+          let remainingOutputRoom = Math.max(
+            0,
+            Economy.BUILDING_OUTPUT_LIMIT - this.getBuildingOutputTotal(building, building.x, building.y),
+          );
           for (const out of outputs) {
             const disc = out.resource as number;
-            building.outputBuffer[disc] += out.amount + (favoriteMineBonus ? 1 : 0);
+            const produced = Math.min(out.amount + (favoriteMineBonus ? 1 : 0), remainingOutputRoom);
+            remainingOutputRoom -= produced;
+            building.outputBuffer[disc] += produced;
           }
 
           // Transfer outputs to global storage AND spawn physical world items
-          for (const out of outputs) {
-            const disc = out.resource as number;
-            while (building.outputBuffer[disc] > 0) {
-              const transferred = this.addResource(disc as ResourceType, 1);
-              if (transferred > 0) {
-                building.outputBuffer[disc]--;
-                // Spawn a physical item on the map for carriers to pick up
-                this.logistics.spawnItem(disc as ResourceType, building.x, building.y);
-              } else {
-                break; // Storage full
-              }
-            }
-          }
+          this.flushBuildingOutputBuffer(building, building.x, building.y);
         }
       }
     }
@@ -859,8 +981,9 @@ export class Economy {
         .filter(b => this.isStorageBuilding(b.kind) && b.constructionProgress >= 1.0)
         .length * Economy.STORAGE_PER_YARD;
 
-    // Register StorageYard positions and demands for priority routing
+    // Register StorageYard positions and Barracks/StorageYard demands for priority routing
     this.registerStorageYards();
+    registerBarracksWeaponDemands(this, priorityResolver);
     this.registerStorageYardDemands();
 
     // Recalculate combat strength each tick

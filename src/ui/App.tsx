@@ -75,7 +75,7 @@ export function App({ store }: { store: GameStore }) {
     state.pingMode;
 
   const canConfirm = Boolean(state.pendingPlacementTile?.valid);
-  const topAlert = state.alerts[0] ?? null;
+  const topAlert = state.bannerAlert;
   const topAlertText = topAlert ? tGameAlert(topAlert, locale) : null;
 
   return (
@@ -147,7 +147,10 @@ export function App({ store }: { store: GameStore }) {
           class={`m-alert-pill ${state.campaign ? 'below-campaign' : ''}`}
           data-testid="alert-pill"
           title={topAlertText.detail}
-          onClick={() => store.commands.focusTile(topAlert.x, topAlert.y)}
+          onClick={() => {
+            store.commands.focusTile(topAlert.x, topAlert.y);
+            store.dismissAlertBanner();
+          }}
         >
           🔔 {topAlertText.title}
         </button>
@@ -172,7 +175,14 @@ export function App({ store }: { store: GameStore }) {
       )}
 
       {/* Floating Toast Notification */}
-      {state.toast && <div class="m-toast">{state.toast}</div>}
+      {state.toast && (
+        <div
+          class={`m-toast ${state.resourceDrawerOpen ? 'm-toast-bottom' : ''}`}
+          data-testid="hud-toast"
+        >
+          {state.toast}
+        </div>
+      )}
 
       {/* Floating Confirm / Cancel Bar for Placement */}
       {isPlacing && (

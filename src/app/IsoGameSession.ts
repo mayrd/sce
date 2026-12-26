@@ -30,7 +30,7 @@ import {
   markCampaignCompleted,
 } from '../game/CampaignMissions';
 import { BuildingType, ResourceType, buildingName, garrisonCapacity, resourceName } from '../economy/types';
-import { Terrain, UnitKind, UnitStance, UnitState } from '../game/types';
+import { Terrain, UnitKind, UnitState } from '../game/types';
 import { DecorationTier } from '../game/Decorations';
 import {
   evaluateBuildingStatus,
@@ -125,13 +125,21 @@ import {
   promoteCastleSoldier,
 } from '../game/SoldierRanks';
 import {
+  callCastleSoldierToTower,
   getBuildingGarrisonBreakdown,
+  getTowerSoldierTransferLists,
   isMilitaryGarrisonBuilding,
   isTowerBuilding,
   launchTowerAssault,
   planTowerAssault,
+  sendTowerSoldierToCastle,
   setTowerGarrisonTarget,
 } from '../game/TowerWarfare';
+import { getTowerMedicineStatus } from '../game/TowerMedicine';
+import {
+  getBarracksStatus,
+  orderBarracksRecruit,
+} from '../game/BarracksRecruitment';
 
 export interface ActiveMpContext {
   client: MultiplayerClient;
@@ -1237,10 +1245,67 @@ export class IsoGameSession {
         }
         break;
       }
+      case 'send_tower_soldier_to_castle': {
+        const res = sendTowerSoldierToCastle(
+          this.loop.economy,
+          this.loop.unitManager,
+          this.loop.map,
+          Number(p.buildingIndex),
+          ownerId,
+          Number(p.unitId),
+        );
+        if (res.ok) {
+          if (res.territoryChanged) {
+            this.loop.territoryManager.updateTerritory();
+            this.loop.refreshVisibility();
+          }
+          if (ownerId === this.loop.localPlayerId) {
+            this.sound.play('select', 0.45);
+            this.store.showToast(i18n.t('m.toast.soldierSentToCastle'));
+            this.syncStore();
+          }
+        } else if (ownerId === this.loop.localPlayerId) {
+          this.sound.play('error', 0.5);
+          if (res.reason === 'no_castle' || res.reason === 'castle_full') {
+            this.store.showToast(i18n.t('m.toast.noCastleSpace'));
+          }
+        }
+        break;
+      }
+      case 'call_castle_soldier_to_tower': {
+        const res = callCastleSoldierToTower(
+          this.loop.economy,
+          this.loop.unitManager,
+          this.loop.map,
+          Number(p.buildingIndex),
+          ownerId,
+          Number(p.unitId),
+        );
+        if (res.ok) {
+          if (res.territoryChanged) {
+            this.loop.territoryManager.updateTerritory();
+            this.loop.refreshVisibility();
+          }
+          if (ownerId === this.loop.localPlayerId) {
+            this.sound.play('select', 0.45);
+            this.store.showToast(i18n.t('m.toast.soldierCalledToTower'));
+            this.syncStore();
+          }
+        } else if (ownerId === this.loop.localPlayerId) {
+          this.sound.play('error', 0.5);
+          if (res.reason === 'tower_full' || res.reason === 'role_full') {
+            this.store.showToast(i18n.t('m.toast.towerRoleFull'));
+          } else if (res.reason === 'no_castle') {
+            this.store.showToast(i18n.t('m.toast.noCastleSpace'));
+          }
+        }
+        break;
+      }
       case 'promote_castle_soldier': {
         const castleIdx = Number(p.buildingIndex);
         const kind = p.kind === 'bowman' ? UnitKind.Bowman : UnitKind.Swordsman;
         const fromRank = Number(p.fromRank);
+        const nation = this.loop.seatNations[ownerId] ?? 'romans';
         const res = promoteCastleSoldier(
           this.loop.economy,
           this.loop.unitManager,
@@ -1248,6 +1313,7 @@ export class IsoGameSession {
           ownerId,
           kind,
           fromRank,
+          nation,
         );
         if (res.ok && res.newRank !== undefined) {
           actionResult = `ok:rank${res.newRank + 1}`;
@@ -1429,62 +1495,31 @@ export class IsoGameSession {
         return;
       }
 
-      const freeSettler = this.loop.unitManager
-        .getAliveUnits()
-        .find((u) => u.ownerId === ownerId && u.kind === UnitKind.Settler && u.assignedBuilding === null && !u.carrying);
-
-      if (this.loop.economy.getResource(ResourceType.Weapons, ownerId) < 1) {
-        if (ownerId === this.loop.localPlayerId) {
-          this.sound.play('error', 0.55);
-          this.store.showToast(i18n.t('m.toast.needWeapon'));
-        }
-        return;
-      }
-      if (!freeSettler) {
-        if (ownerId === this.loop.localPlayerId) {
-          this.sound.play('error', 0.55);
-          this.store.showToast(i18n.t('m.toast.needSettlerResidences'));
-        }
-        return;
-      }
-      this.loop.economy.removeResource(ResourceType.Weapons, 1, ownerId);
-      freeSettler.kind = role === 'archer' ? UnitKind.Bowman : UnitKind.Swordsman;
-      freeSettler.x = validBarracks.x + 1;
-      freeSettler.y = validBarracks.y + 1;
-      freeSettler.hp = freeSettler.getMaxHp();
-      const ownerCastle = this.loop.economy.buildings.find(
-        (b) =>
-          b.ownerId === ownerId &&
-          b.kind === BuildingType.Castle &&
-          b.constructionProgress >= 1.0 &&
-          b.hp > 0,
+      const targetKind = role === 'archer' ? UnitKind.Bowman : UnitKind.Swordsman;
+      const res = orderBarracksRecruit(
+        this.loop.economy,
+        this.loop.unitManager,
+        this.loop.map,
+        validBarracks.index,
+        ownerId,
+        targetKind,
       );
-      if (ownerCastle) {
-        freeSettler.stance = UnitStance.Defensive;
-        freeSettler.homeBuildingIndex = ownerCastle.index;
-        freeSettler.garrisonTargetBuildingIndex = ownerCastle.index;
-        this.loop.unitManager.moveUnitTo(
-          freeSettler.id,
-          ownerCastle.x,
-          ownerCastle.y,
-          this.loop.map,
-        );
-      } else {
-        freeSettler.stance = UnitStance.Aggressive;
-        if (validBarracks.workCenterX !== undefined && validBarracks.workCenterY !== undefined) {
-          this.loop.unitManager.moveUnitTo(
-            freeSettler.id,
-            validBarracks.workCenterX,
-            validBarracks.workCenterY,
-            this.loop.map,
-          );
+      if (!res.ok) {
+        if (ownerId === this.loop.localPlayerId) {
+          this.sound.play('error', 0.55);
+          const key =
+            res.reason === 'no_weapons'
+              ? 'm.toast.needBarracksWeapon'
+              : res.reason === 'invalid_barracks'
+                ? 'm.drawer.needBarracks'
+                : 'm.toast.needSettlerResidences';
+          this.store.showToast(i18n.t(key));
         }
+        return;
       }
       if (ownerId === this.loop.localPlayerId) {
         this.sound.play('recruit', 0.65);
-        this.store.showToast(
-          i18n.t(role === 'archer' ? 'm.toast.archerRecruited' : 'm.toast.swordsmanRecruited'),
-        );
+        this.store.showToast(i18n.t('m.toast.recruitEnRoute'));
       }
       return;
     }
@@ -2111,6 +2146,28 @@ export class IsoGameSession {
     });
   }
 
+  sendTowerSoldierToCastle(unitId: number): void {
+    if (this.selectedBuildingIndex === null) return;
+    this.dispatchCommand({
+      type: 'send_tower_soldier_to_castle',
+      payload: {
+        buildingIndex: this.selectedBuildingIndex,
+        unitId,
+      },
+    });
+  }
+
+  callCastleSoldierToTower(unitId: number): void {
+    if (this.selectedBuildingIndex === null) return;
+    this.dispatchCommand({
+      type: 'call_castle_soldier_to_tower',
+      payload: {
+        buildingIndex: this.selectedBuildingIndex,
+        unitId,
+      },
+    });
+  }
+
   promoteCastleSoldier(kind: 'swordsman' | 'bowman', fromRank: number): void {
     if (this.selectedBuildingIndex === null) return;
     this.dispatchCommand({
@@ -2392,13 +2449,19 @@ export class IsoGameSession {
     if (this.selectedBuildingIndex !== null) {
       const b = this.loop.economy.getBuilding(this.selectedBuildingIndex);
       if (b && b.hp > 0) {
-        const outputPileCount = this.loop.economy.logistics
-          .getItems()
-          .filter((it) => !it.isReserved && Math.hypot(it.x - b.x, it.y - b.y) <= 2.5).length;
+        const allowMountain =
+          b.kind === BuildingType.Mine ||
+          b.kind === BuildingType.CoalMine ||
+          b.kind === BuildingType.IronOreMine ||
+          b.kind === BuildingType.GoldMine ||
+          b.kind === BuildingType.SulfurMine ||
+          Pathfinder.isMountainTile(this.loop.map, b.x, b.y);
+        const drop = resolveDoorwayDropTile(this.loop.map, b.x, b.y, allowMountain);
+        const outputPileCount = this.loop.economy.getBuildingOutputTotal(b, drop.x, drop.y);
         const status = evaluateBuildingStatus(
           b,
           outputPileCount,
-          8,
+          Economy.BUILDING_OUTPUT_LIMIT,
           this.loop.economy.getResource(ResourceType.Tools, localId),
         );
         const secondsPerTick =
@@ -2448,17 +2511,26 @@ export class IsoGameSession {
         const castlePromotionGroups: CastlePromotionGroup[] = [];
         if (b.ownerId === localId && b.kind === BuildingType.Castle && b.constructionProgress >= 1.0) {
           const goldStock = this.loop.economy.getResource(ResourceType.Gold, localId);
-          const beerStock = this.loop.economy.getResource(ResourceType.Beer, localId);
+          const seatNation = this.loop.seatNations[localId] ?? 'romans';
           for (const entry of garrisonRoster) {
-            const cost = getNextRankPromotionCost(entry.rank);
+            const cost = getNextRankPromotionCost(entry.rank, seatNation);
+            const specialStock =
+              cost?.specialResource != null
+                ? this.loop.economy.getResource(cost.specialResource, localId)
+                : 0;
             castlePromotionGroups.push({
               kind: entry.kind,
               rank: entry.rank,
               count: entry.count,
               nextRank: entry.rank < MAX_SOLDIER_RANK ? entry.rank + 1 : null,
               goldCost: cost?.gold ?? 0,
-              beerCost: cost?.beer ?? 0,
-              canAfford: Boolean(cost && goldStock >= cost.gold && beerStock >= cost.beer),
+              specialResource: cost?.specialResource ?? null,
+              specialCost: cost?.specialAmount ?? 0,
+              canAfford: Boolean(
+                cost &&
+                  goldStock >= cost.gold &&
+                  (cost.specialResource === null || specialStock >= cost.specialAmount),
+              ),
             });
           }
         }
@@ -2466,6 +2538,10 @@ export class IsoGameSession {
           isHostileB && isMilitaryGarrisonBuilding(b.kind)
             ? planTowerAssault(this.loop.economy, this.loop.unitManager, this.loop.diplomacy, localId, b.index)
             : null;
+        const transferLists =
+          b.ownerId === localId && b.constructionProgress >= 1.0 && isTowerBuilding(b.kind)
+            ? getTowerSoldierTransferLists(b, this.loop.economy, this.loop.unitManager)
+            : { towerSoldiers: [], castleReserveSoldiers: [], hasCastleSpace: false };
         selectedBuilding = {
           index: b.index,
           kind: b.kind,
@@ -2492,10 +2568,26 @@ export class IsoGameSession {
           enRouteSwordsmen: gb.enRouteSwordsmen,
           enRouteBowmen: gb.enRouteBowmen,
           garrisonRoster,
+          towerSoldiers: transferLists.towerSoldiers,
+          castleReserveSoldiers: transferLists.castleReserveSoldiers,
+          hasCastleSpace: transferLists.hasCastleSpace,
+          towerMedicine:
+            b.ownerId === localId && b.constructionProgress >= 1.0 && isTowerBuilding(b.kind)
+              ? getTowerMedicineStatus(
+                  b,
+                  this.loop.economy,
+                  this.loop.unitManager,
+                  this.loop.seatNations[b.ownerId] ?? 'romans',
+                )
+              : null,
           castlePromotionGroups,
           assaultPlan: rawPlan
             ? { sourceTowerCount: rawPlan.sourceTowerCount, maxAttackers: rawPlan.maxAttackers }
             : null,
+          barracksStatus:
+            b.ownerId === localId && b.kind === BuildingType.Barracks && b.constructionProgress >= 1.0
+              ? getBarracksStatus(b, this.loop.economy, this.loop.unitManager)
+              : null,
           workArea:
             hasOutdoorWorkArea(b.kind) && b.workCenterX !== undefined && b.workCenterY !== undefined
               ? { x: b.workCenterX, y: b.workCenterY }

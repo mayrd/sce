@@ -722,7 +722,7 @@ button:disabled {
   justify-content: space-between;
   gap: 8px;
   pointer-events: none;
-  z-index: 20;
+  z-index: 32;
 }
 
 .m-res-strip {
@@ -798,6 +798,7 @@ button:disabled {
   align-items: flex-start;
   justify-content: center;
   padding-top: calc(58px + var(--safe-top));
+  z-index: 30;
 }
 
 .m-res-grid {
@@ -894,6 +895,18 @@ button:disabled {
   font-weight: 700;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
   z-index: 16;
+  animation: mAlertPop 180ms ease-out;
+}
+
+@keyframes mAlertPop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .m-toast {
@@ -914,6 +927,11 @@ button:disabled {
   text-overflow: ellipsis;
   box-shadow: var(--panel-shadow);
   z-index: 50;
+}
+
+.m-toast.m-toast-bottom {
+  top: auto;
+  bottom: calc(82px + var(--safe-bottom));
 }
 
 /* ── Placement Confirm Bar ────────────────────────────────────────── */
@@ -1270,6 +1288,17 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+.m-prod-chip.is-favorite {
+  border-color: rgba(245, 194, 73, 0.55);
+  background: rgba(245, 194, 73, 0.12);
+}
+
+.m-prod-fav-star {
+  color: #f5c249;
+  font-size: 9px;
+  line-height: 1;
+}
+
 .m-context-sheet.is-storage {
   max-height: 48vh;
 }
@@ -1593,6 +1622,8 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  max-height: 146px;
+  overflow-y: auto;
 }
 
 .m-alert-item {
@@ -2941,6 +2972,144 @@ button:disabled {
   color: #f3e8cf;
   background: rgba(20, 16, 12, 0.7);
   border: 1px solid rgba(216, 176, 98, 0.26);
+}
+
+.m-context-sheet.is-tower {
+  max-height: 52vh;
+}
+
+.m-soldier-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(218, 174, 88, 0.18);
+}
+
+.m-soldier-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.m-soldier-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e8d4a2;
+}
+
+.m-soldier-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.m-soldier-filter-btn {
+  min-height: 26px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(218, 174, 88, 0.26);
+  background: rgba(16, 13, 10, 0.72);
+  color: #d8c7a3;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.m-soldier-filter-btn.active {
+  background: linear-gradient(180deg, rgba(122, 88, 42, 0.94) 0%, rgba(72, 50, 24, 0.96) 100%);
+  border-color: var(--panel-border-bright);
+  color: #fff2cc;
+}
+
+.m-soldier-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 172px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.m-soldier-pick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: 10px;
+  background: rgba(16, 13, 10, 0.6);
+  border: 1px solid rgba(220, 184, 108, 0.18);
+}
+
+.m-soldier-pick-row.is-enroute {
+  border-color: rgba(98, 214, 130, 0.34);
+  background: rgba(16, 24, 18, 0.56);
+}
+
+.m-soldier-transfer-btn {
+  min-height: 40px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.m-hp-wounded {
+  color: #ffb870;
+  font-weight: 700;
+}
+
+.m-tower-medicine-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(16, 13, 10, 0.6);
+  border: 1px solid rgba(220, 184, 108, 0.22);
+  font-size: 11.5px;
+}
+
+.m-tower-medicine-row.needs-med {
+  border-color: rgba(242, 138, 72, 0.55);
+  background: rgba(46, 24, 16, 0.72);
+}
+
+.m-tower-med-left,
+.m-tower-med-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-main);
+}
+
+.m-med-need-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffd7b3;
+  background: rgba(209, 78, 52, 0.34);
+  border: 1px solid rgba(242, 138, 72, 0.55);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+
+.m-med-ok-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #9be8b0;
+  background: rgba(52, 160, 86, 0.24);
+  border: 1px solid rgba(98, 214, 130, 0.4);
+  border-radius: 999px;
+  padding: 1px 6px;
 }
 
 .m-attack-launch-btn {

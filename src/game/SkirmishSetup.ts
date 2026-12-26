@@ -99,7 +99,6 @@ export function createRomanSkirmish(config: SkirmishConfig = DEFAULT_CONFIG): Ga
   eco.resources[ResourceType.IronIngots] = 4;
   eco.resources[ResourceType.Coal] = 4;
   eco.resources[ResourceType.Weapons] = 4;
-  eco.resources[ResourceType.Beer] = 2;
 
   if (nation === 'vikings') {
     eco.resources[ResourceType.Wood] = 32;
@@ -340,7 +339,8 @@ export function recruitPlayerUnit(
           u.ownerId === PLAYER_ID &&
           (u.kind === UnitKind.Settler || u.kind === UnitKind.Worker) &&
           u.assignedBuilding === null &&
-          u.constructionRole === null,
+          u.constructionRole === null &&
+          u.recruitBarracksIndex === null,
       )
     : undefined;
 

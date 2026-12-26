@@ -337,6 +337,7 @@ export class UnitManager {
         unit.attackBuildingIndex === null &&
         unit.attackMoveTarget === null &&
         unit.constructionRole === null &&
+        unit.recruitBarracksIndex === null &&
         unit.logisticsTargetItemId === null &&
         unit.logisticsTargetBuildingIndex === null &&
         unit.carrying === null &&

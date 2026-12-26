@@ -509,7 +509,7 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
       BuildingType.Farm,
       BuildingType.Mill,
       BuildingType.Bakery,
-      BuildingType.Brewery,
+      BuildingType.Winery,
       BuildingType.Butcher,
       BuildingType.SheepRanch,
       BuildingType.Smelter,
