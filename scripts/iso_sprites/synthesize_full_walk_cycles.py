@@ -277,14 +277,18 @@ def _shade_rgb(rgb: Tuple[int, int, int], factor: float, warm_bias: float = 0.0)
 # ── Upper-Body Extraction from Unified Settlers IV Cutouts ───────────
 
 
-def _build_unified_ref_canvas(role: str, direction: str) -> Image.Image:
+def _build_unified_ref_canvas(
+    role: str,
+    direction: str,
+    unit_art_dir: Path = UNIT_ART_DIR,
+) -> Image.Image:
     """
-    Place our unified Settlers IV cutout (`art_src/painted/units/{role}_{front|back}.webp`)
+    Place our unified Settlers IV cutout (`{unit_art_dir}/{role}_{front|back}.webp`)
     onto the 84x96 reference canvas with the exact same 68px character height as
     idle/crouch/work sprites (feet aligned to y=87), guaranteeing zero size-pop.
     """
     dir_key = "back" if direction in ("ne", "n") else "front"
-    src_path = UNIT_ART_DIR / f"{role}_{dir_key}.webp"
+    src_path = unit_art_dir / f"{role}_{dir_key}.webp"
     im = Image.open(src_path).convert("RGBA")
     scale = min(68.0 / im.width, 68.0 / im.height)
     nw = max(1, int(round(im.width * scale)))
@@ -302,6 +306,7 @@ def _extract_upper_layers(
     role: str,
     style: RoleWalkStyle,
     direction: str,
+    unit_art_dir: Path = UNIT_ART_DIR,
 ) -> Tuple[Image.Image, Image.Image]:
     """
     Separate our unified 84x96 reference sprite into:
@@ -309,7 +314,7 @@ def _extract_upper_layers(
         with the static trousers/boots cleanly removed right below the tunic hem.
       - `fg_prop_im`: Empty (reserved for future foreground props below hip_cut_y).
     """
-    im = _build_unified_ref_canvas(role, direction)
+    im = _build_unified_ref_canvas(role, direction, unit_art_dir=unit_art_dir)
     arr = np.asarray(im, dtype=np.uint8).copy()
     h, w, _ = arr.shape
     alpha = arr[..., 3].astype(np.float32)
@@ -334,16 +339,22 @@ def _extract_upper_layers(
     curved_cut = cut_y + hem_curve
     keep_mask = np.clip((curved_cut + 1.2 - yy) / 2.2, 0.0, 1.0)
 
-    # Preserve farmer's vertical wooden pitchfork shaft extending past the tunic hem
-    if role == "farmer":
-        if direction in ("ne", "n"):
-            keep_mask = np.maximum(keep_mask, (xx >= 56).astype(np.float32))
-        else:
-            keep_mask = np.maximum(keep_mask, (xx <= 26).astype(np.float32))
-
-    # Preserve archer's lower bow limb on the outer right side
-    if role == "archer":
-        keep_mask = np.maximum(keep_mask, (xx >= 58).astype(np.float32))
+    # Preserve thin vertical prop shafts (farmer pitchfork/scythe, archer bow limb)
+    # below the tunic hem without catching wide static boots on either side.
+    if role in ("farmer", "archer"):
+        opaque = alpha > 80.0
+        low_band = opaque[76:86, :]
+        # Any horizontal cluster <= 6px wide at ankle height is a prop shaft, not a boot
+        col_has_low = low_band.any(axis=0)
+        labeled_cols, n_cols = ndimage.label(col_has_low)
+        for cid in range(1, n_cols + 1):
+            c_idx = np.nonzero(labeled_cols == cid)[0]
+            if 1 <= c_idx.size <= 6:
+                x0 = max(0, int(c_idx[0]) - 2)
+                x1 = min(w, int(c_idx[-1]) + 3)
+                col_mask = np.zeros_like(keep_mask)
+                col_mask[:, x0:x1] = 1.0
+                keep_mask = np.maximum(keep_mask, col_mask)
 
     arr[..., 3] = np.clip(np.round(alpha * keep_mask), 0, 255).astype(np.uint8)
     fg_arr = np.zeros_like(arr)
@@ -956,6 +967,7 @@ def synthesize_role(
     role: str,
     out_dir: Path,
     qa_dir: Optional[Path] = None,
+    unit_art_dir: Path = UNIT_ART_DIR,
 ) -> Dict[str, List[Image.Image]]:
     from animate_settlers import split_player_tunic
 
@@ -965,7 +977,7 @@ def synthesize_role(
 
     by_dir: Dict[str, List[Image.Image]] = {}
     for d in CANONICAL_DIRS:
-        upper_raw, fg_prop_im = _extract_upper_layers(role, style, d)
+        upper_raw, fg_prop_im = _extract_upper_layers(role, style, d, unit_art_dir=unit_art_dir)
         upper_base, upper_tunic = split_player_tunic(upper_raw)
 
         frames: List[Image.Image] = []
@@ -1053,15 +1065,20 @@ def _write_qa_artifacts(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Synthesize full-stride 12-frame 3D-IK walking animations.")
     parser.add_argument("--roles", nargs="*", default=list(ALL_ROLES), help="Roles to generate")
-    parser.add_argument("--out-dir", type=Path, default=WALK_SYNTH_DIR, help="Output directory for walk frames")
+    parser.add_argument("--faction", type=str, default=None, help="Faction subfolder under art_src/painted/units/")
+    parser.add_argument("--unit-art-dir", type=Path, default=None, help="Explicit unit cutout directory")
+    parser.add_argument("--out-dir", type=Path, default=None, help="Output directory for walk frames")
     parser.add_argument("--qa-dir", type=Path, default=None, help="Optional QA contact sheet directory")
     args = parser.parse_args()
 
+    unit_art_dir = args.unit_art_dir or (UNIT_ART_DIR / args.faction if args.faction else UNIT_ART_DIR)
+    out_dir = args.out_dir or (WALK_SYNTH_DIR / args.faction if args.faction else WALK_SYNTH_DIR)
     for role in args.roles:
         if role not in ROLE_STYLES:
             raise SystemExit(f"Unknown role: {role}")
-        synthesize_role(role, args.out_dir, args.qa_dir)
-        print(f"✓ synthesized {role}: {len(CANONICAL_DIRS)} dirs × {FRAME_COUNT} frames -> {args.out_dir / role}")
+        synthesize_role(role, out_dir, args.qa_dir, unit_art_dir=unit_art_dir)
+        tag = f"{args.faction}/{role}" if args.faction else role
+        print(f"✓ synthesized {tag}: {len(CANONICAL_DIRS)} dirs × {FRAME_COUNT} frames -> {out_dir / role}")
 
 
 if __name__ == "__main__":

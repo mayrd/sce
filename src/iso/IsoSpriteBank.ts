@@ -8,6 +8,7 @@
 import { Assets, Rectangle, Spritesheet, Texture } from 'pixi.js';
 import {
   FACTION_BUILDING_ATLASES,
+  FACTION_UNIT_ATLASES,
   SPRITE_ATLASES,
   SPRITE_BUILDING_NATIONS,
   type SpriteBuildingNation,
@@ -57,24 +58,37 @@ export class IsoSpriteBank {
     await this.loadFactions(factions ?? SPRITE_BUILDING_NATIONS);
   }
 
-  /** Lazily load building sprite atlases for only the requested factions. */
+  /** Lazily load building & bespoke unit sprite atlases for only the requested factions. */
   async loadFactions(factions: readonly SpriteBuildingNation[]): Promise<void> {
     const missing = [...new Set(factions)].filter((f) => !this.loadedFactions.has(f));
     if (missing.length === 0) return;
 
-    const sheets = await Promise.all(
-      missing.map((f) =>
-        Assets.load<Spritesheet>(versionedAssetUrl(FACTION_BUILDING_ATLASES[f].json)).catch(() => null),
-      ),
+    await Promise.all(
+      missing.map(async (f) => {
+        const urls = [versionedAssetUrl(FACTION_BUILDING_ATLASES[f].json)];
+        const unitPack = FACTION_UNIT_ATLASES[f];
+        if (unitPack) {
+          urls.push(
+            versionedAssetUrl(unitPack.json),
+            versionedAssetUrl(unitPack.tunicJson),
+            versionedAssetUrl(unitPack.walkJson),
+            versionedAssetUrl(unitPack.walkTunicJson),
+          );
+        }
+        const sheets = await Promise.all(
+          urls.map((u) => Assets.load<Spritesheet>(u).catch(() => null)),
+        );
+        let ok = false;
+        for (const sheet of sheets) {
+          if (!sheet?.textures) continue;
+          ok = true;
+          for (const [key, tex] of Object.entries(sheet.textures)) {
+            this.textures.set(key, tex);
+          }
+        }
+        if (ok) this.loadedFactions.add(f);
+      }),
     );
-    for (let i = 0; i < missing.length; i++) {
-      const sheet = sheets[i];
-      if (!sheet?.textures) continue;
-      for (const [key, tex] of Object.entries(sheet.textures)) {
-        this.textures.set(key, tex);
-      }
-      this.loadedFactions.add(missing[i]);
-    }
   }
 
   get(key: string): Texture {
@@ -213,7 +227,7 @@ export class IsoSpriteBank {
     }
   }
 
-  /** Choose 8-direction animated settler/soldier walk or idle/crouch/work texture. */
+  /** Choose 8-direction animated settler/soldier walk or idle/crouch/work texture (faction-aware with legacy fallback). */
   unitTexture(
     kind: UnitKind,
     state: UnitState,
@@ -225,6 +239,7 @@ export class IsoSpriteBank {
     workFrame = 0,
     crouchFrame: number | null = null,
     walkDir?: CanonicalWalkDir | null,
+    nation?: SpriteBuildingNation,
   ): Texture {
     const key = resolveUnitSpriteKey(
       kind,
@@ -238,7 +253,6 @@ export class IsoSpriteBank {
       crouchFrame,
       walkDir,
     );
-    if (this.has(key)) return this.get(key);
     const fallbackWalk = resolveUnitSpriteKey(
       kind,
       state,
@@ -250,7 +264,6 @@ export class IsoSpriteBank {
       workFrame,
       crouchFrame,
     );
-    if (this.has(fallbackWalk)) return this.get(fallbackWalk);
     const idleFallback = resolveUnitSpriteKey(
       kind,
       UnitState.Idle,
@@ -260,10 +273,18 @@ export class IsoSpriteBank {
       0,
       idleFrame,
     );
+    if (nation) {
+      const p = `${nation}_`;
+      if (this.has(p + key)) return this.get(p + key);
+      if (this.has(p + fallbackWalk)) return this.get(p + fallbackWalk);
+      if (this.has(p + idleFallback)) return this.get(p + idleFallback);
+    }
+    if (this.has(key)) return this.get(key);
+    if (this.has(fallbackWalk)) return this.get(fallbackWalk);
     return this.get(idleFallback);
   }
 
-  /** Matching grayscale shaded tunic overlay (`{key}_tunic`) tinted with the owning player's color. */
+  /** Matching grayscale shaded tunic overlay (`{key}_tunic`) tinted with the owning player's color (faction-aware with legacy fallback). */
   unitTunicTexture(
     kind: UnitKind,
     state: UnitState,
@@ -275,6 +296,7 @@ export class IsoSpriteBank {
     workFrame = 0,
     crouchFrame: number | null = null,
     walkDir?: CanonicalWalkDir | null,
+    nation?: SpriteBuildingNation,
   ): Texture {
     const key = `${resolveUnitSpriteKey(
       kind,
@@ -288,7 +310,6 @@ export class IsoSpriteBank {
       crouchFrame,
       walkDir,
     )}_tunic`;
-    if (this.has(key)) return this.get(key);
     const fallbackWalk = `${resolveUnitSpriteKey(
       kind,
       state,
@@ -300,7 +321,6 @@ export class IsoSpriteBank {
       workFrame,
       crouchFrame,
     )}_tunic`;
-    if (this.has(fallbackWalk)) return this.get(fallbackWalk);
     const idleFallback = `${resolveUnitSpriteKey(
       kind,
       UnitState.Idle,
@@ -310,6 +330,14 @@ export class IsoSpriteBank {
       0,
       idleFrame,
     )}_tunic`;
+    if (nation) {
+      const p = `${nation}_`;
+      if (this.has(p + key)) return this.get(p + key);
+      if (this.has(p + fallbackWalk)) return this.get(p + fallbackWalk);
+      if (this.has(p + idleFallback)) return this.get(p + idleFallback);
+    }
+    if (this.has(key)) return this.get(key);
+    if (this.has(fallbackWalk)) return this.get(fallbackWalk);
     return this.get(idleFallback);
   }
 

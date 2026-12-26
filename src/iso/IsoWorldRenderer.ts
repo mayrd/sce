@@ -1360,6 +1360,7 @@ export class IsoWorldRenderer {
         u.state !== UnitState.Fighting &&
         u.state !== UnitState.Working;
       const effectiveState = visualWalkActive ? UnitState.Moving : u.state;
+      const unitNation = spriteNationKey(loop.seatNations[u.ownerId] ?? 'romans');
 
       const uTex = this.sprites.unitTexture(
         u.kind,
@@ -1372,6 +1373,7 @@ export class IsoWorldRenderer {
         pose.workFrame,
         pose.crouchFrame,
         visualWalkActive ? pose.walkDir : null,
+        unitNation,
       );
       const isRankedSoldier = u.kind === UnitKind.Swordsman || u.kind === UnitKind.Bowman;
       const rankSpec = isRankedSoldier ? getSoldierRankSpec(u.rank) : null;
@@ -1477,6 +1479,7 @@ export class IsoWorldRenderer {
         pose.workFrame,
         pose.crouchFrame,
         visualWalkActive ? pose.walkDir : null,
+        unitNation,
       );
       if (tTex !== Texture.EMPTY) {
         const tSp = this.worldPool.acquire(tTex);
@@ -1531,6 +1534,7 @@ export class IsoWorldRenderer {
             nextWork,
             nextCrouch,
             visualWalkActive ? pose.walkDir : null,
+            unitNation,
           );
           if (uNextTex !== uTex && uNextTex !== Texture.EMPTY) {
             const uNextSp = this.worldPool.acquire(uNextTex);
@@ -1553,6 +1557,7 @@ export class IsoWorldRenderer {
               nextWork,
               nextCrouch,
               visualWalkActive ? pose.walkDir : null,
+              unitNation,
             );
             if (tNextTex !== Texture.EMPTY) {
               const tNextSp = this.worldPool.acquire(tNextTex);
