@@ -2106,7 +2106,9 @@ export class IsoWorldRenderer {
     // Waiting workshop input stacks sitting at the courtyard input spot before pickup
     const inputKinds = isFoodMine(b.kind)
       ? MINE_FOODS
-      : buildingInputs(b.kind).map((i) => i.resource);
+      : b.kind === BuildingType.Barracks
+        ? [ResourceType.Weapons]
+        : buildingInputs(b.kind).map((i) => i.resource);
     if (inputKinds.length > 0) {
       const queuedInputs: ResourceType[] = [];
       for (const r of inputKinds) {

@@ -30,7 +30,7 @@ import {
   markCampaignCompleted,
 } from '../game/CampaignMissions';
 import { BuildingType, ResourceType, buildingName, garrisonCapacity, resourceName } from '../economy/types';
-import { Terrain, UnitKind, UnitStance, UnitState } from '../game/types';
+import { Terrain, UnitKind, UnitState } from '../game/types';
 import { DecorationTier } from '../game/Decorations';
 import {
   evaluateBuildingStatus,
@@ -132,6 +132,10 @@ import {
   planTowerAssault,
   setTowerGarrisonTarget,
 } from '../game/TowerWarfare';
+import {
+  getBarracksStatus,
+  orderBarracksRecruit,
+} from '../game/BarracksRecruitment';
 
 export interface ActiveMpContext {
   client: MultiplayerClient;
@@ -1429,62 +1433,31 @@ export class IsoGameSession {
         return;
       }
 
-      const freeSettler = this.loop.unitManager
-        .getAliveUnits()
-        .find((u) => u.ownerId === ownerId && u.kind === UnitKind.Settler && u.assignedBuilding === null && !u.carrying);
-
-      if (this.loop.economy.getResource(ResourceType.Weapons, ownerId) < 1) {
-        if (ownerId === this.loop.localPlayerId) {
-          this.sound.play('error', 0.55);
-          this.store.showToast(i18n.t('m.toast.needWeapon'));
-        }
-        return;
-      }
-      if (!freeSettler) {
-        if (ownerId === this.loop.localPlayerId) {
-          this.sound.play('error', 0.55);
-          this.store.showToast(i18n.t('m.toast.needSettlerResidences'));
-        }
-        return;
-      }
-      this.loop.economy.removeResource(ResourceType.Weapons, 1, ownerId);
-      freeSettler.kind = role === 'archer' ? UnitKind.Bowman : UnitKind.Swordsman;
-      freeSettler.x = validBarracks.x + 1;
-      freeSettler.y = validBarracks.y + 1;
-      freeSettler.hp = freeSettler.getMaxHp();
-      const ownerCastle = this.loop.economy.buildings.find(
-        (b) =>
-          b.ownerId === ownerId &&
-          b.kind === BuildingType.Castle &&
-          b.constructionProgress >= 1.0 &&
-          b.hp > 0,
+      const targetKind = role === 'archer' ? UnitKind.Bowman : UnitKind.Swordsman;
+      const res = orderBarracksRecruit(
+        this.loop.economy,
+        this.loop.unitManager,
+        this.loop.map,
+        validBarracks.index,
+        ownerId,
+        targetKind,
       );
-      if (ownerCastle) {
-        freeSettler.stance = UnitStance.Defensive;
-        freeSettler.homeBuildingIndex = ownerCastle.index;
-        freeSettler.garrisonTargetBuildingIndex = ownerCastle.index;
-        this.loop.unitManager.moveUnitTo(
-          freeSettler.id,
-          ownerCastle.x,
-          ownerCastle.y,
-          this.loop.map,
-        );
-      } else {
-        freeSettler.stance = UnitStance.Aggressive;
-        if (validBarracks.workCenterX !== undefined && validBarracks.workCenterY !== undefined) {
-          this.loop.unitManager.moveUnitTo(
-            freeSettler.id,
-            validBarracks.workCenterX,
-            validBarracks.workCenterY,
-            this.loop.map,
-          );
+      if (!res.ok) {
+        if (ownerId === this.loop.localPlayerId) {
+          this.sound.play('error', 0.55);
+          const key =
+            res.reason === 'no_weapons'
+              ? 'm.toast.needBarracksWeapon'
+              : res.reason === 'invalid_barracks'
+                ? 'm.drawer.needBarracks'
+                : 'm.toast.needSettlerResidences';
+          this.store.showToast(i18n.t(key));
         }
+        return;
       }
       if (ownerId === this.loop.localPlayerId) {
         this.sound.play('recruit', 0.65);
-        this.store.showToast(
-          i18n.t(role === 'archer' ? 'm.toast.archerRecruited' : 'm.toast.swordsmanRecruited'),
-        );
+        this.store.showToast(i18n.t('m.toast.recruitEnRoute'));
       }
       return;
     }
@@ -2502,6 +2475,10 @@ export class IsoGameSession {
           assaultPlan: rawPlan
             ? { sourceTowerCount: rawPlan.sourceTowerCount, maxAttackers: rawPlan.maxAttackers }
             : null,
+          barracksStatus:
+            b.ownerId === localId && b.kind === BuildingType.Barracks && b.constructionProgress >= 1.0
+              ? getBarracksStatus(b, this.loop.economy, this.loop.unitManager)
+              : null,
           workArea:
             hasOutdoorWorkArea(b.kind) && b.workCenterX !== undefined && b.workCenterY !== undefined
               ? { x: b.workCenterX, y: b.workCenterY }

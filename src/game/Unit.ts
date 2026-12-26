@@ -219,6 +219,15 @@ export class Unit {
   /** Index of the ConstructionSite this unit is working on. */
   constructionTargetSite: number | null = null;
 
+  /** Target Barracks index when a free Settler is walking to or training inside a Barracks. */
+  recruitBarracksIndex: number | null = null;
+  /** Target soldier kind for Barracks recruitment conversion. */
+  recruitTargetKind: UnitKind.Swordsman | UnitKind.Bowman | null = null;
+  /** Active Barracks recruitment lifecycle phase. */
+  recruitPhase: 'walking' | 'training' | null = null;
+  /** Remaining ticks of training inside the Barracks. */
+  recruitTimer: number = 0;
+
   /** Tick accumulator for Geologist wander pacing. */
   expandTimer: number = 0;
   /** Tick accumulator for Geologist mountain ore surveying (~35 ticks per tap). */

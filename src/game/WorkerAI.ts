@@ -267,6 +267,7 @@ export class WorkerAI {
       u => (u.kind === UnitKind.Settler || u.kind === UnitKind.Worker) &&
            u.assignedBuilding === null &&
            u.constructionRole === null &&
+           u.recruitBarracksIndex === null &&
            u.logisticsTargetItemId === null &&
            u.logisticsTargetBuildingIndex === null &&
            u.carrying === null &&
@@ -527,6 +528,7 @@ export class WorkerAI {
            u.isIdle() &&
            u.assignedBuilding === null &&
            u.constructionRole === null &&
+           u.recruitBarracksIndex === null &&
            u.carrying === null &&
            u.logisticsTargetItemId === null &&
            u.logisticsTargetBuildingIndex === null

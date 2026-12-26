@@ -9,6 +9,10 @@ import { BuildingType, ResourceType, RESOURCE_COUNT, ALL_RESOURCES, buildCost, b
 import { BlockedLandmark, hasBuildingCorridorClearance } from './BuildCapabilities';
 import { Map as GameMap } from './Map';
 import { LogisticsManager } from './Logistics';
+import {
+  BARRACKS_WEAPON_CAPACITY,
+  registerBarracksWeaponDemands,
+} from './BarracksRecruitment';
 
 export type DemolishErrorCode = 'not_found' | 'last_castle';
 
@@ -616,6 +620,9 @@ export class Economy {
     ) {
       return 3;
     }
+    if (building.kind === BuildingType.Barracks) {
+      return resource === ResourceType.Weapons ? BARRACKS_WEAPON_CAPACITY : 0;
+    }
     if (isFoodMine(building.kind)) {
       return MINE_FOODS.includes(resource) ? 2 : 0;
     }
@@ -974,8 +981,9 @@ export class Economy {
         .filter(b => this.isStorageBuilding(b.kind) && b.constructionProgress >= 1.0)
         .length * Economy.STORAGE_PER_YARD;
 
-    // Register StorageYard positions and demands for priority routing
+    // Register StorageYard positions and Barracks/StorageYard demands for priority routing
     this.registerStorageYards();
+    registerBarracksWeaponDemands(this, priorityResolver);
     this.registerStorageYardDemands();
 
     // Recalculate combat strength each tick

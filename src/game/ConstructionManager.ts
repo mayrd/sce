@@ -672,6 +672,7 @@ export class ConstructionManager {
              u.isIdle() &&
              u.assignedBuilding === null &&
              u.constructionRole === null &&
+             u.recruitBarracksIndex === null &&
              u.carrying === null &&
              u.logisticsTargetItemId === null &&
              u.logisticsTargetBuildingIndex === null
@@ -728,6 +729,7 @@ export class ConstructionManager {
              u.isIdle() &&
              u.assignedBuilding === null &&
              u.constructionRole === null &&
+             u.recruitBarracksIndex === null &&
              u.carrying === null &&
              u.logisticsTargetItemId === null &&
              u.logisticsTargetBuildingIndex === null
