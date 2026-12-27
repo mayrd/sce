@@ -182,7 +182,7 @@ export function hitTestIsoWorld(
           y: v.y,
           zIndex: v.zIndex,
         },
-        sortZ: v.zIndex + 25,
+        sortZ: v.zIndex,
         normDist: Math.hypot(dx, dy + 10) / 30,
       });
     }
@@ -234,13 +234,17 @@ export function hitTestIsoWorld(
   }
 
   if (directHits.length > 0) {
-    directHits.sort((a, b) => {
+    const hasBuildingHit = directHits.some((h) => h.target.kind === 'building');
+    const resolvedHits = hasBuildingHit
+      ? directHits.filter((h) => h.target.kind !== 'vein')
+      : directHits;
+    resolvedHits.sort((a, b) => {
       if (Math.abs(a.sortZ - b.sortZ) > 5) {
         return b.sortZ - a.sortZ;
       }
       return a.normDist - b.normDist;
     });
-    return directHits[0].target;
+    return resolvedHits[0].target;
   }
 
   // Pass 2: tight mobile touch-slop fallback for small targets only (never buildings/portal gate).

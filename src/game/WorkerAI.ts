@@ -13,6 +13,8 @@ import { BuildingType, ResourceType, buildingInputs, requiresSettler } from '../
 import { Pathfinder } from './Pathfinder';
 import { isMineBuilding } from './BuildCapabilities';
 import {
+  FLAG_INPUT_WARE_TILE_OFFSET,
+  resolveBuildingFlagTile,
   tickWorkerActivity,
   isWorkerActivityBuilding,
   WorkerVisualEvent,
@@ -57,6 +59,11 @@ export class WorkerAI {
 
     // Move settlers to their assigned buildings (initial assignment for non-field buildings)
     this.moveSettlersToBuildings();
+
+    // Periodically send stranded free civilians in foreign/lost territory back to friendly home
+    if (this.tickCount % 10 === 0) {
+      this.retreatStrandedCivilians();
+    }
   }
 
   logisticsTick(): void {
@@ -134,7 +141,7 @@ export class WorkerAI {
               allowMountain,
             );
             if (path) {
-              unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y));
+              unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, this.map));
               unit.state = UnitState.Moving;
             } else {
               // Unreachable item: release reservation and immediately return carrier to Idle pool
@@ -155,6 +162,7 @@ export class WorkerAI {
         if (
           !building ||
           building.hp <= 0 ||
+          (unit.ownerId > 0 && building.ownerId !== unit.ownerId) ||
           (building.constructionProgress < 1.0 && building.constructionPaused)
         ) {
           // Building destroyed or construction paused: drop carried good unreserved and free carrier
@@ -170,16 +178,22 @@ export class WorkerAI {
           continue;
         }
 
-        const dist = Math.hypot(unit.x - building.x, unit.y - building.y);
-        // Pathfinder snaps blocked building centers up to r=2 (hypot(2,2) = 2.83)
-        const arrivalDist =
-          building.kind === BuildingType.Castle ||
-          building.kind === BuildingType.Fortress ||
-          building.kind === BuildingType.DarkFortress
-            ? 3.4
-            : 2.95;
-        if (dist <= arrivalDist) {
-          // Deliver resource up to building's strict input cap; drop any overflow unreserved
+        const flagTile = resolveBuildingFlagTile(this.map, building);
+        const allowMountain =
+          Pathfinder.isMountainTile(this.map, unit.x, unit.y) ||
+          isMineBuilding(building.kind) ||
+          Pathfinder.isMountainTile(this.map, building.x, building.y);
+        const flagBlocked =
+          this.map.isBlockedByBuilding(flagTile.x, flagTile.y) ||
+          !Pathfinder.isPassableFor(this.map, flagTile.x, flagTile.y, null, allowMountain);
+        const distToFlag = Math.hypot(unit.x - flagTile.x, unit.y - flagTile.y);
+        const distToBuilding = Math.hypot(unit.x - building.x, unit.y - building.y);
+        const movingOnPath = unit.state === UnitState.Moving && Boolean(unit.path && !unit.path.isEmpty());
+        const effectiveFlagDist = movingOnPath
+          ? (flagBlocked ? 2.2 : 0.65)
+          : (flagBlocked ? 2.2 : 1.05);
+        if (distToFlag <= effectiveFlagDist || distToBuilding <= 0.5) {
+          // Deliver resource up to building's strict input cap; drop any overflow unreserved at flag
           const res = unit.carrying.resource;
           const amount = unit.carrying.amount;
           const accepted = this.economy.depositBuildingInput(building, res, amount);
@@ -188,8 +202,8 @@ export class WorkerAI {
           }
           const overflow = amount - accepted;
           if (overflow > 0) {
-            const dx = Math.round(unit.x);
-            const dy = Math.round(unit.y);
+            const dx = flagBlocked ? Math.round(unit.x) : flagTile.x;
+            const dy = flagBlocked ? Math.round(unit.y) : flagTile.y;
             for (let k = 0; k < overflow; k++) {
               if (!this.economy.logistics.spawnItem(res, dx, dy)) {
                 this.economy.logistics.spawnItem(res, dx, dy, true);
@@ -200,22 +214,24 @@ export class WorkerAI {
           unit.logisticsTargetBuildingIndex = null;
           unit.state = UnitState.Idle;
           unit.path = null;
-          unit.startActionCue('put_down', 3, res, building.x, building.y);
+          unit.startActionCue(
+            'put_down',
+            3,
+            res,
+            flagTile.x + FLAG_INPUT_WARE_TILE_OFFSET.dx,
+            flagTile.y + FLAG_INPUT_WARE_TILE_OFFSET.dy,
+          );
         } else {
-          // Continue moving/pathfinding to building
+          // Continue moving/pathfinding directly to the building's front flag tile
           if (!unit.path || unit.path.len() === 0 || unit.state !== UnitState.Moving) {
-            const allowMountain =
-              Pathfinder.isMountainTile(this.map, unit.x, unit.y) ||
-              isMineBuilding(building.kind) ||
-              Pathfinder.isMountainTile(this.map, building.x, building.y);
             const path = Pathfinder.findPath(
               this.map,
               { x: Math.floor(unit.x), y: Math.floor(unit.y) },
-              { x: Math.floor(building.x), y: Math.floor(building.y) },
+              { x: flagTile.x, y: flagTile.y },
               allowMountain,
             );
             if (path) {
-              unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y));
+              unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, this.map));
               unit.state = UnitState.Moving;
             } else {
               // Building unreachable: drop item at current tile and free carrier
@@ -353,10 +369,58 @@ export class WorkerAI {
 
         carrier.logisticsTargetItemId = item.id;
         carrier.logisticsTargetBuildingIndex = demand.buildingIndex;
+        carrier.isRetreatingHome = false;
         carrier.state = UnitState.Moving;
         if (path) {
-          carrier.moveAlong(Pathfinder.trimStart(path, carrier.x, carrier.y));
+          carrier.moveAlong(Pathfinder.trimStart(path, carrier.x, carrier.y, this.map));
         }
+      }
+    }
+
+    // 4. Route any remaining unassigned idle civilians off mountain tiles down to flat land
+    // so carriers finishing deep-mountain mine deliveries never strand on slopes.
+    for (const u of this.unitManager.getAliveUnits()) {
+      if (u.kind !== UnitKind.Settler && u.kind !== UnitKind.Worker) continue;
+      if (
+        u.assignedBuilding !== null ||
+        u.constructionRole !== null ||
+        u.recruitBarracksIndex !== null ||
+        u.logisticsTargetItemId !== null ||
+        u.logisticsTargetBuildingIndex !== null ||
+        u.carrying !== null ||
+        u.actionCueTimer !== 0 ||
+        !u.isIdle()
+      ) {
+        continue;
+      }
+      if (!Pathfinder.isMountainTile(this.map, u.x, u.y)) continue;
+
+      const sx = Math.floor(u.x);
+      const sy = Math.floor(u.y);
+      let bestPath: ReturnType<typeof Pathfinder.findPath> = undefined;
+      for (let r = 1; r <= 10 && !bestPath; r++) {
+        const candidates: Array<{ x: number; y: number; dist: number }> = [];
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const tx = sx + dx;
+            const ty = sy + dy;
+            if (!Pathfinder.isPassable(this.map, tx, ty)) continue;
+            candidates.push({ x: tx, y: ty, dist: Math.hypot(dx, dy) });
+          }
+        }
+        candidates.sort((a, b) => a.dist - b.dist);
+        for (const c of candidates) {
+          const path = Pathfinder.findPath(this.map, { x: sx, y: sy }, { x: c.x, y: c.y }, true);
+          if (path && path.len() > 0) {
+            bestPath = path;
+            break;
+          }
+        }
+      }
+      if (bestPath) {
+        u.moveAlong(Pathfinder.trimStart(bestPath, u.x, u.y));
+        u.state = UnitState.Moving;
       }
     }
   }
@@ -372,7 +436,10 @@ export class WorkerAI {
       if (unit.assignedBuilding === null) continue;
 
       const building = this.economy.getBuilding(unit.assignedBuilding);
-      if (!building) {
+      if (!building || (unit.ownerId > 0 && building.ownerId !== unit.ownerId) || !requiresSettler(building.kind)) {
+        if (building) {
+          building.assignedSettlers = building.assignedSettlers.filter((id) => id !== unit.id);
+        }
         unit.isInsideBuilding = false;
         unit.workPhase = 'idle';
         unit.workTool = null;
@@ -425,9 +492,22 @@ export class WorkerAI {
   }
 
   private handleDelivery(unit: any, building: BuildingData): void {
-    const dist = Math.sqrt((unit.x - building.x) ** 2 + (unit.y - building.y) ** 2);
-    if (dist < 1.5) {
-      // Deliver resource up to building's strict input cap; drop any overflow unreserved
+    const flagTile = resolveBuildingFlagTile(this.map, building);
+    const allowMountain =
+      Pathfinder.isMountainTile(this.map, unit.x, unit.y) ||
+      isMineBuilding(building.kind) ||
+      Pathfinder.isMountainTile(this.map, building.x, building.y);
+    const flagBlocked =
+      this.map.isBlockedByBuilding(flagTile.x, flagTile.y) ||
+      !Pathfinder.isPassableFor(this.map, flagTile.x, flagTile.y, null, allowMountain);
+    const distToFlag = Math.hypot(unit.x - flagTile.x, unit.y - flagTile.y);
+    const distToBuilding = Math.hypot(unit.x - building.x, unit.y - building.y);
+    const movingOnPath = unit.state === UnitState.Moving && Boolean(unit.path && !unit.path.isEmpty());
+    const effectiveFlagDist = movingOnPath
+      ? (flagBlocked ? 2.2 : 0.65)
+      : (flagBlocked ? 2.2 : 1.05);
+    if (distToFlag <= effectiveFlagDist || distToBuilding <= 0.5) {
+      // Deliver resource up to building's strict input cap; drop any overflow unreserved at flag
       const res = unit.carrying.resource;
       const amount = unit.carrying.amount;
       const accepted = this.economy.depositBuildingInput(building, res, amount);
@@ -436,8 +516,8 @@ export class WorkerAI {
       }
       const overflow = amount - accepted;
       if (overflow > 0) {
-        const dx = Math.round(unit.x);
-        const dy = Math.round(unit.y);
+        const dx = flagBlocked ? Math.round(unit.x) : flagTile.x;
+        const dy = flagBlocked ? Math.round(unit.y) : flagTile.y;
         for (let k = 0; k < overflow; k++) {
           if (!this.economy.logistics.spawnItem(res, dx, dy)) {
             this.economy.logistics.spawnItem(res, dx, dy, true);
@@ -447,15 +527,11 @@ export class WorkerAI {
       unit.carrying = null;
       unit.state = UnitState.Idle;
     } else {
-      // Move to building
-      const allowMountain =
-        Pathfinder.isMountainTile(this.map, unit.x, unit.y) ||
-        isMineBuilding(building.kind) ||
-        Pathfinder.isMountainTile(this.map, building.x, building.y);
+      // Move directly to the building's front flag tile
       const path = Pathfinder.findPath(
         this.map,
         { x: Math.floor(unit.x), y: Math.floor(unit.y) },
-        { x: building.x, y: building.y },
+        { x: flagTile.x, y: flagTile.y },
         allowMountain,
       );
       if (path) {
@@ -579,7 +655,10 @@ export class WorkerAI {
       if (unit.state === UnitState.Moving) continue;
 
       const building = this.economy.getBuilding(unit.assignedBuilding);
-      if (!building) {
+      if (!building || (unit.ownerId > 0 && building.ownerId !== unit.ownerId) || !requiresSettler(building.kind)) {
+        if (building) {
+          building.assignedSettlers = building.assignedSettlers.filter((id) => id !== unit.id);
+        }
         unit.unassign();
         continue;
       }
@@ -607,6 +686,70 @@ export class WorkerAI {
           unit.moveAlong(path);
           unit.state = UnitState.Moving;
         }
+      }
+    }
+  }
+
+  private retreatStrandedCivilians(): void {
+    const completeBuildings = this.economy.getCompleteBuildings();
+
+    for (const unit of this.unitManager.getAliveUnits()) {
+      if (unit.kind !== UnitKind.Settler && unit.kind !== UnitKind.Worker) continue;
+      if (unit.ownerId <= 0) continue;
+      if (
+        !unit.isIdle() ||
+        unit.assignedBuilding !== null ||
+        unit.constructionRole !== null ||
+        unit.recruitBarracksIndex !== null ||
+        unit.carrying !== null ||
+        unit.logisticsTargetItemId !== null ||
+        unit.logisticsTargetBuildingIndex !== null ||
+        unit.actionCueTimer !== 0
+      ) {
+        continue;
+      }
+
+      const tile = this.map.get(Math.round(unit.x), Math.round(unit.y));
+      if (!tile || tile.territory === unit.ownerId) continue;
+
+      const castle = completeBuildings.find(
+        (b) => b.ownerId === unit.ownerId && b.kind === BuildingType.Castle && b.hp > 0,
+      );
+      let home: BuildingData | undefined = castle;
+      if (!home) {
+        let bestDist = Infinity;
+        for (const b of completeBuildings) {
+          if (b.ownerId !== unit.ownerId || b.hp <= 0) continue;
+          const bt = this.map.get(Math.round(b.x), Math.round(b.y));
+          if (!bt || bt.territory !== unit.ownerId) continue;
+          const d = Math.hypot(unit.x - b.x, unit.y - b.y);
+          if (d < bestDist) {
+            bestDist = d;
+            home = b;
+          }
+        }
+      }
+      if (!home || Math.hypot(unit.x - home.x, unit.y - home.y) <= 3.5) continue;
+
+      const homeTile = this.map.get(Math.round(home.x), Math.round(home.y));
+      const territoryInitialized = Boolean(homeTile && homeTile.territory === unit.ownerId);
+      const isForeignTerritory = tile.territory > 0 && tile.territory !== unit.ownerId;
+      const isLostUnownedTerritory = tile.territory === 0 && territoryInitialized;
+      if (!isForeignTerritory && !isLostUnownedTerritory) continue;
+
+      const allowMountain =
+        Pathfinder.isMountainTile(this.map, unit.x, unit.y) ||
+        Pathfinder.isMountainTile(this.map, home.x, home.y);
+      const path = Pathfinder.findPath(
+        this.map,
+        { x: Math.floor(unit.x), y: Math.floor(unit.y) },
+        { x: Math.floor(home.x), y: Math.floor(home.y) },
+        allowMountain,
+      );
+      if (path) {
+        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y));
+        unit.isRetreatingHome = true;
+        unit.state = UnitState.Moving;
       }
     }
   }

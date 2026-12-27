@@ -9,6 +9,7 @@
 
 import type { SpriteBuildingNation } from '../app/AssetManifest';
 import { BuildingType, ResourceType } from '../economy/types';
+import { getBuildingFootprintRadius } from '../game/BuildCapabilities';
 import type { BuildingData } from '../game/Economy';
 import type { UnitActionCue } from '../game/Unit';
 import { UnitKind, UnitState } from '../game/types';
@@ -16,6 +17,8 @@ import {
   getBuildingAnimSpec,
   type ChimneySmokeStyle,
   type FireEmitterKind,
+  type RanchAnimalSpecies,
+  type RanchPaddockSpec,
 } from './BuildingAnimationSpecs';
 import {
   CanonicalWalkDir,
@@ -50,7 +53,14 @@ export {
   CROUCH_FRAME_COUNT,
   WORK_FRAME_COUNT,
 };
-export type { CanonicalWalkDir, IsoFacing8, SettlerIdleVariant, SettlerSpriteRole };
+export type {
+  CanonicalWalkDir,
+  IsoFacing8,
+  RanchAnimalSpecies,
+  RanchPaddockSpec,
+  SettlerIdleVariant,
+  SettlerSpriteRole,
+};
 
 /** Calm animation clock multiplier at 1× speed so visual loops match the relaxed 2.5 Hz simulation pace. */
 export const BASE_ANIM_PACE = 0.6;
@@ -76,6 +86,129 @@ export function getGroundWareSlotOffset(stackIdx: number): { ox: number; oy: num
     ox: GROUND_WARE_COL_OFFSETS[col],
     oy: 3 - row * 5.5,
   };
+}
+
+export interface WareAnchorBuilding {
+  x: number;
+  y: number;
+  hp: number;
+  kind?: BuildingType;
+  constructionProgress?: number;
+}
+
+/**
+ * Visually tuck integer-tile ground output crates snugly beside the front courtyard
+ * of an adjacent completed building while leaving logical coordinates untouched.
+ * Rear tiles (`dx < 0 || dy < 0`) and fractional coordinates (e.g. `inputPile`)
+ * are never shifted so wares are never hidden behind roofs or double-tucked.
+ */
+export function resolveGroundWareRenderTile(
+  itemX: number,
+  itemY: number,
+  buildings: ReadonlyArray<WareAnchorBuilding>,
+): { x: number; y: number } {
+  const rx = Math.round(itemX);
+  const ry = Math.round(itemY);
+  if (Math.abs(itemX - rx) > 0.01 || Math.abs(itemY - ry) > 0.01) {
+    return { x: itemX, y: itemY };
+  }
+
+  let bestRank = Infinity;
+  let bestSum = Infinity;
+  let bestBx = Infinity;
+  let bestPos: { x: number; y: number } | null = null;
+
+  for (const b of buildings) {
+    if (b.hp <= 0 || (b.constructionProgress ?? 1) < 1.0) continue;
+    const dx = rx - Math.round(b.x);
+    const dy = ry - Math.round(b.y);
+    if (dx < 0 || dy < 0 || (dx === 0 && dy === 0)) continue;
+
+    const radius = b.kind !== undefined ? getBuildingFootprintRadius(b.kind) : 0;
+    let rank = -1;
+    let ox = 0;
+    let oy = 0;
+
+    if (radius === 0) {
+      if (dx === 1 && dy === 0) {
+        rank = 0;
+        ox = 0.68;
+        oy = 0.06;
+      } else if (dx === 0 && dy === 1) {
+        rank = 1;
+        ox = 0.06;
+        oy = 0.68;
+      } else if (dx === 1 && dy === 1) {
+        rank = 2;
+        ox = 0.68;
+        oy = 0.68;
+      }
+    } else {
+      if (dx === 2 && dy === 0) {
+        rank = 3;
+        ox = 1.56;
+        oy = 0.06;
+      } else if (dx === 0 && dy === 2) {
+        rank = 4;
+        ox = 0.06;
+        oy = 1.56;
+      } else if (dx === 2 && dy === 1) {
+        rank = 5;
+        ox = 1.56;
+        oy = 0.72;
+      } else if (dx === 1 && dy === 2) {
+        rank = 6;
+        ox = 0.72;
+        oy = 1.56;
+      }
+    }
+
+    if (rank < 0) continue;
+    const bSum = b.x + b.y;
+    if (
+      rank < bestRank ||
+      (rank === bestRank && (bSum < bestSum || (bSum === bestSum && b.x < bestBx)))
+    ) {
+      bestRank = rank;
+      bestSum = bSum;
+      bestBx = b.x;
+      bestPos = { x: b.x + ox, y: b.y + oy };
+    }
+  }
+
+  return bestPos ?? { x: itemX, y: itemY };
+}
+
+const FLAG_INPUT_WARE_SLOTS: ReadonlyArray<{ ox: number; oy: number }> = [
+  { ox: -11, oy: 3 },
+  { ox: -19, oy: 5 },
+  { ox: -11, oy: -2.5 },
+  { ox: -19, oy: -0.5 },
+  { ox: -15, oy: 7.5 },
+  { ox: -15, oy: 2 },
+];
+
+const FLAG_OUTPUT_WARE_SLOTS: ReadonlyArray<{ ox: number; oy: number }> = [
+  { ox: 11, oy: 3 },
+  { ox: 19, oy: 5 },
+  { ox: 11, oy: -2.5 },
+  { ox: 19, oy: -0.5 },
+  { ox: 15, oy: 7.5 },
+  { ox: 15, oy: 2 },
+  { ox: 7, oy: 6.5 },
+  { ox: 7, oy: 1 },
+];
+
+/** Deterministic pixel offset of the `stackIdx`-th waiting input ware on the left side of a building flag. */
+export function getFlagInputWareSlotOffset(stackIdx: number): { ox: number; oy: number } {
+  const clamped = Math.max(0, Math.min(FLAG_INPUT_WARE_SLOTS.length - 1, Math.floor(stackIdx)));
+  return FLAG_INPUT_WARE_SLOTS[clamped];
+}
+
+/** Deterministic pixel offset of the `stackIdx`-th output/ground ware on the right side of a building flag. */
+export function getFlagOutputWareSlotOffset(stackIdx: number): { ox: number; oy: number } {
+  const clamped = Math.max(0, Math.min(FLAG_OUTPUT_WARE_SLOTS.length - 1, Math.floor(stackIdx)));
+  return FLAG_OUTPUT_WARE_SLOTS[clamped];
 }
 
 export type SettlerIdleFx =
@@ -537,6 +670,7 @@ export function stepUnitMotionTrack(
     if (track.idleDuration < 1.2) track.idleDuration = 1.8;
 
     const isFishing = workTool === 'rod' && state === UnitState.Working;
+    const isDrawingWater = workTool === 'bucket' && state === UnitState.Working;
     const isSawing = workTool === 'saw' && state === UnitState.Working;
 
     const effectiveRate = isFishing
@@ -559,10 +693,14 @@ export function stepUnitMotionTrack(
     const swing = Math.sin(swingPhase);
 
     if (isFishing) {
-      // Calm cast (0..1) -> serene rod bobbing (2..3) -> gentle tug (4..5)
-      isStrikeApex = workFrame === 4;
-      targetRotRad = swing * 0.028 * dirSign;
-      targetSkewX = -swing * 0.022 * dirSign;
+      // Fishing torso lean & water splashes are driven by computeFishingRigPose()
+      isStrikeApex = false;
+      targetRotRad = 0;
+      targetSkewX = 0;
+    } else if (isDrawingWater) {
+      isStrikeApex = false;
+      targetRotRad = swing * 0.04 * dirSign;
+      targetSkewX = -swing * 0.03 * dirSign;
     } else if (isSawing) {
       // Reciprocating smooth sawmill push-pull rhythm
       isStrikeApex = workFrame === 2 || workFrame === 4;
@@ -1531,3 +1669,812 @@ export function computeMineCartVisual(
     fireFrame,
   };
 }
+
+export type FishingPhase = 'carry' | 'cast' | 'wait' | 'bite' | 'reel';
+
+export interface FishingRigPose {
+  phase: FishingPhase;
+  handX: number;
+  handY: number;
+  rodMidX: number;
+  rodMidY: number;
+  rodTipX: number;
+  rodTipY: number;
+  lineVisible: boolean;
+  lineMidX: number;
+  lineMidY: number;
+  lineEndX: number;
+  lineEndY: number;
+  bobberVisible: boolean;
+  bobberSubmerge: number;
+  splashStrength: number;
+  waterX: number;
+  waterY: number;
+  fishVisible: boolean;
+  fishX: number;
+  fishY: number;
+  fishRotRad: number;
+  fishScaleMul: number;
+  bodyLeanRad: number;
+}
+
+/**
+ * Pure 4-phase fishing animation model in logical world px relative to the Fisherman's foot origin:
+ *   - `'carry'`: walking between hut and shore with angled bamboo rod & dangling bobber
+ *   - `'cast'` (`p < 0.18`): wind-up backswing -> forward whip cast -> water entry plop
+ *   - `'wait'` (`0.18 <= p < 0.60`): calm floating bobber with gentle line catenary
+ *   - `'bite'` (`0.60 <= p < 0.74`): rapid tugs bend rod tip down & submerge bobber
+ *   - `'reel'` (`p >= 0.74`): Fisherman leans back, sweeps rod up, and reels a wriggling fish out of the water
+ */
+export function computeFishingRigPose(
+  isWorking: boolean,
+  cycleProgress: number,
+  waterRelX: number,
+  waterRelY: number,
+  facingFlip: boolean,
+  elapsedSec: number,
+  unitId = 0,
+): FishingRigPose {
+  const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+  const ease = (v: number): number => {
+    const t = clamp01(v);
+    return t * t * (3 - 2 * t);
+  };
+
+  if (!isWorking) {
+    const dir = facingFlip ? -1 : 1;
+    const handX = dir * 4.5;
+    const handY = -10.5;
+    const sway = Math.sin(elapsedSec * 6.5 + unitId) * 0.9;
+    const rodTipX = handX + dir * 13.5;
+    const rodTipY = handY - 13.0 + sway;
+    const rodMidX = (handX + rodTipX) * 0.5 - dir * 1.1;
+    const rodMidY = (handY + rodTipY) * 0.5 - 2.0;
+    const lineSway = Math.sin(elapsedSec * 5.2 + unitId * 0.7) * 1.1;
+    const lineEndX = rodTipX + lineSway;
+    const lineEndY = rodTipY + 5.5;
+    return {
+      phase: 'carry',
+      handX,
+      handY,
+      rodMidX,
+      rodMidY,
+      rodTipX,
+      rodTipY,
+      lineVisible: true,
+      lineMidX: rodTipX + lineSway * 0.45,
+      lineMidY: (rodTipY + lineEndY) * 0.5,
+      lineEndX,
+      lineEndY,
+      bobberVisible: true,
+      bobberSubmerge: 0,
+      splashStrength: 0,
+      waterX: rodTipX,
+      waterY: rodTipY,
+      fishVisible: false,
+      fishX: 0,
+      fishY: 0,
+      fishRotRad: 0,
+      fishScaleMul: 0,
+      bodyLeanRad: 0,
+    };
+  }
+
+  const p = clamp01(cycleProgress);
+  const rawLen = Math.hypot(waterRelX, waterRelY);
+  const fallbackDir = facingFlip ? -1 : 1;
+  const rawX = rawLen < 1e-3 ? fallbackDir * 26 : waterRelX;
+  const rawY = rawLen < 1e-3 ? 12 : waterRelY;
+  const normLen = rawLen < 1e-3 ? Math.hypot(rawX, rawY) : rawLen;
+  const ux = rawX / normLen;
+  const uy = rawY / normLen;
+  const targetDist = Math.max(18, Math.min(34, normLen * 0.85));
+  const waterX = ux * targetDist;
+  const waterY = uy * targetDist;
+
+  const dir = waterX >= 0 ? 1 : -1;
+  const handX = dir * 4.5;
+  const handY = -10.5;
+  const steadyTipX = handX + ux * 17.5;
+  const steadyTipY = handY - 9.5 + uy * 5.0;
+
+  // Phase 1: Cast (wind-up backswing -> forward whip cast -> water entry plop)
+  if (p < 0.18) {
+    const cp = p / 0.18;
+    const backTipX = handX - dir * 5.5;
+    const backTipY = handY - 19.5;
+    const extTipX = steadyTipX + ux * 1.5;
+    const extTipY = steadyTipY - 1.5;
+
+    if (cp < 0.38) {
+      const t = ease(cp / 0.38);
+      const rodTipX = steadyTipX + (backTipX - steadyTipX) * t;
+      const rodTipY = steadyTipY + (backTipY - steadyTipY) * t;
+      const rodMidX = (handX + rodTipX) * 0.5 - dir * (1.2 + t * 1.6);
+      const rodMidY = (handY + rodTipY) * 0.5 - 2.2;
+      const lineEndX = rodTipX - dir * (1.0 + t * 1.5);
+      const lineEndY = rodTipY + 5.5;
+      return {
+        phase: 'cast',
+        handX,
+        handY,
+        rodMidX,
+        rodMidY,
+        rodTipX,
+        rodTipY,
+        lineVisible: true,
+        lineMidX: (rodTipX + lineEndX) * 0.5 - dir * 0.8,
+        lineMidY: (rodTipY + lineEndY) * 0.5,
+        lineEndX,
+        lineEndY,
+        bobberVisible: true,
+        bobberSubmerge: 0,
+        splashStrength: 0,
+        waterX,
+        waterY,
+        fishVisible: false,
+        fishX: 0,
+        fishY: 0,
+        fishRotRad: 0,
+        fishScaleMul: 0,
+        bodyLeanRad: -dir * 0.08 * t,
+      };
+    }
+
+    if (cp < 0.72) {
+      const t = ease((cp - 0.38) / 0.34);
+      const rodTipX = backTipX + (extTipX - backTipX) * t;
+      const rodTipY = backTipY + (extTipY - backTipY) * t;
+      const rodMidX = (handX + rodTipX) * 0.5;
+      const rodMidY = (handY + rodTipY) * 0.5 - 2.4;
+      const startBobX = backTipX - dir * 2.5;
+      const startBobY = backTipY + 5.5;
+      const lineEndX = startBobX + (waterX - startBobX) * t;
+      const lineEndY = startBobY + (waterY - startBobY) * t - Math.sin(t * Math.PI) * 11;
+      return {
+        phase: 'cast',
+        handX,
+        handY,
+        rodMidX,
+        rodMidY,
+        rodTipX,
+        rodTipY,
+        lineVisible: true,
+        lineMidX: (rodTipX + lineEndX) * 0.5,
+        lineMidY: (rodTipY + lineEndY) * 0.5 - Math.sin(t * Math.PI) * 3.5,
+        lineEndX,
+        lineEndY,
+        bobberVisible: true,
+        bobberSubmerge: 0,
+        splashStrength: 0,
+        waterX,
+        waterY,
+        fishVisible: false,
+        fishX: 0,
+        fishY: 0,
+        fishRotRad: 0,
+        fishScaleMul: 0,
+        bodyLeanRad: dir * 0.09 * Math.sin(t * Math.PI),
+      };
+    }
+
+    const t = ease((cp - 0.72) / 0.28);
+    const rodTipX = extTipX + (steadyTipX - extTipX) * t;
+    const rodTipY = extTipY + (steadyTipY - extTipY) * t;
+    const rodMidX = (handX + rodTipX) * 0.5;
+    const rodMidY = (handY + rodTipY) * 0.5 - 2.0;
+    return {
+      phase: 'cast',
+      handX,
+      handY,
+      rodMidX,
+      rodMidY,
+      rodTipX,
+      rodTipY,
+      lineVisible: true,
+      lineMidX: (rodTipX + waterX) * 0.5,
+      lineMidY: (rodTipY + waterY) * 0.5 + 2.4 * t,
+      lineEndX: waterX,
+      lineEndY: waterY,
+      bobberVisible: true,
+      bobberSubmerge: 0,
+      splashStrength: Math.sin(t * Math.PI) * 0.78,
+      waterX,
+      waterY,
+      fishVisible: false,
+      fishX: 0,
+      fishY: 0,
+      fishRotRad: 0,
+      fishScaleMul: 0,
+      bodyLeanRad: dir * 0.03 * (1 - t),
+    };
+  }
+
+  // Phase 2: Wait (calm breathing rod + floating bobber + slack catenary)
+  if (p < 0.60) {
+    const breath = Math.sin(elapsedSec * 2.2 + unitId) * 0.6;
+    const bob = Math.sin(elapsedSec * 3.4 + unitId) * 0.75;
+    const rodTipX = steadyTipX;
+    const rodTipY = steadyTipY + breath;
+    const lineEndX = waterX;
+    const lineEndY = waterY + bob;
+    return {
+      phase: 'wait',
+      handX,
+      handY,
+      rodMidX: (handX + rodTipX) * 0.5,
+      rodMidY: (handY + rodTipY) * 0.5 - 2.0,
+      rodTipX,
+      rodTipY,
+      lineVisible: true,
+      lineMidX: (rodTipX + lineEndX) * 0.5,
+      lineMidY: (rodTipY + lineEndY) * 0.5 + 3.0,
+      lineEndX,
+      lineEndY,
+      bobberVisible: true,
+      bobberSubmerge: 0,
+      splashStrength: 0.22,
+      waterX,
+      waterY,
+      fishVisible: false,
+      fishX: 0,
+      fishY: 0,
+      fishRotRad: 0,
+      fishScaleMul: 0,
+      bodyLeanRad: 0,
+    };
+  }
+
+  // Phase 3: Bite (rapid fish tugs flex rod downward and submerge bobber)
+  if (p < 0.74) {
+    const bp = (p - 0.60) / 0.14;
+    const tug = Math.abs(Math.sin(bp * Math.PI * 3.5));
+    const rodTipX = steadyTipX + ux * (tug * 1.2);
+    const rodTipY = steadyTipY + 1.5 + tug * 4.8;
+    const rodMidX = (handX + rodTipX) * 0.5;
+    const rodMidY = (handY + rodTipY) * 0.5 - (3.2 + tug * 2.2);
+    const lineEndX = waterX + Math.sin(bp * Math.PI * 7) * 1.1;
+    const lineEndY = waterY + 2.4 * tug;
+    return {
+      phase: 'bite',
+      handX,
+      handY,
+      rodMidX,
+      rodMidY,
+      rodTipX,
+      rodTipY,
+      lineVisible: true,
+      lineMidX: (rodTipX + lineEndX) * 0.5,
+      lineMidY: (rodTipY + lineEndY) * 0.5,
+      lineEndX,
+      lineEndY,
+      bobberVisible: true,
+      bobberSubmerge: 0.35 + tug * 0.65,
+      splashStrength: 0.55 + tug * 0.45,
+      waterX,
+      waterY,
+      fishVisible: false,
+      fishX: 0,
+      fishY: 0,
+      fishRotRad: 0,
+      fishScaleMul: 0,
+      bodyLeanRad: dir * 0.04 * tug,
+    };
+  }
+
+  // Phase 4: Reel in (fisherman leans back, sweeps rod up, pulls wriggling fish out of water)
+  const rp = (p - 0.74) / 0.26;
+  const eased = ease(rp);
+  const rodTipX = handX + ux * (17.5 - 8.5 * eased);
+  const rodTipY = steadyTipY - 10.5 * eased;
+  const rodMidX = (handX + rodTipX) * 0.5 + ux * (2.2 * Math.sin(rp * Math.PI));
+  const rodMidY = (handY + rodTipY) * 0.5 - (3.4 + 2.6 * Math.sin(rp * Math.PI));
+  const fishX = waterX + (handX - waterX) * eased;
+  const fishY = waterY + (handY - 2 - waterY) * eased - Math.sin(rp * Math.PI) * 13.5;
+  const fishScaleMul = 0.45 + 0.55 * Math.min(1, rp / 0.22);
+  const fishRotRad = Math.sin(rp * Math.PI * 6) * 0.36 + (dir > 0 ? -0.32 : 0.32);
+
+  return {
+    phase: 'reel',
+    handX,
+    handY,
+    rodMidX,
+    rodMidY,
+    rodTipX,
+    rodTipY,
+    lineVisible: true,
+    lineMidX: (rodTipX + fishX) * 0.5,
+    lineMidY: (rodTipY + fishY - 1.5) * 0.5,
+    lineEndX: fishX,
+    lineEndY: fishY - 1.5,
+    bobberVisible: false,
+    bobberSubmerge: 0,
+    splashStrength: rp < 0.55 ? 1 - rp / 0.55 : 0,
+    waterX,
+    waterY,
+    fishVisible: true,
+    fishX,
+    fishY,
+    fishRotRad,
+    fishScaleMul,
+    bodyLeanRad: -dir * 0.11 * Math.sin(rp * Math.PI),
+  };
+}
+
+/** World scale for the 36×32 @2x painted open medieval book prop (`units_common_atlas`). */
+export const IDLE_BOOK_SCALE = 0.48;
+/** Ground foot anchor inside the 84×104 @2x painted jump-rope frames (`88 / 104`). */
+export const IDLE_ROPE_ANCHOR_Y = 88 / 104;
+
+export interface IdleBookVisual {
+  visible: boolean;
+  spriteKey: 'idle_book_0' | 'idle_book_1' | 'idle_book_2';
+  offsetX: number;
+  offsetY: number;
+  rotationRad: number;
+  alpha: number;
+  inFront: boolean;
+}
+
+export interface IdleJumpRopeVisual {
+  visible: boolean;
+  ropeKey:
+    | 'idle_rope_rest'
+    | 'idle_rope_0'
+    | 'idle_rope_1'
+    | 'idle_rope_2'
+    | 'idle_rope_3'
+    | 'idle_rope_4'
+    | 'idle_rope_5'
+    | 'idle_rope_6'
+    | 'idle_rope_7';
+  frameIndex: number;
+  inFront: boolean;
+  alpha: number;
+  handlesAlpha: number;
+  wristOffsetX: number;
+  wristOffsetY: number;
+}
+
+/** Use the arms-raised `settler_carry` pose while an unburdened civilian settler reads a book. */
+export function usesCarryPostureForIdleQuirk(
+  kind: UnitKind,
+  idleVariant: SettlerIdleVariant,
+  carrying: boolean,
+): boolean {
+  return !carrying && kind === UnitKind.Settler && idleVariant === 'reading_book';
+}
+
+/** Compute sprite frame, palm-cradled placement, and Y-sort layer for `reading_book`. */
+export function computeIdleBookVisual(
+  pose: Pick<UnitVisualPose, 'idleProgress' | 'facingFlip' | 'backFacing' | 'rotationRad'>,
+  usesCarryPosture: boolean,
+): IdleBookVisual {
+  const p = Math.max(0, Math.min(1, pose.idleProgress));
+  const fade = Math.min(1, p / 0.12) * Math.min(1, (1 - p) / 0.12);
+  if (fade <= 0.04) {
+    return {
+      visible: false,
+      spriteKey: 'idle_book_0',
+      offsetX: 0,
+      offsetY: 0,
+      rotationRad: 0,
+      alpha: 0,
+      inFront: !pose.backFacing,
+    };
+  }
+
+  let spriteKey: IdleBookVisual['spriteKey'] = 'idle_book_0';
+  if ((p >= 0.40 && p < 0.50) || (p >= 0.72 && p < 0.78)) {
+    spriteKey = 'idle_book_1';
+  } else if ((p >= 0.50 && p < 0.60) || (p >= 0.78 && p < 0.84)) {
+    spriteKey = 'idle_book_2';
+  }
+
+  const dir = pose.facingFlip ? -1 : 1;
+  if (pose.backFacing) {
+    return {
+      visible: true,
+      spriteKey,
+      offsetX: dir * 1.4,
+      offsetY: -8.2,
+      rotationRad: dir * -0.04 + pose.rotationRad * 0.4,
+      alpha: fade * 0.75,
+      inFront: false,
+    };
+  }
+
+  return {
+    visible: true,
+    spriteKey,
+    offsetX: dir * (usesCarryPosture ? 2.0 : 2.6),
+    offsetY: usesCarryPosture ? -8.3 : -8.4,
+    rotationRad: dir * 0.05 + pose.rotationRad * 0.55,
+    alpha: fade,
+    inFront: true,
+  };
+}
+
+/**
+ * Compute braided jump-rope phase frame, wrist handle sway, and true front/behind
+ * depth-sort flag synchronized to the 4 rhythmic skips in `stepUnitMotionTrack`.
+ */
+export function computeIdleJumpRopeVisual(
+  pose: Pick<UnitVisualPose, 'idleProgress' | 'backFacing'>,
+): IdleJumpRopeVisual {
+  const p = Math.max(0, Math.min(1, pose.idleProgress));
+  const fade = Math.min(1, p / 0.12) * Math.min(1, (1 - p) / 0.12);
+  if (fade <= 0.04) {
+    return {
+      visible: false,
+      ropeKey: 'idle_rope_rest',
+      frameIndex: -1,
+      inFront: pose.backFacing,
+      alpha: 0,
+      handlesAlpha: 0,
+      wristOffsetX: 0,
+      wristOffsetY: 0,
+    };
+  }
+
+  const activeStart = 0.12;
+  const activeEnd = 0.88;
+  const skips = 4;
+  if (p < activeStart || p > activeEnd) {
+    return {
+      visible: true,
+      ropeKey: 'idle_rope_rest',
+      frameIndex: -1,
+      inFront: pose.backFacing,
+      alpha: fade,
+      handlesAlpha: fade,
+      wristOffsetX: 0,
+      wristOffsetY: 0,
+    };
+  }
+
+  const lp = ((p - activeStart) / (activeEnd - activeStart)) * skips;
+  const frac = lp - Math.floor(lp);
+  const frameIndex = Math.floor(frac * 8) % 8;
+  const baseInFront = frameIndex >= 1 && frameIndex <= 4;
+  const inFront = pose.backFacing ? !baseInFront : baseInFront;
+  const theta = frac * Math.PI * 2;
+
+  return {
+    visible: true,
+    ropeKey: `idle_rope_${frameIndex}` as IdleJumpRopeVisual['ropeKey'],
+    frameIndex,
+    inFront,
+    alpha: fade,
+    handlesAlpha: fade,
+    wristOffsetX: Math.sin(theta) * 0.45,
+    wristOffsetY: -Math.cos(theta) * 0.45,
+  };
+}
+
+export type RanchAnimalState = 'idle' | 'graze' | 'walk';
+
+export interface RanchAnimalTrack {
+  u: number;
+  v: number;
+  targetU: number;
+  targetV: number;
+  facingX: -1 | 1;
+  state: RanchAnimalState;
+  stateTimer: number;
+  stateDuration: number;
+  animPhase: number;
+  hopPhase: number;
+  hopCooldown: number;
+  alpha: number;
+  isYoung: boolean;
+  scaleMul: number;
+}
+
+export interface RanchHerdTrack {
+  rngState: number;
+  animals: RanchAnimalTrack[];
+}
+
+export interface RanchAnimalPose {
+  x: number;
+  y: number;
+  facingX: -1 | 1;
+  state: RanchAnimalState;
+  spriteKey: string;
+  nextSpriteKey: string | null;
+  crossfade: number;
+  bobY: number;
+  scaleMul: number;
+  rotationRad: number;
+  alpha: number;
+  isYoung: boolean;
+}
+
+/** Map a livestock ranch `BuildingType` to its painted animal sprite species. */
+export function ranchAnimalSpeciesForBuilding(kind: BuildingType): RanchAnimalSpecies {
+  switch (kind) {
+    case BuildingType.GoatRanch:
+      return 'goat';
+    case BuildingType.PigRanch:
+      return 'pig';
+    case BuildingType.GooseRanch:
+      return 'goose';
+    case BuildingType.SheepRanch:
+      return 'sheep';
+    case BuildingType.DonkeyRanch:
+    default:
+      return 'goat';
+  }
+}
+
+/** Bilinearly sample a local building offset inside a 4-corner convex paddock floor quad. */
+export function samplePaddockPoint(
+  paddock: RanchPaddockSpec,
+  u: number,
+  v: number,
+): { x: number; y: number } {
+  const cu = Math.max(0, Math.min(1, u));
+  const cv = Math.max(0, Math.min(1, v));
+  const [p0, p1, p2, p3] = paddock.corners;
+  const topX = p0.x * (1 - cu) + p1.x * cu;
+  const topY = p0.y * (1 - cu) + p1.y * cu;
+  const botX = p3.x * (1 - cu) + p2.x * cu;
+  const botY = p3.y * (1 - cu) + p2.y * cu;
+  return {
+    x: topX * (1 - cv) + botX * cv,
+    y: topY * (1 - cv) + botY * cv,
+  };
+}
+
+function nextHerdRand(state: number): { value: number; nextState: number } {
+  const next = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+  return { value: next / 4294967296, nextState: next };
+}
+
+function pickSeparatedTarget(
+  track: RanchHerdTrack,
+  selfIndex: number,
+): { u: number; v: number } {
+  const self = track.animals[selfIndex];
+  let bestU = 0.5;
+  let bestV = 0.5;
+  let bestScore = -Infinity;
+  const minUv = 0.12;
+  const spanUv = 0.76;
+
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const ru = nextHerdRand(track.rngState);
+    track.rngState = ru.nextState;
+    const rv = nextHerdRand(track.rngState);
+    track.rngState = rv.nextState;
+    const cu = minUv + ru.value * spanUv;
+    const cv = minUv + rv.value * spanUv;
+    const travel = Math.hypot(cu - self.u, cv - self.v);
+    let minPeer = Infinity;
+    for (let j = 0; j < track.animals.length; j++) {
+      if (j === selfIndex) continue;
+      const other = track.animals[j];
+      const d = Math.hypot(cu - other.targetU, cv - other.targetV);
+      if (d < minPeer) minPeer = d;
+    }
+    const travelBonus = travel >= 0.24 ? 0.35 : travel;
+    const score = Math.min(0.65, minPeer) + travelBonus;
+    if (score > bestScore) {
+      bestScore = score;
+      bestU = cu;
+      bestV = cv;
+    }
+  }
+  return { u: bestU, v: bestV };
+}
+
+/** Create a deterministic staggered herd track inside a ranch paddock. */
+export function createRanchHerdTrack(
+  buildingIndex: number,
+  paddock: RanchPaddockSpec,
+  seed = 0x5c3a1,
+): RanchHerdTrack {
+  let rng = (Math.imul(buildingIndex + 1, 2654435761) ^ Math.imul(seed | 0, 1597334677)) >>> 0;
+  const rand = (): number => {
+    const r = nextHerdRand(rng);
+    rng = r.nextState;
+    return r.value;
+  };
+
+  const total = Math.max(1, paddock.activeCount);
+  const baseCount = Math.max(1, Math.min(total, paddock.baseCount));
+  const animals: RanchAnimalTrack[] = [];
+  const initStates: readonly RanchAnimalState[] = ['graze', 'idle', 'walk', 'graze'];
+
+  for (let i = 0; i < total; i++) {
+    const angle = (i / total) * Math.PI * 2 + rand() * 0.45;
+    const u = Math.max(0.14, Math.min(0.86, 0.5 + Math.cos(angle) * 0.28));
+    const v = Math.max(0.14, Math.min(0.86, 0.5 + Math.sin(angle) * 0.26));
+    const st = initStates[i % initStates.length];
+    const isYoung = total > 1 && i === total - 1;
+    const dur =
+      st === 'graze' ? 2.2 + rand() * 2.2 : st === 'idle' ? 1.6 + rand() * 1.6 : 1.5 + rand() * 1.0;
+
+    animals.push({
+      u,
+      v,
+      targetU: u,
+      targetV: v,
+      facingX: rand() < 0.5 ? -1 : 1,
+      state: st,
+      stateTimer: rand() * dur * 0.5,
+      stateDuration: dur,
+      animPhase: rand() * Math.PI * 2,
+      hopPhase: 0,
+      hopCooldown: 2.5 + rand() * 4.5,
+      alpha: i < baseCount ? 1 : 0,
+      isYoung,
+      scaleMul: isYoung ? 0.74 : 0.94 + rand() * 0.10,
+    });
+  }
+
+  const track: RanchHerdTrack = { rngState: rng, animals };
+  for (let i = 0; i < animals.length; i++) {
+    if (animals[i].state === 'walk') {
+      const next = pickSeparatedTarget(track, i);
+      animals[i].targetU = next.u;
+      animals[i].targetV = next.v;
+    }
+  }
+  return track;
+}
+
+/**
+ * Advance all herd animals inside a ranch paddock and return visible poses
+ * sorted back-to-front by local `y`.
+ */
+export function stepRanchHerd(
+  track: RanchHerdTrack,
+  dt: number,
+  paddock: RanchPaddockSpec,
+  species: RanchAnimalSpecies,
+  isProducing: boolean,
+): RanchAnimalPose[] {
+  const safeDt = Math.max(0, Math.min(0.25, Number.isFinite(dt) ? dt : 0));
+  const baseCount = Math.max(1, Math.min(track.animals.length, paddock.baseCount));
+  const poses: RanchAnimalPose[] = [];
+
+  for (let i = 0; i < track.animals.length; i++) {
+    const a = track.animals[i];
+
+    // Smoothly fade bonus young livestock in while producing and out when idle
+    const targetAlpha = i < baseCount || isProducing ? 1 : 0;
+    const fadeRate = safeDt * 1.4;
+    if (a.alpha < targetAlpha) {
+      a.alpha = Math.min(targetAlpha, a.alpha + fadeRate);
+    } else if (a.alpha > targetAlpha) {
+      a.alpha = Math.max(targetAlpha, a.alpha - fadeRate);
+    }
+
+    a.stateTimer += safeDt;
+
+    const prevPos = samplePaddockPoint(paddock, a.u, a.v);
+    let bobY = 0;
+    let rotationRad = 0;
+    let rateHz = 1.5;
+
+    if (a.state === 'walk') {
+      const du = a.targetU - a.u;
+      const dv = a.targetV - a.v;
+      const dist = Math.hypot(du, dv);
+      const baseSpeed = isProducing ? 0.30 : 0.19;
+      const speed = baseSpeed * (a.isYoung ? 1.22 : 1.0);
+      const step = speed * safeDt;
+      rateHz = isProducing ? 4.8 : 3.6;
+
+      if (dist <= step || dist < 0.015) {
+        a.u = Math.max(0.12, Math.min(0.88, a.targetU));
+        a.v = Math.max(0.12, Math.min(0.88, a.targetV));
+        const rNext = nextHerdRand(track.rngState);
+        track.rngState = rNext.nextState;
+        const rDur = nextHerdRand(track.rngState);
+        track.rngState = rDur.nextState;
+        if (rNext.value < 0.60) {
+          a.state = 'graze';
+          a.stateDuration = 2.2 + rDur.value * 2.2;
+        } else {
+          a.state = 'idle';
+          a.stateDuration = 1.6 + rDur.value * 1.6;
+        }
+        a.stateTimer = 0;
+      } else {
+        a.u = Math.max(0.12, Math.min(0.88, a.u + (du / dist) * step));
+        a.v = Math.max(0.12, Math.min(0.88, a.v + (dv / dist) * step));
+      }
+
+      const nextPos = samplePaddockPoint(paddock, a.u, a.v);
+      const dx = nextPos.x - prevPos.x;
+      if (Math.abs(dx) > 0.01) {
+        a.facingX = dx >= 0 ? 1 : -1;
+      }
+      bobY = -Math.abs(Math.sin(a.animPhase * Math.PI)) * (a.isYoung ? 1.35 : 0.95);
+      rotationRad = Math.sin(a.animPhase * Math.PI) * 0.045 * a.facingX;
+    } else if (a.state === 'graze') {
+      rateHz = isProducing ? 2.8 : 2.2;
+      if (a.stateTimer >= a.stateDuration) {
+        const rNext = nextHerdRand(track.rngState);
+        track.rngState = rNext.nextState;
+        const rDur = nextHerdRand(track.rngState);
+        track.rngState = rDur.nextState;
+        a.stateTimer = 0;
+        if (rNext.value < 0.58) {
+          const next = pickSeparatedTarget(track, i);
+          a.targetU = next.u;
+          a.targetV = next.v;
+          a.state = 'walk';
+          a.stateDuration = 2.5;
+        } else {
+          a.state = 'idle';
+          a.stateDuration = 1.6 + rDur.value * 1.6;
+        }
+      }
+    } else {
+      // idle
+      rateHz = 1.5;
+      if (a.stateTimer >= a.stateDuration) {
+        const next = pickSeparatedTarget(track, i);
+        a.targetU = next.u;
+        a.targetV = next.v;
+        a.state = 'walk';
+        a.stateTimer = 0;
+        a.stateDuration = 2.5;
+      }
+    }
+
+    // Playful little goat hop now and then (especially lively for young kids!)
+    if (species === 'goat' && a.alpha > 0.2) {
+      if (a.hopPhase > 0) {
+        a.hopPhase += safeDt * 2.8;
+        if (a.hopPhase >= 1) {
+          a.hopPhase = 0;
+        } else {
+          bobY -= Math.sin(a.hopPhase * Math.PI) * (a.isYoung ? 3.2 : 2.4);
+          rotationRad += Math.sin(a.hopPhase * Math.PI * 2) * 0.09 * a.facingX;
+        }
+      } else {
+        a.hopCooldown -= safeDt * (isProducing ? 1.4 : 0.85);
+        if (a.hopCooldown <= 0 && a.state !== 'graze') {
+          a.hopPhase = 0.01;
+          const rCd = nextHerdRand(track.rngState);
+          track.rngState = rCd.nextState;
+          a.hopCooldown = 3.2 + rCd.value * 5.0;
+        }
+      }
+    }
+
+    a.animPhase += safeDt * rateHz;
+    if (a.alpha <= 0.02) continue;
+
+    const cycle = a.animPhase % 2;
+    const f0 = cycle < 1 ? 0 : 1;
+    const f1 = f0 === 0 ? 1 : 0;
+    const frac = cycle < 1 ? cycle : cycle - 1;
+    const crossfade = frac > 0.55 ? (frac - 0.55) / 0.45 : 0;
+
+    const pos = samplePaddockPoint(paddock, a.u, a.v);
+    poses.push({
+      x: pos.x,
+      y: pos.y,
+      facingX: a.facingX,
+      state: a.state,
+      spriteKey: `ranch_${species}_${a.state}_${f0}`,
+      nextSpriteKey: crossfade > 0.06 ? `ranch_${species}_${a.state}_${f1}` : null,
+      crossfade,
+      bobY,
+      scaleMul: a.scaleMul,
+      rotationRad,
+      alpha: a.alpha,
+      isYoung: a.isYoung,
+    });
+  }
+
+  poses.sort((p1, p2) => p1.y - p2.y);
+  return poses;
+}
+

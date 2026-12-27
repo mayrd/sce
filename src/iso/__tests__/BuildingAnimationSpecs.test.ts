@@ -78,6 +78,30 @@ describe('BuildingAnimationSpecs & atlas animation parity', () => {
           checkPoint(spec.saw.waterwheelX, spec.saw.waterwheelY, 'waterwheel');
         }
       }
+      if (spec.paddock) {
+        expect(spec.paddock.corners.length).toBe(4);
+        for (let i = 0; i < spec.paddock.corners.length; i++) {
+          checkPoint(spec.paddock.corners[i].x, spec.paddock.corners[i].y, `paddock[${i}]`);
+        }
+        expect(spec.paddock.animalScale).toBeGreaterThan(0);
+        expect(spec.paddock.baseCount).toBeGreaterThanOrEqual(1);
+        expect(spec.paddock.activeCount).toBeGreaterThanOrEqual(spec.paddock.baseCount);
+      }
+    }
+  });
+
+  test('all 6 faction ranches define paddock polygons and 24 livestock frames exist in buildings_common_atlas', () => {
+    for (const nation of SPRITE_BUILDING_NATIONS) {
+      const ranch = getBuildingAnimSpec(BuildingType.GoatRanch, nation);
+      expect(ranch.paddock).toBeDefined();
+      expect(ranch.paddock?.corners.length).toBe(4);
+    }
+
+    const common = readAtlasFrames('buildings_common_atlas.json');
+    for (const species of ['goat', 'sheep', 'pig', 'goose']) {
+      for (const pose of ['idle_0', 'idle_1', 'graze_0', 'graze_1', 'walk_0', 'walk_1']) {
+        expect(common[`ranch_${species}_${pose}`]).toBeDefined();
+      }
     }
   });
 
@@ -95,6 +119,16 @@ describe('BuildingAnimationSpecs & atlas animation parity', () => {
       expect(Number.isFinite(mine.mineRail?.fireX)).toBe(true);
       expect(Number.isFinite(mine.mineRail?.fireY)).toBe(true);
       expect(buildingHasFire(BuildingType.Bakery, nation)).toBe(true);
+
+      const sawmill = getBuildingAnimSpec(BuildingType.Sawmill, nation);
+      expect(sawmill.saw).toBeDefined();
+      const expectedSawKind =
+        nation === 'vikings' ? 'frame' : nation === 'egyptians' ? 'handsaw' : 'circular';
+      expect(sawmill.saw?.kind).toBe(expectedSawKind);
+      if (nation === 'vikings') {
+        expect(Number.isFinite(sawmill.saw?.waterwheelX)).toBe(true);
+        expect(Number.isFinite(sawmill.saw?.waterwheelY)).toBe(true);
+      }
     }
   });
 

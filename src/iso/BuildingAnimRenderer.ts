@@ -17,7 +17,9 @@ import type { BuildingData } from '../game/Economy';
 import { MINE_FOODS, isFoodMine } from '../game/Economy';
 import type { GameLoop } from '../game/GameLoop';
 import { Terrain } from '../game/types';
-import { getBuildingWorkLayout } from '../game/WorkerActivity';
+import { getBuildingWorkLayout, resolveBuildingFlagTile } from '../game/WorkerActivity';
+import { getMedicineResourceForNation } from '../game/TowerMedicine';
+import { isTowerBuilding } from '../game/TowerWarfare';
 import { getBuildingAnimSpec } from './BuildingAnimationSpecs';
 import {
   GROUND_WARE_SCALE,
@@ -26,10 +28,15 @@ import {
   computeMineCartVisual,
   computeSmokePuffs,
   createBuildingMillTrack,
+  createRanchHerdTrack,
+  getFlagInputWareSlotOffset,
+  ranchAnimalSpeciesForBuilding,
   stepMillRotor,
+  stepRanchHerd,
   type BuildingAnimState,
   type BuildingIdlePose,
   type BuildingMillTrack,
+  type RanchHerdTrack,
 } from './IsoAnimationMath';
 import { isoDepth, tileToIso } from './IsoProjection';
 import type { IsoSpriteBank } from './IsoSpriteBank';
@@ -79,6 +86,7 @@ function resetPooledSprite(sp: Sprite): void {
 export class BuildingAnimRenderer {
   private millTracks = new Map<number, BuildingMillTrack>();
   private smoothCartT = new Map<number, number>();
+  private ranchHerds = new Map<number, RanchHerdTrack>();
 
   prune(seenBuildings: Set<number>): void {
     for (const idx of this.millTracks.keys()) {
@@ -89,6 +97,11 @@ export class BuildingAnimRenderer {
     for (const idx of this.smoothCartT.keys()) {
       if (!seenBuildings.has(idx)) {
         this.smoothCartT.delete(idx);
+      }
+    }
+    for (const idx of this.ranchHerds.keys()) {
+      if (!seenBuildings.has(idx)) {
+        this.ranchHerds.delete(idx);
       }
     }
   }
@@ -103,8 +116,10 @@ export class BuildingAnimRenderer {
     isSelected: boolean,
     doorP: number,
     seatNation: SpriteBuildingNation,
+    flagTile?: { x: number; y: number },
   ): void {
     const spec = getBuildingAnimSpec(b.kind, seatNation);
+    const resolvedFlag = flagTile ?? resolveBuildingFlagTile(loop.map, b);
     const wt = ctx.wallElapsed;
     const t = ctx.simElapsed;
 
@@ -167,8 +182,8 @@ export class BuildingAnimRenderer {
       }
     }
 
-    // ── Waiting Courtyard Input Piles ───────────────────────────────────────
-    this.renderInputPile(ctx, b, loop, seatNation);
+    // ── Waiting Flag Input Piles (left side of front player flag) ───────────
+    this.renderInputPile(ctx, b, loop, seatNation, resolvedFlag);
 
     // ── Layer 2c: Calibrated Oven / Forge / Furnace / Torch / Brazier Fires ─
     if (spec.fires) {
@@ -223,6 +238,10 @@ export class BuildingAnimRenderer {
       this.renderWaterworks(ctx, b, pos, animState, spec);
     }
 
+    if (spec.paddock && animState.mechanismKind === 'ranch') {
+      this.renderRanchLivestock(ctx, b, pos, animState, spec.paddock);
+    }
+
     // Animated player-tinted painterly banners
     if (ctx.shouldDisplayGarrisonBanner(b)) {
       const bv = computeBannerWaveFrame(wt, b.index);
@@ -237,7 +256,7 @@ export class BuildingAnimRenderer {
       bnSp.position.set(pos.x + bx, pos.y + by);
       bnSp.skew.set(0, bv.skewY);
       bnSp.scale.set((spec.banner?.scale ?? 0.95) * bv.scaleX, spec.banner?.scale ?? 0.95);
-      bnSp.tint = getPlayerColor(b.ownerId).num;
+      bnSp.tint = getPlayerColor(b.ownerId, loop.seatColors).num;
       bnSp.zIndex = isoDepth(b.x, b.y, 26);
     }
 
@@ -482,30 +501,31 @@ export class BuildingAnimRenderer {
     nation: SpriteBuildingNation,
     saw: NonNullable<ReturnType<typeof getBuildingAnimSpec>['saw']>,
   ): void {
-    const sf = animState.isProducing ? ((Math.floor(ctx.wallElapsed * 9.5 + b.index) % 4) + 4) % 4 : 0;
+    // At idle, let the crisp hand-painted base sprite rest naturally with no ghost overlay
+    if (!animState.isProducing) return;
+
+    const sawHz = saw.kind === 'circular' ? 14.0 : 8.5;
+    const sf = ((Math.floor(ctx.wallElapsed * sawHz + b.index) % 4) + 4) % 4;
     const sawTex = ctx.sprites.get(`${nation}_saw_${sf}`);
     if (sawTex !== Texture.EMPTY) {
       const sSp = ctx.worldPool.acquire(sawTex);
       resetPooledSprite(sSp);
       sSp.position.set(pos.x + saw.x, pos.y + saw.y);
-      sSp.scale.set(0.72);
-      sSp.alpha = animState.isProducing ? 0.96 : 0.72;
+      sSp.scale.set(saw.scale ?? 1.0);
       sSp.zIndex = isoDepth(b.x, b.y, 24.1);
     }
     if (saw.waterwheelX !== undefined && saw.waterwheelY !== undefined && nation === 'vikings') {
-      const wf = animState.isProducing ? ((Math.floor(ctx.wallElapsed * 5.2 + b.index) % 4) + 4) % 4 : 0;
+      const wf = ((Math.floor(ctx.wallElapsed * 5.2 + b.index) % 4) + 4) % 4;
       const wwTex = ctx.sprites.get(`vikings_waterwheel_${wf}`);
       if (wwTex !== Texture.EMPTY) {
         const wSp = ctx.worldPool.acquire(wwTex);
         resetPooledSprite(wSp);
         wSp.position.set(pos.x + saw.waterwheelX, pos.y + saw.waterwheelY);
-        wSp.scale.set(0.82);
+        wSp.scale.set(1.0);
         wSp.zIndex = isoDepth(b.x, b.y, 24.2);
       }
     }
-    if (animState.isProducing) {
-      ctx.drawWorkshopFleck(pos.x + saw.x, pos.y + saw.y + 4, 0xdca862, b.index);
-    }
+    ctx.drawWorkshopFleck(pos.x + saw.x, pos.y + saw.y + 2, 0xdca862, b.index);
   }
 
   private renderWaterworks(
@@ -556,41 +576,92 @@ export class BuildingAnimRenderer {
     }
   }
 
+  private renderRanchLivestock(
+    ctx: BuildingAnimContext,
+    b: BuildingData,
+    pos: { x: number; y: number },
+    animState: BuildingAnimState,
+    paddock: NonNullable<ReturnType<typeof getBuildingAnimSpec>['paddock']>,
+  ): void {
+    let track = this.ranchHerds.get(b.index);
+    if (!track || track.animals.length !== paddock.activeCount) {
+      track = createRanchHerdTrack(b.index, paddock);
+      this.ranchHerds.set(b.index, track);
+    }
+
+    const species = ranchAnimalSpeciesForBuilding(b.kind);
+    const poses = stepRanchHerd(track, ctx.dt, paddock, species, animState.isProducing);
+
+    for (let i = 0; i < poses.length; i++) {
+      const a = poses[i];
+      const tex = ctx.sprites.get(a.spriteKey);
+      if (tex === Texture.EMPTY) continue;
+
+      const z = isoDepth(b.x, b.y, 22.8 + (a.y + 30) * 0.015);
+      const sx = a.facingX * paddock.animalScale * a.scaleMul;
+      const sy = paddock.animalScale * a.scaleMul;
+
+      const sp = ctx.worldPool.acquire(tex);
+      resetPooledSprite(sp);
+      sp.anchor.set(0.5, 0.84);
+      sp.position.set(pos.x + a.x, pos.y + a.y + a.bobY);
+      sp.scale.set(sx, sy);
+      sp.rotation = a.rotationRad;
+      sp.alpha = a.alpha;
+      sp.zIndex = z;
+
+      if (a.nextSpriteKey && a.crossfade > 0.06) {
+        const nextTex = ctx.sprites.get(a.nextSpriteKey);
+        if (nextTex !== Texture.EMPTY) {
+          const nSp = ctx.worldPool.acquire(nextTex);
+          resetPooledSprite(nSp);
+          nSp.anchor.set(0.5, 0.84);
+          nSp.position.set(pos.x + a.x, pos.y + a.y + a.bobY);
+          nSp.scale.set(sx, sy);
+          nSp.rotation = a.rotationRad;
+          nSp.alpha = a.alpha * a.crossfade;
+          nSp.zIndex = z + 0.004;
+        }
+      }
+    }
+  }
+
   private renderInputPile(
     ctx: BuildingAnimContext,
     b: BuildingData,
     loop: GameLoop,
     nation: SpriteBuildingNation,
+    flagTile: { x: number; y: number },
   ): void {
     const inputKinds = isFoodMine(b.kind)
       ? MINE_FOODS
       : b.kind === BuildingType.Barracks
         ? [ResourceType.Weapons]
-        : buildingInputs(b.kind).map((i) => i.resource);
+        : isTowerBuilding(b.kind)
+          ? [getMedicineResourceForNation(nation)]
+          : buildingInputs(b.kind).map((i) => i.resource);
     if (inputKinds.length === 0) return;
 
     const queuedInputs: ResourceType[] = [];
     for (const r of inputKinds) {
       const avail = b.inputBuffer[r as number] ?? 0;
-      for (let c = 0; c < avail && queuedInputs.length < 4; c++) {
+      for (let c = 0; c < avail && queuedInputs.length < 6; c++) {
         queuedInputs.push(r);
       }
-      if (queuedInputs.length >= 4) break;
+      if (queuedInputs.length >= 6) break;
     }
     if (queuedInputs.length === 0) return;
 
-    const layout = getBuildingWorkLayout(b.kind, nation);
-    const ix = b.x + layout.inputPile.dx;
-    const iy = b.y + layout.inputPile.dy;
-    const iElev = getTerrainHeightfield(loop.map).getElevationAt(ix, iy);
-    const iPos = tileToIso(ix, iy, iElev);
+    const fElev = getTerrainHeightfield(loop.map).getElevationAt(flagTile.x, flagTile.y);
+    const fPos = tileToIso(flagTile.x, flagTile.y, fElev);
     for (let k = 0; k < queuedInputs.length; k++) {
+      const slot = getFlagInputWareSlotOffset(k);
       const sp = ctx.worldPool.acquire(ctx.sprites.get(ctx.sprites.wareKey(queuedInputs[k])));
       resetPooledSprite(sp);
       sp.anchor.set(0.5, 0.7);
       sp.scale.set(GROUND_WARE_SCALE);
-      sp.position.set(iPos.x + (k % 2 - 0.5) * 6.5, iPos.y + 2 - Math.floor(k / 2) * 5);
-      sp.zIndex = isoDepth(ix, iy, 14 + k * 0.1);
+      sp.position.set(fPos.x + slot.ox, fPos.y + slot.oy);
+      sp.zIndex = isoDepth(flagTile.x, flagTile.y, 14.8 + k * 0.08);
     }
   }
 

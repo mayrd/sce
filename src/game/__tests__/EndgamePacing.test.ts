@@ -35,6 +35,53 @@ describe('Economy Depth, Auto-Roads & Pacing', () => {
     expect(loop.geologist.getMineBonusMultiplier(mineKind, targetVein.x, targetVein.y)).toBe(0.25);
   });
 
+  test('getMineVeinSummary aggregates all discovered matching veins in 4.5-tile range', () => {
+    const loop = createRomanSkirmish();
+    const geo = loop.geologist;
+
+    // Seed isolated test coordinates in a corner away from random veins
+    const bx = 5;
+    const by = 5;
+    const coalA = geo.ensureVein(bx, by, ResourceType.Coal, 2); // 40, d=0
+    const coalB = geo.ensureVein(bx + 3, by, ResourceType.Coal, 1); // 20, d=3
+    const coalUndisc = geo.ensureVein(bx, by + 2, ResourceType.Coal, 3); // undiscovered -> excluded
+    const goldWrong = geo.ensureVein(bx + 1, by, ResourceType.Gold, 3); // wrong mineral -> excluded
+    const coalFar = geo.ensureVein(bx + 5, by, ResourceType.Coal, 3); // d=5 > 4.5 -> excluded
+
+    coalA.discovered = true;
+    coalB.discovered = true;
+    coalUndisc.discovered = false;
+    goldWrong.discovered = true;
+    coalFar.discovered = true;
+
+    // Non-mine building returns null
+    expect(geo.getMineVeinSummary(BuildingType.Bakery, bx, by)).toBeNull();
+
+    const s0 = geo.getMineVeinSummary(BuildingType.CoalMine, bx, by)!;
+    expect(s0.veinCount).toBe(2);
+    expect(s0.activeVeinCount).toBe(2);
+    expect(s0.remaining).toBe(60);
+    expect(s0.maxAmount).toBe(60);
+    expect(s0.veins.map((v) => `${v.x},${v.y}`)).toEqual([`${bx},${by}`, `${bx + 3},${by}`]);
+
+    // Exhaust first vein -> second vein keeps mine active at 1.5x with 20/60 remaining
+    const e1 = geo.extractFromMine(BuildingType.CoalMine, bx, by, 40);
+    expect(e1.depletedNow).toBe(true);
+    const s1 = geo.getMineVeinSummary(BuildingType.CoalMine, bx, by)!;
+    expect(s1.veinCount).toBe(2);
+    expect(s1.activeVeinCount).toBe(1);
+    expect(s1.remaining).toBe(20);
+    expect(geo.getMineBonusMultiplier(BuildingType.CoalMine, bx, by)).toBe(1.5);
+
+    // Exhaust second vein -> all veins depleted, multiplier drops to 0.25x
+    const e2 = geo.extractFromMine(BuildingType.CoalMine, bx, by, 20);
+    expect(e2.depletedNow).toBe(true);
+    const s2 = geo.getMineVeinSummary(BuildingType.CoalMine, bx, by)!;
+    expect(s2.activeVeinCount).toBe(0);
+    expect(s2.remaining).toBe(0);
+    expect(geo.getMineBonusMultiplier(BuildingType.CoalMine, bx, by)).toBe(0.25);
+  });
+
   test('moving settlers carve automatic footpaths and main roads along repeated routes in GameLoop', () => {
     const loop = createRomanSkirmish();
     loop.state.showFullMap = true;

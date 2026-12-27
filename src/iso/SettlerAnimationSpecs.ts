@@ -283,7 +283,8 @@ export function resolveSettlerRole(
   if (kind === UnitKind.Worker || Boolean(workTool)) {
     if (workTool === 'axe') return 'woodcutter';
     if (workTool === 'pickaxe') return 'miner';
-    if (workTool === 'scythe' || workTool === 'rod') return 'farmer';
+    if (workTool === 'scythe') return 'farmer';
+    if (workTool === 'rod' || workTool === 'bucket') return 'settler';
     return 'builder';
   }
   return 'settler';

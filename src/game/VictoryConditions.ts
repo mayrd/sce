@@ -78,30 +78,47 @@ export function createSeededRng(seed: number): () => number {
  * scenic mountain crags based on `seed`, while strictly protecting Player 1's
  * SW starting clearing and the Enemy NE outpost.
  */
-export function applySeededMapVariation(map: GameMap, seed: number): void {
+export function applySeededMapVariation(
+  map: GameMap,
+  seed: number,
+  protectedCenters?: ReadonlyArray<{ x: number; y: number }>,
+): void {
   const rng = createSeededRng(seed);
   const w = map.width;
   const h = map.height;
 
-  const p1X = Math.floor(w * 0.25);
-  const p1Y = Math.floor(h * 0.25);
-  const p2X = Math.floor(w * 0.75);
-  const p2Y = Math.floor(h * 0.75);
+  const anchors: ReadonlyArray<{ x: number; y: number }> =
+    protectedCenters && protectedCenters.length > 0
+      ? protectedCenters
+      : [
+          { x: Math.floor(w * 0.25), y: Math.floor(h * 0.25) },
+          { x: Math.floor(w * 0.75), y: Math.floor(h * 0.75) },
+          { x: Math.floor(w * 0.25), y: Math.floor(h * 0.75) },
+          { x: Math.floor(w * 0.75), y: Math.floor(h * 0.25) },
+          { x: Math.floor(w * 0.18), y: Math.floor(h * 0.18) },
+          { x: Math.floor(w * 0.82), y: Math.floor(h * 0.82) },
+          { x: Math.floor(w * 0.18), y: Math.floor(h * 0.82) },
+          { x: Math.floor(w * 0.82), y: Math.floor(h * 0.18) },
+        ];
 
-  const isProtected = (x: number, y: number): boolean =>
-    x < 5 ||
-    y < 5 ||
-    x > w - 6 ||
-    y > h - 6 ||
-    Math.hypot(x - p1X, y - p1Y) < 11 ||
-    Math.hypot(x - p2X, y - p2Y) < 11;
+  const areaScale = Math.max(1, (w * h) / (72 * 72));
+  const linScale = Math.sqrt(areaScale);
+  const protectRadius = w >= 100 ? 13 : 11;
 
-  // Scatter 5–8 natural forest groves
-  const groveCount = 5 + Math.floor(rng() * 4);
+  const isProtected = (x: number, y: number): boolean => {
+    if (x < 5 || y < 5 || x > w - 6 || y > h - 6) return true;
+    for (const c of anchors) {
+      if (Math.hypot(x - c.x, y - c.y) < protectRadius) return true;
+    }
+    return false;
+  };
+
+  // Scatter natural forest groves scaled to map area
+  const groveCount = Math.min(34, Math.round((5 + Math.floor(rng() * 4)) * areaScale * 0.72));
   for (let i = 0; i < groveCount; i++) {
-    const cx = 6 + Math.floor(rng() * (w - 12));
-    const cy = 6 + Math.floor(rng() * (h - 12));
-    const rad = 2 + Math.floor(rng() * 3);
+    const cx = 6 + Math.floor(rng() * Math.max(1, w - 12));
+    const cy = 6 + Math.floor(rng() * Math.max(1, h - 12));
+    const rad = Math.min(7, Math.round((2 + Math.floor(rng() * 3)) * Math.min(1.6, linScale)));
     for (let dy = -rad; dy <= rad; dy++) {
       for (let dx = -rad; dx <= rad; dx++) {
         const tx = cx + dx;
@@ -116,12 +133,12 @@ export function applySeededMapVariation(map: GameMap, seed: number): void {
     }
   }
 
-  // Scatter 2–4 small mountain outcrops with mineral potential
-  const ridgeCount = 2 + Math.floor(rng() * 3);
+  // Scatter mountain outcrops with mineral potential scaled to map area
+  const ridgeCount = Math.min(16, Math.round((2 + Math.floor(rng() * 3)) * areaScale * 0.65));
   for (let i = 0; i < ridgeCount; i++) {
-    const cx = 8 + Math.floor(rng() * (w - 16));
-    const cy = 8 + Math.floor(rng() * (h - 16));
-    const rad = 2 + Math.floor(rng() * 2);
+    const cx = 8 + Math.floor(rng() * Math.max(1, w - 16));
+    const cy = 8 + Math.floor(rng() * Math.max(1, h - 16));
+    const rad = Math.min(6, Math.round((2 + Math.floor(rng() * 2)) * Math.min(1.5, linScale)));
     for (let dy = -rad; dy <= rad; dy++) {
       for (let dx = -rad; dx <= rad; dx++) {
         const tx = cx + dx;
@@ -132,6 +149,29 @@ export function applySeededMapVariation(map: GameMap, seed: number): void {
         if (tile && (tile.terrain === Terrain.Grass || tile.terrain === Terrain.Forest)) {
           map.setTerrain(tx, ty, Terrain.Mountain);
           map.setElevation(tx, ty, Math.max(tile.elevation, 4 + Math.floor(rng() * 2)));
+        }
+      }
+    }
+  }
+
+  // Scatter neutral stone outcrops across larger frontiers
+  if (w >= 100 && h >= 100) {
+    const stoneClusterCount = Math.min(18, Math.round(areaScale * 2.2));
+    const rockOffsets: ReadonlyArray<[number, number, 'rock_0' | 'rock_1']> = [
+      [0, 0, 'rock_1'],
+      [1, 0, 'rock_0'],
+      [0, 1, 'rock_0'],
+      [-1, 0, 'rock_1'],
+      [1, -1, 'rock_0'],
+    ];
+    for (let i = 0; i < stoneClusterCount; i++) {
+      const sx = 8 + Math.floor(rng() * Math.max(1, w - 16));
+      const sy = 8 + Math.floor(rng() * Math.max(1, h - 16));
+      if (isProtected(sx, sy)) continue;
+      for (const [dx, dy, variant] of rockOffsets) {
+        const st = map.get(sx + dx, sy + dy);
+        if (st && st.terrain === Terrain.Grass) {
+          map.worldResources.placeStoneDeposit(sx + dx, sy + dy, 6, variant);
         }
       }
     }

@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'preact/hooks';
-import { GameStore, GameStoreState, MapSizeOption } from '../app/GameStore';
+import { DEFAULT_MAP_SIZE, GameStore, GameStoreState, MapSizeOption } from '../app/GameStore';
 import { COUCH_NATIONS, CouchNation } from '../game/CouchMatchSetup';
 import { CAMPAIGN_MISSION_LIST } from '../game/CampaignMissions';
 import { DifficultyLevel } from '../game/EnemyAI';
-import { getPlayerColor, NATION_META, UI_ASSETS, versionedAssetUrl } from '../app/AssetManifest';
+import {
+  PLAYER_COLORS,
+  PLAYER_COLOR_IDS,
+  NATION_META,
+  UI_ASSETS,
+  cycleNextPlayerColor,
+  getPlayerColorById,
+  normalizePlayerColorId,
+  versionedAssetUrl,
+  type PlayerColorId,
+} from '../app/AssetManifest';
 import { RoomSeatInfo } from '../core/MultiplayerNetcode';
 import { QrCodeSvg } from './QrCodeSvg';
 import {
@@ -35,6 +45,18 @@ const NATION_TAG_KEYS: Record<CouchNation, TranslationKey> = {
   ottomans: 'm.nation.ottomans.tag',
   greeks: 'm.nation.greeks.tag',
 };
+const PLAYER_COLOR_NAME_KEYS: Record<PlayerColorId, TranslationKey> = {
+  1: 'color.1',
+  2: 'color.2',
+  3: 'color.3',
+  4: 'color.4',
+  5: 'color.5',
+  6: 'color.6',
+  7: 'color.7',
+  8: 'color.8',
+  9: 'color.9',
+  10: 'color.10',
+};
 const DIFF_KEYS: Record<DifficultyLevel, TranslationKey> = {
   easy: 'menu.diff.easy',
   normal: 'menu.diff.normal',
@@ -56,7 +78,8 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
 
   const [modeTab, setModeTab] = useState<'solo' | 'campaign' | 'couch'>(urlRoom ? 'couch' : 'solo');
   const [nation, setNation] = useState<CouchNation>('romans');
-  const [mapSize, setMapSize] = useState<MapSizeOption>(72);
+  const [playerColorId, setPlayerColorId] = useState<PlayerColorId>(1);
+  const [mapSize, setMapSize] = useState<MapSizeOption>(DEFAULT_MAP_SIZE);
   const [aiCount, setAiCount] = useState<number>(1);
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('normal');
 
@@ -66,10 +89,10 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
   const [busy, setBusy] = useState(false);
 
   const [localSeats, setLocalSeats] = useState<RoomSeatInfo[]>([
-    { playerId: 1, kind: 'human', nation: 'romans', team: 1, connected: true },
-    { playerId: 2, kind: 'human', nation: 'vikings', team: 1, connected: false },
-    { playerId: 3, kind: 'ai', nation: 'incas', team: 2, difficulty: 'normal' },
-    { playerId: 4, kind: 'ai', nation: 'egyptians', team: 2, difficulty: 'normal' },
+    { playerId: 1, kind: 'human', nation: 'romans', team: 1, colorId: 1, connected: true },
+    { playerId: 2, kind: 'human', nation: 'vikings', team: 1, colorId: 2, connected: false },
+    { playerId: 3, kind: 'ai', nation: 'incas', team: 2, colorId: 3, difficulty: 'normal' },
+    { playerId: 4, kind: 'ai', nation: 'egyptians', team: 2, colorId: 4, difficulty: 'normal' },
   ]);
 
   useEffect(() => {
@@ -113,6 +136,65 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
     setLocalSeats(next);
     store.commands.updateCouchSeats(next);
   };
+
+  const cycleSeatColor = (idx: number, isMe: boolean) => {
+    const seat = localSeats[idx];
+    if (!seat || seat.kind === 'empty') return;
+    const current = normalizePlayerColorId(seat.colorId, seat.playerId);
+    const takenByOthers = new Set<number>();
+    for (let i = 0; i < localSeats.length; i++) {
+      if (i === idx || localSeats[i].kind === 'empty') continue;
+      takenByOthers.add(normalizePlayerColorId(localSeats[i].colorId, localSeats[i].playerId));
+    }
+    const nextColor = cycleNextPlayerColor(current, takenByOthers);
+    if (isHost) {
+      const next = localSeats.map((s, i) => (i === idx ? { ...s, colorId: nextColor } : s));
+      setLocalSeats(next);
+      store.commands.updateCouchSeats(next);
+    } else if (isMe && seat.kind === 'human') {
+      store.commands.updateMyCouchSeat({ colorId: nextColor });
+    }
+  };
+
+  const renderColorPicker = (testIdPrefix: string) => (
+    <div>
+      <label class="m-field-label m-color-label">
+        <span>{t('m.menu.playerColor')}</span>
+        <span class="m-color-selected-name">
+          <span class="m-dot" style={{ background: PLAYER_COLORS[playerColorId].hex }} />
+          {t(PLAYER_COLOR_NAME_KEYS[playerColorId])}
+        </span>
+      </label>
+      <div class="m-color-grid" data-testid={`${testIdPrefix}-picker`}>
+        {PLAYER_COLOR_IDS.map((cid) => {
+          const active = playerColorId === cid;
+          const label = t(PLAYER_COLOR_NAME_KEYS[cid]);
+          return (
+            <button
+              type="button"
+              key={cid}
+              class={`m-color-swatch ${active ? 'active' : ''}`}
+              data-testid={`${testIdPrefix}-${cid}`}
+              aria-label={label}
+              aria-pressed={active}
+              title={label}
+              onClick={() => setPlayerColorId(cid)}
+            >
+              <span
+                class="m-color-gem"
+                style={{
+                  background: PLAYER_COLORS[cid].hex,
+                  color: cid === 9 ? '#1d1409' : '#ffffff',
+                }}
+              >
+                {active ? '✓' : ''}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   return (
     <div class="m-menu-overlay" data-testid="main-menu">
@@ -271,6 +353,8 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
               </div>
             </div>
 
+            {renderColorPicker('player-color')}
+
             <div class="m-row-2 m-stack-mobile">
               <div>
                 <label class="m-field-label">{t('m.menu.aiOpponents')}</label>
@@ -309,14 +393,15 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
               <label class="m-field-label">{t('m.menu.mapSize')}</label>
               <div class="m-seg-group full">
                 {([
-                  [56, 'm.menu.sizeCozy'],
-                  [72, 'm.menu.sizeStandard'],
-                  [88, 'm.menu.sizeBig'],
+                  [128, 'm.menu.sizeCozy'],
+                  [160, 'm.menu.sizeStandard'],
+                  [208, 'm.menu.sizeBig'],
                 ] as Array<[MapSizeOption, TranslationKey]>).map(([sz, lblKey]) => (
                   <button
                     type="button"
                     key={sz}
                     class={`m-seg-btn ${mapSize === sz ? 'active' : ''}`}
+                    data-testid={`map-size-${sz}`}
                     onClick={() => setMapSize(sz)}
                   >
                     {t(lblKey)} ({sz})
@@ -329,7 +414,7 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
               type="button"
               class="m-cta-btn"
               data-testid="btn-start-solo"
-              onClick={() => store.commands.startSoloMatch(nation, mapSize, aiCount, difficulty)}
+              onClick={() => store.commands.startSoloMatch(nation, mapSize, aiCount, difficulty, playerColorId)}
             >
               <PlayIcon size={15} />
               <span>{t('m.menu.startSolo')}</span>
@@ -417,6 +502,8 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
                   </div>
                 </div>
 
+                {renderColorPicker('couch-color')}
+
                 <div>
                   <label class="m-field-label">{t('m.menu.couchMode')}</label>
                   <div class="m-seg-group full">
@@ -437,6 +524,27 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
                   </div>
                 </div>
 
+                <div>
+                  <label class="m-field-label">{t('m.menu.mapSize')}</label>
+                  <div class="m-seg-group full">
+                    {([
+                      [128, 'm.menu.sizeCozy'],
+                      [160, 'm.menu.sizeStandard'],
+                      [208, 'm.menu.sizeBig'],
+                    ] as Array<[MapSizeOption, TranslationKey]>).map(([sz, lblKey]) => (
+                      <button
+                        type="button"
+                        key={sz}
+                        class={`m-seg-btn ${mapSize === sz ? 'active' : ''}`}
+                        data-testid={`couch-map-size-${sz}`}
+                        onClick={() => setMapSize(sz)}
+                      >
+                        {t(lblKey)} ({sz})
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <button
                   type="button"
                   class="m-cta-btn"
@@ -445,7 +553,7 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
                   onClick={async () => {
                     setBusy(true);
                     try {
-                      await store.commands.hostCouchRoom(nation, couchMode, mapSize);
+                      await store.commands.hostCouchRoom(nation, couchMode, mapSize, undefined, playerColorId);
                     } finally {
                       setBusy(false);
                     }
@@ -477,7 +585,7 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
                     onClick={async () => {
                       setBusy(true);
                       try {
-                        await store.commands.joinCouchRoom(joinCode.trim(), nation);
+                        await store.commands.joinCouchRoom(joinCode.trim(), nation, playerColorId);
                       } finally {
                         setBusy(false);
                       }
@@ -505,9 +613,23 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
                     const isMe = s.playerId === state.localPlayerId;
                     const peer = state.mpRoom?.peers.find((p) => p.playerId === s.playerId);
                     const canCycleNation = Boolean(isHost || (isMe && s.kind === 'human'));
+                    const seatColorId = normalizePlayerColorId(s.colorId, s.playerId);
+                    const seatColor = getPlayerColorById(seatColorId);
+                    const seatColorLabel = t(PLAYER_COLOR_NAME_KEYS[seatColorId]);
+                    const canCycleColor = s.kind !== 'empty' && Boolean(isHost || (isMe && s.kind === 'human'));
                     return (
                       <div class={`m-seat-row ${isMe ? 'is-me' : ''}`} key={s.playerId}>
-                        <span class="m-dot" style={{ background: getPlayerColor(s.playerId).hex }} />
+                        <button
+                          type="button"
+                          class="m-color-dot-btn"
+                          data-testid={`seat-color-${s.playerId}`}
+                          disabled={!canCycleColor}
+                          title={`${t('m.menu.playerColor')}: ${seatColorLabel}`}
+                          aria-label={`${t('m.menu.playerColor')}: ${seatColorLabel}`}
+                          onClick={() => cycleSeatColor(idx, isMe)}
+                        >
+                          <span class="m-dot" style={{ background: seatColor.hex }} />
+                        </button>
                         <b class="m-seat-id">
                           {t('m.menu.seatPlayer', { n: s.playerId })}
                           {s.kind === 'human' && peer?.ready && (

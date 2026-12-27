@@ -6,6 +6,7 @@
  * sprite variety stay 100% unit-testable in Node/Jest.
  */
 
+import { spriteNationKey } from '../app/AssetManifest';
 import { Terrain } from '../game/types';
 import { tileToIso } from './IsoProjection';
 
@@ -56,7 +57,7 @@ export interface RoundedTerritoryBorders {
 }
 
 export const BORDER_STONE_VARIANTS = 3;
-export const BORDER_STONE_PLAYERS = 4;
+export const BORDER_STONE_PLAYERS = 10;
 /** Inward offset from smoothed iso-0.5 border contour so touching rival borders stay separated. */
 export const ROUNDED_BORDER_INSET = 0.26;
 /** Target spacing between neighboring Grenzsteine along the rounded isometric contour in logical px. */
@@ -137,6 +138,18 @@ export function borderStoneSpriteKey(ownerId: number, variant: number): string {
   const pid = (((Math.max(1, Math.floor(ownerId)) - 1) % BORDER_STONE_PLAYERS) + BORDER_STONE_PLAYERS) % BORDER_STONE_PLAYERS + 1;
   const v = ((Math.floor(variant) % BORDER_STONE_VARIANTS) + BORDER_STONE_VARIANTS) % BORDER_STONE_VARIANTS;
   return `border_stone_p${pid}_${v}`;
+}
+
+/** Resolve the nature_atlas base frame key for a faction's painted border stone variant. */
+export function factionBorderStoneSpriteKey(nation: string, variant: number): string {
+  const v = ((Math.floor(variant) % BORDER_STONE_VARIANTS) + BORDER_STONE_VARIANTS) % BORDER_STONE_VARIANTS;
+  return `border_stone_${spriteNationKey(nation)}_${v}`;
+}
+
+/** Resolve the pixel-aligned grayscale player-color tint overlay frame key for a faction border stone. */
+export function factionBorderStoneTintKey(nation: string, variant: number): string {
+  const v = ((Math.floor(variant) % BORDER_STONE_VARIANTS) + BORDER_STONE_VARIANTS) % BORDER_STONE_VARIANTS;
+  return `border_stone_${spriteNationKey(nation)}_${v}_tint`;
 }
 
 function isWaterTerrain(terrain: Terrain | undefined): boolean {

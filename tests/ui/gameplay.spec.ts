@@ -30,14 +30,34 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('btn-host-couch')).toBeVisible();
     await expect(page.getByTestId('input-room-code')).toBeVisible();
 
-    // 3. Switch back to Solo, pick Vikings, and launch settlement
+    // 3. Switch back to Solo, verify enlarged map sizes (128/160/208, default 160), pick Vikings + Player Color #5, and launch settlement
     await page.getByTestId('tab-solo').click();
+    await expect(page.getByTestId('map-size-128')).toBeVisible();
+    await expect(page.getByTestId('map-size-160')).toHaveClass(/active/);
+    await expect(page.getByTestId('map-size-208')).toBeVisible();
     await page.getByTestId('nation-vikings').click();
+    for (let cid = 1; cid <= 10; cid++) {
+      await expect(page.getByTestId(`player-color-${cid}`)).toBeVisible();
+    }
+    await page.getByTestId('player-color-5').click();
     await page.getByTestId('btn-start-solo').click();
 
     // 4. Live PixiJS isometric canvas + Slim TopBar + 5-Tab S4 Bottom Dock render cleanly
     await expect(page.locator('#renderCanvas')).toBeVisible();
     await expect(page.getByTestId('topbar-resources')).toBeVisible({ timeout: 15000 });
+    const startedMapDim = await page.evaluate(() => {
+      const m = (window as unknown as {
+        s4wnSession?: { loop?: { map?: { width: number; height: number } } };
+      }).s4wnSession?.loop?.map;
+      return m ? { width: m.width, height: m.height } : null;
+    });
+    expect(startedMapDim).toEqual({ width: 160, height: 160 });
+    const assignedColors = await page.evaluate(() => {
+      const s = (window as unknown as { s4wnSession?: { loop: { seatColors: Record<number, number> } } }).s4wnSession;
+      return s?.loop.seatColors ?? {};
+    });
+    expect(assignedColors[1]).toBe(5);
+    expect(assignedColors[2]).not.toBe(5);
     await expect(page.getByTestId('free-settlers-badge')).toBeVisible();
     await expect(page.getByTestId('dock-build')).toBeVisible();
     await expect(page.getByTestId('dock-settlers')).toBeVisible();
@@ -169,18 +189,135 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       s?.store.update({ toast: null });
     });
 
-    // 5. Open Build Drawer, verify separated Food/Smiths and Town/Military categories & no road button, choose Woodcutter
+    // 4e. Verify watchtower capture & loss banners show title + detail, distinct colors, jump/dismiss, and MapDrawer entries
+    await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          syncStore: () => void;
+          loop: {
+            state: { ticks: number };
+            alertInbox: { push: (input: Record<string, unknown>, cooldownTicks?: number) => unknown };
+          };
+        };
+      }).s4wnSession;
+      if (!s) throw new Error('Missing window.s4wnSession');
+      s.loop.alertInbox.push(
+        {
+          category: 'warfare',
+          code: 'tower_captured',
+          params: { buildingKind: 18, x: 26, y: 18 },
+          title: 'Tower Captured!',
+          detail: 'Your soldiers captured a Guard Tower at (26, 18)',
+          x: 26,
+          y: 18,
+          tick: s.loop.state.ticks,
+          dedupeKey: 'e2e-tower-cap',
+        },
+        0,
+      );
+      s.syncStore();
+    });
+    const capPill = page.getByTestId('alert-pill');
+    await expect(capPill).toBeVisible();
+    await expect(capPill).toHaveClass(/is-tower-captured/);
+    await expect(capPill).toContainText('Tower Captured!');
+    await expect(capPill).toContainText('(26, 18)');
+    await capPill.click();
+    await expect(capPill).toBeHidden();
+
+    await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          syncStore: () => void;
+          loop: {
+            state: { ticks: number };
+            alertInbox: { push: (input: Record<string, unknown>, cooldownTicks?: number) => unknown };
+          };
+        };
+      }).s4wnSession;
+      if (!s) throw new Error('Missing window.s4wnSession');
+      s.loop.alertInbox.push(
+        {
+          category: 'warfare',
+          code: 'tower_lost',
+          params: { buildingKind: 18, x: 14, y: 22, destroyed: true },
+          title: 'Tower Lost!',
+          detail: 'Enemy forces destroyed your Guard Tower at (14, 22)',
+          x: 14,
+          y: 22,
+          tick: s.loop.state.ticks,
+          dedupeKey: 'e2e-tower-lost',
+        },
+        0,
+      );
+      s.syncStore();
+    });
+    await expect(capPill).toBeVisible();
+    await expect(capPill).toHaveClass(/is-tower-lost/);
+    await expect(capPill).toContainText('Tower Lost!');
+    await expect(capPill).toContainText('(14, 22)');
+    await page.getByTestId('dock-map').click();
+    await expect(page.getByTestId('map-drawer')).toBeVisible();
+    await expect(page.getByTestId('alert-item').nth(0)).toHaveClass(/is-tower-lost/);
+    await expect(page.getByTestId('alert-item').nth(0)).toContainText('destroyed');
+    await expect(page.getByTestId('alert-item').nth(1)).toHaveClass(/is-tower-captured/);
+    await expect(page.getByTestId('alert-item').nth(1)).toContainText('captured');
+    await capPill.click();
+    await page.getByTestId('dock-map').click();
+    await page.evaluate(() => {
+      const s = (window as unknown as { s4wnSession?: { focusCastle?: () => void; commands?: { focusCastle?: () => void } } }).s4wnSession;
+      if (s?.commands?.focusCastle) s.commands.focusCastle();
+      else s?.focusCastle?.();
+    });
+
+    // 5. Open Build Drawer, verify Anno-style chains, filter pills, touch targets & separated categories
     await page.getByTestId('dock-build').click();
     await expect(page.getByTestId('build-drawer')).toBeVisible();
+    await expect(page.getByTestId('chain-filter-bar')).toBeVisible();
+    await expect(page.getByTestId('build-chain-planks')).toBeVisible();
+    await expect(page.getByTestId('build-chain-stone')).toBeVisible();
+    await expect(page.getByTestId('build-btn-12')).toBeVisible(); // Woodcutter
+    await expect(page.getByTestId('build-btn-71')).toBeVisible(); // Forester
+    await expect(page.getByTestId('build-btn-1')).toBeVisible(); // Sawmill
+    for (const testId of ['build-btn-12', 'build-btn-1']) {
+      const box = await page.getByTestId(testId).boundingBox();
+      expect(box, `Missing boundingBox for ${testId}`).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByTestId('chain-filter-planks').click();
+    await expect(page.getByTestId('build-chain-stone')).toHaveCount(0);
+    await page.getByTestId('chain-filter-all').click();
+    await expect(page.getByTestId('build-chain-stone')).toBeVisible();
+
     await page.getByTestId('build-subtab-food').click();
+    await expect(page.getByTestId('build-chain-bread')).toBeVisible();
+    await expect(page.getByTestId('build-chain-meat')).toBeVisible();
+    await page.getByTestId('chain-filter-bread').click();
+    await expect(page.getByTestId('build-chain-meat')).toHaveCount(0);
+    const bakeryBox = await page.getByTestId('build-btn-7').boundingBox();
+    expect(bakeryBox, 'Missing boundingBox for Bakery').not.toBeNull();
+    expect(bakeryBox!.x).toBeGreaterThanOrEqual(0);
+    expect(bakeryBox!.x + bakeryBox!.width).toBeLessThanOrEqual(390);
+    expect(bakeryBox!.height).toBeGreaterThanOrEqual(44);
+    await page.getByTestId('chain-filter-all').click();
+    await expect(page.getByTestId('build-chain-meat')).toBeVisible();
     await expect(page.getByTestId('build-btn-7')).toBeVisible(); // BuildingType.Bakery
     await expect(page.getByTestId('build-btn-88')).toHaveCount(0); // Brewery removed
     await expect(page.getByTestId('build-btn-74')).toBeVisible(); // BuildingType.PigRanch (Vikings)
     await expect(page.getByTestId('build-btn-8')).toBeVisible(); // BuildingType.Butcher
     await expect(page.getByTestId('build-btn-4')).toHaveCount(0); // Toolsmith moved to Smiths
     await page.getByTestId('build-subtab-smiths').click();
+    await expect(page.getByTestId('build-chain-iron_goods')).toBeVisible();
+    await expect(page.getByTestId('build-chain-gold')).toBeVisible();
+    await expect(page.getByTestId('build-btn-63')).toBeVisible(); // IronOreMine
+    await expect(page.getByTestId('build-btn-62')).toBeVisible(); // CoalMine
+    await expect(page.getByTestId('build-btn-66')).toBeVisible(); // IronSmelter
     await expect(page.getByTestId('build-btn-4')).toBeVisible(); // Toolsmith
     await expect(page.getByTestId('build-btn-5')).toBeVisible(); // Weaponsmith
+    await expect(page.getByTestId('build-btn-61')).toBeVisible(); // GoldMine
+    await expect(page.getByTestId('build-btn-65')).toBeVisible(); // GoldSmelter
     await page.getByTestId('build-subtab-settlement').click();
     await expect(page.getByTestId('build-btn-82')).toBeVisible(); // SmallResidence
     await expect(page.getByTestId('build-housing-82')).toContainText('+10');
@@ -221,9 +358,41 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('selection-sheet')).toBeVisible();
     await expect(page.getByTestId('selection-sheet')).toContainText('5/40');
     await expect(page.getByTestId('castle-promotion-card')).toBeVisible();
+    await expect(page.getByTestId('storage-inventory-card')).toBeVisible();
+    await expect(page.getByTestId('storage-summary')).toContainText('50');
+    const woodStorageBtn = page.getByTestId('storage-row-0');
+    await expect(woodStorageBtn).toHaveAttribute('data-allowed', 'true');
+    await woodStorageBtn.click();
+    await expect(woodStorageBtn).toHaveAttribute('data-allowed', 'false');
+    await woodStorageBtn.click();
+    await expect(woodStorageBtn).toHaveAttribute('data-allowed', 'true');
     await expect(page.getByTestId('btn-promote-swordsman-0')).toHaveText(/↑\s*1$/);
     await page.getByTestId('btn-promote-swordsman-0').click();
     await expect(page.getByTestId('btn-promote-swordsman-1')).toBeVisible();
+    const castleSheet = await page.evaluate(() => {
+      const sheet = document.querySelector('[data-testid="selection-sheet"]') as HTMLElement | null;
+      const topbar = document.querySelector('.m-topbar') as HTMLElement | null;
+      const dock = document.querySelector('.m-bottom-dock') as HTMLElement | null;
+      if (!sheet || !topbar || !dock) throw new Error('Missing Castle sheet, topbar, or dock');
+      const sr = sheet.getBoundingClientRect();
+      const tr = topbar.getBoundingClientRect();
+      const dr = dock.getBoundingClientRect();
+      return {
+        scrollHeight: sheet.scrollHeight,
+        clientHeight: sheet.clientHeight,
+        top: sr.top,
+        bottom: sr.bottom,
+        topbarBottom: tr.bottom,
+        dockTop: dr.top,
+        maxHeightPx: parseFloat(getComputedStyle(sheet).maxHeight),
+      };
+    });
+    // With #250 Castle now also hosts the full 22-resource warehouse inventory grid,
+    // so verify it uses the raised height budget cleanly between TopBar and BottomDock.
+    expect(castleSheet.clientHeight).toBeGreaterThanOrEqual(550);
+    expect(castleSheet.top).toBeGreaterThanOrEqual(castleSheet.topbarBottom);
+    expect(castleSheet.bottom).toBeLessThanOrEqual(castleSheet.dockTop + 1);
+    expect(castleSheet.maxHeightPx).toBeGreaterThanOrEqual(550);
 
     // 5c. Add friendly GuardTower near enemy GuardTower -> test 3/2 role staffing UI & S2 Attack Planner
     await page.evaluate(() => {
@@ -364,6 +533,27 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('tower-castle-reserve-list')).toBeVisible();
     await expect(page.getByTestId(`tower-soldier-row-${exactIds.towerSendId}`)).toBeVisible();
     await expect(page.getByTestId(`castle-reserve-row-${exactIds.castleCallId}`)).toBeVisible();
+    const towerSheet = await page.evaluate(() => {
+      const sheet = document.querySelector('[data-testid="selection-sheet"]') as HTMLElement | null;
+      const topbar = document.querySelector('.m-topbar') as HTMLElement | null;
+      const dock = document.querySelector('.m-bottom-dock') as HTMLElement | null;
+      if (!sheet || !topbar || !dock) throw new Error('Missing tower sheet, topbar, or dock');
+      const sr = sheet.getBoundingClientRect();
+      const tr = topbar.getBoundingClientRect();
+      const dr = dock.getBoundingClientRect();
+      return {
+        isTower: sheet.classList.contains('is-tower'),
+        top: sr.top,
+        bottom: sr.bottom,
+        topbarBottom: tr.bottom,
+        dockTop: dr.top,
+        maxHeightPx: parseFloat(getComputedStyle(sheet).maxHeight),
+      };
+    });
+    expect(towerSheet.isTower).toBe(true);
+    expect(towerSheet.top).toBeGreaterThanOrEqual(towerSheet.topbarBottom);
+    expect(towerSheet.bottom).toBeLessThanOrEqual(towerSheet.dockTop + 1);
+    expect(towerSheet.maxHeightPx).toBeGreaterThanOrEqual(620);
 
     // Send exact Rank 3 Swordsman from tower to Castle (keep Rank 0 in tower)
     await page.getByTestId(`btn-tower-send-castle-${exactIds.towerSendId}`).click();
@@ -415,10 +605,72 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     expect(afterCall.highStaysInCastle).toBe(true);
     expect(afterCall.lowLeftCastle).toBe(true);
 
+    // Verify a GuardTower with only 1 stationed soldier disables withdrawal buttons and shows hint
+    const lastSoldierId = await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          selectedBuildingIndex: number | null;
+          selectedUnitIds: Set<number>;
+          syncStore: () => void;
+          loop: {
+            economy: {
+              nextBuildingIndex: number;
+              buildings: Array<Record<string, unknown>>;
+              garrisonUnit: (bIdx: number, uId: number) => boolean;
+            };
+            unitManager: {
+              spawnUnit: (kind: number, x: number, y: number) => {
+                id: number;
+                ownerId: number;
+                garrison: (bIdx: number) => void;
+              };
+            };
+          };
+        };
+      }).s4wnSession!;
+      const castle = s.loop.economy.buildings.find((b) => b.kind === 0 && b.ownerId === 1) as { x: number; y: number };
+      const soloTower = {
+        index: s.loop.economy.nextBuildingIndex++,
+        kind: 18,
+        x: Math.max(4, castle.x - 6),
+        y: Math.max(4, castle.y - 6),
+        hp: 300,
+        maxHp: 300,
+        constructionProgress: 1.0,
+        isActive: true,
+        productionProgress: 0,
+        productionCounter: 0,
+        inputBuffer: new Array(29).fill(0),
+        outputBuffer: new Array(29).fill(0),
+        assignedSettlers: [],
+        maxSettlers: 0,
+        destructionTimer: null,
+        destructionProgress: null,
+        ownerId: 1,
+        garrisonUnitIds: [] as number[],
+        desiredSwordsmen: 1,
+        desiredBowmen: 0,
+      };
+      s.loop.economy.buildings.push(soloTower);
+      const sole = s.loop.unitManager.spawnUnit(1, soloTower.x, soloTower.y);
+      sole.ownerId = 1;
+      s.loop.economy.garrisonUnit(soloTower.index, sole.id);
+      sole.garrison(soloTower.index);
+      s.selectedUnitIds.clear();
+      s.selectedBuildingIndex = soloTower.index;
+      s.syncStore();
+      return sole.id;
+    });
+    await expect(page.getByTestId('btn-tower-sword-minus')).toBeDisabled();
+    await expect(page.getByTestId(`btn-tower-send-castle-${lastSoldierId}`)).toBeDisabled();
+    await expect(page.getByTestId('tower-keep-last-hint')).toBeVisible();
+
     // Ensure friendlyTower still has 2 stationed Swordsmen for the subsequent S2 assault test
     await page.evaluate((ids) => {
       const s = (window as unknown as {
         s4wnSession?: {
+          selectedBuildingIndex: number | null;
+          selectedUnitIds: Set<number>;
           syncStore: () => void;
           loop: {
             economy: {
@@ -438,6 +690,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       extra.garrison(tw.index);
       tw.desiredSwordsmen = 2;
       tw.desiredBowmen = 1;
+      s.selectedUnitIds.clear();
+      s.selectedBuildingIndex = ids.towerIndex;
       s.syncStore();
     }, exactIds);
     await page.getByTestId('btn-tower-sword-plus').click();
@@ -819,6 +1073,120 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('btn-close-selection').click();
     await expect(page.getByTestId('selection-sheet')).toBeHidden();
 
+    // 5e-2. Place a Coal Mine over a discovered Coal vein + foreground overlapping Coal vein 1 tile SE:
+    // clicking the Mine must select the Mine (not the vein) and sum all matching in-range deposits.
+    const multiVeinInfo = await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          handleTapTile: (tx: number, ty: number, worldPt?: { x: number; y: number }) => void;
+          loop: {
+            map: {
+              get: (x: number, y: number) => { terrain: string; territory: number; elevation: number } | undefined;
+              syncBuildingBlockers: (b: Array<{ x: number; y: number; hp: number; radius?: number }>) => void;
+            };
+            geologist: {
+              ensureVein: (x: number, y: number, r: number, rich: number) => { discovered: boolean; remaining: number; maxAmount: number };
+              getMineVeinSummary: (k: number, bx: number, by: number) => { veinCount: number; activeVeinCount: number; remaining: number; maxAmount: number } | null;
+            };
+            economy: {
+              buildings: Array<{ index: number; kind: number; x: number; y: number; hp: number; constructionProgress: number; isActive: boolean }>;
+              tryPlaceBuilding: (k: number, x: number, y: number, m: unknown, owner: number) => { index: number; constructionProgress: number; isActive: boolean } | null;
+              removeBuilding: (idx: number) => boolean;
+            };
+            refreshVisibility: () => void;
+          };
+        };
+      }).s4wnSession!;
+      const mx = 36;
+      const my = 18;
+      const savedTiles: Array<{ x: number; y: number; terrain: string; territory: number; elevation: number }> = [];
+      for (let dy = -3; dy <= 3; dy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          const tile = s.loop.map.get(mx + dx, my + dy);
+          if (tile) {
+            savedTiles.push({ x: mx + dx, y: my + dy, terrain: tile.terrain, territory: tile.territory, elevation: tile.elevation });
+            tile.terrain = 'mountain';
+            tile.territory = 1;
+            tile.elevation = 2;
+          }
+        }
+      }
+      const COAL = 2;
+      const vMain = s.loop.geologist.ensureVein(mx, my, COAL, 2); // 40 Coal
+      const vNear = s.loop.geologist.ensureVein(mx + 2, my, COAL, 1); // 20 Coal
+      const vFg = s.loop.geologist.ensureVein(mx, my + 1, COAL, 1); // 20 Coal foreground overlapping
+      vMain.discovered = true;
+      vNear.discovered = true;
+      vFg.discovered = true;
+      const mine = s.loop.economy.tryPlaceBuilding(62, mx, my, s.loop.map, 1); // 62 = CoalMine
+      if (!mine) throw new Error('Failed to place test CoalMine');
+      mine.constructionProgress = 1.0;
+      mine.isActive = true;
+      s.loop.map.syncBuildingBlockers(
+        s.loop.economy.buildings.map((b) => ({
+          x: b.x,
+          y: b.y,
+          hp: b.hp,
+          radius: b.kind === 0 || b.kind === 19 || b.kind === 59 ? 1 : 0,
+        })),
+      );
+      s.loop.refreshVisibility();
+      const worldPt = { x: (mx - my) * 32, y: (mx + my) * 16 - 2 * 10 };
+      const expected = s.loop.geologist.getMineVeinSummary(62, mx, my)!;
+      s.handleTapTile(mx, my, { x: worldPt.x, y: worldPt.y - 12 });
+      return {
+        mineIndex: mine.index,
+        savedTiles,
+        expectedRem: expected.remaining,
+        expectedMax: expected.maxAmount,
+        expectedActive: expected.activeVeinCount,
+        expectedTotal: expected.veinCount,
+      };
+    });
+    await expect(page.getByTestId('vein-info')).toBeHidden();
+    await expect(page.getByTestId('mine-veins-card')).toBeVisible();
+    await expect(page.getByTestId('mine-veins-count')).toContainText(
+      `${multiVeinInfo.expectedActive}/${multiVeinInfo.expectedTotal}`,
+    );
+    await expect(page.getByTestId('mine-veins-amount')).toContainText(
+      `${multiVeinInfo.expectedRem}/${multiVeinInfo.expectedMax}`,
+    );
+    await expect(page.getByTestId('mine-vein-chips')).toBeVisible();
+    await page.getByTestId('btn-close-selection').click();
+    await page.evaluate(({ mineIndex, savedTiles }) => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          loop: {
+            map: {
+              get: (x: number, y: number) => { terrain: string; territory: number; elevation: number } | undefined;
+              syncBuildingBlockers: (b: Array<{ x: number; y: number; hp: number; radius?: number }>) => void;
+            };
+            economy: {
+              buildings: Array<{ x: number; y: number; hp: number; kind: number }>;
+              removeBuilding: (i: number) => boolean;
+            };
+          };
+        };
+      }).s4wnSession!;
+      s.loop.economy.removeBuilding(mineIndex);
+      for (const st of savedTiles) {
+        const t = s.loop.map.get(st.x, st.y);
+        if (t) {
+          t.terrain = st.terrain;
+          t.territory = st.territory;
+          t.elevation = st.elevation;
+        }
+      }
+      s.loop.map.syncBuildingBlockers(
+        s.loop.economy.buildings.map((b) => ({
+          x: b.x,
+          y: b.y,
+          hp: b.hp,
+          radius: b.kind === 0 || b.kind === 19 || b.kind === 59 ? 1 : 0,
+        })),
+      );
+    }, { mineIndex: multiVeinInfo.mineIndex, savedTiles: multiVeinInfo.savedTiles });
+
     // 5f. Verify mountain mines can be placed tightly (2 tiles apart) while 1-tile overlap is rejected
     const mineSpacing = await page.evaluate(() => {
       const s = (window as unknown as {
@@ -964,6 +1332,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
 
     await page.getByTestId('dock-economy').click();
     await expect(page.getByTestId('economy-drawer')).toBeVisible();
+    await expect(page.getByTestId('economy-drawer')).not.toContainText(/Brewery|Brauerei/i);
+    await expect(page.getByTestId('economy-drawer')).toContainText(/Bakery|Bäckerei/i);
 
     await page.getByTestId('dock-army').click();
     await expect(page.getByTestId('army-drawer')).toBeVisible();
@@ -1050,6 +1420,21 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('barracks-weapons-chip')).toContainText('0/8');
     await expect(page.getByTestId('btn-train-swordsman')).toBeDisabled();
     await expect(page.getByTestId('btn-train-archer')).toBeDisabled();
+    const barracksSheet = await page.evaluate(() => {
+      const sheet = document.querySelector('[data-testid="selection-sheet"]') as HTMLElement | null;
+      const topbar = document.querySelector('.m-topbar') as HTMLElement | null;
+      if (!sheet || !topbar) throw new Error('Missing Barracks sheet or topbar');
+      const sr = sheet.getBoundingClientRect();
+      const tr = topbar.getBoundingClientRect();
+      return {
+        scrollHeight: sheet.scrollHeight,
+        clientHeight: sheet.clientHeight,
+        top: sr.top,
+        topbarBottom: tr.bottom,
+      };
+    });
+    expect(barracksSheet.scrollHeight).toBeLessThanOrEqual(barracksSheet.clientHeight + 2);
+    expect(barracksSheet.top).toBeGreaterThanOrEqual(barracksSheet.topbarBottom);
 
     // Deliver 2 physical Weapons into Barracks inputBuffer -> buttons enable
     await page.evaluate(() => {
@@ -1362,6 +1747,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
 
     await page.getByTestId('lang-de').click();
     await expect(page.getByTestId('tab-solo')).toContainText('Solo gegen KI');
+    await expect(page.getByTestId('main-menu')).toContainText('Spielerfarbe');
     await expect(page.getByTestId('btn-start-solo')).toContainText('Siedlung starten');
 
     await page.getByTestId('btn-start-solo').click();
@@ -1382,6 +1768,10 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('build-subtab-military')).toContainText('Militär');
     await expect(page.getByTestId('build-subtab-decor')).toContainText('Deko');
     await expect(page.getByTestId('build-btn-12')).toContainText('Holzfällerhütte');
+    await expect(page.getByTestId('build-chain-planks')).toContainText('Bretter');
+    await expect(page.getByTestId('build-chain-planks')).toContainText('Holzfällerhütte');
+    await expect(page.getByTestId('build-chain-planks')).toContainText('Försterhütte');
+    await expect(page.getByTestId('build-chain-planks')).toContainText('Sägewerk');
     await page.getByTestId('build-subtab-military').click();
     await expect(page.getByTestId('build-btn-80')).toContainText('Weinbauer');
     await expect(page.getByTestId('build-btn-89')).toContainText('Winzer');

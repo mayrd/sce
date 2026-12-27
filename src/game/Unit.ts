@@ -202,6 +202,8 @@ export class Unit {
   duelBuildingIndex: number | null = null;
   /** True while this soldier is marching back into a Castle/Tower garrison. */
   isReturningToGarrison: boolean = false;
+  /** True while a stranded civilian retreats home from foreign/lost territory. */
+  isRetreatingHome: boolean = false;
   /** Active patrol route between two waypoints (cycles continuously until stopped/re-ordered). */
   patrolRoute: {
     fromX: number;
@@ -247,7 +249,7 @@ export class Unit {
   /** True while the worker is inside their assigned hut (hidden outside, window light ON). */
   isInsideBuilding: boolean = false;
   /** Visible hand tool while walking to work site or working. */
-  workTool: 'axe' | 'pickaxe' | 'scythe' | 'rod' | 'hammer' | 'saw' | null = null;
+  workTool: 'axe' | 'pickaxe' | 'scythe' | 'rod' | 'bucket' | 'hammer' | 'saw' | null = null;
   /** Current Settlers-style worker loop phase. */
   workPhase: WorkPhase = 'idle';
   /** Remaining simulation ticks in current workPhase. */
@@ -398,6 +400,7 @@ export class Unit {
 
   assignTo(buildingIndex: number): void {
     this.assignedBuilding = buildingIndex;
+    this.isRetreatingHome = false;
     this.path = null;
   }
 
@@ -411,6 +414,7 @@ export class Unit {
     this.duelPartnerId = null;
     this.duelBuildingIndex = null;
     this.isReturningToGarrison = false;
+    this.isRetreatingHome = false;
     this.path = null;
     this.attackTargetId = null;
     this.attackBuildingIndex = null;
@@ -431,6 +435,7 @@ export class Unit {
 
   unassign(): void {
     this.assignedBuilding = null;
+    this.isRetreatingHome = false;
     this.path = null;
     this.state = UnitState.Idle;
     this.carrying = null;

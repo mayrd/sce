@@ -703,5 +703,91 @@ describe('Economy — deferred-material construction (Settlers IV)', () => {
     expect(economy.dispatchStockpileForDemand(ResourceType.Coal, 1, 10, 10)).toBe(true);
     expect(economy.getStorageInventory(yard.index).find(e => e.resource === ResourceType.Coal)?.stored).toBe(3);
   });
-});
 
+  test('Castle functions as a Settlers II warehouse without inflating global storageCapacity', () => {
+    const map = makeBuildableMap(24, 24, 1);
+    const economy = new Economy();
+    economy.resources.fill(0);
+    economy.addResource(ResourceType.Planks, 20);
+    economy.addResource(ResourceType.Stone, 20);
+
+    for (let y = 0; y < 24; y++) {
+      for (let x = 14; x < 24; x++) {
+        map.get(x, y)!.territory = 2;
+      }
+    }
+    const castle1 = economy.tryPlaceBuilding(BuildingType.Castle, 6, 6, map, 1)!;
+    const castle2 = economy.tryPlaceBuilding(BuildingType.Castle, 18, 16, map, 2)!;
+    castle1.constructionProgress = 1.0;
+    castle1.isActive = true;
+    castle2.constructionProgress = 1.0;
+    castle2.isActive = true;
+
+    expect(economy.isStorageBuilding(BuildingType.Castle)).toBe(true);
+    expect(economy.getStorageBuildingCapacity(BuildingType.Castle)).toBe(Economy.CASTLE_STORAGE_CAPACITY);
+    expect(economy.getBuildingInputCap(castle1, ResourceType.Wood)).toBe(Economy.CASTLE_STORAGE_CAPACITY);
+
+    // 1 or 2 Castles must NOT inflate global storageCapacity beyond BASE_STORAGE (50)
+    economy.tick(1.0);
+    expect(economy.storageCapacity).toBe(Economy.BASE_STORAGE);
+
+    // Adding a StorageYard still raises global storageCapacity by STORAGE_PER_YARD
+    economy.tryPlaceBuilding(BuildingType.StorageYard, 12, 6, map, 1)!;
+    economy.tick(1.0);
+    expect(economy.storageCapacity).toBe(Economy.BASE_STORAGE + Economy.STORAGE_PER_YARD);
+
+    // Inventory exposes all 23 goods; allow/block filters and persistence work
+    const inv = economy.getStorageInventory(castle1.index);
+    expect(inv).toHaveLength(23);
+    expect(inv.every(e => e.stored === 0 && e.allowed)).toBe(true);
+
+    expect(economy.toggleStorageResourceAllowed(castle1.index, ResourceType.Coal)).toBe(false);
+    expect(economy.isStorageResourceAllowed(castle1.index, ResourceType.Coal)).toBe(false);
+    expect(economy.getRemainingInputRoom(castle1, ResourceType.Coal)).toBe(0);
+
+    economy.setAllStorageResourcesAllowed(castle1.index, false);
+    economy.tick(1.0);
+    expect(economy.logistics.getDemands().filter(d => d.buildingIndex === castle1.index)).toHaveLength(0);
+
+    economy.setAllStorageResourcesAllowed(castle1.index, true);
+    economy.setStorageResourceAllowed(castle1.index, ResourceType.Sulfur, false);
+    const saved = economy.toJSON();
+    const restored = new Economy();
+    restored.restoreFromJSON(saved);
+    expect(restored.isStorageResourceAllowed(castle1.index, ResourceType.Sulfur)).toBe(false);
+    expect(restored.isStorageResourceAllowed(castle1.index, ResourceType.Wood)).toBe(true);
+  });
+
+  test('Castle dispatches physically stored goods first and ignores perimeter crates (minItemDistSq = 13)', () => {
+    const map = makeBuildableMap(24, 24, 1);
+    const economy = new Economy();
+    economy.resources.fill(0);
+
+    const castle = economy.tryPlaceBuilding(BuildingType.Castle, 10, 10, map, 1)!;
+    castle.constructionProgress = 1.0;
+    castle.isActive = true;
+    castle.inputBuffer[ResourceType.Coal] = 3;
+
+    // Physically stored Coal in Castle decrements before falling back to virtual stockpile
+    expect(economy.dispatchStockpileForDemand(ResourceType.Coal, 1, 18, 10)).toBe(true);
+    expect(castle.inputBuffer[ResourceType.Coal]).toBe(2);
+    expect(economy.logistics.getItems().filter(i => i.type === ResourceType.Coal)).toHaveLength(1);
+
+    // Clear items and test Castle perimeter deadzone (distSq = 5 at (x-2, y-1), distSq = 0 at center)
+    const coalItem = economy.logistics.getItems()[0];
+    economy.logistics.removeItem(coalItem.id);
+    economy.logistics.spawnItem(ResourceType.Planks, castle.x - 2, castle.y - 1);
+    economy.logistics.spawnItem(ResourceType.Stone, castle.x, castle.y);
+    economy.tick(1.0);
+
+    const match = economy.logistics.matchDemand(d => d.buildingIndex === castle.index);
+    expect(match).toBeNull();
+
+    // Distant crate (distSq = 36 >= 13) IS swept into Castle
+    economy.logistics.spawnItem(ResourceType.Wood, castle.x + 6, castle.y);
+    const distantMatch = economy.logistics.matchDemand(d => d.buildingIndex === castle.index);
+    expect(distantMatch).not.toBeNull();
+    expect(distantMatch!.demand.buildingIndex).toBe(castle.index);
+    expect(distantMatch!.item.type).toBe(ResourceType.Wood);
+  });
+});

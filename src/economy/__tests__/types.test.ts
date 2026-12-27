@@ -299,10 +299,13 @@ describe('productionInterval', () => {
 });
 
 describe('requiresSettler', () => {
-  test('Castle, Storehouse, Barracks do not require a settler', () => {
+  test('Castle, Storehouse, Barracks, and military fortifications do not require a settler', () => {
     expect(requiresSettler(BuildingType.Castle)).toBe(false);
     expect(requiresSettler(BuildingType.Storehouse)).toBe(false);
     expect(requiresSettler(BuildingType.Barracks)).toBe(false);
+    expect(requiresSettler(BuildingType.GuardTower)).toBe(false);
+    expect(requiresSettler(BuildingType.Fortress)).toBe(false);
+    expect(requiresSettler(BuildingType.DarkFortress)).toBe(false);
   });
 
   test('production buildings require a settler', () => {
@@ -399,9 +402,12 @@ describe('maxSettlers', () => {
     expect(maxSettlers(BuildingType.Bakery)).toBe(1);
   });
 
-  test('default is 1 settler', () => {
+  test('default is 1 settler and military fortifications hold 0 civilian settlers', () => {
     expect(maxSettlers(BuildingType.Woodcutter)).toBe(1);
     expect(maxSettlers(BuildingType.Storehouse)).toBe(1);
+    expect(maxSettlers(BuildingType.GuardTower)).toBe(0);
+    expect(maxSettlers(BuildingType.Fortress)).toBe(0);
+    expect(maxSettlers(BuildingType.DarkFortress)).toBe(0);
   });
 });
 

@@ -14,7 +14,7 @@ export class IsoCamera {
   /** Camera zoom factor (1.0 = 64x32 logical tiles, ideal on portrait phone screens). */
   public zoom = 1.05;
 
-  public readonly minZoom = 0.5;
+  public readonly minZoom = 0.38;
   public readonly maxZoom = 2.1;
 
   public viewportW = 390;

@@ -5,7 +5,7 @@
  * and PWA UI asset. Validated at build time by `scripts/validate_assets.mjs`.
  */
 
-export const ASSET_VERSION = 'iso-v27';
+export const ASSET_VERSION = 'iso-v28';
 
 export function versionedAssetUrl(url: string): string {
   return `${url}?v=${ASSET_VERSION}`;
@@ -127,16 +127,113 @@ export const NATION_META: Record<PlayableNation, NationMeta> = {
   },
 };
 
-/** Distinct high-contrast player tint & territory colors for 1..4 couch players & AI. */
-export const PLAYER_COLORS: Record<number, { hex: string; num: number; name: string }> = {
-  1: { hex: '#e5534b', num: 0xe5534b, name: 'Crimson' },
-  2: { hex: '#4ea1ff', num: 0x4ea1ff, name: 'Azure' },
-  3: { hex: '#3ec985', num: 0x3ec985, name: 'Emerald' },
-  4: { hex: '#f2b84b', num: 0xf2b84b, name: 'Gold' },
+export type PlayerColorId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+
+export const PLAYER_COLOR_COUNT = 10;
+
+export const PLAYER_COLOR_IDS: readonly PlayerColorId[] = [
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+] as const;
+
+export interface PlayerColorEntry {
+  readonly id: PlayerColorId;
+  readonly hex: string;
+  readonly num: number;
+  readonly name: string;
+}
+
+/** Distinct high-contrast player tint, banner, border & minimap colors (1..10). */
+export const PLAYER_COLORS: Record<PlayerColorId, PlayerColorEntry> = {
+  1: { id: 1, hex: '#e5534b', num: 0xe5534b, name: 'Crimson' },
+  2: { id: 2, hex: '#4ea1ff', num: 0x4ea1ff, name: 'Azure' },
+  3: { id: 3, hex: '#3ec985', num: 0x3ec985, name: 'Emerald' },
+  4: { id: 4, hex: '#f2b84b', num: 0xf2b84b, name: 'Gold' },
+  5: { id: 5, hex: '#a864ff', num: 0xa864ff, name: 'Violet' },
+  6: { id: 6, hex: '#ff7f32', num: 0xff7f32, name: 'Orange' },
+  7: { id: 7, hex: '#22d3ee', num: 0x22d3ee, name: 'Turquoise' },
+  8: { id: 8, hex: '#f462b0', num: 0xf462b0, name: 'Rose' },
+  9: { id: 9, hex: '#eef2f7', num: 0xeef2f7, name: 'Ivory' },
+  10: { id: 10, hex: '#454d5e', num: 0x454d5e, name: 'Obsidian' },
 };
 
-export function getPlayerColor(ownerId: number): { hex: string; num: number; name: string } {
-  return PLAYER_COLORS[ownerId] ?? PLAYER_COLORS[1];
+export function normalizePlayerColorId(
+  value: unknown,
+  fallback: PlayerColorId = 1,
+): PlayerColorId {
+  if (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= PLAYER_COLOR_COUNT
+  ) {
+    return value as PlayerColorId;
+  }
+  return fallback;
+}
+
+export function getPlayerColorById(colorId: number): PlayerColorEntry {
+  return PLAYER_COLORS[colorId as PlayerColorId] ?? PLAYER_COLORS[1];
+}
+
+export function resolveSeatColorId(
+  ownerId: number,
+  seatColors?: Readonly<Record<number, number>>,
+): PlayerColorId {
+  const mapped = seatColors?.[ownerId];
+  if (
+    typeof mapped === 'number' &&
+    Number.isInteger(mapped) &&
+    mapped >= 1 &&
+    mapped <= PLAYER_COLOR_COUNT
+  ) {
+    return mapped as PlayerColorId;
+  }
+  if (Number.isInteger(ownerId) && ownerId >= 1 && ownerId <= PLAYER_COLOR_COUNT) {
+    return ownerId as PlayerColorId;
+  }
+  return 1;
+}
+
+export function getPlayerColor(
+  ownerId: number,
+  seatColors?: Readonly<Record<number, number>>,
+): PlayerColorEntry {
+  return PLAYER_COLORS[resolveSeatColorId(ownerId, seatColors)];
+}
+
+/** Pick `count` distinct color IDs from 1..10 not already in `usedColors`. */
+export function pickDistinctPlayerColors(
+  usedColors: ReadonlyArray<number>,
+  count: number,
+): PlayerColorId[] {
+  const used = new Set<number>(usedColors);
+  const result: PlayerColorId[] = [];
+  for (const cid of PLAYER_COLOR_IDS) {
+    if (result.length >= count) break;
+    if (!used.has(cid)) {
+      used.add(cid);
+      result.push(cid);
+    }
+  }
+  // Fallback wrap only if count > 10 - used.size
+  let idx = 0;
+  while (result.length < count) {
+    result.push(PLAYER_COLOR_IDS[idx % PLAYER_COLOR_IDS.length]);
+    idx++;
+  }
+  return result;
+}
+
+/** Cycle forward 1→2→...→10→1 skipping colors currently held by other active seats. */
+export function cycleNextPlayerColor(
+  current: PlayerColorId,
+  takenByOthers: ReadonlySet<number>,
+): PlayerColorId {
+  for (let step = 1; step <= PLAYER_COLOR_COUNT; step++) {
+    const candidate = (((current - 1 + step) % PLAYER_COLOR_COUNT) + 1) as PlayerColorId;
+    if (!takenByOthers.has(candidate)) return candidate;
+  }
+  return current;
 }
 
 export function getOpposingNation(nation: PlayableNation): PlayableNation {

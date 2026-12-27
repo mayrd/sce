@@ -16,6 +16,7 @@ import { BuildingType, RESOURCE_COUNT, ResourceType, maxHp, maxSettlers } from '
 import { Terrain, UnitKind, UnitStance } from './types';
 import { EnemyAI, EnemyAIBehaviorOptions } from './EnemyAI';
 import { spawnHQSpecialists } from './HQSpecialists';
+import { resolveBuildingFlagTile } from './WorkerActivity';
 
 export type CampaignMissionId = 'c1_beginning' | 'c2_neighbor_gate';
 
@@ -206,11 +207,11 @@ export const CAMPAIGN_MISSIONS: Record<CampaignMissionId, CampaignMissionDefinit
     titleKey: 'm.campaign.c1.title',
     subtitleKey: 'm.campaign.c1.subtitle',
     descKey: 'm.campaign.c1.desc',
-    mapSize: 56,
+    mapSize: 88,
     hasEnemy: false,
     progressiveUnlocks: true,
-    gateX: 41,
-    gateY: 41,
+    gateX: 66,
+    gateY: 66,
     stages: C1_STAGES,
     nextMissionId: 'c2_neighbor_gate',
   },
@@ -220,11 +221,11 @@ export const CAMPAIGN_MISSIONS: Record<CampaignMissionId, CampaignMissionDefinit
     titleKey: 'm.campaign.c2.title',
     subtitleKey: 'm.campaign.c2.subtitle',
     descKey: 'm.campaign.c2.desc',
-    mapSize: 72,
+    mapSize: 120,
     hasEnemy: true,
     progressiveUnlocks: false,
-    gateX: 50,
-    gateY: 50,
+    gateX: 86,
+    gateY: 84,
     stages: [
       {
         stageNumber: 1,
@@ -388,23 +389,27 @@ function buildChapter1Map(): GameMap {
     }
   }
 
-  // Starting meadow, forests, stone outcrop & fishing bay around Castle (15, 16)
-  paintDisc(map, 15, 16, 7, Terrain.Grass, 0);
-  paintDisc(map, 10, 20, 4, Terrain.Forest, 0);
-  paintDisc(map, 11, 12, 3, Terrain.Forest, 0);
-  paintDisc(map, 21, 11, 2.5, Terrain.Mountain, 3);
-  paintDisc(map, 9, 16, 2.5, Terrain.Water, -1);
-  seedStoneCluster(map, 19, 13);
+  // Starting meadow, forests, stone outcrop & fishing bay around Castle (18, 18)
+  paintDisc(map, 18, 18, 8, Terrain.Grass, 0);
+  paintDisc(map, 12, 24, 4.5, Terrain.Forest, 0);
+  paintDisc(map, 13, 12, 3.5, Terrain.Forest, 0);
+  paintDisc(map, 25, 12, 3, Terrain.Mountain, 3);
+  paintDisc(map, 10, 18, 3, Terrain.Water, -1);
+  seedStoneCluster(map, 23, 15);
 
   // Central ore mountain ridge — eastern side lies just past starting Castle radius 15
-  paintDisc(map, 28, 22, 4, Terrain.Mountain, 4);
+  paintDisc(map, 34, 26, 5, Terrain.Mountain, 4);
 
-  // Scenic forest groves leaving a clean open meadow corridor toward Gate (41, 41)
-  paintDisc(map, 25, 34, 4, Terrain.Forest, 0);
-  paintDisc(map, 35, 29, 3, Terrain.Forest, 0);
+  // Expanded mid-valley landmarks, pond & forest groves toward Gate (66, 66)
+  paintDisc(map, 54, 34, 4.5, Terrain.Mountain, 4);
+  paintDisc(map, 40, 52, 3.5, Terrain.Water, -1);
+  paintDisc(map, 30, 44, 4.5, Terrain.Forest, 0);
+  paintDisc(map, 48, 52, 4, Terrain.Forest, 0);
+  paintDisc(map, 58, 44, 3.5, Terrain.Forest, 0);
+  seedStoneCluster(map, 46, 42);
 
-  // Clear plateau around Ancient Portal Gate (41, 41)
-  paintDisc(map, 41, 41, 4, Terrain.Grass, 0);
+  // Clear plateau around Ancient Portal Gate (66, 66)
+  paintDisc(map, 66, 66, 5, Terrain.Grass, 0);
 
   return map;
 }
@@ -438,26 +443,34 @@ function buildChapter2Map(): GameMap {
     }
   }
 
-  // Scenic central pond with wide open valleys on both sides
-  paintDisc(map, 36, 36, 3, Terrain.Water, -1);
-  paintDisc(map, 36, 36, 1.5, Terrain.DeepWater, -2);
+  // Grand central lake with wide open valleys on both sides
+  paintDisc(map, 58, 58, 6, Terrain.Water, -1);
+  paintDisc(map, 58, 58, 3, Terrain.DeepWater, -2);
 
-  // Player 1 starting area around Castle (16, 16)
-  paintDisc(map, 16, 16, 7, Terrain.Grass, 0);
-  paintDisc(map, 11, 22, 4, Terrain.Forest, 0);
-  paintDisc(map, 21, 10, 3.5, Terrain.Forest, 0);
-  paintDisc(map, 23, 12, 2.5, Terrain.Mountain, 3);
-  paintDisc(map, 10, 15, 2.5, Terrain.Water, -1);
-  paintDisc(map, 28, 24, 4, Terrain.Mountain, 4);
-  seedStoneCluster(map, 20, 14);
+  // Player 1 starting area around Castle (20, 20)
+  paintDisc(map, 20, 20, 8, Terrain.Grass, 0);
+  paintDisc(map, 13, 27, 5, Terrain.Forest, 0);
+  paintDisc(map, 26, 12, 4, Terrain.Forest, 0);
+  paintDisc(map, 11, 19, 3, Terrain.Water, -1);
+  paintDisc(map, 34, 28, 5, Terrain.Mountain, 4);
+  seedStoneCluster(map, 25, 16);
 
-  // Viking neighbor clearing & nearby grove around Castle (58, 58)
-  paintDisc(map, 58, 58, 7, Terrain.Grass, 0);
-  paintDisc(map, 65, 54, 3.5, Terrain.Forest, 0);
+  // Twin frontier mountain ridges, forest belts & neutral stone cluster
+  paintDisc(map, 42, 68, 5, Terrain.Mountain, 4);
+  paintDisc(map, 72, 42, 5, Terrain.Mountain, 4);
+  paintDisc(map, 46, 40, 4.5, Terrain.Forest, 0);
+  paintDisc(map, 68, 72, 4.5, Terrain.Forest, 0);
+  paintDisc(map, 38, 86, 5, Terrain.Forest, 0);
+  paintDisc(map, 84, 38, 5, Terrain.Forest, 0);
+  seedStoneCluster(map, 52, 44);
 
-  // Clear meadow around Ancient Portal Gate (50, 50) and Guard Tower (46, 51)
-  paintDisc(map, 50, 50, 3, Terrain.Grass, 0);
-  paintDisc(map, 46, 51, 3, Terrain.Grass, 0);
+  // Viking neighbor clearing & nearby grove around Castle (96, 96)
+  paintDisc(map, 96, 96, 8, Terrain.Grass, 0);
+  paintDisc(map, 104, 90, 4.5, Terrain.Forest, 0);
+
+  // Clear meadow around Ancient Portal Gate (86, 84) and Guard Tower (82, 85)
+  paintDisc(map, 86, 84, 4, Terrain.Grass, 0);
+  paintDisc(map, 82, 85, 3.5, Terrain.Grass, 0);
 
   return map;
 }
@@ -473,6 +486,8 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   loop.territoryManager.currentNationId = 1;
   loop.seatNations[1] = 'romans';
   loop.seatNations[2] = 'vikings';
+  loop.seatColors[1] = 1;
+  loop.seatColors[2] = 2;
   loop.diplomacy.setTeam(1, 1);
 
   const eco = loop.economy;
@@ -488,8 +503,8 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   stock1[ResourceType.Weapons] = 4;
   stock1[ResourceType.Gold] = 4;
 
-  const p1X = isCh1 ? 15 : 16;
-  const p1Y = isCh1 ? 16 : 16;
+  const p1X = isCh1 ? 18 : 20;
+  const p1Y = isCh1 ? 18 : 20;
   const p1Castle = addBuilding(eco, BuildingType.Castle, p1X, p1Y, 1);
   // S2×S4 hybrid warfare: all starting soldiers are stationed inside the Castle HQ (0 loose)
   garrisonSoldier(loop, p1Castle, UnitKind.Swordsman, 1, UnitStance.Defensive);
@@ -498,17 +513,18 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   garrisonSoldier(loop, p1Castle, UnitKind.Bowman, 1, UnitStance.Defensive);
   garrisonSoldier(loop, p1Castle, UnitKind.Bowman, 1, UnitStance.Defensive);
 
-  for (let i = 0; i < 3; i++) {
-    eco.logistics.spawnItem(ResourceType.Planks, p1X - 2, p1Y - 1);
-    eco.logistics.spawnItem(ResourceType.Stone, p1X - 1, p1Y - 2);
+  const p1CastleFlag = resolveBuildingFlagTile(map, p1Castle);
+  for (let i = 0; i < 2; i++) {
+    eco.logistics.spawnItem(ResourceType.Planks, p1CastleFlag.x, p1CastleFlag.y);
+    eco.logistics.spawnItem(ResourceType.Stone, p1CastleFlag.x, p1CastleFlag.y);
   }
 
   if (isCh1) {
-    // Guaranteed mineral veins on the central ridge (28, 22)
-    loop.geologist.ensureVein(26, 22, ResourceType.Coal, 3);
-    loop.geologist.ensureVein(27, 22, ResourceType.Coal, 2);
-    loop.geologist.ensureVein(29, 22, ResourceType.IronOre, 2);
-    loop.geologist.ensureVein(28, 24, ResourceType.Gold, 2);
+    // Guaranteed mineral veins on the central ridge (34, 26)
+    loop.geologist.ensureVein(32, 26, ResourceType.Coal, 3);
+    loop.geologist.ensureVein(33, 26, ResourceType.Coal, 2);
+    loop.geologist.ensureVein(35, 26, ResourceType.IronOre, 2);
+    loop.geologist.ensureVein(34, 28, ResourceType.Gold, 2);
 
     const crew: Array<[UnitKind, number, number]> = [
       [UnitKind.Settler, 2, 1], [UnitKind.Settler, 3, 1], [UnitKind.Settler, 2, 2],
@@ -529,11 +545,11 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
     loop.disableEnemyAI = true;
     loop.aiControllers = [];
   } else {
-    // Guaranteed mineral veins on the central-west ridge (28, 24)
-    loop.geologist.ensureVein(26, 24, ResourceType.Coal, 3);
-    loop.geologist.ensureVein(27, 24, ResourceType.Coal, 2);
-    loop.geologist.ensureVein(29, 24, ResourceType.IronOre, 2);
-    loop.geologist.ensureVein(28, 26, ResourceType.Gold, 2);
+    // Guaranteed mineral veins on the home-east ridge (34, 28)
+    loop.geologist.ensureVein(32, 28, ResourceType.Coal, 3);
+    loop.geologist.ensureVein(33, 28, ResourceType.Coal, 2);
+    loop.geologist.ensureVein(35, 28, ResourceType.IronOre, 2);
+    loop.geologist.ensureVein(34, 30, ResourceType.Gold, 2);
 
     const crew: Array<[UnitKind, number, number]> = [
       [UnitKind.Settler, 2, 1], [UnitKind.Settler, 3, 1], [UnitKind.Settler, 2, 2],
@@ -553,12 +569,12 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
 
     // Simple, non-attacking Viking neighbor (Player 2) holding the Ancient Portal Gate
     loop.diplomacy.setTeam(2, 2);
-    const p2Castle = addBuilding(eco, BuildingType.Castle, 58, 58, 2);
+    const p2Castle = addBuilding(eco, BuildingType.Castle, 96, 96, 2);
     garrisonSoldier(loop, p2Castle, UnitKind.Swordsman, 2, UnitStance.StandGround);
     garrisonSoldier(loop, p2Castle, UnitKind.Swordsman, 2, UnitStance.StandGround);
     garrisonSoldier(loop, p2Castle, UnitKind.Bowman, 2, UnitStance.StandGround);
 
-    const p2Tower = addBuilding(eco, BuildingType.GuardTower, 46, 51, 2);
+    const p2Tower = addBuilding(eco, BuildingType.GuardTower, 82, 85, 2);
     p2Tower.desiredSwordsmen = 2;
     p2Tower.desiredBowmen = 1;
     garrisonSoldier(loop, p2Tower, UnitKind.Swordsman, 2, UnitStance.StandGround);
@@ -566,10 +582,10 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
     garrisonSoldier(loop, p2Tower, UnitKind.Bowman, 2, UnitStance.StandGround);
 
     // Living scenic Viking village buildings
-    addBuilding(eco, BuildingType.Woodcutter, 62, 54, 2);
-    addBuilding(eco, BuildingType.Sawmill, 59, 62, 2);
-    addBuilding(eco, BuildingType.SmallResidence, 54, 62, 2);
-    addBuilding(eco, BuildingType.Farm, 62, 60, 2);
+    addBuilding(eco, BuildingType.Woodcutter, 101, 92, 2);
+    addBuilding(eco, BuildingType.Sawmill, 97, 101, 2);
+    addBuilding(eco, BuildingType.SmallResidence, 91, 100, 2);
+    addBuilding(eco, BuildingType.Farm, 102, 98, 2);
 
     const isHostile = (a: number, b: number) => loop.diplomacy.isHostile(a, b);
     const passiveAi = new EnemyAI(
