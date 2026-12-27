@@ -11,9 +11,11 @@ import {
   computeSproutSaplingScale,
   createUnitMotionTrack,
   getGroundWareSlotOffset,
+  resolveGroundWareRenderTile,
   resolveUnitSpriteKey,
   stepUnitMotionTrack,
 } from '../IsoAnimationMath';
+import { isoDepth, tileToIso } from '../IsoProjection';
 
 describe('Calm GameLoop Base Speed (2.5 Hz)', () => {
   test('BASE_TICK_INTERVAL is 0.4s (2.5 ticks/sec), BASE_ANIM_PACE is 0.6, and getTickAlpha interpolates [0..1)', () => {
@@ -849,5 +851,64 @@ describe('IsoAnimationMath', () => {
     expect(loaded.visible).toBe(true);
     expect(loaded.railT).toBe(0);
     expect(loaded.oreKey).toBe('mine_ore_gold');
+  });
+
+  test('resolveGroundWareRenderTile tucks front ground crates beside radius-0 and radius-1 buildings without hiding rear tiles or shifting fractional inputPiles', () => {
+    const sawmill = { x: 10, y: 10, hp: 100, kind: BuildingType.Sawmill, constructionProgress: 1.0 };
+    const castle = { x: 20, y: 20, hp: 400, kind: BuildingType.Castle, constructionProgress: 1.0 };
+    const buildings = [sawmill, castle];
+
+    // Radius-0 front courtyard tiles tuck closer in iso px while staying in front of building z-order
+    for (const [tx, ty] of [
+      [11, 10],
+      [10, 11],
+      [11, 11],
+    ] as const) {
+      const tucked = resolveGroundWareRenderTile(tx, ty, buildings);
+      const bPos = tileToIso(sawmill.x, sawmill.y, 0);
+      const rawPos = tileToIso(tx, ty, 0);
+      const tuckedPos = tileToIso(tucked.x, tucked.y, 0);
+      expect(Math.hypot(tuckedPos.x - bPos.x, tuckedPos.y - bPos.y)).toBeLessThan(
+        Math.hypot(rawPos.x - bPos.x, rawPos.y - bPos.y),
+      );
+      expect(isoDepth(tucked.x, tucked.y, 14)).toBeGreaterThan(isoDepth(sawmill.x, sawmill.y, 21));
+    }
+
+    // Radius-1 Castle front courtyard tiles tuck closer
+    for (const [tx, ty] of [
+      [22, 20],
+      [20, 22],
+      [22, 21],
+      [21, 22],
+    ] as const) {
+      const tucked = resolveGroundWareRenderTile(tx, ty, buildings);
+      const cPos = tileToIso(castle.x, castle.y, 0);
+      const rawPos = tileToIso(tx, ty, 0);
+      const tuckedPos = tileToIso(tucked.x, tucked.y, 0);
+      expect(Math.hypot(tuckedPos.x - cPos.x, tuckedPos.y - cPos.y)).toBeLessThan(
+        Math.hypot(rawPos.x - cPos.x, rawPos.y - cPos.y),
+      );
+      expect(isoDepth(tucked.x, tucked.y, 14)).toBeGreaterThan(isoDepth(castle.x, castle.y, 21));
+    }
+
+    // Rear tiles must NEVER tuck behind building roofs
+    expect(resolveGroundWareRenderTile(9, 10, buildings)).toEqual({ x: 9, y: 10 });
+    expect(resolveGroundWareRenderTile(10, 9, buildings)).toEqual({ x: 10, y: 9 });
+    expect(resolveGroundWareRenderTile(9, 9, buildings)).toEqual({ x: 9, y: 9 });
+
+    // Fractional inputPile coordinates must NEVER be double-tucked
+    expect(resolveGroundWareRenderTile(10.06, 10.66, buildings)).toEqual({ x: 10.06, y: 10.66 });
+
+    // Under-construction or destroyed buildings do not tuck wares
+    const site = { x: 30, y: 30, hp: 100, kind: BuildingType.Woodcutter, constructionProgress: 0.4 };
+    expect(resolveGroundWareRenderTile(31, 30, [site])).toEqual({ x: 31, y: 30 });
+
+    // Tile (11, 10) between Building A (10, 10) and Building B (12, 10) belongs cleanly to A's SE courtyard
+    const buildingA = { x: 10, y: 10, hp: 100, kind: BuildingType.Woodcutter, constructionProgress: 1.0 };
+    const buildingB = { x: 12, y: 10, hp: 100, kind: BuildingType.Sawmill, constructionProgress: 1.0 };
+    expect(resolveGroundWareRenderTile(11, 10, [buildingB, buildingA])).toEqual({
+      x: 10.68,
+      y: 10.06,
+    });
   });
 });

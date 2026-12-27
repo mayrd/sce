@@ -51,6 +51,7 @@ import {
   getGroundWareSlotOffset,
   getSettlerRoleSpec,
   mixRgbHex,
+  resolveGroundWareRenderTile,
   resolveSettlerRole,
   stepBuildingIdleTrack,
   stepUnitMotionTrack,
@@ -1120,6 +1121,21 @@ export class IsoWorldRenderer {
 
     // ── 5. Stacked Ground Resource Crates ────────────────────────────
     const pileCounts = new Map<string, number>();
+    const wareRenderTileCache = new Map<string, { x: number; y: number }>();
+    const getCachedWareRenderTile = (wx: number, wy: number): { x: number; y: number } => {
+      const rx = Math.round(wx);
+      const ry = Math.round(wy);
+      if (Math.abs(wx - rx) <= 0.01 && Math.abs(wy - ry) <= 0.01) {
+        const cKey = `${rx},${ry}`;
+        let cached = wareRenderTileCache.get(cKey);
+        if (!cached) {
+          cached = resolveGroundWareRenderTile(rx, ry, loop.economy.buildings);
+          wareRenderTileCache.set(cKey, cached);
+        }
+        return cached;
+      }
+      return resolveGroundWareRenderTile(wx, wy, loop.economy.buildings);
+    };
     for (const item of loop.economy.logistics.getItems()) {
       if (item.x < bounds.minX || item.x > bounds.maxX || item.y < bounds.minY || item.y > bounds.maxY) continue;
       if (!loop.state.showFullMap && !map.isExplored(Math.round(item.x), Math.round(item.y))) continue;
@@ -1128,14 +1144,15 @@ export class IsoWorldRenderer {
       pileCounts.set(key, stackIdx + 1);
       if (stackIdx >= 6) continue;
 
-      const elev = hf.getElevationAt(item.x, item.y);
-      const pos = tileToIso(item.x, item.y, elev);
+      const renderTile = getCachedWareRenderTile(item.x, item.y);
+      const elev = hf.getElevationAt(renderTile.x, renderTile.y);
+      const pos = tileToIso(renderTile.x, renderTile.y, elev);
       const slot = getGroundWareSlotOffset(stackIdx);
       const sp = this.worldPool.acquire(this.sprites.get(this.sprites.wareKey(item.type)));
       sp.anchor.set(0.5, 0.7);
       sp.position.set(pos.x + slot.ox, pos.y + slot.oy);
       sp.scale.set(GROUND_WARE_SCALE);
-      sp.zIndex = isoDepth(item.x, item.y, 14 + stackIdx * 0.1);
+      sp.zIndex = isoDepth(renderTile.x, renderTile.y, 14 + stackIdx * 0.1);
     }
 
     // ── 6. Animated Wildlife (Deer, Sheep, Birds, Butterflies) ───────
@@ -1656,12 +1673,13 @@ export class IsoWorldRenderer {
           (activeCue === 'put_down' || activeCue === 'pick_up') &&
           u.actionCueX !== null &&
           u.actionCueY !== null &&
-          Math.hypot(u.actionCueX - u.x, u.actionCueY - u.y) <= 0.85
+          Math.hypot(u.actionCueX - u.x, u.actionCueY - u.y) <= 1.25
         ) {
           const gx = Math.round(u.actionCueX);
           const gy = Math.round(u.actionCueY);
-          const targetElev = hf.getElevationAt(u.actionCueX, u.actionCueY);
-          const targetPos = tileToIso(u.actionCueX, u.actionCueY, targetElev);
+          const targetTile = getCachedWareRenderTile(u.actionCueX, u.actionCueY);
+          const targetElev = hf.getElevationAt(targetTile.x, targetTile.y);
+          const targetPos = tileToIso(targetTile.x, targetTile.y, targetElev);
           const slotIdx = Math.min(5, pileCounts.get(`${gx},${gy}`) ?? 0);
           const slot = getGroundWareSlotOffset(slotIdx);
           const destX = targetPos.x + slot.ox;

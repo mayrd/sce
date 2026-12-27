@@ -6,7 +6,7 @@ import { ConstructionManager } from '../ConstructionManager';
 import { Unit } from '../Unit';
 import { Terrain, UnitKind } from '../types';
 import { BuildingType, ResourceType } from '../../economy/types';
-import { tickWorkerActivity, WorkerVisualEvent } from '../WorkerActivity';
+import { getBuildingWorkLayout, tickWorkerActivity, WorkerVisualEvent } from '../WorkerActivity';
 
 function createFlatGrassMap(size = 24): GameMap {
   const map = new GameMap(size, size);
@@ -364,6 +364,51 @@ describe('Paused Production & Balanced Settler Logistics', () => {
 
     expect(yard.inputBuffer[ResourceType.Stone]).toBeGreaterThanOrEqual(1);
     expect(carrier.isIdle()).toBe(true);
+  });
+
+  test('carrier delivering to radius-0 Sawmill walks right up to SW courtyard inputPile and aims put_down actionCue there', () => {
+    const map = createFlatGrassMap(24);
+    const economy = new Economy();
+    economy.addResource(ResourceType.Planks, 20);
+    economy.addResource(ResourceType.Stone, 20);
+
+    const sawmill = economy.tryPlaceBuilding(BuildingType.Sawmill, 14, 10, map, 1)!;
+    sawmill.constructionProgress = 1.0;
+    sawmill.isActive = true;
+    sawmill.assignedSettlers.push(777);
+    map.syncBuildingBlockers([{ x: 14, y: 10, hp: 100, radius: 0 }]);
+
+    const layout = getBuildingWorkLayout(BuildingType.Sawmill, 'romans');
+    const expectedX = sawmill.x + layout.inputPile.dx;
+    const expectedY = sawmill.y + layout.inputPile.dy;
+
+    economy.logistics.spawnItem(ResourceType.Wood, 8, 10);
+
+    const um = new UnitManager();
+    const carrier = um.spawnUnit(UnitKind.Settler, 8, 11);
+    carrier.ownerId = 1;
+
+    const workerAI = new WorkerAI(economy, um, map, () => 'romans');
+    let deliveredDistToInput = Infinity;
+    let cueX: number | null = null;
+    let cueY: number | null = null;
+
+    for (let t = 0; t < 160; t++) {
+      economy.tick(1.0);
+      um.tick(map);
+      workerAI.logisticsTick();
+      if (sawmill.inputBuffer[ResourceType.Wood] >= 1) {
+        deliveredDistToInput = Math.hypot(carrier.x - expectedX, carrier.y - expectedY);
+        cueX = carrier.actionCueX;
+        cueY = carrier.actionCueY;
+        break;
+      }
+    }
+
+    expect(sawmill.inputBuffer[ResourceType.Wood]).toBeGreaterThanOrEqual(1);
+    expect(deliveredDistToInput).toBeLessThanOrEqual(0.8);
+    expect(cueX).toBeCloseTo(expectedX, 3);
+    expect(cueY).toBeCloseTo(expectedY, 3);
   });
 });
 

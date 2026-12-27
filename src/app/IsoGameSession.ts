@@ -84,7 +84,7 @@ import {
 } from '../game/HQSpecialists';
 import { inspectUnit, isPlayerCommandableUnit } from '../game/UnitInspector';
 import { buildingSpriteKey, getBuildingSilhouette } from '../iso/BuildingSilhouettes';
-import { BASE_ANIM_PACE, DEATH_MIST_DURATION } from '../iso/IsoAnimationMath';
+import { BASE_ANIM_PACE, DEATH_MIST_DURATION, resolveGroundWareRenderTile } from '../iso/IsoAnimationMath';
 import { getRoundedTerritoryBorders } from '../iso/IsoBorderStones';
 import { IsoCamera } from '../iso/IsoCamera';
 import {
@@ -558,9 +558,14 @@ export class IsoGameSession {
             kind: wev.kind ?? 'wood',
           });
         } else if (wev.type === 'produce') {
+          const burstPos = resolveGroundWareRenderTile(
+            wev.x,
+            wev.y,
+            this.loop.economy.buildings,
+          );
           this.workBursts.push({
-            x: wev.x,
-            y: wev.y,
+            x: burstPos.x,
+            y: burstPos.y,
             age: 0,
             duration: 0.75,
             kind: 'produce',

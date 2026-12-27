@@ -795,4 +795,60 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
     expect(plantedEvents).toBeGreaterThanOrEqual(2);
     expect(returnedInsideAfterPlant).toBeGreaterThanOrEqual(2);
   });
+
+  test('inputPile sits snugly in front of every production building across all 6 nations and resolveDoorwayDropTile prefers closest cardinal front tiles', () => {
+    const nations: BuildingSpriteNation[] = ['romans', 'vikings', 'incas', 'egyptians', 'ottomans', 'greeks'];
+    const kinds: BuildingType[] = [
+      BuildingType.Woodcutter,
+      BuildingType.Forester,
+      BuildingType.Sawmill,
+      BuildingType.Stonecutter,
+      BuildingType.CoalMine,
+      BuildingType.IronOreMine,
+      BuildingType.GoldMine,
+      BuildingType.SulfurMine,
+      BuildingType.Fisherman,
+      BuildingType.Waterworks,
+      BuildingType.Farm,
+      BuildingType.Mill,
+      BuildingType.Bakery,
+      BuildingType.Winery,
+      BuildingType.Butcher,
+      BuildingType.SheepRanch,
+      BuildingType.Smelter,
+      BuildingType.Toolsmith,
+      BuildingType.Weaponsmith,
+    ];
+
+    for (const nation of nations) {
+      for (const kind of kinds) {
+        const layout = getBuildingWorkLayout(kind, nation);
+        const proj = tileToIso(layout.inputPile.dx, layout.inputPile.dy, 0);
+        // Snug beside SW courtyard edge (< 30px from building center), never buried behind walls
+        expect(Math.hypot(proj.x, proj.y)).toBeLessThanOrEqual(30);
+        expect(layout.inputPile.dx + layout.inputPile.dy).toBeGreaterThanOrEqual(0.6);
+      }
+    }
+
+    const map = createFlatGrassMap(20);
+    // Open radius-0 building prefers SE [1, 0] (dist 1.0) first
+    expect(resolveDoorwayDropTile(map, 10, 10)).toEqual({ x: 11, y: 10 });
+
+    // Blocking [1, 0] falls back to SW [0, 1] (dist 1.0)
+    map.setTerrain(11, 10, Terrain.Water);
+    expect(resolveDoorwayDropTile(map, 10, 10)).toEqual({ x: 10, y: 11 });
+
+    // Blocking both cardinals falls back to diagonal [1, 1]
+    map.setTerrain(10, 11, Terrain.Water);
+    expect(resolveDoorwayDropTile(map, 10, 10)).toEqual({ x: 11, y: 11 });
+
+    // Radius-1 footprint (3x3 Castle/Fortress) picks [2, 0] before [2, 1] / [1, 2]
+    const castleMap = createFlatGrassMap(20);
+    castleMap.syncBuildingBlockers([{ x: 10, y: 10, hp: 100, radius: 1 }]);
+    expect(resolveDoorwayDropTile(castleMap, 10, 10)).toEqual({ x: 12, y: 10 });
+
+    // Blocking [2, 0] falls back to [0, 2] before diagonal radius-2 tiles
+    castleMap.setTerrain(12, 10, Terrain.Water);
+    expect(resolveDoorwayDropTile(castleMap, 10, 10)).toEqual({ x: 10, y: 12 });
+  });
 });

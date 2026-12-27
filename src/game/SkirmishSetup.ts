@@ -160,10 +160,10 @@ export function createRomanSkirmish(config: SkirmishConfig = DEFAULT_CONFIG): Ga
     g.garrison(p1Castle.index);
   }
 
-  // Physical starting supply crates beside the Castle for carriers & visual life
+  // Physical starting supply crates beside the Castle front courtyard for carriers & visual life
   for (let i = 0; i < 4; i++) {
-    eco.logistics.spawnItem(ResourceType.Planks, px - 2, py - 1);
-    eco.logistics.spawnItem(ResourceType.Stone, px - 1, py - 2);
+    eco.logistics.spawnItem(ResourceType.Planks, px + 2, py);
+    eco.logistics.spawnItem(ResourceType.Stone, px, py + 2);
   }
 
   // Starting settlers (18 Settlers + 3 Workers + 1 HQ Geologist + 1 HQ Scout + 5 Castle garrison = 28)

@@ -9,6 +9,7 @@
 
 import type { SpriteBuildingNation } from '../app/AssetManifest';
 import { BuildingType, ResourceType } from '../economy/types';
+import { getBuildingFootprintRadius } from '../game/BuildCapabilities';
 import type { BuildingData } from '../game/Economy';
 import type { UnitActionCue } from '../game/Unit';
 import { UnitKind, UnitState } from '../game/types';
@@ -76,6 +77,97 @@ export function getGroundWareSlotOffset(stackIdx: number): { ox: number; oy: num
     ox: GROUND_WARE_COL_OFFSETS[col],
     oy: 3 - row * 5.5,
   };
+}
+
+export interface WareAnchorBuilding {
+  x: number;
+  y: number;
+  hp: number;
+  kind?: BuildingType;
+  constructionProgress?: number;
+}
+
+/**
+ * Visually tuck integer-tile ground output crates snugly beside the front courtyard
+ * of an adjacent completed building while leaving logical coordinates untouched.
+ * Rear tiles (`dx < 0 || dy < 0`) and fractional coordinates (e.g. `inputPile`)
+ * are never shifted so wares are never hidden behind roofs or double-tucked.
+ */
+export function resolveGroundWareRenderTile(
+  itemX: number,
+  itemY: number,
+  buildings: ReadonlyArray<WareAnchorBuilding>,
+): { x: number; y: number } {
+  const rx = Math.round(itemX);
+  const ry = Math.round(itemY);
+  if (Math.abs(itemX - rx) > 0.01 || Math.abs(itemY - ry) > 0.01) {
+    return { x: itemX, y: itemY };
+  }
+
+  let bestRank = Infinity;
+  let bestSum = Infinity;
+  let bestBx = Infinity;
+  let bestPos: { x: number; y: number } | null = null;
+
+  for (const b of buildings) {
+    if (b.hp <= 0 || (b.constructionProgress ?? 1) < 1.0) continue;
+    const dx = rx - Math.round(b.x);
+    const dy = ry - Math.round(b.y);
+    if (dx < 0 || dy < 0 || (dx === 0 && dy === 0)) continue;
+
+    const radius = b.kind !== undefined ? getBuildingFootprintRadius(b.kind) : 0;
+    let rank = -1;
+    let ox = 0;
+    let oy = 0;
+
+    if (radius === 0) {
+      if (dx === 1 && dy === 0) {
+        rank = 0;
+        ox = 0.68;
+        oy = 0.06;
+      } else if (dx === 0 && dy === 1) {
+        rank = 1;
+        ox = 0.06;
+        oy = 0.68;
+      } else if (dx === 1 && dy === 1) {
+        rank = 2;
+        ox = 0.68;
+        oy = 0.68;
+      }
+    } else {
+      if (dx === 2 && dy === 0) {
+        rank = 3;
+        ox = 1.56;
+        oy = 0.06;
+      } else if (dx === 0 && dy === 2) {
+        rank = 4;
+        ox = 0.06;
+        oy = 1.56;
+      } else if (dx === 2 && dy === 1) {
+        rank = 5;
+        ox = 1.56;
+        oy = 0.72;
+      } else if (dx === 1 && dy === 2) {
+        rank = 6;
+        ox = 0.72;
+        oy = 1.56;
+      }
+    }
+
+    if (rank < 0) continue;
+    const bSum = b.x + b.y;
+    if (
+      rank < bestRank ||
+      (rank === bestRank && (bSum < bestSum || (bSum === bestSum && b.x < bestBx)))
+    ) {
+      bestRank = rank;
+      bestSum = bSum;
+      bestBx = b.x;
+      bestPos = { x: b.x + ox, y: b.y + oy };
+    }
+  }
+
+  return bestPos ?? { x: itemX, y: itemY };
 }
 
 export type SettlerIdleFx =
