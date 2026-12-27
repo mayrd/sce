@@ -220,6 +220,60 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           </div>
         )}
 
+        {isOwn && b.mineVeins !== null && (() => {
+          const mv = b.mineVeins;
+          const pct = mv.maxAmount > 0 ? Math.round((mv.remaining / mv.maxAmount) * 100) : 0;
+          const barColor =
+            mv.resource === ResourceType.Gold
+              ? '#f4c44e'
+              : mv.resource === ResourceType.IronOre
+                ? '#89b4e8'
+                : mv.resource === ResourceType.Sulfur
+                  ? '#d8d054'
+                  : '#9aa3ad';
+          return (
+            <div class="m-prod-card" data-testid="mine-veins-card">
+              <div class="m-prod-top">
+                <span class="m-prod-lbl">⛏ {t('sel.mineDepositsTitle')}</span>
+                <span class="m-prod-eta" data-testid="mine-veins-count">
+                  {t('sel.mineVeinsCount', { active: mv.activeVeinCount, total: mv.veinCount })}
+                </span>
+                {mv.veinCount > 0 && (
+                  <span class="m-prod-eta" data-testid="mine-veins-amount">
+                    <b>{mv.remaining}/{mv.maxAmount}</b> ({pct}%)
+                  </span>
+                )}
+              </div>
+              {mv.veinCount > 0 && (
+                <div class="m-prod-track">
+                  <div class="m-prod-fill" style={{ width: `${pct}%`, background: barColor }} />
+                </div>
+              )}
+              {mv.veins.length > 1 && (
+                <div class="m-prod-store" data-testid="mine-vein-chips">
+                  {mv.veins.map((v) => (
+                    <span
+                      key={`${v.x},${v.y}`}
+                      class={`m-prod-chip ${v.remaining <= 0 ? 'missing' : ''}`}
+                      title={`(${v.x}, ${v.y})`}
+                    >
+                      <ResourceIcon resource={v.resource} size={12} />
+                      <b>{v.remaining}/{v.maxAmount}</b>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div class="m-vein-hint">
+                {mv.veinCount === 0
+                  ? t('sel.mineNoVeins')
+                  : mv.remaining <= 0
+                    ? t('sel.veinDepleted')
+                    : t('m.sel.veinBonus')}
+              </div>
+            </div>
+          );
+        })()}
+
         {housingBonus > 0 && (
           <div class="m-prod-card" data-testid="housing-info">
             <div class="m-prod-top">

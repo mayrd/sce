@@ -827,6 +827,120 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('btn-close-selection').click();
     await expect(page.getByTestId('selection-sheet')).toBeHidden();
 
+    // 5e-2. Place a Coal Mine over a discovered Coal vein + foreground overlapping Coal vein 1 tile SE:
+    // clicking the Mine must select the Mine (not the vein) and sum all matching in-range deposits.
+    const multiVeinInfo = await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          handleTapTile: (tx: number, ty: number, worldPt?: { x: number; y: number }) => void;
+          loop: {
+            map: {
+              get: (x: number, y: number) => { terrain: string; territory: number; elevation: number } | undefined;
+              syncBuildingBlockers: (b: Array<{ x: number; y: number; hp: number; radius?: number }>) => void;
+            };
+            geologist: {
+              ensureVein: (x: number, y: number, r: number, rich: number) => { discovered: boolean; remaining: number; maxAmount: number };
+              getMineVeinSummary: (k: number, bx: number, by: number) => { veinCount: number; activeVeinCount: number; remaining: number; maxAmount: number } | null;
+            };
+            economy: {
+              buildings: Array<{ index: number; kind: number; x: number; y: number; hp: number; constructionProgress: number; isActive: boolean }>;
+              tryPlaceBuilding: (k: number, x: number, y: number, m: unknown, owner: number) => { index: number; constructionProgress: number; isActive: boolean } | null;
+              removeBuilding: (idx: number) => boolean;
+            };
+            refreshVisibility: () => void;
+          };
+        };
+      }).s4wnSession!;
+      const mx = 36;
+      const my = 18;
+      const savedTiles: Array<{ x: number; y: number; terrain: string; territory: number; elevation: number }> = [];
+      for (let dy = -3; dy <= 3; dy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          const tile = s.loop.map.get(mx + dx, my + dy);
+          if (tile) {
+            savedTiles.push({ x: mx + dx, y: my + dy, terrain: tile.terrain, territory: tile.territory, elevation: tile.elevation });
+            tile.terrain = 'mountain';
+            tile.territory = 1;
+            tile.elevation = 2;
+          }
+        }
+      }
+      const COAL = 2;
+      const vMain = s.loop.geologist.ensureVein(mx, my, COAL, 2); // 40 Coal
+      const vNear = s.loop.geologist.ensureVein(mx + 2, my, COAL, 1); // 20 Coal
+      const vFg = s.loop.geologist.ensureVein(mx, my + 1, COAL, 1); // 20 Coal foreground overlapping
+      vMain.discovered = true;
+      vNear.discovered = true;
+      vFg.discovered = true;
+      const mine = s.loop.economy.tryPlaceBuilding(62, mx, my, s.loop.map, 1); // 62 = CoalMine
+      if (!mine) throw new Error('Failed to place test CoalMine');
+      mine.constructionProgress = 1.0;
+      mine.isActive = true;
+      s.loop.map.syncBuildingBlockers(
+        s.loop.economy.buildings.map((b) => ({
+          x: b.x,
+          y: b.y,
+          hp: b.hp,
+          radius: b.kind === 0 || b.kind === 19 || b.kind === 59 ? 1 : 0,
+        })),
+      );
+      s.loop.refreshVisibility();
+      const worldPt = { x: (mx - my) * 32, y: (mx + my) * 16 - 2 * 10 };
+      const expected = s.loop.geologist.getMineVeinSummary(62, mx, my)!;
+      s.handleTapTile(mx, my, { x: worldPt.x, y: worldPt.y - 12 });
+      return {
+        mineIndex: mine.index,
+        savedTiles,
+        expectedRem: expected.remaining,
+        expectedMax: expected.maxAmount,
+        expectedActive: expected.activeVeinCount,
+        expectedTotal: expected.veinCount,
+      };
+    });
+    await expect(page.getByTestId('vein-info')).toBeHidden();
+    await expect(page.getByTestId('mine-veins-card')).toBeVisible();
+    await expect(page.getByTestId('mine-veins-count')).toContainText(
+      `${multiVeinInfo.expectedActive}/${multiVeinInfo.expectedTotal}`,
+    );
+    await expect(page.getByTestId('mine-veins-amount')).toContainText(
+      `${multiVeinInfo.expectedRem}/${multiVeinInfo.expectedMax}`,
+    );
+    await expect(page.getByTestId('mine-vein-chips')).toBeVisible();
+    await page.getByTestId('btn-close-selection').click();
+    await page.evaluate(({ mineIndex, savedTiles }) => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          loop: {
+            map: {
+              get: (x: number, y: number) => { terrain: string; territory: number; elevation: number } | undefined;
+              syncBuildingBlockers: (b: Array<{ x: number; y: number; hp: number; radius?: number }>) => void;
+            };
+            economy: {
+              buildings: Array<{ x: number; y: number; hp: number; kind: number }>;
+              removeBuilding: (i: number) => boolean;
+            };
+          };
+        };
+      }).s4wnSession!;
+      s.loop.economy.removeBuilding(mineIndex);
+      for (const st of savedTiles) {
+        const t = s.loop.map.get(st.x, st.y);
+        if (t) {
+          t.terrain = st.terrain;
+          t.territory = st.territory;
+          t.elevation = st.elevation;
+        }
+      }
+      s.loop.map.syncBuildingBlockers(
+        s.loop.economy.buildings.map((b) => ({
+          x: b.x,
+          y: b.y,
+          hp: b.hp,
+          radius: b.kind === 0 || b.kind === 19 || b.kind === 59 ? 1 : 0,
+        })),
+      );
+    }, { mineIndex: multiVeinInfo.mineIndex, savedTiles: multiVeinInfo.savedTiles });
+
     // 5f. Verify mountain mines can be placed tightly (2 tiles apart) while 1-tile overlap is rejected
     const mineSpacing = await page.evaluate(() => {
       const s = (window as unknown as {

@@ -29,6 +29,28 @@ export interface MineralVein {
   discovered: boolean;
 }
 
+export const MINE_VEIN_RADIUS = 4.5;
+
+export interface MineVeinDetail {
+  x: number;
+  y: number;
+  resource: MineralType;
+  richness: number;
+  remaining: number;
+  maxAmount: number;
+  distance: number;
+}
+
+export interface MineVeinSummary {
+  resource: MineralType | 'any';
+  radius: number;
+  veinCount: number;
+  activeVeinCount: number;
+  remaining: number;
+  maxAmount: number;
+  veins: MineVeinDetail[];
+}
+
 /** True for mountainous terrain tiles that Geologists climb and survey. */
 export function isMountainTerrain(terrain: Terrain): boolean {
   return terrain === Terrain.Mountain || terrain === Terrain.Snow;
@@ -431,7 +453,7 @@ export class GeologistSystem {
       if (!v.discovered) continue;
       if (wanted !== 'any' && v.resource !== wanted) continue;
       const d = Math.hypot(v.x - bx, v.y - by);
-      if (d > 4.5) continue;
+      if (d > MINE_VEIN_RADIUS) continue;
       if (v.remaining > 0) {
         if (d < bestActiveDist) {
           bestActiveDist = d;
@@ -443,6 +465,47 @@ export class GeologistSystem {
       }
     }
     return bestActive ?? bestDepleted;
+  }
+
+  /** Summarize all discovered matching mineral veins within MINE_VEIN_RADIUS of a mine. */
+  getMineVeinSummary(kind: BuildingType, bx: number, by: number): MineVeinSummary | null {
+    const wanted = wantedResourceForMine(kind);
+    if (wanted === null) return null;
+
+    const matching: MineVeinDetail[] = [];
+    let remaining = 0;
+    let maxAmount = 0;
+    let activeVeinCount = 0;
+
+    for (const v of this.veins) {
+      if (!v.discovered) continue;
+      if (wanted !== 'any' && v.resource !== wanted) continue;
+      const distance = Math.hypot(v.x - bx, v.y - by);
+      if (distance > MINE_VEIN_RADIUS) continue;
+      remaining += v.remaining;
+      maxAmount += v.maxAmount;
+      if (v.remaining > 0) activeVeinCount++;
+      matching.push({
+        x: v.x,
+        y: v.y,
+        resource: v.resource,
+        richness: v.richness,
+        remaining: v.remaining,
+        maxAmount: v.maxAmount,
+        distance,
+      });
+    }
+
+    matching.sort((a, b) => a.distance - b.distance || a.y - b.y || a.x - b.x);
+    return {
+      resource: wanted,
+      radius: MINE_VEIN_RADIUS,
+      veinCount: matching.length,
+      activeVeinCount,
+      remaining,
+      maxAmount,
+      veins: matching,
+    };
   }
 
   /** Extract finite ore from a mine's nearest discovered vein. */

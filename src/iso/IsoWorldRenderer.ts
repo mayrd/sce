@@ -88,12 +88,15 @@ import {
 } from './IsoTerrainHeight';
 import { IsoSpriteBank } from './IsoSpriteBank';
 import {
+  buildingSpriteKey,
   computeConstructionVisuals,
   getBuildingSilhouette,
   sampleSilhouetteSpan,
 } from './BuildingSilhouettes';
+import { isPointInBuildingSilhouette } from './IsoHitTest';
 import {
   scanBuildSpotsInBounds,
+  getBuildingFootprintRadius,
   getBuildingHelpSpriteKind,
   getBuildingInfluenceRadius,
   hasOutdoorWorkArea,
@@ -809,10 +812,35 @@ export class IsoWorldRenderer {
     this.renderRoundedTerritoryBorders(map, hf, bounds, loop.state.showFullMap);
 
     // ── 2. Geologist Ore Signposts & Surveyed Mountain Pegs ─────────
+    const livingBuildingsForVeins = loop.economy.buildings
+      .filter((b) => b.hp > 0)
+      .map((b) => {
+        const bPos = tileToIso(b.x, b.y, hf.getTileElevation(b.x, b.y));
+        const bNation = spriteNationKey(loop.seatNations[b.ownerId] ?? 'romans');
+        return {
+          b,
+          r: getBuildingFootprintRadius(b.kind),
+          index: b.index,
+          worldX: bPos.x,
+          worldY: bPos.y,
+          zIndex: isoDepth(b.x, b.y, 21),
+          ownerId: b.ownerId,
+          isHostile: false,
+          silhouette: getBuildingSilhouette(buildingSpriteKey(b.kind, bNation)),
+          constructionProgress: b.constructionProgress,
+        };
+      });
+
     const veinTileKeys = new Set<string>();
     for (const vein of loop.geologist.getDiscoveredVeins()) {
       veinTileKeys.add(`${vein.x},${vein.y}`);
       if (vein.x < bounds.minX || vein.x > bounds.maxX || vein.y < bounds.minY || vein.y > bounds.maxY) continue;
+      const coveredByFootprint =
+        map.isBlockedByBuilding(vein.x, vein.y) ||
+        livingBuildingsForVeins.some(
+          (bh) => Math.abs(vein.x - Math.round(bh.b.x)) <= bh.r && Math.abs(vein.y - Math.round(bh.b.y)) <= bh.r,
+        );
+      if (coveredByFootprint) continue;
       const elev = hf.getTileElevation(vein.x, vein.y);
       const pos = tileToIso(vein.x, vein.y, elev);
       const signKey =
@@ -823,10 +851,20 @@ export class IsoWorldRenderer {
             : vein.resource === ResourceType.IronOre
               ? 'sign_iron'
               : 'sign_coal';
+      let veinZ = isoDepth(vein.x, vein.y, 12);
+      for (const bh of livingBuildingsForVeins) {
+        if (Math.abs(bh.b.x - vein.x) > 2 || Math.abs(bh.b.y - vein.y) > 2) continue;
+        if (
+          isPointInBuildingSilhouette({ x: pos.x, y: pos.y - 6 }, bh, 4) ||
+          isPointInBuildingSilhouette({ x: pos.x, y: pos.y - 14 }, bh, 4)
+        ) {
+          veinZ = Math.min(veinZ, bh.zIndex - 2);
+        }
+      }
       const sp = this.worldPool.acquire(this.sprites.get(signKey));
       sp.anchor.set(0.5, 0.84);
       sp.position.set(pos.x, pos.y);
-      sp.zIndex = isoDepth(vein.x, vein.y, 12);
+      sp.zIndex = veinZ;
       if (
         overlay.selectedVein &&
         overlay.selectedVein.x === vein.x &&
@@ -920,6 +958,28 @@ export class IsoWorldRenderer {
             fSp.anchor.set(0.5, 0.5);
             fSp.position.set(wPos.x, wPos.y - 12);
             fSp.scale.set(0.75);
+          }
+          if (isMineBuilding(b.kind)) {
+            const summary = loop.geologist.getMineVeinSummary(b.kind, b.x, b.y);
+            if (summary) {
+              for (const mv of summary.veins) {
+                if (mv.x < bounds.minX || mv.x > bounds.maxX || mv.y < bounds.minY || mv.y > bounds.maxY) continue;
+                const vPos = tileToIso(mv.x, mv.y, hf.getTileElevation(mv.x, mv.y));
+                const ringCol =
+                  mv.remaining <= 0
+                    ? 0x7a8088
+                    : mv.resource === ResourceType.Gold
+                      ? 0xf4c44e
+                      : mv.resource === ResourceType.IronOre
+                        ? 0x89b4e8
+                        : mv.resource === ResourceType.Sulfur
+                          ? 0xd8d054
+                          : 0xb0b8c4;
+                this.overlayGfx
+                  .ellipse(vPos.x, vPos.y, 14, 7)
+                  .stroke({ color: ringCol, width: 1.8, alpha: mv.remaining > 0 ? 0.85 : 0.45 });
+              }
+            }
           }
         }
       }
