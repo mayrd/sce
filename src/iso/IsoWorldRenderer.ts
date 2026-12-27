@@ -947,7 +947,8 @@ export class IsoWorldRenderer {
       const tile = map.get(b.x, b.y);
       const explored = loop.state.showFullMap || map.isExplored(b.x, b.y);
       const visible = loop.state.showFullMap || (tile?.visibility ?? 0) > 0;
-      if (!explored || (!visible && !loop.diplomacy.areAllies(localPlayerId, b.ownerId))) continue;
+      if (!explored) continue;
+      const isShroudedEnemy = !visible && !loop.diplomacy.areAllies(localPlayerId, b.ownerId);
 
       seenBuildings.add(b.index);
       const elev = hf.getTileElevation(b.x, b.y);
@@ -1055,9 +1056,10 @@ export class IsoWorldRenderer {
 
         // Compact tower garrison pips (steel sword pips + amber bow pips)
         if (
-          b.kind === BuildingType.GuardTower ||
-          b.kind === BuildingType.Fortress ||
-          b.kind === BuildingType.DarkFortress
+          !isShroudedEnemy &&
+          (b.kind === BuildingType.GuardTower ||
+            b.kind === BuildingType.Fortress ||
+            b.kind === BuildingType.DarkFortress)
         ) {
           const g = getBuildingGarrisonBreakdown(b, loop.unitManager);
           const pipCount = g.limits.maxSwordsmen + g.limits.maxBowmen;
@@ -1134,7 +1136,7 @@ export class IsoWorldRenderer {
         bnSp.zIndex = isoDepth(flagTile.x, flagTile.y, 14.5);
       }
 
-      if (b.hp < b.maxHp) {
+      if (!isShroudedEnemy && b.hp < b.maxHp) {
         const bw = 40;
         const bx = pos.x - bw / 2;
         const by = pos.y - 70;

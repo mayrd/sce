@@ -33,6 +33,7 @@ import { Terrain, UnitKind, UnitState } from './types';
 import { getBuildingFootprintRadius } from './BuildCapabilities';
 import { findBuildingPerimeterTiles, getBuildingSiegeRange, SiegeHitEvent, tickBuildingSiege } from './BuildingSiege';
 import {
+  hasDefendingSwordsmen,
   isTowerBuilding,
   tickTowerArcherFire,
   tickTowerDuelsAndCapture,
@@ -779,7 +780,8 @@ export class GameLoop {
       if (
         u.attackTargetId === null &&
         (!u.path || u.path.isEmpty()) &&
-        Math.hypot(u.x - tb.x, u.y - tb.y) > getBuildingSiegeRange(u)
+        Math.hypot(u.x - tb.x, u.y - tb.y) > getBuildingSiegeRange(u) &&
+        !(u.assaultTargetBuildingIndex === tb.index && hasDefendingSwordsmen(tb, this.unitManager))
       ) {
         const slot = findBuildingPerimeterTiles(this.map, tb.x, tb.y, 1, u.x, u.y)[0];
         this.unitManager.moveUnitTo(u.id, slot.x, slot.y, this.map);
@@ -934,7 +936,7 @@ export class GameLoop {
 
     if (staffingChanged || duelChanged) {
       this.territoryManager.updateTerritory();
-      this.applyTerritoryBorderVisibility();
+      this.refreshVisibility();
     }
   }
 

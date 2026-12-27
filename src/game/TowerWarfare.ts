@@ -1269,6 +1269,29 @@ export function tickTowerDuelsAndCapture(
       b.ownerId = newOwner;
       b.hp = Math.max(Math.round(b.maxHp * 0.55), Math.round(b.hp));
 
+      const prevCastle = findOwnerCastle(economy, prevOwner);
+      if (prevCastle) {
+        for (const u of alive) {
+          if (
+            u.ownerId === prevOwner &&
+            (u.kind === UnitKind.Settler || u.kind === UnitKind.Worker) &&
+            u.isIdle() &&
+            u.assignedBuilding === null &&
+            u.constructionRole === null &&
+            u.recruitBarracksIndex === null &&
+            u.carrying === null &&
+            u.logisticsTargetItemId === null &&
+            u.logisticsTargetBuildingIndex === null &&
+            u.actionCueTimer === 0 &&
+            Math.hypot(u.x - b.x, u.y - b.y) <= 12
+          ) {
+            if (unitManager.moveUnitTo(u.id, prevCastle.x, prevCastle.y, map)) {
+              u.isRetreatingHome = true;
+            }
+          }
+        }
+      }
+
       const limits = garrisonRoleLimits(b.kind);
       const winners = sortedNearAttackers.filter((u) => u.ownerId === newOwner && u.isAlive());
       let entered = 0;

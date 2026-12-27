@@ -329,6 +329,7 @@ export class UnitManager {
       // Skip off-screen idle units when culling (marching tower guards, attacking armies, surveying geologists & active economy/construction units keep moving)
       if (
         culler &&
+        !unit.isRetreatingHome &&
         unit.garrisonTargetBuildingIndex === null &&
         unit.assaultTargetBuildingIndex === null &&
         unit.duelPartnerId === null &&
@@ -453,6 +454,7 @@ export class UnitManager {
         if (consumed) {
           if (tiles.length === 0) {
             unit.path = null;
+            unit.isRetreatingHome = false;
             unit.state = UnitState.Idle;
           } else {
             unit.path = new Path(tiles);

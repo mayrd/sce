@@ -23,6 +23,7 @@ import {
   ungarrisonMilitaryBuilding,
 } from '../TowerWarfare';
 import { Terrain, UnitKind, UnitStance } from '../types';
+import { collectLiveVisionCircles } from '../../iso/IsoFogMath';
 
 function makeFlatMap(w = 48, h = 48): GameMap {
   const map = new GameMap(w, h);
@@ -885,5 +886,84 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     expect(settler2.assignedBuilding).toBeNull();
     expect(farBlue.ownerId).toBe(2);
     expect(closeYellow.garrisonBuildingIndex).toBe(tower2.index);
+  });
+
+  test('GuardTower never claims civilian settlers or consumes Tools (Issue #255)', () => {
+    const map = makeFlatMap(40, 40);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1);
+
+    loop.economy.addResource(ResourceType.Tools, 5, 1);
+    const toolsBefore = loop.economy.getResource(ResourceType.Tools, 1);
+    const tower = addBuilding(loop, BuildingType.GuardTower, 20, 20, 1);
+    tower.maxSettlers = 0; // Matches economy/types.ts maxSettlers(GuardTower) === 0
+    const settler = loop.unitManager.spawnUnit(UnitKind.Settler, 18, 20);
+    settler.ownerId = 1;
+
+    for (let t = 0; t < 20; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+    }
+
+    expect(tower.assignedSettlers).toHaveLength(0);
+    expect(settler.assignedBuilding).toBeNull();
+    expect(loop.economy.getResource(ResourceType.Tools, 1)).toBe(toolsBefore);
+  });
+
+  test('captured tower unassigns legacy settlers, retreats stranded civilians, and falls into Fog-of-War shadow (Issue #255)', () => {
+    const map = makeFlatMap(64, 64);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const p1Castle = addBuilding(loop, BuildingType.Castle, 16, 16, 1);
+    const lostTower = addBuilding(loop, BuildingType.GuardTower, 40, 40, 1);
+    lostTower.maxSettlers = 0;
+
+    // Simulate legacy pre-fix assigned civilian settler + stranded free idle builder near the tower
+    const legacyWorker = loop.unitManager.spawnUnit(UnitKind.Settler, 38, 40);
+    legacyWorker.ownerId = 1;
+    legacyWorker.assignTo(lostTower.index);
+    lostTower.assignedSettlers.push(legacyWorker.id);
+
+    const strandedBuilder = loop.unitManager.spawnUnit(UnitKind.Settler, 38, 39);
+    strandedBuilder.ownerId = 1;
+
+    // Enemy Swordsman takes the undefended tower
+    const attacker = loop.unitManager.spawnUnit(UnitKind.Swordsman, 41, 40);
+    attacker.ownerId = 2;
+    attacker.assaultTargetBuildingIndex = lostTower.index;
+
+    loop.territoryManager.updateTerritory();
+    loop.refreshVisibility();
+    expect(map.isExplored(lostTower.x, lostTower.y)).toBe(true);
+    expect(map.get(lostTower.x, lostTower.y)!.visibility).toBeGreaterThan(0);
+
+    // Run 1 defense/capture tick: tower flips to enemy, legacy worker unassigned, visibility refreshed
+    loop.state.ticks = 1;
+    loop.tickPlayerDefenseAndHealing();
+    expect(lostTower.ownerId).toBe(2);
+    expect(lostTower.assignedSettlers).toHaveLength(0);
+    expect(legacyWorker.assignedBuilding).toBeNull();
+
+    // Advance so stranded civilians retreat all the way back to P1 Castle
+    for (let t = 0; t < 500; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+    }
+
+    expect(Math.hypot(legacyWorker.x - p1Castle.x, legacyWorker.y - p1Castle.y)).toBeLessThan(6);
+    expect(Math.hypot(strandedBuilder.x - p1Castle.x, strandedBuilder.y - p1Castle.y)).toBeLessThan(6);
+
+    loop.refreshVisibility();
+    expect(map.isExplored(lostTower.x, lostTower.y)).toBe(true);
+    expect(map.get(lostTower.x, lostTower.y)!.visibility).toBe(0);
+
+    const circles = collectLiveVisionCircles(loop, 1);
+    const coversLostTower = circles.some(
+      (c: { x: number; y: number; radius: number }) =>
+        Math.hypot(c.x - lostTower.x, c.y - lostTower.y) <= c.radius,
+    );
+    expect(coversLostTower).toBe(false);
   });
 });

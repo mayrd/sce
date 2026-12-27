@@ -1841,10 +1841,8 @@ export class IsoGameSession {
     const buildings: IsoHitBuilding[] = [];
     for (const b of this.loop.economy.buildings) {
       if (b.hp <= 0 || b.destructionTimer !== null) continue;
-      const tile = map.get(b.x, b.y);
       const explored = showFull || map.isExplored(b.x, b.y);
-      const visible = showFull || (tile?.visibility ?? 0) > 0;
-      if (!explored || (!visible && !this.loop.diplomacy.areAllies(localId, b.ownerId))) {
+      if (!explored) {
         continue;
       }
       const pos = tileToIso(b.x, b.y, hf.getTileElevation(b.x, b.y));
