@@ -190,6 +190,7 @@ export interface GameStoreState {
 
   // Resources (local player's stockpile)
   resources: number[];
+  buildingCounts: Partial<Record<BuildingType, number>>;
   resourceDrawerOpen: boolean;
 
   // Navigation & interaction modes
@@ -365,6 +366,7 @@ export class GameStore {
       zoom: 1.05,
       outcome: 'playing',
       resources: new Array(RESOURCE_COUNT).fill(0),
+      buildingCounts: {},
       resourceDrawerOpen: false,
       activeTab: 'none',
       buildSubTab: 'raw',
