@@ -135,7 +135,7 @@ export class WorkerAI {
               allowMountain,
             );
             if (path) {
-              unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y));
+              unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, this.map));
               unit.state = UnitState.Moving;
             } else {
               // Unreachable item: release reservation and immediately return carrier to Idle pool
@@ -222,7 +222,7 @@ export class WorkerAI {
               { x: Math.floor(building.x), y: Math.floor(building.y) },
               allowMountain,
             );
-          const trimmed = path ? Pathfinder.trimStart(path, unit.x, unit.y) : null;
+          const trimmed = path ? Pathfinder.trimStart(path, unit.x, unit.y, this.map) : null;
           const trimmedStart = trimmed?.start();
           const alreadyAtClosestTile =
             trimmed !== null &&
@@ -402,7 +402,7 @@ export class WorkerAI {
         carrier.logisticsTargetBuildingIndex = demand.buildingIndex;
         carrier.state = UnitState.Moving;
         if (path) {
-          carrier.moveAlong(Pathfinder.trimStart(path, carrier.x, carrier.y));
+          carrier.moveAlong(Pathfinder.trimStart(path, carrier.x, carrier.y, this.map));
         }
       }
     }

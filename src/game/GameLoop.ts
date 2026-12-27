@@ -14,6 +14,7 @@ import { COUCH_NATIONS, normalizeCouchNation } from './CouchMatchSetup';
 import { normalizePlayerColorId, type PlayerColorId } from '../app/AssetManifest';
 import { WorkerAI } from './WorkerAI';
 import { CombatAI } from './CombatAI';
+import { Pathfinder } from './Pathfinder';
 import { TerritoryManager } from './TerritoryManager';
 import { SaveData, SaveExtras, SaveManager } from '../core/SaveManager';
 import { ViewCuller } from '../core/ViewCuller';
@@ -231,6 +232,79 @@ export class GameLoop {
     };
   }
 
+  /** Sync impassable building footprints (and optional Ancient Portal Gate) into the map obstacle sets. */
+  private syncBuildingBlockers(): void {
+    if (typeof this.map.syncBuildingBlockers === 'function' && Array.isArray(this.economy.buildings)) {
+      const blockers = this.economy.buildings.map((b) => ({
+        x: b.x,
+        y: b.y,
+        hp: b.hp,
+        radius: getBuildingFootprintRadius(b.kind),
+      }));
+      if (this.portalGate) {
+        blockers.push({ x: this.portalGate.x, y: this.portalGate.y, hp: 1, radius: 0 });
+      }
+      this.map.syncBuildingBlockers(blockers);
+    }
+  }
+
+  /** Smoothly walk idle outdoor units off newly placed building footprints onto the nearest passable tile. */
+  private evictIdleUnitsFromBuildings(): void {
+    if (
+      typeof this.map?.isBlockedByBuilding !== 'function' ||
+      typeof this.unitManager?.getAliveUnits !== 'function'
+    ) {
+      return;
+    }
+    for (const u of this.unitManager.getAliveUnits()) {
+      if (
+        u.isGarrisoned() ||
+        u.isInsideBuilding ||
+        u.state !== UnitState.Idle ||
+        u.actionCueTimer > 0
+      ) {
+        continue;
+      }
+      if (
+        (u.path && !u.path.isEmpty()) ||
+        u.workPhase !== 'idle' ||
+        u.constructionRole !== null ||
+        u.recruitBarracksIndex !== null
+      ) {
+        continue;
+      }
+      if (!this.map.isBlockedByBuilding(u.x, u.y)) continue;
+
+      const sx = Math.round(u.x);
+      const sy = Math.round(u.y);
+      let bestTile: { x: number; y: number } | null = null;
+      let bestScore = Infinity;
+      for (let r = 1; r <= 3; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const nx = sx + dx;
+            const ny = sy + dy;
+            if (!Pathfinder.isPassableFor(this.map, nx, ny, u.kind)) continue;
+            const dist = Math.hypot(nx - u.x, ny - u.y);
+            const score = dist + (this.map.isNearBuildingEaves(nx, ny) ? 1.5 : 0);
+            if (score < bestScore) {
+              bestScore = score;
+              bestTile = { x: nx, y: ny };
+            }
+          }
+        }
+        if (bestTile && bestScore < r + 0.6) break;
+      }
+      if (!bestTile) continue;
+      const path = Pathfinder.findPathForUnit(this.map, { x: sx, y: sy }, bestTile, u.kind);
+      if (path) {
+        u.moveAlong(Pathfinder.trimStart(path, u.x, u.y, this.map));
+        u.state = UnitState.Moving;
+      }
+    }
+  }
+
   update(dt: number): void {
     if (this.state.isPaused) return;
 
@@ -263,18 +337,8 @@ export class GameLoop {
     registerTowerMedicineDemands(this.economy, this.unitManager, this.seatNations);
 
     // Keep building footprints (and optional Ancient Portal Gate) blocked so settlers walk around them
-    if (typeof this.map.syncBuildingBlockers === 'function' && Array.isArray(this.economy.buildings)) {
-      const blockers = this.economy.buildings.map(b => ({
-        x: b.x,
-        y: b.y,
-        hp: b.hp,
-        radius: getBuildingFootprintRadius(b.kind),
-      }));
-      if (this.portalGate) {
-        blockers.push({ x: this.portalGate.x, y: this.portalGate.y, hp: 1, radius: 0 });
-      }
-      this.map.syncBuildingBlockers(blockers);
-    }
+    this.syncBuildingBlockers();
+    this.evictIdleUnitsFromBuildings();
 
     // Notify external subscribers (UI panels, debug tools)
     for (const fn of this.tickSubscribers) {
@@ -1220,7 +1284,8 @@ export class GameLoop {
     this.syncHousingPopulation();
     this.tickAccumulator = 0;
 
-    // Ensure territory & visibility are immediately coherent on frame 1 after load
+    // Ensure building blockers, territory & visibility are immediately coherent on frame 1 after load
+    this.syncBuildingBlockers();
     this.territoryManager.updateTerritory();
     if (this.state.showFullMap) {
       this.map.setAllVisible();

@@ -469,7 +469,7 @@ export class ConstructionManager {
         if (path.len() <= 1 && dist <= 2.95) {
           // Already standing at the snapped r=2 doorway tile
         } else {
-          digger.moveAlong(Pathfinder.trimStart(path, digger.x, digger.y));
+          digger.moveAlong(Pathfinder.trimStart(path, digger.x, digger.y, map));
           digger.state = UnitState.Moving;
           return;
         }
@@ -615,7 +615,7 @@ export class ConstructionManager {
           if (path.len() <= 1 && Math.hypot(builder.x - targetTile.x, builder.y - targetTile.y) <= 2.95) {
             // Arrived at snapped doorway tile
           } else {
-            builder.moveAlong(Pathfinder.trimStart(path, builder.x, builder.y));
+            builder.moveAlong(Pathfinder.trimStart(path, builder.x, builder.y, map));
             builder.state = UnitState.Moving;
             return;
           }
@@ -706,7 +706,7 @@ export class ConstructionManager {
       candidate.constructionTargetSite = site.buildingIndex;
       site.diggerAssigned = candidate.id;
       if (path) {
-        candidate.moveAlong(Pathfinder.trimStart(path, candidate.x, candidate.y));
+        candidate.moveAlong(Pathfinder.trimStart(path, candidate.x, candidate.y, map));
         candidate.state = UnitState.Moving;
       }
       return true;
@@ -762,7 +762,7 @@ export class ConstructionManager {
       candidate.constructionTargetSite = site.buildingIndex;
       site.builderAssigned = candidate.id;
       if (path) {
-        candidate.moveAlong(Pathfinder.trimStart(path, candidate.x, candidate.y));
+        candidate.moveAlong(Pathfinder.trimStart(path, candidate.x, candidate.y, map));
         candidate.state = UnitState.Moving;
       }
       return true;
