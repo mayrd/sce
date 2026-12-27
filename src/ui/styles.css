@@ -377,8 +377,8 @@ button:disabled {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 10px 5px 8px;
+  gap: 3px;
+  padding: 8px 5px 8px;
   border-radius: 12px;
   background: var(--card-bg);
   border: 1.5px solid var(--card-border);
@@ -401,6 +401,25 @@ button:disabled {
   background: var(--card-bg-hover);
   border-color: rgba(214, 165, 76, 0.45);
   transform: translateY(-1px);
+}
+
+.m-faction-emblem {
+  display: block;
+  object-fit: contain;
+  flex-shrink: 0;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.58));
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.m-nation-btn:hover:not(.active) .m-faction-emblem {
+  transform: translateY(-1px) scale(1.04);
+}
+
+.m-nation-btn.active .m-faction-emblem {
+  transform: scale(1.05);
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 8px rgba(246, 213, 122, 0.35));
 }
 
 .m-nation-btn b {
@@ -1513,6 +1532,12 @@ button:disabled {
 
 .m-chip-btn:hover:not(:disabled) {
   border-color: var(--panel-border);
+}
+
+.m-seat-nation-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .m-squad-chips {

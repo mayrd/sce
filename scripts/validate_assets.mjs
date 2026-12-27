@@ -43,6 +43,7 @@ for (const rel of FILES_TO_SCAN) {
 }
 
 const MAX_ATLAS_BYTES = 1536 * 1024; // 1.5 MB per sprite sheet budget for fast mobile load
+const MAX_UI_WEBP_BYTES = 128 * 1024; // 128 KB budget for UI WebP graphics/emblems
 const MAX_MUSIC_BYTES = 1536 * 1024; // 1.5 MB per Vorbis music soundtrack
 const MAX_AMBIENCE_BYTES = 320 * 1024; // 320 KB per stereo biome loop / bird call
 const MAX_SFX_BYTES = 128 * 1024; // 128 KB per UI / Foley cue
@@ -65,6 +66,24 @@ for (const [assetUrl, sources] of referenced.entries()) {
     totalSpriteBytes += stat.size;
     if (stat.size > MAX_ATLAS_BYTES) {
       console.error(`❌ Sprite sheet exceeds 1.5 MB mobile budget (${(stat.size / 1024).toFixed(1)} KB): ${assetUrl}`);
+      invalid++;
+    }
+    const header = Buffer.alloc(12);
+    const fd = fs.openSync(diskPath, 'r');
+    fs.readSync(fd, header, 0, 12, 0);
+    fs.closeSync(fd);
+    if (header.toString('ascii', 0, 4) !== 'RIFF' || header.toString('ascii', 8, 12) !== 'WEBP') {
+      console.error(`❌ Invalid WebP header in ${assetUrl}`);
+      invalid++;
+    }
+  }
+
+  if (assetUrl.startsWith('/ui/') && assetUrl.endsWith('.webp')) {
+    const stat = fs.statSync(diskPath);
+    if (stat.size > MAX_UI_WEBP_BYTES) {
+      console.error(
+        `❌ UI WebP asset exceeds ${(MAX_UI_WEBP_BYTES / 1024).toFixed(0)} KB budget (${(stat.size / 1024).toFixed(1)} KB): ${assetUrl}`,
+      );
       invalid++;
     }
     const header = Buffer.alloc(12);

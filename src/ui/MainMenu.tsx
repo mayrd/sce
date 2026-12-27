@@ -263,7 +263,7 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
                     data-testid={`nation-${n}`}
                     onClick={() => setNation(n)}
                   >
-                    <FactionEmblem nation={n} size={30} />
+                    <FactionEmblem nation={n} size={46} />
                     <b>{t(NATION_NAME_KEYS[n])}</b>
                     <small>{t(NATION_TAG_KEYS[n])}</small>
                   </button>
@@ -410,7 +410,7 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
                         style={{ '--nation-accent': NATION_META[n].color } as Record<string, string>}
                         onClick={() => setNation(n)}
                       >
-                        <FactionEmblem nation={n} size={30} />
+                        <FactionEmblem nation={n} size={42} />
                         <b>{t(NATION_NAME_KEYS[n])}</b>
                       </button>
                     ))}
@@ -532,7 +532,7 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
                           <>
                             <button
                               type="button"
-                              class="m-chip-btn"
+                              class="m-chip-btn m-seat-nation-btn"
                               disabled={!canCycleNation}
                               onClick={() => {
                                 if (isHost) {
@@ -543,7 +543,8 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
                                 }
                               }}
                             >
-                              {t(NATION_NAME_KEYS[s.nation as CouchNation])}
+                              <FactionEmblem nation={s.nation as CouchNation} size={18} />
+                              <span>{t(NATION_NAME_KEYS[s.nation as CouchNation])}</span>
                             </button>
                             <button
                               type="button"
