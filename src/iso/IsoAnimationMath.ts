@@ -1959,3 +1959,154 @@ export function computeFishingRigPose(
     bodyLeanRad: -dir * 0.11 * Math.sin(rp * Math.PI),
   };
 }
+
+/** World scale for the 36×32 @2x painted open medieval book prop (`units_common_atlas`). */
+export const IDLE_BOOK_SCALE = 0.48;
+/** Ground foot anchor inside the 84×104 @2x painted jump-rope frames (`88 / 104`). */
+export const IDLE_ROPE_ANCHOR_Y = 88 / 104;
+
+export interface IdleBookVisual {
+  visible: boolean;
+  spriteKey: 'idle_book_0' | 'idle_book_1' | 'idle_book_2';
+  offsetX: number;
+  offsetY: number;
+  rotationRad: number;
+  alpha: number;
+  inFront: boolean;
+}
+
+export interface IdleJumpRopeVisual {
+  visible: boolean;
+  ropeKey:
+    | 'idle_rope_rest'
+    | 'idle_rope_0'
+    | 'idle_rope_1'
+    | 'idle_rope_2'
+    | 'idle_rope_3'
+    | 'idle_rope_4'
+    | 'idle_rope_5'
+    | 'idle_rope_6'
+    | 'idle_rope_7';
+  frameIndex: number;
+  inFront: boolean;
+  alpha: number;
+  handlesAlpha: number;
+  wristOffsetX: number;
+  wristOffsetY: number;
+}
+
+/** Use the arms-raised `settler_carry` pose while an unburdened civilian settler reads a book. */
+export function usesCarryPostureForIdleQuirk(
+  kind: UnitKind,
+  idleVariant: SettlerIdleVariant,
+  carrying: boolean,
+): boolean {
+  return !carrying && kind === UnitKind.Settler && idleVariant === 'reading_book';
+}
+
+/** Compute sprite frame, palm-cradled placement, and Y-sort layer for `reading_book`. */
+export function computeIdleBookVisual(
+  pose: Pick<UnitVisualPose, 'idleProgress' | 'facingFlip' | 'backFacing' | 'rotationRad'>,
+  usesCarryPosture: boolean,
+): IdleBookVisual {
+  const p = Math.max(0, Math.min(1, pose.idleProgress));
+  const fade = Math.min(1, p / 0.12) * Math.min(1, (1 - p) / 0.12);
+  if (fade <= 0.04) {
+    return {
+      visible: false,
+      spriteKey: 'idle_book_0',
+      offsetX: 0,
+      offsetY: 0,
+      rotationRad: 0,
+      alpha: 0,
+      inFront: !pose.backFacing,
+    };
+  }
+
+  let spriteKey: IdleBookVisual['spriteKey'] = 'idle_book_0';
+  if ((p >= 0.40 && p < 0.50) || (p >= 0.72 && p < 0.78)) {
+    spriteKey = 'idle_book_1';
+  } else if ((p >= 0.50 && p < 0.60) || (p >= 0.78 && p < 0.84)) {
+    spriteKey = 'idle_book_2';
+  }
+
+  const dir = pose.facingFlip ? -1 : 1;
+  if (pose.backFacing) {
+    return {
+      visible: true,
+      spriteKey,
+      offsetX: dir * 1.4,
+      offsetY: -8.2,
+      rotationRad: dir * -0.04 + pose.rotationRad * 0.4,
+      alpha: fade * 0.75,
+      inFront: false,
+    };
+  }
+
+  return {
+    visible: true,
+    spriteKey,
+    offsetX: dir * (usesCarryPosture ? 2.0 : 2.6),
+    offsetY: usesCarryPosture ? -8.3 : -8.4,
+    rotationRad: dir * 0.05 + pose.rotationRad * 0.55,
+    alpha: fade,
+    inFront: true,
+  };
+}
+
+/**
+ * Compute braided jump-rope phase frame, wrist handle sway, and true front/behind
+ * depth-sort flag synchronized to the 4 rhythmic skips in `stepUnitMotionTrack`.
+ */
+export function computeIdleJumpRopeVisual(
+  pose: Pick<UnitVisualPose, 'idleProgress' | 'backFacing'>,
+): IdleJumpRopeVisual {
+  const p = Math.max(0, Math.min(1, pose.idleProgress));
+  const fade = Math.min(1, p / 0.12) * Math.min(1, (1 - p) / 0.12);
+  if (fade <= 0.04) {
+    return {
+      visible: false,
+      ropeKey: 'idle_rope_rest',
+      frameIndex: -1,
+      inFront: pose.backFacing,
+      alpha: 0,
+      handlesAlpha: 0,
+      wristOffsetX: 0,
+      wristOffsetY: 0,
+    };
+  }
+
+  const activeStart = 0.12;
+  const activeEnd = 0.88;
+  const skips = 4;
+  if (p < activeStart || p > activeEnd) {
+    return {
+      visible: true,
+      ropeKey: 'idle_rope_rest',
+      frameIndex: -1,
+      inFront: pose.backFacing,
+      alpha: fade,
+      handlesAlpha: fade,
+      wristOffsetX: 0,
+      wristOffsetY: 0,
+    };
+  }
+
+  const lp = ((p - activeStart) / (activeEnd - activeStart)) * skips;
+  const frac = lp - Math.floor(lp);
+  const frameIndex = Math.floor(frac * 8) % 8;
+  const baseInFront = frameIndex >= 1 && frameIndex <= 4;
+  const inFront = pose.backFacing ? !baseInFront : baseInFront;
+  const theta = frac * Math.PI * 2;
+
+  return {
+    visible: true,
+    ropeKey: `idle_rope_${frameIndex}` as IdleJumpRopeVisual['ropeKey'],
+    frameIndex,
+    inFront,
+    alpha: fade,
+    handlesAlpha: fade,
+    wristOffsetX: Math.sin(theta) * 0.45,
+    wristOffsetY: -Math.cos(theta) * 0.45,
+  };
+}
