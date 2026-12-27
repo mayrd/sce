@@ -127,6 +127,7 @@ import {
   promoteCastleSoldier,
 } from '../game/SoldierRanks';
 import {
+  MIN_MILITARY_GARRISON,
   callCastleSoldierToTower,
   getBuildingGarrisonBreakdown,
   getTowerSoldierTransferLists,
@@ -136,6 +137,7 @@ import {
   planTowerAssault,
   sendTowerSoldierToCastle,
   setTowerGarrisonTarget,
+  ungarrisonMilitaryBuilding,
 } from '../game/TowerWarfare';
 import { getTowerMedicineStatus } from '../game/TowerMedicine';
 import {
@@ -1218,29 +1220,32 @@ export class IsoGameSession {
         break;
       }
       case 'ungarrison_tower': {
-        const b = this.loop.economy.getBuilding(Number(p.buildingIndex));
-        if (!b || b.ownerId !== ownerId) break;
-        const ids = b.garrisonUnitIds ?? [];
-        const unitId = ids[ids.length - 1];
-        if (unitId === undefined) break;
-        if (this.loop.economy.ungarrisonUnit(b.index, unitId)) {
-          const soldier = this.loop.unitManager.getUnit(unitId);
-          if (soldier && soldier.isAlive()) {
-            soldier.ungarrison();
-            const drop = resolveDoorwayDropTile(this.loop.map, b.x, b.y);
-            soldier.x = drop.x;
-            soldier.y = drop.y;
-            soldier.state = UnitState.Idle;
-            if (b.kind === BuildingType.GuardTower || b.kind === BuildingType.Fortress) {
-              soldier.garrisonCooldownTicks = 60;
-              this.loop.pauseAutoGarrisonForBuilding(b.index, 75);
-            }
+        const bIdx = Number(p.buildingIndex);
+        const res = ungarrisonMilitaryBuilding(
+          this.loop.economy,
+          this.loop.unitManager,
+          this.loop.map,
+          bIdx,
+          ownerId,
+        );
+        if (res.ok && res.unitId !== undefined) {
+          if (res.isTower) {
+            const soldier = this.loop.unitManager.getUnit(res.unitId);
+            if (soldier) soldier.garrisonCooldownTicks = 60;
+            this.loop.pauseAutoGarrisonForBuilding(bIdx, 75);
           }
           this.loop.territoryManager.updateTerritory();
           this.loop.refreshVisibility();
           if (ownerId === this.loop.localPlayerId) {
             this.sound.play('select', 0.5);
             this.store.showToast(i18n.t('m.toast.ungarrisoned'));
+            this.syncStore();
+          }
+        } else {
+          actionResult = `rejected:${res.reason ?? 'failed'}`;
+          if (res.reason === 'last_soldier' && ownerId === this.loop.localPlayerId) {
+            this.sound.play('error', 0.5);
+            this.store.showToast(i18n.t('m.toast.keepLastSoldier'));
           }
         }
         break;
@@ -1258,8 +1263,19 @@ export class IsoGameSession {
           desSw,
           desBw,
         );
-        if (ok && ownerId === this.loop.localPlayerId) {
-          this.sound.play('click', 0.45);
+        if (ok) {
+          if (ownerId === this.loop.localPlayerId) {
+            this.sound.play('click', 0.45);
+            this.syncStore();
+          }
+        } else if (
+          Math.max(0, Math.floor(desSw)) + Math.max(0, Math.floor(desBw)) < MIN_MILITARY_GARRISON
+        ) {
+          actionResult = 'rejected:last_soldier';
+          if (ownerId === this.loop.localPlayerId) {
+            this.sound.play('error', 0.5);
+            this.store.showToast(i18n.t('m.toast.keepLastSoldier'));
+          }
         }
         break;
       }
@@ -1282,10 +1298,15 @@ export class IsoGameSession {
             this.store.showToast(i18n.t('m.toast.soldierSentToCastle'));
             this.syncStore();
           }
-        } else if (ownerId === this.loop.localPlayerId) {
-          this.sound.play('error', 0.5);
-          if (res.reason === 'no_castle' || res.reason === 'castle_full') {
-            this.store.showToast(i18n.t('m.toast.noCastleSpace'));
+        } else {
+          actionResult = `rejected:${res.reason ?? 'failed'}`;
+          if (ownerId === this.loop.localPlayerId) {
+            this.sound.play('error', 0.5);
+            if (res.reason === 'no_castle' || res.reason === 'castle_full') {
+              this.store.showToast(i18n.t('m.toast.noCastleSpace'));
+            } else if (res.reason === 'last_soldier') {
+              this.store.showToast(i18n.t('m.toast.keepLastSoldier'));
+            }
           }
         }
         break;

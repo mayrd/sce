@@ -366,6 +366,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           </div>
         )}
 
+<<<<<<< HEAD
         {storageInv && (
           <div class="m-prod-card m-storage-card" data-testid="storage-inventory-card">
             <div class="m-storage-head">
@@ -437,6 +438,12 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
         )}
 
         {isTower && (
+=======
+        {isTower && (() => {
+          const totalDesired = b.desiredSwordsmen + b.desiredBowmen;
+          const atMinDesired = totalDesired <= 1;
+          return (
+>>>>>>> origin/fix/keep-last-soldier-in-military-building
           <div class="m-prod-card m-war-card" data-testid="tower-garrison-card">
             <div class="m-prod-top">
               <span class="m-prod-lbl">{t('m.tower.garrisonTitle')}</span>
@@ -456,7 +463,8 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                   type="button"
                   class="m-step-btn"
                   data-testid="btn-tower-sword-minus"
-                  disabled={b.desiredSwordsmen <= 0}
+                  disabled={b.desiredSwordsmen <= 0 || atMinDesired}
+                  title={b.desiredSwordsmen > 0 && atMinDesired ? t('m.tower.keepLastSoldierHint') : undefined}
                   onClick={() =>
                     store.commands.setTowerGarrisonTarget(
                       Math.max(0, b.desiredSwordsmen - 1),
@@ -497,7 +505,8 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                   type="button"
                   class="m-step-btn"
                   data-testid="btn-tower-bow-minus"
-                  disabled={b.desiredBowmen <= 0}
+                  disabled={b.desiredBowmen <= 0 || atMinDesired}
+                  title={b.desiredBowmen > 0 && atMinDesired ? t('m.tower.keepLastSoldierHint') : undefined}
                   onClick={() =>
                     store.commands.setTowerGarrisonTarget(
                       b.desiredSwordsmen,
@@ -563,6 +572,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
             {(() => {
               const totalCommitted =
                 b.garrisonSwordsmen + b.garrisonBowmen + b.enRouteSwordsmen + b.enRouteBowmen;
+              const stationedTotal = b.garrisonSwordsmen + b.garrisonBowmen;
               const maxTotal = b.maxSwordsmen + b.maxBowmen;
               const canCallSword =
                 totalCommitted < maxTotal &&
@@ -590,7 +600,9 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                       <div class="m-vein-hint">{t('m.tower.noneStationed')}</div>
                     ) : (
                       <div class="m-soldier-pick-list">
-                        {b.towerSoldiers.map((s) => (
+                        {b.towerSoldiers.map((s) => {
+                          const isLastStationed = !s.enRoute && stationedTotal <= 1;
+                          return (
                           <div
                             class={`m-soldier-pick-row ${s.enRoute ? 'is-enroute' : ''}`}
                             key={s.id}
@@ -620,13 +632,26 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                               type="button"
                               class="m-action-btn m-soldier-transfer-btn"
                               data-testid={`btn-tower-send-castle-${s.id}`}
-                              disabled={!b.hasCastleSpace}
+                              disabled={!b.hasCastleSpace || isLastStationed}
+                              title={
+                                isLastStationed
+                                  ? t('m.tower.keepLastSoldierHint')
+                                  : !b.hasCastleSpace
+                                    ? t('m.toast.noCastleSpace')
+                                    : undefined
+                              }
                               onClick={() => store.commands.sendTowerSoldierToCastle(s.id)}
                             >
                               🏰 {t('m.tower.sendToCastle')}
                             </button>
                           </div>
-                        ))}
+                          );
+                        })}
+                      </div>
+                    )}
+                    {stationedTotal === 1 && (
+                      <div class="m-vein-hint" data-testid="tower-keep-last-hint">
+                        {t('m.tower.keepLastSoldierHint')}
                       </div>
                     )}
                   </div>
@@ -712,7 +737,8 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
             })()}
             <div class="m-vein-hint">{t('m.tower.autoStaffHint')}</div>
           </div>
-        )}
+          );
+        })()}
 
         {isBarracks && b.barracksStatus && (
           <div class="m-prod-card m-war-card" data-testid="barracks-weapons-card">
@@ -817,6 +843,8 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                 type="button"
                 class="m-action-btn"
                 data-testid="btn-ungarrison"
+                disabled={b.garrisonCount <= 1}
+                title={b.garrisonCount <= 1 ? t('m.tower.keepLastSoldierHint') : undefined}
                 onClick={() => store.commands.ungarrisonSelectedTower()}
               >
                 🚪 {t('m.sel.ungarrison')}

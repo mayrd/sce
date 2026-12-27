@@ -20,6 +20,7 @@ import {
   planTowerAssault,
   sendTowerSoldierToCastle,
   setTowerGarrisonTarget,
+  ungarrisonMilitaryBuilding,
 } from '../TowerWarfare';
 import { Terrain, UnitKind, UnitStance } from '../types';
 
@@ -446,5 +447,174 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     for (let t = 0; t < 160; t++) loop.update(GameLoop.BASE_TICK_INTERVAL);
     expect(castle.garrisonUnitIds).toContain(sw.id);
     expect(tower.garrisonUnitIds).toHaveLength(0);
+  });
+
+  test('setTowerGarrisonTarget never allows total desired garrison below 1', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    const tower = addBuilding(loop, BuildingType.GuardTower, 18, 10, 1);
+    const fortress = addBuilding(loop, BuildingType.Fortress, 24, 10, 1);
+
+    tower.desiredSwordsmen = 1;
+    tower.desiredBowmen = 0;
+    expect(setTowerGarrisonTarget(loop.economy, loop.unitManager, map, tower.index, 1, 0, 0)).toBe(false);
+    expect(tower.desiredSwordsmen).toBe(1);
+    expect(tower.desiredBowmen).toBe(0);
+
+    // Role swap via (1,1) -> (0,1) works, then reducing to (0,0) is rejected and preserves (0,1)
+    expect(setTowerGarrisonTarget(loop.economy, loop.unitManager, map, tower.index, 1, 1, 1)).toBe(true);
+    expect(setTowerGarrisonTarget(loop.economy, loop.unitManager, map, tower.index, 1, 0, 1)).toBe(true);
+    expect(setTowerGarrisonTarget(loop.economy, loop.unitManager, map, tower.index, 1, 0, 0)).toBe(false);
+    expect(tower.desiredSwordsmen).toBe(0);
+    expect(tower.desiredBowmen).toBe(1);
+
+    fortress.desiredSwordsmen = 1;
+    fortress.desiredBowmen = 0;
+    expect(setTowerGarrisonTarget(loop.economy, loop.unitManager, map, fortress.index, 1, 0, 0)).toBe(false);
+    expect(fortress.desiredSwordsmen).toBe(1);
+    expect(fortress.desiredBowmen).toBe(0);
+  });
+
+  test('tickTowerStaffing never empties a tower during role swap or with legacy 0/0 desired counts', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1);
+
+    const castle = addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    stationSoldier(loop, castle, UnitKind.Bowman, 0);
+
+    const tower = addBuilding(loop, BuildingType.GuardTower, 22, 10, 1);
+    tower.desiredSwordsmen = 1;
+    tower.desiredBowmen = 0;
+    const sw = stationSoldier(loop, tower, UnitKind.Swordsman, 0);
+
+    // Swap from (1, 0) -> (0, 1): Swordsman must remain inside until the Bowman actually arrives
+    expect(setTowerGarrisonTarget(loop.economy, loop.unitManager, map, tower.index, 1, 0, 1)).toBe(true);
+    for (let t = 0; t < 260; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      expect(getBuildingGarrisonBreakdown(tower, loop.unitManager).total).toBeGreaterThanOrEqual(1);
+    }
+    const afterSwap = getBuildingGarrisonBreakdown(tower, loop.unitManager);
+    expect(afterSwap.bowmen).toHaveLength(1);
+    expect(afterSwap.swordsmen).toHaveLength(0);
+    expect(castle.garrisonUnitIds).toContain(sw.id);
+
+    // Legacy save with desired = (0, 0) and 2 stationed soldiers releases at most 1 and keeps 1 inside
+    const legacyTower = addBuilding(loop, BuildingType.GuardTower, 22, 20, 1);
+    legacyTower.desiredSwordsmen = 0;
+    legacyTower.desiredBowmen = 0;
+    stationSoldier(loop, legacyTower, UnitKind.Swordsman, 0);
+    stationSoldier(loop, legacyTower, UnitKind.Bowman, 0);
+    for (let t = 0; t < 200; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      expect(getBuildingGarrisonBreakdown(legacyTower, loop.unitManager).total).toBeGreaterThanOrEqual(1);
+    }
+    expect(getBuildingGarrisonBreakdown(legacyTower, loop.unitManager).total).toBe(1);
+  });
+
+  test('sendTowerSoldierToCastle blocks withdrawing the last stationed soldier even when a replacement is en route', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1);
+
+    const castle = addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    const castleSw = stationSoldier(loop, castle, UnitKind.Swordsman, 0);
+
+    // GuardTower with 1 stationed Swordsman
+    const tower = addBuilding(loop, BuildingType.GuardTower, 22, 10, 1);
+    tower.desiredSwordsmen = 1;
+    tower.desiredBowmen = 0;
+    const soleSw = stationSoldier(loop, tower, UnitKind.Swordsman, 0);
+
+    const blocked = sendTowerSoldierToCastle(loop.economy, loop.unitManager, map, tower.index, 1, soleSw.id);
+    expect(blocked).toEqual({ ok: false, reason: 'last_soldier' });
+    expect(tower.garrisonUnitIds).toEqual([soleSw.id]);
+
+    // Call replacement from Castle (en route) — sole stationed soldier is STILL blocked, recalling en-route succeeds
+    expect(callCastleSoldierToTower(loop.economy, loop.unitManager, map, tower.index, 1, castleSw.id).ok).toBe(true);
+    const blockedWithEnRoute = sendTowerSoldierToCastle(
+      loop.economy,
+      loop.unitManager,
+      map,
+      tower.index,
+      1,
+      soleSw.id,
+    );
+    expect(blockedWithEnRoute).toEqual({ ok: false, reason: 'last_soldier' });
+    expect(tower.garrisonUnitIds).toEqual([soleSw.id]);
+
+    const recallEnRoute = sendTowerSoldierToCastle(
+      loop.economy,
+      loop.unitManager,
+      map,
+      tower.index,
+      1,
+      castleSw.id,
+    );
+    expect(recallEnRoute.ok).toBe(true);
+    expect(tower.garrisonUnitIds).toEqual([soleSw.id]);
+    expect(tower.desiredSwordsmen).toBe(1);
+    expect(tower.desiredBowmen).toBe(0);
+
+    // Fortress with 1 stationed Bowman is also blocked
+    const fortress = addBuilding(loop, BuildingType.Fortress, 22, 22, 1);
+    fortress.desiredSwordsmen = 0;
+    fortress.desiredBowmen = 1;
+    const soleBw = stationSoldier(loop, fortress, UnitKind.Bowman, 0);
+    expect(sendTowerSoldierToCastle(loop.economy, loop.unitManager, map, fortress.index, 1, soleBw.id)).toEqual({
+      ok: false,
+      reason: 'last_soldier',
+    });
+    expect(fortress.garrisonUnitIds).toEqual([soleBw.id]);
+
+    // Tower with 1 Swordsman + 1 Bowman and desired=(1,0): sending Swordsman succeeds and keeps desired=(0,1)
+    const mixedTower = addBuilding(loop, BuildingType.GuardTower, 28, 10, 1);
+    mixedTower.desiredSwordsmen = 1;
+    mixedTower.desiredBowmen = 0;
+    const mixSw = stationSoldier(loop, mixedTower, UnitKind.Swordsman, 0);
+    const mixBw = stationSoldier(loop, mixedTower, UnitKind.Bowman, 0);
+    const sendSw = sendTowerSoldierToCastle(loop.economy, loop.unitManager, map, mixedTower.index, 1, mixSw.id);
+    expect(sendSw.ok).toBe(true);
+    expect(mixedTower.garrisonUnitIds).toEqual([mixBw.id]);
+    expect(mixedTower.desiredSwordsmen).toBe(0);
+    expect(mixedTower.desiredBowmen).toBe(1);
+  });
+
+  test('ungarrisonMilitaryBuilding preserves the last soldier in GuardTower and Castle', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+
+    const tower = addBuilding(loop, BuildingType.GuardTower, 18, 10, 1);
+    const s1 = stationSoldier(loop, tower, UnitKind.Swordsman, 0);
+    const s2 = stationSoldier(loop, tower, UnitKind.Swordsman, 0);
+
+    const first = ungarrisonMilitaryBuilding(loop.economy, loop.unitManager, map, tower.index, 1);
+    expect(first.ok).toBe(true);
+    expect(first.unitId).toBe(s2.id);
+    expect(first.isTower).toBe(true);
+    expect(tower.garrisonUnitIds).toEqual([s1.id]);
+
+    const second = ungarrisonMilitaryBuilding(loop.economy, loop.unitManager, map, tower.index, 1);
+    expect(second).toEqual({ ok: false, reason: 'last_soldier' });
+    expect(tower.garrisonUnitIds).toEqual([s1.id]);
+
+    const castle = addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    const guard = stationSoldier(loop, castle, UnitKind.Swordsman, 0);
+    const castleBlocked = ungarrisonMilitaryBuilding(loop.economy, loop.unitManager, map, castle.index, 1);
+    expect(castleBlocked).toEqual({ ok: false, reason: 'last_soldier' });
+    expect(castle.garrisonUnitIds).toEqual([guard.id]);
+  });
+
+  test('demolishing a GuardTower with 1 soldier still succeeds and releases the soldier', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    const tower = addBuilding(loop, BuildingType.GuardTower, 18, 10, 1);
+    const sole = stationSoldier(loop, tower, UnitKind.Swordsman, 0);
+
+    const res = loop.economy.demolishBuilding(tower.index);
+    expect(res.ok).toBe(true);
+    expect(res.releasedUnitIds).toContain(sole.id);
   });
 });
