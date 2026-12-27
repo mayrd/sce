@@ -134,7 +134,7 @@ describe('Settlement Systems (Roads, Distribution, Geologist)', () => {
     expect(uRoad.x).toBeGreaterThan(uGrass.x + 0.35);
   });
 
-  test('Economy enforces 8-item building output limit and does not register Castle as a resource sink', () => {
+  test('Economy enforces 8-item building output limit and registers Castle as a filterable warehouse', () => {
     const { Economy } = require('../Economy');
     const map = new GameMap(20, 20);
     for (let y = 0; y < 20; y++) {
@@ -153,6 +153,7 @@ describe('Settlement Systems (Roads, Distribution, Geologist)', () => {
     const wood = eco.tryPlaceBuilding(BuildingType.Woodcutter, 12, 12, map, 1)!;
     const castleIdx = castle.index;
     castle.constructionProgress = 1.0;
+    castle.isActive = true;
     wood.constructionProgress = 1.0;
     wood.isActive = true;
     wood.assignedSettlers = [1];
@@ -167,9 +168,22 @@ describe('Settlement Systems (Roads, Distribution, Geologist)', () => {
     }
     // Production stays paused while 8 items sit at output pile
     expect(eco.getResource(ResourceType.Wood)).toBe(startWood);
-    // Castle must NOT register demands for Wood
-    const castleDemands = eco.logistics.getDemands().filter((d: any) => d.buildingIndex === castleIdx);
-    expect(castleDemands.length).toBe(0);
+    // Castle acts as a Settlers II-style warehouse and registers Tier-3 demand for allowed Wood
+    const castleWoodDemands = eco.logistics
+      .getDemands()
+      .filter((d: any) => d.buildingIndex === castleIdx && d.type === ResourceType.Wood);
+    expect(castleWoodDemands.length).toBe(1);
+    expect(castleWoodDemands[0].isStorageYard).toBe(true);
+
+    // Blocking Wood on the Castle removes the demand immediately and prevents re-registration
+    expect(eco.setStorageResourceAllowed(castleIdx, ResourceType.Wood, false)).toBe(true);
+    expect(
+      eco.logistics.getDemands().filter((d: any) => d.buildingIndex === castleIdx && d.type === ResourceType.Wood),
+    ).toHaveLength(0);
+    eco.tick(1.0);
+    expect(
+      eco.logistics.getDemands().filter((d: any) => d.buildingIndex === castleIdx && d.type === ResourceType.Wood),
+    ).toHaveLength(0);
   });
 
   test('Geologist recruitment requires 1 Tool and no Pioneers exist', () => {

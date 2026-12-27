@@ -2604,7 +2604,11 @@ export class IsoGameSession {
             isStorage && b.ownerId === localId && b.constructionProgress >= 1.0
               ? this.loop.economy.getStorageInventory(b.index)
               : null,
-          storageCapacityBonus: isStorage ? Economy.STORAGE_PER_YARD : 0,
+          storageCapacity: isStorage ? this.loop.economy.getStorageBuildingCapacity(b.kind) : 0,
+          storageCapacityBonus:
+            b.kind === BuildingType.StorageYard || b.kind === BuildingType.Storehouse
+              ? Economy.STORAGE_PER_YARD
+              : 0,
         };
       } else {
         this.selectedBuildingIndex = null;

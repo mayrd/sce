@@ -126,6 +126,8 @@ export class Economy {
 
   /** Base storage capacity without any StorageYard buildings. */
   static readonly BASE_STORAGE = 50;
+  /** Internal warehouse capacity of each Castle building (matches BASE_STORAGE). */
+  static readonly CASTLE_STORAGE_CAPACITY = 50;
   /** Additional storage capacity per completed StorageYard building. */
   static readonly STORAGE_PER_YARD = 50;
   /** Settlers IV rule: max output items piled in front of a production building before it pauses. */
@@ -473,7 +475,7 @@ export class Economy {
           b.ownerId === ownerId &&
           b.hp > 0 &&
           b.constructionProgress >= 1.0 &&
-          (this.isStorageBuilding(b.kind) || b.kind === BuildingType.Castle),
+          (this.isStorageBuilding(b.kind)),
       )
       .sort((a, b) => {
         const aHas = (a.inputBuffer[resource as number] ?? 0) > 0 ? 0 : 1;
@@ -513,19 +515,32 @@ export class Economy {
     return false;
   }
 
-  /** True if building kind is a Storage Yard or Storehouse. */
+  /** True if building kind functions as a warehouse (Castle, Storage Yard, or Storehouse). */
   isStorageBuilding(kind: BuildingType): boolean {
-    return kind === BuildingType.StorageYard || kind === BuildingType.Storehouse;
+    return (
+      kind === BuildingType.Castle ||
+      kind === BuildingType.StorageYard ||
+      kind === BuildingType.Storehouse
+    );
   }
 
-  /** Check whether a StorageYard/Storehouse currently allows storing a given resource. */
+  /** Internal warehouse capacity of a storage building (Castle, StorageYard, or Storehouse). */
+  getStorageBuildingCapacity(kind: BuildingType): number {
+    if (kind === BuildingType.Castle) return Economy.CASTLE_STORAGE_CAPACITY;
+    if (kind === BuildingType.StorageYard || kind === BuildingType.Storehouse) {
+      return Economy.STORAGE_PER_YARD;
+    }
+    return 0;
+  }
+
+  /** Check whether a warehouse (Castle/StorageYard/Storehouse) currently allows storing a given resource. */
   isStorageResourceAllowed(buildingIndex: number, resource: ResourceType): boolean {
     const building = this.getBuilding(buildingIndex);
     if (!building || !this.isStorageBuilding(building.kind)) return false;
     return building.storageAllowed?.[resource] !== false;
   }
 
-  /** Allow or block a specific resource from being stored in a StorageYard/Storehouse. */
+  /** Allow or block a specific resource from being stored in a warehouse (Castle/StorageYard/Storehouse). */
   setStorageResourceAllowed(buildingIndex: number, resource: ResourceType, allowed: boolean): boolean {
     const building = this.getBuilding(buildingIndex);
     if (!building || !this.isStorageBuilding(building.kind)) return false;
@@ -537,14 +552,14 @@ export class Economy {
     return true;
   }
 
-  /** Toggle whether a resource is allowed in a StorageYard/Storehouse. Returns new allowed state. */
+  /** Toggle whether a resource is allowed in a warehouse. Returns new allowed state. */
   toggleStorageResourceAllowed(buildingIndex: number, resource: ResourceType): boolean {
     const next = !this.isStorageResourceAllowed(buildingIndex, resource);
     this.setStorageResourceAllowed(buildingIndex, resource, next);
     return next;
   }
 
-  /** Allow or block all 20 resources at once for a StorageYard/Storehouse. */
+  /** Allow or block all resources at once for a warehouse (Castle/StorageYard/Storehouse). */
   setAllStorageResourcesAllowed(buildingIndex: number, allowed: boolean): boolean {
     const building = this.getBuilding(buildingIndex);
     if (!building || !this.isStorageBuilding(building.kind)) return false;
@@ -558,7 +573,7 @@ export class Economy {
     return true;
   }
 
-  /** Return full 20-resource inventory & allow-list snapshot for a StorageYard/Storehouse. */
+  /** Return full inventory & allow-list snapshot for a warehouse (Castle/StorageYard/Storehouse). */
   getStorageInventory(buildingIndex: number): Array<{ resource: ResourceType; stored: number; allowed: boolean }> {
     const building = this.getBuilding(buildingIndex);
     if (!building || !this.isStorageBuilding(building.kind)) return [];
@@ -569,7 +584,7 @@ export class Economy {
     }));
   }
 
-  /** Register StorageYard positions for priority routing when built completes */
+  /** Register warehouse positions (Castle/StorageYard/Storehouse) for priority routing when complete */
   registerStorageYards(): void {
     for (const building of this.buildings) {
       if (this.isStorageBuilding(building.kind) && building.constructionProgress >= 1.0) {
@@ -578,20 +593,22 @@ export class Economy {
     }
   }
 
-  /** Register demand for allowed resource types at StorageYards (accept loose outputs up to free capacity) */
+  /** Register demand for allowed resource types at warehouses (Castles & StorageYards accept surplus outputs up to free capacity) */
   registerStorageYardDemands(): void {
     for (const building of this.buildings) {
       if (building.constructionProgress < 1.0 || !building.isActive) continue;
 
       if (this.isStorageBuilding(building.kind)) {
+        const cap = this.getStorageBuildingCapacity(building.kind);
         const totalStored = ALL_RESOURCES.reduce(
           (sum, r) => sum + (building.inputBuffer[r as number] ?? 0),
           0,
         );
-        const freeCap = Math.max(0, Economy.STORAGE_PER_YARD - totalStored);
+        const freeCap = Math.max(0, cap - totalStored);
         if (freeCap <= 0) continue;
-        // StorageYards accept allowed resource types (for centralized storage).
-        // Castles are NOT general resource sinks — raw Wood goes to Sawmills or StorageYards.
+        // Castles (3x3 footprint, arrivalDist = 3.4) use minItemDistSq = 13 so carriers never
+        // loop starting crates beside the Castle or freshly dispatched perimeter crates.
+        const minItemDistSq = building.kind === BuildingType.Castle ? 13 : 9;
         for (const r of ALL_RESOURCES) {
           if (building.storageAllowed?.[r] === false) continue;
           this.logistics.registerDemand(
@@ -601,7 +618,7 @@ export class Economy {
             building.x,
             building.y,
             true, // isStorageYard = true
-            9, // minItemDistSq = 9 (3 tiles) so carriers don't loop items already at the yard
+            minItemDistSq,
           );
         }
       }
@@ -617,7 +634,7 @@ export class Economy {
       return costItem ? costItem.amount : 0;
     }
     if (this.isStorageBuilding(building.kind)) {
-      return Economy.STORAGE_PER_YARD;
+      return this.getStorageBuildingCapacity(building.kind);
     }
     if (
       building.kind === BuildingType.GuardTower ||
@@ -644,11 +661,12 @@ export class Economy {
     }
     if (this.isStorageBuilding(building.kind)) {
       if (building.storageAllowed?.[resource] === false) return 0;
+      const cap = this.getStorageBuildingCapacity(building.kind);
       const totalStored = ALL_RESOURCES.reduce(
         (sum, r) => sum + (building.inputBuffer[r as number] ?? 0),
         0,
       );
-      return Math.max(0, Economy.STORAGE_PER_YARD - totalStored);
+      return Math.max(0, cap - totalStored);
     }
     if (isFoodMine(building.kind)) {
       if (!MINE_FOODS.includes(resource)) return 0;
@@ -981,10 +999,15 @@ export class Economy {
       }
     }
 
-    // Recalculate storage capacity based on completed StorageYard buildings
+    // Recalculate storage capacity based on completed StorageYard/Storehouse buildings
+    // (Castles provide BASE_STORAGE already and must not inflate global capacity.)
     this.storageCapacity = Economy.BASE_STORAGE +
       this.buildings
-        .filter(b => this.isStorageBuilding(b.kind) && b.constructionProgress >= 1.0)
+        .filter(
+          b =>
+            (b.kind === BuildingType.StorageYard || b.kind === BuildingType.Storehouse) &&
+            b.constructionProgress >= 1.0,
+        )
         .length * Economy.STORAGE_PER_YARD;
 
     // Register StorageYard positions and Barracks/StorageYard demands for priority routing
