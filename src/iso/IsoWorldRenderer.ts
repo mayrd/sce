@@ -18,6 +18,7 @@ import { GameLoop } from '../game/GameLoop';
 import { BuildingType, ResourceType } from '../economy/types';
 import { Terrain, UnitKind, UnitState } from '../game/types';
 import {
+  FISHERMAN_WORK_TICKS,
   getForestTreeInfo,
   type BuildingSpriteNation,
   type ForestTreeKind,
@@ -32,6 +33,7 @@ import {
   type BuildingIdleTrack,
   CARRIED_WARE_SCALE,
   CARRY_HAND_OFFSETS_8,
+  type FishingRigPose,
   GROUND_WARE_SCALE,
   GROUND_WARE_VISUAL_CENTER_DY,
   UNIT_WORLD_SCALE,
@@ -44,6 +46,7 @@ import {
   computeBuildingAnimationState,
   computeDeathMistPuffs,
   computeFallingTreePose,
+  computeFishingRigPose,
   computeFoliageWindTransform,
   computeSproutSaplingScale,
   createBuildingIdleTrack,
@@ -166,7 +169,7 @@ export interface WorkBurstFx {
   y: number;
   age: number;
   duration: number;
-  kind: 'wood' | 'stone' | 'grain' | 'produce';
+  kind: 'wood' | 'stone' | 'grain' | 'water' | 'produce';
 }
 
 export interface DeathMistFx {
@@ -1390,6 +1393,37 @@ export class IsoWorldRenderer {
       uSp.rotation = pose.rotationRad;
       uSp.skew.set(pose.skewX, 0);
 
+      let fishingPose: FishingRigPose | null = null;
+      let fishingWaterRelX = 0;
+      let fishingWaterTileX = u.x;
+      let fishingWaterTileY = u.y;
+      if (!isDying && effectiveTool === 'rod' && !visualCarrying) {
+        const isFishingNow =
+          u.state === UnitState.Working && u.workTargetX !== null && u.workTargetY !== null;
+        const fishingProgress = isFishingNow
+          ? Math.max(0, Math.min(1, (FISHERMAN_WORK_TICKS - u.workTimer + tickAlpha) / FISHERMAN_WORK_TICKS))
+          : 0;
+        let waterRelY = 0;
+        if (isFishingNow) {
+          fishingWaterTileX = u.workTargetX!;
+          fishingWaterTileY = u.workTargetY!;
+          const waterElev = hf.getElevationAt(fishingWaterTileX, fishingWaterTileY);
+          const wPos = tileToIso(fishingWaterTileX, fishingWaterTileY, waterElev);
+          fishingWaterRelX = wPos.x - pos.x;
+          waterRelY = wPos.y - pos.y;
+        }
+        fishingPose = computeFishingRigPose(
+          isFishingNow,
+          fishingProgress,
+          fishingWaterRelX,
+          waterRelY,
+          spriteMirrorX,
+          this.simElapsed,
+          u.id,
+        );
+        uSp.rotation += fishingPose.bodyLeanRad;
+      }
+
       // Progressive S2×S4 visual rank regalia (richer appearance per rank 1..4)
       if (!isDying && rankSpec && u.rank >= 1) {
         const crestY = pos.y - 25 * rankScale + pose.bobY * unitScale;
@@ -1581,6 +1615,46 @@ export class IsoWorldRenderer {
         this.renderSettlerIdleVignette(pos, pose, u.id);
       }
 
+      // Fisherman bamboo rod, cast line, bobber, water splashes & wriggling caught fish
+      if (!isDying && fishingPose) {
+        this.renderFishingRig(
+          pos,
+          unitZ,
+          pose.backFacing,
+          fishingPose,
+          fishingWaterRelX,
+          fishingWaterTileX,
+          fishingWaterTileY,
+          this.wallElapsed,
+          u.id,
+        );
+      }
+
+      // Waterworks worker wooden water bucket dipping gently toward shore
+      if (!isDying && effectiveTool === 'bucket' && !visualCarrying) {
+        const isDrawing = u.state === UnitState.Working;
+        const dip = isDrawing ? Math.max(0, Math.sin(this.simElapsed * 3.8 + u.id)) : 0;
+        const dir = spriteMirrorX ? -1 : 1;
+        const bSp = this.worldPool.acquire(this.sprites.get(this.sprites.wareKey(ResourceType.Water)));
+        bSp.anchor.set(0.5, 0.5);
+        bSp.position.set(pos.x + dir * (4.8 + dip * 2.5), pos.y - 9.0 + dip * 4.2);
+        bSp.scale.set(CARRIED_WARE_SCALE * 0.78);
+        bSp.rotation = dir * dip * 0.25;
+        bSp.zIndex = unitZ + (pose.backFacing ? -0.4 : 1.0);
+        if (isDrawing && u.workTargetX !== null && u.workTargetY !== null) {
+          const wElev = hf.getElevationAt(u.workTargetX, u.workTargetY);
+          const wPos = tileToIso(u.workTargetX, u.workTargetY, wElev);
+          const ripGfx = this.doorPool.acquire();
+          ripGfx.zIndex = isoDepth(u.workTargetX, u.workTargetY, 6);
+          const rp = (this.wallElapsed * 1.4 + u.id * 0.23) % 1;
+          ripGfx.ellipse(wPos.x, wPos.y, 4 + rp * 8, 2 + rp * 4).stroke({
+            color: 0xbfeaff,
+            width: 1.0,
+            alpha: 0.55 * (1 - rp),
+          });
+        }
+      }
+
       // Action tool / weapon strike arcs + tactile impact sparks on apex frame
       if (!isDying && pose.isStrikeApex) {
         if (u.state === UnitState.Fighting) {
@@ -1594,7 +1668,11 @@ export class IsoWorldRenderer {
             strikeColor,
             pose.workFrame,
           );
-        } else if (u.state === UnitState.Working) {
+        } else if (
+          u.state === UnitState.Working &&
+          effectiveTool !== 'rod' &&
+          effectiveTool !== 'bucket'
+        ) {
           const arcColor =
             effectiveTool === 'axe'
               ? 0xf5e2b8
@@ -2357,6 +2435,113 @@ export class IsoWorldRenderer {
     }
   }
 
+  private renderFishingRig(
+    pos: { x: number; y: number },
+    unitZ: number,
+    backFacing: boolean,
+    rig: FishingRigPose,
+    waterRelX: number,
+    waterTileX: number,
+    waterTileY: number,
+    wallElapsed: number,
+    unitId: number,
+  ): void {
+    // 1. Water ripples & splash droplets at cast plop / bite / fish emergence
+    if (rig.splashStrength > 0.04 && rig.phase !== 'carry') {
+      const wx = pos.x + rig.waterX;
+      const wy = pos.y + rig.waterY;
+      const ripGfx = this.doorPool.acquire();
+      ripGfx.zIndex = isoDepth(waterTileX, waterTileY, 6);
+      const s = rig.splashStrength;
+      const ringCount = s > 0.45 ? 2 : 1;
+      for (let r = 0; r < ringCount; r++) {
+        const rp = (wallElapsed * (s > 0.45 ? 2.4 : 1.1) + r * 0.5 + unitId * 0.19) % 1;
+        const rad = 3.2 + rp * (s > 0.45 ? 11.5 : 7.0);
+        ripGfx.ellipse(wx, wy, rad, rad * 0.5).stroke({
+          color: s > 0.55 ? 0xe8f9ff : 0xbceaff,
+          width: s > 0.55 ? 1.35 : 0.95,
+          alpha: s * 0.78 * (1 - rp),
+        });
+      }
+      if (s > 0.42 && (rig.phase === 'cast' || rig.phase === 'bite' || rig.phase === 'reel')) {
+        const dropCount = rig.phase === 'reel' ? 4 : 3;
+        for (let d = 0; d < dropCount; d++) {
+          const dp = (wallElapsed * 3.2 + d * 0.27 + unitId * 0.11) % 1;
+          const ang = -Math.PI * 0.85 + (d / Math.max(1, dropCount - 1)) * Math.PI * 0.7;
+          const dx = Math.cos(ang) * (3.5 + dp * 8.5);
+          const dy = -Math.sin(dp * Math.PI) * (5.5 + s * 4.5);
+          ripGfx.circle(wx + dx, wy + dy, 1.35 - dp * 0.45).fill({
+            color: 0xdcf6ff,
+            alpha: s * 0.85 * (1 - dp),
+          });
+        }
+      }
+    }
+
+    // 2. Curved wooden bamboo rod, fishing line & two-tone red/white cork bobber
+    const hx = pos.x + rig.handX;
+    const hy = pos.y + rig.handY;
+    const rmx = pos.x + rig.rodMidX;
+    const rmy = pos.y + rig.rodMidY;
+    const rtx = pos.x + rig.rodTipX;
+    const rty = pos.y + rig.rodTipY;
+    const rGfx = this.doorPool.acquire();
+    rGfx.zIndex = unitZ + (backFacing ? -0.5 : 1.2);
+
+    // Subtle dark grip shadow + dark outline shaft + warm bamboo inner shaft
+    rGfx.moveTo(hx, hy).quadraticCurveTo(rmx, rmy, rtx, rty).stroke({
+      color: 0x3a2410,
+      width: 2.3,
+      alpha: 0.94,
+    });
+    rGfx.moveTo(hx, hy).quadraticCurveTo(rmx, rmy, rtx, rty).stroke({
+      color: 0xc89a5c,
+      width: 1.3,
+      alpha: 0.98,
+    });
+    const gx = hx + (rtx - hx) * 0.22;
+    const gy = hy + (rty - hy) * 0.22;
+    rGfx.moveTo(hx, hy).lineTo(gx, gy).stroke({ color: 0x5c3818, width: 2.0, alpha: 0.98 });
+
+    if (rig.lineVisible) {
+      const lmx = pos.x + rig.lineMidX;
+      const lmy = pos.y + rig.lineMidY;
+      const lex = pos.x + rig.lineEndX;
+      const ley = pos.y + rig.lineEndY;
+      rGfx.moveTo(rtx, rty).quadraticCurveTo(lmx, lmy, lex, ley).stroke({
+        color: 0x1b2b38,
+        width: 1.45,
+        alpha: 0.35,
+      });
+      rGfx.moveTo(rtx, rty).quadraticCurveTo(lmx, lmy, lex, ley).stroke({
+        color: 0xf0f6ff,
+        width: 0.85,
+        alpha: 0.92,
+      });
+
+      if (rig.bobberVisible) {
+        const sub = Math.max(0, Math.min(1, rig.bobberSubmerge));
+        const bobAlpha = 1 - sub * 0.42;
+        const bobR = 1.65 - sub * 0.3;
+        rGfx.circle(lex, ley, bobR).fill({ color: 0xffffff, alpha: bobAlpha });
+        rGfx.circle(lex, ley - bobR * 0.35, bobR * 0.72).fill({ color: 0xd93838, alpha: bobAlpha });
+        rGfx.circle(lex, ley, bobR).stroke({ color: 0x261a14, width: 0.55, alpha: 0.75 * bobAlpha });
+      }
+    }
+
+    // 3. Wriggling caught Fish arcing cleanly out of the water into the Fisherman's hands
+    if (rig.fishVisible) {
+      const fSp = this.worldPool.acquire(this.sprites.get(this.sprites.wareKey(ResourceType.Fish)));
+      fSp.anchor.set(0.5, 0.5);
+      fSp.position.set(pos.x + rig.fishX, pos.y + rig.fishY);
+      const fishDir = waterRelX < 0 ? -1 : 1;
+      const fScale = CARRIED_WARE_SCALE * rig.fishScaleMul;
+      fSp.scale.set(fishDir * fScale, fScale);
+      fSp.rotation = rig.fishRotRad;
+      fSp.zIndex = Math.max(unitZ, isoDepth(waterTileX, waterTileY, 16)) + 1.4;
+    }
+  }
+
   private drawToolGlintArc(x: number, y: number, flip: boolean, color: number, frameIdx: number): void {
     const sweep = frameIdx === 1 ? 0.9 : 1.0;
     const dir = flip ? -1 : 1;
@@ -2464,9 +2649,11 @@ export class IsoWorldRenderer {
           ? 0xffea75
           : wb.kind === 'stone'
             ? 0xd8dce4
-            : wb.kind === 'grain'
-              ? 0xf4d862
-              : 0xdca862;
+            : wb.kind === 'water'
+              ? 0x9fe4ff
+              : wb.kind === 'grain'
+                ? 0xf4d862
+                : 0xdca862;
       const count = wb.kind === 'produce' ? 6 : 4;
       for (let i = 0; i < count; i++) {
         const ang = (i / count) * Math.PI * 2 + wb.x;

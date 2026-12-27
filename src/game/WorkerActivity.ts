@@ -31,7 +31,7 @@ export interface WorkerVisualEvent {
   type: 'tree_fall' | 'tree_plant' | 'work_chips' | 'produce';
   x: number;
   y: number;
-  kind?: 'wood' | 'stone' | 'grain';
+  kind?: 'wood' | 'stone' | 'grain' | 'water';
   fallDir?: 1 | -1;
   treeKind?: ForestTreeKind;
 }
@@ -67,22 +67,24 @@ export interface BuildingWorkLayout {
   doorPx: BuildingDoorAnchor;
   inputPile: { dx: number; dy: number };
   station: { dx: number; dy: number; aimDx: number; aimDy: number } | null;
-  tool: 'axe' | 'pickaxe' | 'scythe' | 'rod' | 'hammer' | 'saw';
-  chipKind: 'wood' | 'stone' | 'grain';
+  tool: 'axe' | 'pickaxe' | 'scythe' | 'rod' | 'bucket' | 'hammer' | 'saw';
+  chipKind: 'wood' | 'stone' | 'grain' | 'water';
   workTicks: number;
   restTicks: number;
 }
 
 interface FieldJobSpec {
-  tool: 'axe' | 'pickaxe' | 'scythe' | 'rod';
+  tool: 'axe' | 'pickaxe' | 'scythe' | 'rod' | 'bucket';
   resource: ResourceType | null;
   targetTerrain: Terrain;
-  chipKind: 'wood' | 'stone' | 'grain';
+  chipKind: 'wood' | 'stone' | 'grain' | 'water';
   searchRadius: number;
   insideTicks: number;
   workTicks: number;
   plantsTree?: boolean;
 }
+
+export const FISHERMAN_WORK_TICKS = 22;
 
 const DOOR_ANIM_TICKS = 3;
 const DEPOSIT_PAUSE_TICKS = 4;
@@ -183,16 +185,16 @@ const FIELD_JOBS: Partial<Record<BuildingType, FieldJobSpec>> = {
     tool: 'rod',
     resource: ResourceType.Fish,
     targetTerrain: Terrain.Water,
-    chipKind: 'grain',
+    chipKind: 'water',
     searchRadius: 10,
     insideTicks: 8,
-    workTicks: 22,
+    workTicks: FISHERMAN_WORK_TICKS,
   },
   [BuildingType.Waterworks]: {
-    tool: 'rod',
+    tool: 'bucket',
     resource: ResourceType.Water,
     targetTerrain: Terrain.Water,
-    chipKind: 'grain',
+    chipKind: 'water',
     searchRadius: 10,
     insideTicks: 8,
     workTicks: 18,
@@ -597,7 +599,6 @@ export function getBuildingWorkLayout(
         restTicks: FIELD_JOBS[kind]?.insideTicks ?? 8,
       };
     case BuildingType.Fisherman:
-    case BuildingType.Waterworks:
       return {
         doorThreshold,
         doorFront,
@@ -605,8 +606,20 @@ export function getBuildingWorkLayout(
         inputPile: { dx: -0.16, dy: 1.02 },
         station: null,
         tool: 'rod',
-        chipKind: 'grain',
-        workTicks: FIELD_JOBS[kind]?.workTicks ?? 22,
+        chipKind: 'water',
+        workTicks: FIELD_JOBS[kind]?.workTicks ?? FISHERMAN_WORK_TICKS,
+        restTicks: FIELD_JOBS[kind]?.insideTicks ?? 8,
+      };
+    case BuildingType.Waterworks:
+      return {
+        doorThreshold,
+        doorFront,
+        doorPx,
+        inputPile: { dx: -0.16, dy: 1.02 },
+        station: null,
+        tool: 'bucket',
+        chipKind: 'water',
+        workTicks: FIELD_JOBS[kind]?.workTicks ?? 18,
         restTicks: FIELD_JOBS[kind]?.insideTicks ?? 8,
       };
     default: {
@@ -1797,7 +1810,11 @@ export function tickWorkerActivity(
       unit.targetX = tx;
       unit.targetY = ty;
 
-      if (unit.workTimer > 0 && unit.workTimer % 7 === 0) {
+      if (job.tool === 'rod') {
+        if (unit.workTimer === 19 || unit.workTimer === 5) {
+          events.push({ type: 'work_chips', x: tx, y: ty, kind: 'water' });
+        }
+      } else if (unit.workTimer > 0 && unit.workTimer % 7 === 0) {
         events.push({ type: 'work_chips', x: tx, y: ty, kind: job.chipKind });
       }
       if (unit.workTimer > 0) {

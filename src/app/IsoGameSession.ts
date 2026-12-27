@@ -548,7 +548,13 @@ export class IsoGameSession {
           this.plantedSaplings.push({ x: wev.x, y: wev.y, age: 0, duration: 0.9 });
         } else if (wev.type === 'work_chips') {
           const foleyId: FoleySoundId =
-            wev.kind === 'stone' ? 'pickaxe_clink' : wev.kind === 'grain' ? 'scythe_swish' : 'axe_chop';
+            wev.kind === 'stone'
+              ? 'pickaxe_clink'
+              : wev.kind === 'water'
+                ? 'water_splash'
+                : wev.kind === 'grain'
+                  ? 'scythe_swish'
+                  : 'axe_chop';
           this.sound.playSpatial(foleyId, wev.x, wev.y, centerTile.x, centerTile.y, camRadius, 0.58);
           this.workBursts.push({
             x: wev.x,
