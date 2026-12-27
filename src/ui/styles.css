@@ -1115,6 +1115,12 @@ button:disabled {
   backdrop-filter: blur(8px);
 }
 
+.m-context-sheet {
+  max-height: min(72vh, calc(100vh - 136px - var(--safe-top) - var(--safe-bottom)));
+  max-height: min(72dvh, calc(100dvh - 136px - var(--safe-top) - var(--safe-bottom)));
+  overscroll-behavior: contain;
+}
+
 .m-subtabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1695,7 +1701,8 @@ button:disabled {
 }
 
 .m-context-sheet.is-storage {
-  max-height: 48vh;
+  max-height: min(78vh, calc(100vh - 132px - var(--safe-top) - var(--safe-bottom)));
+  max-height: min(78dvh, calc(100dvh - 132px - var(--safe-top) - var(--safe-bottom)));
 }
 
 .m-storage-card {
@@ -3376,7 +3383,8 @@ button:disabled {
 }
 
 .m-context-sheet.is-tower {
-  max-height: 52vh;
+  max-height: min(78vh, calc(100vh - 132px - var(--safe-top) - var(--safe-bottom)));
+  max-height: min(78dvh, calc(100dvh - 132px - var(--safe-top) - var(--safe-bottom)));
 }
 
 .m-soldier-section {
@@ -3432,8 +3440,9 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  max-height: 172px;
+  max-height: 260px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding-right: 2px;
 }
 

@@ -288,6 +288,28 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('btn-promote-swordsman-0')).toHaveText(/↑\s*1$/);
     await page.getByTestId('btn-promote-swordsman-0').click();
     await expect(page.getByTestId('btn-promote-swordsman-1')).toBeVisible();
+    const castleSheet = await page.evaluate(() => {
+      const sheet = document.querySelector('[data-testid="selection-sheet"]') as HTMLElement | null;
+      const topbar = document.querySelector('.m-topbar') as HTMLElement | null;
+      const dock = document.querySelector('.m-bottom-dock') as HTMLElement | null;
+      if (!sheet || !topbar || !dock) throw new Error('Missing Castle sheet, topbar, or dock');
+      const sr = sheet.getBoundingClientRect();
+      const tr = topbar.getBoundingClientRect();
+      const dr = dock.getBoundingClientRect();
+      return {
+        scrollHeight: sheet.scrollHeight,
+        clientHeight: sheet.clientHeight,
+        top: sr.top,
+        bottom: sr.bottom,
+        topbarBottom: tr.bottom,
+        dockTop: dr.top,
+        maxHeightPx: parseFloat(getComputedStyle(sheet).maxHeight),
+      };
+    });
+    expect(castleSheet.scrollHeight).toBeLessThanOrEqual(castleSheet.clientHeight + 2);
+    expect(castleSheet.top).toBeGreaterThanOrEqual(castleSheet.topbarBottom);
+    expect(castleSheet.bottom).toBeLessThanOrEqual(castleSheet.dockTop + 1);
+    expect(castleSheet.maxHeightPx).toBeGreaterThanOrEqual(550);
 
     // 5c. Add friendly GuardTower near enemy GuardTower -> test 3/2 role staffing UI & S2 Attack Planner
     await page.evaluate(() => {
@@ -428,6 +450,27 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('tower-castle-reserve-list')).toBeVisible();
     await expect(page.getByTestId(`tower-soldier-row-${exactIds.towerSendId}`)).toBeVisible();
     await expect(page.getByTestId(`castle-reserve-row-${exactIds.castleCallId}`)).toBeVisible();
+    const towerSheet = await page.evaluate(() => {
+      const sheet = document.querySelector('[data-testid="selection-sheet"]') as HTMLElement | null;
+      const topbar = document.querySelector('.m-topbar') as HTMLElement | null;
+      const dock = document.querySelector('.m-bottom-dock') as HTMLElement | null;
+      if (!sheet || !topbar || !dock) throw new Error('Missing tower sheet, topbar, or dock');
+      const sr = sheet.getBoundingClientRect();
+      const tr = topbar.getBoundingClientRect();
+      const dr = dock.getBoundingClientRect();
+      return {
+        isTower: sheet.classList.contains('is-tower'),
+        top: sr.top,
+        bottom: sr.bottom,
+        topbarBottom: tr.bottom,
+        dockTop: dr.top,
+        maxHeightPx: parseFloat(getComputedStyle(sheet).maxHeight),
+      };
+    });
+    expect(towerSheet.isTower).toBe(true);
+    expect(towerSheet.top).toBeGreaterThanOrEqual(towerSheet.topbarBottom);
+    expect(towerSheet.bottom).toBeLessThanOrEqual(towerSheet.dockTop + 1);
+    expect(towerSheet.maxHeightPx).toBeGreaterThanOrEqual(620);
 
     // Send exact Rank 3 Swordsman from tower to Castle (keep Rank 0 in tower)
     await page.getByTestId(`btn-tower-send-castle-${exactIds.towerSendId}`).click();
@@ -1294,6 +1337,21 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('barracks-weapons-chip')).toContainText('0/8');
     await expect(page.getByTestId('btn-train-swordsman')).toBeDisabled();
     await expect(page.getByTestId('btn-train-archer')).toBeDisabled();
+    const barracksSheet = await page.evaluate(() => {
+      const sheet = document.querySelector('[data-testid="selection-sheet"]') as HTMLElement | null;
+      const topbar = document.querySelector('.m-topbar') as HTMLElement | null;
+      if (!sheet || !topbar) throw new Error('Missing Barracks sheet or topbar');
+      const sr = sheet.getBoundingClientRect();
+      const tr = topbar.getBoundingClientRect();
+      return {
+        scrollHeight: sheet.scrollHeight,
+        clientHeight: sheet.clientHeight,
+        top: sr.top,
+        topbarBottom: tr.bottom,
+      };
+    });
+    expect(barracksSheet.scrollHeight).toBeLessThanOrEqual(barracksSheet.clientHeight + 2);
+    expect(barracksSheet.top).toBeGreaterThanOrEqual(barracksSheet.topbarBottom);
 
     // Deliver 2 physical Weapons into Barracks inputBuffer -> buttons enable
     await page.evaluate(() => {
