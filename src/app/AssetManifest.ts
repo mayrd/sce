@@ -5,7 +5,7 @@
  * and PWA UI asset. Validated at build time by `scripts/validate_assets.mjs`.
  */
 
-export const ASSET_VERSION = 'iso-v24';
+export const ASSET_VERSION = 'iso-v25';
 
 export function versionedAssetUrl(url: string): string {
   return `${url}?v=${ASSET_VERSION}`;
@@ -177,14 +177,8 @@ export const SPRITE_ATLASES = {
   buildingsOttomansImage: '/sprites/buildings_ottomans_atlas.webp',
   buildingsGreeksJson: '/sprites/buildings_greeks_atlas.json',
   buildingsGreeksImage: '/sprites/buildings_greeks_atlas.webp',
-  unitsJson: '/sprites/units_atlas.json',
-  unitsImage: '/sprites/units_atlas.webp',
-  unitsTunicJson: '/sprites/units_tunic_atlas.json',
-  unitsTunicImage: '/sprites/units_tunic_atlas.webp',
-  unitsWalkJson: '/sprites/units_walk_atlas.json',
-  unitsWalkImage: '/sprites/units_walk_atlas.webp',
-  unitsWalkTunicJson: '/sprites/units_walk_tunic_atlas.json',
-  unitsWalkTunicImage: '/sprites/units_walk_tunic_atlas.webp',
+  unitsCommonJson: '/sprites/units_common_atlas.json',
+  unitsCommonImage: '/sprites/units_common_atlas.webp',
   unitsRomansJson: '/sprites/units_romans_atlas.json',
   unitsRomansImage: '/sprites/units_romans_atlas.webp',
   unitsRomansTunicJson: '/sprites/units_romans_tunic_atlas.json',
@@ -201,6 +195,38 @@ export const SPRITE_ATLASES = {
   unitsVikingsWalkImage: '/sprites/units_vikings_walk_atlas.webp',
   unitsVikingsWalkTunicJson: '/sprites/units_vikings_walk_tunic_atlas.json',
   unitsVikingsWalkTunicImage: '/sprites/units_vikings_walk_tunic_atlas.webp',
+  unitsIncasJson: '/sprites/units_incas_atlas.json',
+  unitsIncasImage: '/sprites/units_incas_atlas.webp',
+  unitsIncasTunicJson: '/sprites/units_incas_tunic_atlas.json',
+  unitsIncasTunicImage: '/sprites/units_incas_tunic_atlas.webp',
+  unitsIncasWalkJson: '/sprites/units_incas_walk_atlas.json',
+  unitsIncasWalkImage: '/sprites/units_incas_walk_atlas.webp',
+  unitsIncasWalkTunicJson: '/sprites/units_incas_walk_tunic_atlas.json',
+  unitsIncasWalkTunicImage: '/sprites/units_incas_walk_tunic_atlas.webp',
+  unitsEgyptiansJson: '/sprites/units_egyptians_atlas.json',
+  unitsEgyptiansImage: '/sprites/units_egyptians_atlas.webp',
+  unitsEgyptiansTunicJson: '/sprites/units_egyptians_tunic_atlas.json',
+  unitsEgyptiansTunicImage: '/sprites/units_egyptians_tunic_atlas.webp',
+  unitsEgyptiansWalkJson: '/sprites/units_egyptians_walk_atlas.json',
+  unitsEgyptiansWalkImage: '/sprites/units_egyptians_walk_atlas.webp',
+  unitsEgyptiansWalkTunicJson: '/sprites/units_egyptians_walk_tunic_atlas.json',
+  unitsEgyptiansWalkTunicImage: '/sprites/units_egyptians_walk_tunic_atlas.webp',
+  unitsOttomansJson: '/sprites/units_ottomans_atlas.json',
+  unitsOttomansImage: '/sprites/units_ottomans_atlas.webp',
+  unitsOttomansTunicJson: '/sprites/units_ottomans_tunic_atlas.json',
+  unitsOttomansTunicImage: '/sprites/units_ottomans_tunic_atlas.webp',
+  unitsOttomansWalkJson: '/sprites/units_ottomans_walk_atlas.json',
+  unitsOttomansWalkImage: '/sprites/units_ottomans_walk_atlas.webp',
+  unitsOttomansWalkTunicJson: '/sprites/units_ottomans_walk_tunic_atlas.json',
+  unitsOttomansWalkTunicImage: '/sprites/units_ottomans_walk_tunic_atlas.webp',
+  unitsGreeksJson: '/sprites/units_greeks_atlas.json',
+  unitsGreeksImage: '/sprites/units_greeks_atlas.webp',
+  unitsGreeksTunicJson: '/sprites/units_greeks_tunic_atlas.json',
+  unitsGreeksTunicImage: '/sprites/units_greeks_tunic_atlas.webp',
+  unitsGreeksWalkJson: '/sprites/units_greeks_walk_atlas.json',
+  unitsGreeksWalkImage: '/sprites/units_greeks_walk_atlas.webp',
+  unitsGreeksWalkTunicJson: '/sprites/units_greeks_walk_tunic_atlas.json',
+  unitsGreeksWalkTunicImage: '/sprites/units_greeks_walk_tunic_atlas.webp',
 } as const;
 
 export const FACTION_BUILDING_ATLASES: Readonly<Record<SpriteBuildingNation, { json: string; image: string }>> = {
@@ -241,8 +267,8 @@ export interface FactionUnitAtlasPack {
   walkTunicImage: string;
 }
 
-/** Lazy-loaded bespoke per-faction unit atlases (remaining 4 factions use legacy units_* fallback until generated). */
-export const FACTION_UNIT_ATLASES: Readonly<Partial<Record<SpriteBuildingNation, FactionUnitAtlasPack>>> = {
+/** Lazy-loaded bespoke per-faction unit atlases across all 6 playable factions. */
+export const FACTION_UNIT_ATLASES: Readonly<Record<SpriteBuildingNation, FactionUnitAtlasPack>> = {
   romans: {
     json: SPRITE_ATLASES.unitsRomansJson,
     image: SPRITE_ATLASES.unitsRomansImage,
@@ -262,6 +288,46 @@ export const FACTION_UNIT_ATLASES: Readonly<Partial<Record<SpriteBuildingNation,
     walkImage: SPRITE_ATLASES.unitsVikingsWalkImage,
     walkTunicJson: SPRITE_ATLASES.unitsVikingsWalkTunicJson,
     walkTunicImage: SPRITE_ATLASES.unitsVikingsWalkTunicImage,
+  },
+  incas: {
+    json: SPRITE_ATLASES.unitsIncasJson,
+    image: SPRITE_ATLASES.unitsIncasImage,
+    tunicJson: SPRITE_ATLASES.unitsIncasTunicJson,
+    tunicImage: SPRITE_ATLASES.unitsIncasTunicImage,
+    walkJson: SPRITE_ATLASES.unitsIncasWalkJson,
+    walkImage: SPRITE_ATLASES.unitsIncasWalkImage,
+    walkTunicJson: SPRITE_ATLASES.unitsIncasWalkTunicJson,
+    walkTunicImage: SPRITE_ATLASES.unitsIncasWalkTunicImage,
+  },
+  egyptians: {
+    json: SPRITE_ATLASES.unitsEgyptiansJson,
+    image: SPRITE_ATLASES.unitsEgyptiansImage,
+    tunicJson: SPRITE_ATLASES.unitsEgyptiansTunicJson,
+    tunicImage: SPRITE_ATLASES.unitsEgyptiansTunicImage,
+    walkJson: SPRITE_ATLASES.unitsEgyptiansWalkJson,
+    walkImage: SPRITE_ATLASES.unitsEgyptiansWalkImage,
+    walkTunicJson: SPRITE_ATLASES.unitsEgyptiansWalkTunicJson,
+    walkTunicImage: SPRITE_ATLASES.unitsEgyptiansWalkTunicImage,
+  },
+  ottomans: {
+    json: SPRITE_ATLASES.unitsOttomansJson,
+    image: SPRITE_ATLASES.unitsOttomansImage,
+    tunicJson: SPRITE_ATLASES.unitsOttomansTunicJson,
+    tunicImage: SPRITE_ATLASES.unitsOttomansTunicImage,
+    walkJson: SPRITE_ATLASES.unitsOttomansWalkJson,
+    walkImage: SPRITE_ATLASES.unitsOttomansWalkImage,
+    walkTunicJson: SPRITE_ATLASES.unitsOttomansWalkTunicJson,
+    walkTunicImage: SPRITE_ATLASES.unitsOttomansWalkTunicImage,
+  },
+  greeks: {
+    json: SPRITE_ATLASES.unitsGreeksJson,
+    image: SPRITE_ATLASES.unitsGreeksImage,
+    tunicJson: SPRITE_ATLASES.unitsGreeksTunicJson,
+    tunicImage: SPRITE_ATLASES.unitsGreeksTunicImage,
+    walkJson: SPRITE_ATLASES.unitsGreeksWalkJson,
+    walkImage: SPRITE_ATLASES.unitsGreeksWalkImage,
+    walkTunicJson: SPRITE_ATLASES.unitsGreeksWalkTunicJson,
+    walkTunicImage: SPRITE_ATLASES.unitsGreeksWalkTunicImage,
   },
 };
 

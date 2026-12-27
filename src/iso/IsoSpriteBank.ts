@@ -37,10 +37,7 @@ export class IsoSpriteBank {
         versionedAssetUrl(SPRITE_ATLASES.terrainJson),
         versionedAssetUrl(SPRITE_ATLASES.natureJson),
         versionedAssetUrl(SPRITE_ATLASES.buildingsCommonJson),
-        versionedAssetUrl(SPRITE_ATLASES.unitsJson),
-        versionedAssetUrl(SPRITE_ATLASES.unitsTunicJson),
-        versionedAssetUrl(SPRITE_ATLASES.unitsWalkJson),
-        versionedAssetUrl(SPRITE_ATLASES.unitsWalkTunicJson),
+        versionedAssetUrl(SPRITE_ATLASES.unitsCommonJson),
       ];
 
       const sheets = await Promise.all(
@@ -279,12 +276,17 @@ export class IsoSpriteBank {
       if (this.has(p + fallbackWalk)) return this.get(p + fallbackWalk);
       if (this.has(p + idleFallback)) return this.get(p + idleFallback);
     }
+    if (nation !== 'romans') {
+      if (this.has(`romans_${key}`)) return this.get(`romans_${key}`);
+      if (this.has(`romans_${fallbackWalk}`)) return this.get(`romans_${fallbackWalk}`);
+      if (this.has(`romans_${idleFallback}`)) return this.get(`romans_${idleFallback}`);
+    }
     if (this.has(key)) return this.get(key);
     if (this.has(fallbackWalk)) return this.get(fallbackWalk);
     return this.get(idleFallback);
   }
 
-  /** Matching grayscale shaded tunic overlay (`{key}_tunic`) tinted with the owning player's color (faction-aware with legacy fallback). */
+  /** Matching grayscale shaded tunic overlay (`{key}_tunic`) tinted with the owning player's color (faction-aware with romans fallback). */
   unitTunicTexture(
     kind: UnitKind,
     state: UnitState,
@@ -335,6 +337,11 @@ export class IsoSpriteBank {
       if (this.has(p + key)) return this.get(p + key);
       if (this.has(p + fallbackWalk)) return this.get(p + fallbackWalk);
       if (this.has(p + idleFallback)) return this.get(p + idleFallback);
+    }
+    if (nation !== 'romans') {
+      if (this.has(`romans_${key}`)) return this.get(`romans_${key}`);
+      if (this.has(`romans_${fallbackWalk}`)) return this.get(`romans_${fallbackWalk}`);
+      if (this.has(`romans_${idleFallback}`)) return this.get(`romans_${idleFallback}`);
     }
     if (this.has(key)) return this.get(key);
     if (this.has(fallbackWalk)) return this.get(fallbackWalk);

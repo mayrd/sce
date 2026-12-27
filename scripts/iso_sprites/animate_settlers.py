@@ -43,7 +43,7 @@ from settler_choreography import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-UNIT_ART_DIR = ROOT / "art_src" / "painted" / "units"
+UNIT_ART_DIR = ROOT / "art_src" / "painted" / "units" / "romans"
 WALK_FRAMES_DIR = ROOT / "art_src" / "painted" / "walk_frames"
 
 FRAME_W = 76

@@ -1703,6 +1703,12 @@ def main() -> None:
         help="Rebuild only terrain_atlas (skips nature/buildings/units).",
     )
     ap.add_argument(
+        "--walk-root",
+        type=Path,
+        default=None,
+        help="Optional root directory containing {faction}/ synthesized walk frames for --units-only or full builds.",
+    )
+    ap.add_argument(
         "--buildings-only",
         action="store_true",
         help="Rebuild only buildings_common_atlas and all per-faction building atlases.",
@@ -1715,6 +1721,22 @@ def main() -> None:
         help="Rebuild only the specified faction's building atlas.",
     )
     args = ap.parse_args()
+
+    def _all_unit_atlases() -> list[Tuple[str, Dict[str, Image.Image]]]:
+        out: list[Tuple[str, Dict[str, Image.Image]]] = [
+            ("units_common_atlas", build_units_common_atlas()),
+        ]
+        for f in ALL_BUILDING_FACTIONS:
+            uf, utf = build_faction_unit_atlases(f)
+            wdir = (args.walk_root / f) if args.walk_root is not None else None
+            wf, wtf = build_faction_walk_atlases(f, walk_dir=wdir)
+            out.extend([
+                (f"units_{f}_atlas", uf),
+                (f"units_{f}_tunic_atlas", utf),
+                (f"units_{f}_walk_atlas", wf),
+                (f"units_{f}_walk_tunic_atlas", wtf),
+            ])
+        return out
 
     if args.units_faction:
         f = args.units_faction
@@ -1751,23 +1773,18 @@ def main() -> None:
             ],
         ]
     elif args.units_base_only:
-        unit_frames, unit_tunic_frames = build_units_atlases()
         atlases = [
-            ("units_atlas", unit_frames),
-            ("units_tunic_atlas", unit_tunic_frames),
+            ("units_common_atlas", build_units_common_atlas()),
         ]
+        for f in ALL_BUILDING_FACTIONS:
+            uf, utf = build_faction_unit_atlases(f)
+            atlases.extend([
+                (f"units_{f}_atlas", uf),
+                (f"units_{f}_tunic_atlas", utf),
+            ])
     elif args.units_only:
-        unit_frames, unit_tunic_frames = build_units_atlases()
-        walk_frames, walk_tunic_frames = build_units_walk_atlases()
-        atlases = [
-            ("units_atlas", unit_frames),
-            ("units_tunic_atlas", unit_tunic_frames),
-            ("units_walk_atlas", walk_frames),
-            ("units_walk_tunic_atlas", walk_tunic_frames),
-        ]
+        atlases = _all_unit_atlases()
     else:
-        unit_frames, unit_tunic_frames = build_units_atlases()
-        walk_frames, walk_tunic_frames = build_units_walk_atlases()
         atlases = [
             ("terrain_atlas", build_terrain_atlas()),
             ("nature_atlas", build_nature_atlas()),
@@ -1776,10 +1793,7 @@ def main() -> None:
                 (f"buildings_{f}_atlas", build_faction_buildings_atlas(f))
                 for f in ALL_BUILDING_FACTIONS
             ],
-            ("units_atlas", unit_frames),
-            ("units_tunic_atlas", unit_tunic_frames),
-            ("units_walk_atlas", walk_frames),
-            ("units_walk_tunic_atlas", walk_tunic_frames),
+            *_all_unit_atlases(),
         ]
 
     total_bytes = 0

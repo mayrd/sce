@@ -42,7 +42,8 @@ from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[2]
-UNIT_ART_DIR = ROOT / "art_src" / "painted" / "units"
+UNIT_ART_ROOT = ROOT / "art_src" / "painted" / "units"
+UNIT_ART_DIR = UNIT_ART_ROOT / "romans"
 WALK_FRAMES_DIR = ROOT / "art_src" / "painted" / "walk_frames"
 WALK_SYNTH_DIR = ROOT / "art_src" / "painted" / "walk_frames_v2"
 
@@ -1071,7 +1072,7 @@ def main() -> None:
     parser.add_argument("--qa-dir", type=Path, default=None, help="Optional QA contact sheet directory")
     args = parser.parse_args()
 
-    unit_art_dir = args.unit_art_dir or (UNIT_ART_DIR / args.faction if args.faction else UNIT_ART_DIR)
+    unit_art_dir = args.unit_art_dir or (UNIT_ART_ROOT / args.faction if args.faction else UNIT_ART_DIR)
     out_dir = args.out_dir or (WALK_SYNTH_DIR / args.faction if args.faction else WALK_SYNTH_DIR)
     for role in args.roles:
         if role not in ROLE_STYLES:
