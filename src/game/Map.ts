@@ -560,62 +560,194 @@ export class Map {
   /* ── Save / Load ─────────────────────────────────────────── */
 
   toJSON(): object {
+    const total = this.width * this.height;
     let exploredBits = '';
+    let terrainStr = '';
+    let elevStr = '';
+    let territoryStr = '';
+    const sparseElev: Array<[number, number]> = [];
+    const sparseVisibility: Array<[number, number]> = [];
+    const sparseResources: Array<[number, ResourceType | string]> = [];
+
     for (let y = 0; y < this.height; y++) {
-      const row = this.explored[y];
+      const expRow = this.explored[y];
+      const tileRow = this.tiles[y];
       for (let x = 0; x < this.width; x++) {
-        exploredBits += row?.[x] ? '1' : '0';
+        const idx = y * this.width + x;
+        const t = tileRow[x];
+        exploredBits += expRow?.[x] ? '1' : '0';
+        terrainStr += encodeTerrainChar(t.terrain);
+
+        const e = t.elevation;
+        if (Number.isInteger(e) && e >= -10 && e <= 40) {
+          elevStr += String.fromCharCode(65 + e + 10);
+        } else {
+          elevStr += 'A';
+          sparseElev.push([idx, e]);
+        }
+
+        const terr = t.territory;
+        territoryStr += String.fromCharCode(48 + Math.min(9, Math.max(0, Math.round(terr))));
+
+        if (t.visibility > 0) {
+          sparseVisibility.push([idx, t.visibility]);
+        }
+        if (t.resource !== null && t.resource !== undefined) {
+          sparseResources.push([idx, t.resource]);
+        }
       }
     }
-    return {
+
+    const payload: Record<string, unknown> = {
+      format: 'compact-v1',
       width: this.width,
       height: this.height,
       kind: this.kind,
       exploredBits,
+      terrainStr,
+      elevStr,
+      territoryStr,
       worldResources: this.worldResources.serialize(),
-      tiles: this.tiles.map(row => row.map(t => ({
-        terrain: t.terrain,
-        elevation: t.elevation,
-        resource: t.resource,
-        visibility: t.visibility,
-        territory: t.territory,
-      }))),
     };
+    if (sparseElev.length > 0) payload.sparseElev = sparseElev;
+    if (sparseVisibility.length > 0 && sparseVisibility.length <= total) {
+      payload.sparseVisibility = sparseVisibility;
+    }
+    if (sparseResources.length > 0) payload.sparseResources = sparseResources;
+    return payload;
   }
 
   static fromJSON(data: any): Map {
-    const width = Math.max(1, Math.min(256, Math.round(Number(data?.width) || 64)));
-    const height = Math.max(1, Math.min(256, Math.round(Number(data?.height) || 64)));
+    const width = Math.max(1, Math.min(320, Math.round(Number(data?.width) || 64)));
+    const height = Math.max(1, Math.min(320, Math.round(Number(data?.height) || 64)));
     const kind: MapKind = data?.kind === 'tutorial' ? 'tutorial' : 'demo';
     const m = new Map(width, height, kind);
-    const tiles = Array.isArray(data?.tiles) ? data.tiles : [];
     const bits = typeof data?.exploredBits === 'string' ? data.exploredBits : null;
-    // Overwrite generated tiles with saved data
-    for (let y = 0; y < height; y++) {
-      const row = Array.isArray(tiles[y]) ? tiles[y] : null;
-      for (let x = 0; x < width; x++) {
-        const t = row?.[x];
-        if (t && typeof t === 'object') {
-          const vis = typeof t.visibility === 'number' && Number.isFinite(t.visibility) ? t.visibility : 0;
+    const total = width * height;
+
+    if (
+      data?.format === 'compact-v1' &&
+      typeof data.terrainStr === 'string' &&
+      data.terrainStr.length === total
+    ) {
+      const terrainStr: string = data.terrainStr;
+      const elevStr: string | null =
+        typeof data.elevStr === 'string' && data.elevStr.length === total ? data.elevStr : null;
+      const territoryStr: string | null =
+        typeof data.territoryStr === 'string' && data.territoryStr.length === total
+          ? data.territoryStr
+          : null;
+
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const idx = y * width + x;
+          const elev = elevStr ? elevStr.charCodeAt(idx) - 65 - 10 : 0;
+          const terr = territoryStr ? Math.max(0, territoryStr.charCodeAt(idx) - 48) : 0;
           m.tiles[y][x] = {
-            terrain: typeof t.terrain === 'string' && t.terrain.length > 0 ? (t.terrain as Terrain) : Terrain.Grass,
-            elevation: typeof t.elevation === 'number' && Number.isFinite(t.elevation) ? t.elevation : 0,
-            resource: t.resource ?? null,
-            visibility: vis,
-            territory: typeof t.territory === 'number' ? t.territory : 0,
+            terrain: decodeTerrainChar(terrainStr[idx]),
+            elevation: elev,
+            resource: null,
+            visibility: 0,
+            territory: terr,
           };
-          if (bits && bits.length === width * height) {
-            m.explored[y][x] = bits[y * width + x] === '1';
-          } else if (vis > 0.05) {
-            m.explored[y][x] = true;
+          if (bits && bits.length === total) {
+            m.explored[y][x] = bits[idx] === '1';
+          }
+        }
+      }
+
+      if (Array.isArray(data.sparseElev)) {
+        for (const entry of data.sparseElev) {
+          if (!Array.isArray(entry) || entry.length < 2) continue;
+          const idx = Number(entry[0]);
+          const val = Number(entry[1]);
+          if (Number.isInteger(idx) && idx >= 0 && idx < total && Number.isFinite(val)) {
+            m.tiles[Math.floor(idx / width)][idx % width].elevation = val;
+          }
+        }
+      }
+      if (Array.isArray(data.sparseVisibility)) {
+        for (const entry of data.sparseVisibility) {
+          if (!Array.isArray(entry) || entry.length < 2) continue;
+          const idx = Number(entry[0]);
+          const vis = Number(entry[1]);
+          if (Number.isInteger(idx) && idx >= 0 && idx < total && Number.isFinite(vis)) {
+            const y = Math.floor(idx / width);
+            const x = idx % width;
+            m.tiles[y][x].visibility = vis;
+            if ((!bits || bits.length !== total) && vis > 0.05) {
+              m.explored[y][x] = true;
+            }
+          }
+        }
+      }
+      if (Array.isArray(data.sparseResources)) {
+        for (const entry of data.sparseResources) {
+          if (!Array.isArray(entry) || entry.length < 2) continue;
+          const idx = Number(entry[0]);
+          if (Number.isInteger(idx) && idx >= 0 && idx < total) {
+            m.tiles[Math.floor(idx / width)][idx % width].resource = entry[1] as ResourceType;
+          }
+        }
+      }
+    } else {
+      const tiles = Array.isArray(data?.tiles) ? data.tiles : [];
+      // Legacy fallback: overwrite generated tiles with saved object array
+      for (let y = 0; y < height; y++) {
+        const row = Array.isArray(tiles[y]) ? tiles[y] : null;
+        for (let x = 0; x < width; x++) {
+          const t = row?.[x];
+          if (t && typeof t === 'object') {
+            const vis = typeof t.visibility === 'number' && Number.isFinite(t.visibility) ? t.visibility : 0;
+            m.tiles[y][x] = {
+              terrain: typeof t.terrain === 'string' && t.terrain.length > 0 ? (t.terrain as Terrain) : Terrain.Grass,
+              elevation: typeof t.elevation === 'number' && Number.isFinite(t.elevation) ? t.elevation : 0,
+              resource: t.resource ?? null,
+              visibility: vis,
+              territory: typeof t.territory === 'number' ? t.territory : 0,
+            };
+            if (bits && bits.length === total) {
+              m.explored[y][x] = bits[y * width + x] === '1';
+            } else if (vis > 0.05) {
+              m.explored[y][x] = true;
+            }
           }
         }
       }
     }
+
     if (data?.worldResources) {
       m.worldResources.deserialize(data.worldResources);
     }
     return m;
+  }
+}
+
+function encodeTerrainChar(terrain: Terrain): string {
+  switch (terrain) {
+    case Terrain.Grass: return 'G';
+    case Terrain.Forest: return 'F';
+    case Terrain.Mountain: return 'M';
+    case Terrain.Water: return 'W';
+    case Terrain.DeepWater: return 'D';
+    case Terrain.Desert: return 'S';
+    case Terrain.Snow: return 'N';
+    case Terrain.Swamp: return 'P';
+    default: return 'G';
+  }
+}
+
+function decodeTerrainChar(ch: string): Terrain {
+  switch (ch) {
+    case 'F': return Terrain.Forest;
+    case 'M': return Terrain.Mountain;
+    case 'W': return Terrain.Water;
+    case 'D': return Terrain.DeepWater;
+    case 'S': return Terrain.Desert;
+    case 'N': return Terrain.Snow;
+    case 'P': return Terrain.Swamp;
+    case 'G':
+    default: return Terrain.Grass;
   }
 }
 

@@ -36,6 +36,56 @@ describe('SaveManager', () => {
       expect(restored.get(0, 0)!.visibility).toBe(0.5);
       expect(restored.get(0, 0)!.territory).toBe(1);
     });
+
+    it('should compactly round-trip a 208x208 map under 350 KB and still load legacy tiles format', () => {
+      const map = new Map(208, 208);
+      map.setTerrain(12, 34, Terrain.Mountain);
+      map.setElevation(12, 34, 5);
+      map.setTerrain(150, 180, Terrain.Forest);
+      map.get(5, 6)!.territory = 2;
+      map.get(5, 6)!.visibility = 0.75;
+      map.get(7, 8)!.resource = EconResource.Stone;
+      map.explored[10][20] = true;
+
+      const json = map.toJSON() as Record<string, unknown>;
+      expect(json.format).toBe('compact-v1');
+      const serialized = JSON.stringify(json);
+      expect(serialized.length).toBeLessThan(350_000);
+
+      const restored = Map.fromJSON(JSON.parse(serialized));
+      expect(restored.width).toBe(208);
+      expect(restored.height).toBe(208);
+      expect(restored.get(12, 34)!.terrain).toBe(Terrain.Mountain);
+      expect(restored.get(12, 34)!.elevation).toBe(5);
+      expect(restored.get(150, 180)!.terrain).toBe(Terrain.Forest);
+      expect(restored.get(5, 6)!.territory).toBe(2);
+      expect(restored.get(5, 6)!.visibility).toBe(0.75);
+      expect(restored.get(7, 8)!.resource).toBe(EconResource.Stone);
+      expect(restored.isExplored(20, 10)).toBe(true);
+
+      // Legacy object-array format remains readable
+      const legacy = Map.fromJSON({
+        width: 2,
+        height: 2,
+        kind: 'demo',
+        exploredBits: '1000',
+        tiles: [
+          [
+            { terrain: Terrain.Mountain, elevation: 4, resource: null, visibility: 0.5, territory: 1 },
+            { terrain: Terrain.Water, elevation: -1, resource: null, visibility: 0, territory: 0 },
+          ],
+          [
+            { terrain: Terrain.Grass, elevation: 0, resource: null, visibility: 0, territory: 0 },
+            { terrain: Terrain.Forest, elevation: 0, resource: null, visibility: 0, territory: 0 },
+          ],
+        ],
+      });
+      expect(legacy.get(0, 0)!.terrain).toBe(Terrain.Mountain);
+      expect(legacy.get(0, 0)!.elevation).toBe(4);
+      expect(legacy.get(0, 0)!.visibility).toBe(0.5);
+      expect(legacy.get(1, 0)!.terrain).toBe(Terrain.Water);
+      expect(legacy.isExplored(0, 0)).toBe(true);
+    });
   });
 
   describe('Economy serialization', () => {

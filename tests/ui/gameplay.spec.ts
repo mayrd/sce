@@ -30,14 +30,24 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('btn-host-couch')).toBeVisible();
     await expect(page.getByTestId('input-room-code')).toBeVisible();
 
-    // 3. Switch back to Solo, pick Vikings, and launch settlement
+    // 3. Switch back to Solo, verify enlarged map sizes (128/160/208, default 160), pick Vikings, and launch settlement
     await page.getByTestId('tab-solo').click();
+    await expect(page.getByTestId('map-size-128')).toBeVisible();
+    await expect(page.getByTestId('map-size-160')).toHaveClass(/active/);
+    await expect(page.getByTestId('map-size-208')).toBeVisible();
     await page.getByTestId('nation-vikings').click();
     await page.getByTestId('btn-start-solo').click();
 
     // 4. Live PixiJS isometric canvas + Slim TopBar + 5-Tab S4 Bottom Dock render cleanly
     await expect(page.locator('#renderCanvas')).toBeVisible();
     await expect(page.getByTestId('topbar-resources')).toBeVisible({ timeout: 15000 });
+    const startedMapDim = await page.evaluate(() => {
+      const m = (window as unknown as {
+        s4wnSession?: { loop?: { map?: { width: number; height: number } } };
+      }).s4wnSession?.loop?.map;
+      return m ? { width: m.width, height: m.height } : null;
+    });
+    expect(startedMapDim).toEqual({ width: 160, height: 160 });
     await expect(page.getByTestId('free-settlers-badge')).toBeVisible();
     await expect(page.getByTestId('dock-build')).toBeVisible();
     await expect(page.getByTestId('dock-settlers')).toBeVisible();

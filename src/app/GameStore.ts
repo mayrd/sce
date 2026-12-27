@@ -42,7 +42,9 @@ export interface LatestPingInfo {
 
 export type { BuildSubTab };
 export type BottomTab = 'none' | 'build' | 'settlers' | 'economy' | 'army' | 'map';
-export type MapSizeOption = 56 | 72 | 88;
+export type MapSizeOption = 128 | 160 | 208;
+export const DEFAULT_MAP_SIZE: MapSizeOption = 160;
+export const MAP_SIZE_OPTIONS: readonly MapSizeOption[] = [128, 160, 208];
 
 export interface ConstructionMaterialProgress {
   resource: ResourceType;
@@ -358,7 +360,7 @@ export class GameStore {
       hasSave,
       localPlayerId: 1,
       nation: 'romans',
-      mapSize: 72,
+      mapSize: DEFAULT_MAP_SIZE,
       isPaused: false,
       gameSpeed: 1,
       gameTime: 0,

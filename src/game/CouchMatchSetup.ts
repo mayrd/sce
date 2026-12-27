@@ -176,11 +176,21 @@ function paintOrganicLake(
 
 /** Compute balanced starting anchors around the map for up to 4 seats. */
 export function getSeatAnchors(width: number, height: number): Record<SeatPlayerId, { x: number; y: number }> {
+  if (width < 96 || height < 96) {
+    return {
+      1: { x: Math.floor(width * 0.24), y: Math.floor(height * 0.24) },
+      2: { x: Math.floor(width * 0.76), y: Math.floor(height * 0.76) },
+      3: { x: Math.floor(width * 0.24), y: Math.floor(height * 0.76) },
+      4: { x: Math.floor(width * 0.76), y: Math.floor(height * 0.24) },
+    };
+  }
+  const mx = Math.max(18, Math.min(34, Math.floor(width * 0.18)));
+  const my = Math.max(18, Math.min(34, Math.floor(height * 0.18)));
   return {
-    1: { x: Math.floor(width * 0.24), y: Math.floor(height * 0.24) },
-    2: { x: Math.floor(width * 0.76), y: Math.floor(height * 0.76) },
-    3: { x: Math.floor(width * 0.24), y: Math.floor(height * 0.76) },
-    4: { x: Math.floor(width * 0.76), y: Math.floor(height * 0.24) },
+    1: { x: mx, y: my },
+    2: { x: width - 1 - mx, y: height - 1 - my },
+    3: { x: mx, y: height - 1 - my },
+    4: { x: width - 1 - mx, y: my },
   };
 }
 
@@ -188,6 +198,9 @@ export function getSeatAnchors(width: number, height: number): Record<SeatPlayer
 export function createCouchMatch(config: CouchMatchConfig): GameLoop {
   const width = Math.max(48, config.width);
   const height = Math.max(48, config.height);
+  const spacious = width >= 100 && height >= 100;
+  const areaScale = Math.max(1, (width * height) / (72 * 72));
+  const linScale = Math.sqrt(areaScale);
   const map = new GameMap(width, height, 'demo');
 
   // Flatten base meadow first for crisp isometric readability
@@ -208,21 +221,65 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
     map,
     cx,
     cy,
-    Math.max(3.8, width * 0.060),
-    Math.max(3.4, height * 0.052),
+    Math.max(3.8, Math.min(13, width * 0.068)),
+    Math.max(3.4, Math.min(11, height * 0.058)),
   );
 
-  // Mid-map resource mountains & groves
-  paintDisc(map, cx - Math.floor(width * 0.14), cy, 4, Terrain.Mountain, 3);
-  paintDisc(map, cx + Math.floor(width * 0.14), cy, 4, Terrain.Mountain, 3);
-  paintDisc(map, cx, cy - Math.floor(height * 0.16), 5, Terrain.Forest, 0);
-  paintDisc(map, cx, cy + Math.floor(height * 0.16), 5, Terrain.Forest, 0);
-
-  if (typeof config.seed === 'number' && Number.isFinite(config.seed)) {
-    applySeededMapVariation(map, config.seed);
-  }
+  // Mid-map resource mountains & groves scaled with map dimensions
+  const mRad = Math.min(8, Math.round(4 * linScale));
+  const fRad = Math.min(9, Math.round(5 * linScale));
+  paintDisc(map, cx - Math.floor(width * 0.14), cy, mRad, Terrain.Mountain, 3);
+  paintDisc(map, cx + Math.floor(width * 0.14), cy, mRad, Terrain.Mountain, 3);
+  paintDisc(map, cx, cy - Math.floor(height * 0.16), fRad, Terrain.Forest, 0);
+  paintDisc(map, cx, cy + Math.floor(height * 0.16), fRad, Terrain.Forest, 0);
 
   const anchors = getSeatAnchors(width, height);
+
+  if (spacious) {
+    // 4 outer frontier mountain ridges for expansion mining
+    const outerMtnOffsets: ReadonlyArray<[number, number, number]> = [
+      [-Math.floor(width * 0.28), -Math.floor(height * 0.08), Math.min(6, Math.round(3.5 * linScale * 0.8))],
+      [Math.floor(width * 0.28), Math.floor(height * 0.08), Math.min(6, Math.round(3.5 * linScale * 0.8))],
+      [-Math.floor(width * 0.08), Math.floor(height * 0.28), Math.min(5, Math.round(3 * linScale * 0.8))],
+      [Math.floor(width * 0.08), -Math.floor(height * 0.28), Math.min(5, Math.round(3 * linScale * 0.8))],
+    ];
+    for (const [ox, oy, rad] of outerMtnOffsets) {
+      paintDisc(map, cx + ox, cy + oy, Math.max(4, rad), Terrain.Mountain, 4);
+    }
+
+    // 4 scenic secondary frontier lakes
+    const secLakes: ReadonlyArray<[number, number, number, number]> = [
+      [-Math.floor(width * 0.21), -Math.floor(height * 0.21), 4.0, 3.4],
+      [Math.floor(width * 0.21), Math.floor(height * 0.21), 4.2, 3.5],
+      [-Math.floor(width * 0.22), Math.floor(height * 0.19), 3.6, 3.1],
+      [Math.floor(width * 0.22), -Math.floor(height * 0.19), 3.8, 3.2],
+    ];
+    for (const [ox, oy, rx, ry] of secLakes) {
+      paintOrganicLake(map, cx + ox, cy + oy, rx, ry);
+    }
+
+    // Outer frontier timber belts
+    const outerGroves: ReadonlyArray<[number, number]> = [
+      [-Math.floor(width * 0.26), Math.floor(height * 0.12)],
+      [Math.floor(width * 0.26), -Math.floor(height * 0.12)],
+      [0, -Math.floor(height * 0.34)],
+      [0, Math.floor(height * 0.34)],
+    ];
+    for (const [ox, oy] of outerGroves) {
+      paintDisc(map, cx + ox, cy + oy, Math.min(7, Math.round(4 * linScale * 0.85)), Terrain.Forest, 0);
+    }
+  }
+
+  const effectiveSeed =
+    typeof config.seed === 'number' && Number.isFinite(config.seed)
+      ? config.seed
+      : spacious
+        ? (width * 73856093) ^ (height * 19349663)
+        : null;
+  if (effectiveSeed !== null) {
+    applySeededMapVariation(map, effectiveSeed, Object.values(anchors));
+  }
+
   const activeSeats = config.seats.length > 0
     ? config.seats
     : [
@@ -230,27 +287,42 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
         { playerId: 2 as SeatPlayerId, kind: 'ai' as const, nation: 'vikings' as const, team: 2, difficulty: 'normal' as DifficultyLevel },
       ];
 
-  // Carve balanced grass clearing + nearby forest & mountain ridge for EVERY active seat
+  // Carve balanced grass clearing + nearby forest, fishing pond & mountain ridge for EVERY active seat
   for (const seat of activeSeats) {
     const a = anchors[seat.playerId];
-    paintDisc(map, a.x, a.y, 7, Terrain.Grass, 0);
+    paintDisc(map, a.x, a.y, spacious ? 9 : 7, Terrain.Grass, 0);
 
-    const fdx = a.x < cx ? -5 : 5;
-    const fdy = a.y < cy ? 5 : -5;
-    paintDisc(map, a.x + fdx, a.y + fdy, 4, Terrain.Forest, 0);
+    if (spacious) {
+      const px = a.x + (a.x < cx ? -7 : 7);
+      const py = a.y + (a.y < cy ? -5 : 5);
+      paintOrganicLake(map, px, py, 2.6, 2.2);
+    }
+
+    const fdx = a.x < cx ? (spacious ? -6 : -5) : (spacious ? 6 : 5);
+    const fdy = a.y < cy ? (spacious ? 6 : 5) : (spacious ? -6 : -5);
+    paintDisc(map, a.x + fdx, a.y + fdy, spacious ? 6 : 4, Terrain.Forest, 0);
 
     const mdx = a.x < cx ? 10 : -10;
     const mdy = a.y < cy ? -3 : 3;
-    paintDisc(map, a.x + mdx, a.y + mdy, 3, Terrain.Mountain, 3);
+    paintDisc(map, a.x + mdx, a.y + mdy, spacious ? 4 : 3, Terrain.Mountain, 3);
 
     const sx = a.x + (a.x < cx ? 6 : -6);
     const sy = a.y + (a.y < cy ? -2 : 2);
-    const stoneOffsets: Array<[number, number, 'rock_0' | 'rock_1']> = [
-      [0, 0, 'rock_1'],
-      [1, 0, 'rock_0'],
-      [0, 1, 'rock_0'],
-      [-1, 0, 'rock_1'],
-    ];
+    const stoneOffsets: Array<[number, number, 'rock_0' | 'rock_1']> = spacious
+      ? [
+          [0, 0, 'rock_1'],
+          [1, 0, 'rock_0'],
+          [0, 1, 'rock_0'],
+          [-1, 0, 'rock_1'],
+          [1, 1, 'rock_1'],
+          [-1, 1, 'rock_0'],
+        ]
+      : [
+          [0, 0, 'rock_1'],
+          [1, 0, 'rock_0'],
+          [0, 1, 'rock_0'],
+          [-1, 0, 'rock_1'],
+        ];
     for (const [dx, dy, variant] of stoneOffsets) {
       const st = map.get(sx + dx, sy + dy);
       if (st && st.terrain === Terrain.Grass) {

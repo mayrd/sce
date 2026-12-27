@@ -158,4 +158,53 @@ describe('CouchMatchSetup (2–4 Players + AI + Teams)', () => {
     expect(c1.economy.getResource(ResourceType.Tools, 1)).toBe(STARTING_TOOLS);
     expect(c2.economy.getResource(ResourceType.Tools, 1)).toBe(STARTING_TOOLS);
   });
+
+  test('generates spacious 128/160/208 maps with wide seat separation, frontier biomes, and guaranteed veins', async () => {
+    const { getSeatAnchors } = await import('../CouchMatchSetup');
+    const { Terrain } = await import('../types');
+    for (const sz of [128, 160, 208] as const) {
+      const loop = createCouchMatch({
+        width: sz,
+        height: sz,
+        localPlayerId: 1,
+        seats: [
+          { playerId: 1, kind: 'human', nation: 'romans', team: 1 },
+          { playerId: 2, kind: 'ai', nation: 'vikings', team: 2 },
+          { playerId: 3, kind: 'ai', nation: 'incas', team: 3 },
+          { playerId: 4, kind: 'ai', nation: 'egyptians', team: 4 },
+        ],
+      });
+      const anchors = getSeatAnchors(sz, sz);
+      expect(Math.abs(anchors[2].x - anchors[1].x)).toBeGreaterThanOrEqual(75);
+      expect(Math.abs(anchors[2].y - anchors[1].y)).toBeGreaterThanOrEqual(75);
+
+      let forests = 0;
+      let mountains = 0;
+      let water = 0;
+      for (let y = 0; y < sz; y++) {
+        for (let x = 0; x < sz; x++) {
+          const ter = loop.map.get(x, y)?.terrain;
+          if (ter === Terrain.Forest) forests++;
+          else if (ter === Terrain.Mountain) mountains++;
+          else if (ter === Terrain.Water || ter === Terrain.DeepWater) water++;
+        }
+      }
+      expect(forests).toBeGreaterThan(250);
+      expect(mountains).toBeGreaterThan(150);
+      expect(water).toBeGreaterThan(100);
+
+      const cx = Math.floor(sz / 2);
+      const cy = Math.floor(sz / 2);
+      const veins = loop.geologist.getAllVeins();
+      for (const pid of [1, 2, 3, 4] as const) {
+        const a = anchors[pid];
+        const mx = a.x + (a.x < cx ? 10 : -10);
+        const my = a.y + (a.y < cy ? -3 : 3);
+        const near = veins.filter((v) => Math.hypot(v.x - mx, v.y - my) <= 3);
+        expect(near.filter((v) => v.resource === ResourceType.Coal).length).toBeGreaterThanOrEqual(2);
+        expect(near.filter((v) => v.resource === ResourceType.IronOre).length).toBeGreaterThanOrEqual(1);
+        expect(near.filter((v) => v.resource === ResourceType.Gold).length).toBeGreaterThanOrEqual(1);
+      }
+    }
+  });
 });
