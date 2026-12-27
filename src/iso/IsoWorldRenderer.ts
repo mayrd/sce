@@ -822,7 +822,7 @@ export class IsoWorldRenderer {
     }
 
     // ── 1b. Rounded Territory Ground Ribbon & Evenly Spaced Grenzsteine ──
-    this.renderRoundedTerritoryBorders(map, hf, bounds, loop.state.showFullMap, loop.seatColors);
+    this.renderRoundedTerritoryBorders(map, hf, bounds, loop.state.showFullMap, loop.seatColors, loop.seatNations);
 
     // ── 2. Geologist Ore Signposts & Surveyed Mountain Pegs ─────────
     const livingBuildingsForVeins = loop.economy.buildings
@@ -3151,6 +3151,7 @@ export class IsoWorldRenderer {
     bounds: { minX: number; maxX: number; minY: number; maxY: number },
     showFullMap: boolean,
     seatColors: Readonly<Record<number, number>>,
+    seatNations: Record<number, string>,
   ): void {
     const rounded = getRoundedTerritoryBorders(map);
     const minBx = bounds.minX - 2;
@@ -3218,11 +3219,25 @@ export class IsoWorldRenderer {
       const stoneElev = hf.getElevationAt(st.wx, st.wy);
       const spPos = tileToIso(st.wx, st.wy, stoneElev);
       const stoneColorId = resolveSeatColorId(st.ownerId, seatColors);
-      const sp = this.worldPool.acquire(this.sprites.borderStoneTexture(stoneColorId, st.variant));
+      const nation = spriteNationKey(seatNations[st.ownerId] ?? 'romans');
+      const stoneZ = isoDepth(st.wx, st.wy, 4);
+      const sx = spPos.x + st.jitterX;
+      const sy = spPos.y + st.jitterY;
+      const sp = this.worldPool.acquire(this.sprites.borderStoneTexture(stoneColorId, st.variant, nation));
       sp.anchor.set(0.5, 0.85);
-      sp.position.set(spPos.x + st.jitterX, spPos.y + st.jitterY);
+      sp.position.set(sx, sy);
       sp.scale.set(st.scale, st.scale);
-      sp.zIndex = isoDepth(st.wx, st.wy, 4);
+      sp.zIndex = stoneZ;
+
+      const tintTex = this.sprites.borderStoneTintTexture(nation, st.variant);
+      if (tintTex) {
+        const tSp = this.worldPool.acquire(tintTex);
+        tSp.anchor.set(0.5, 0.85);
+        tSp.position.set(sx, sy);
+        tSp.scale.set(st.scale, st.scale);
+        tSp.tint = getPlayerColor(st.ownerId, seatColors).num;
+        tSp.zIndex = stoneZ + 0.01;
+      }
     }
   }
 

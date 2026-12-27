@@ -1015,6 +1015,130 @@ def make_painted_border_stone(variant: int, player_id: int) -> Image.Image:
     return canvas
 
 
+BORDER_STONE_FACTIONS: Tuple[str, ...] = (
+    "romans",
+    "vikings",
+    "incas",
+    "egyptians",
+    "ottomans",
+    "greeks",
+)
+
+
+def _bs_smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
+    t = np.clip((x - edge0) / max(1e-6, edge1 - edge0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def make_faction_border_stone_pair(nation: str, variant: int) -> Tuple[Image.Image, Image.Image]:
+    """
+    Build a pixel-aligned (base, tint) @2x Grenzstein pair (44x52) for a faction & variant.
+    The grayscale tint layer isolates ONLY the painted player-colored band so any runtime
+    player color tint (`tSp.tint = pCol`) applies cleanly without affecting stone or emblems.
+    """
+    fw, fh = 44, 52
+    cx, by = fw // 2, 44  # anchor (0.5, 0.85) -> 52 * 0.85 = 44.2
+
+    if nation == "romans":
+        src_path = ART_DIR / "nature" / f"border_stone_{variant}.webp"
+        band_mode = "red"
+    else:
+        src_path = ART_DIR / "nature" / f"border_stone_{nation}_{variant}.webp"
+        band_mode = "blue"
+
+    src = Image.open(src_path).convert("RGBA")
+    arr = np.asarray(src, dtype=np.float32) / 255.0
+    h_src, _ = arr.shape[:2]
+    r, g, b, a = arr[..., 0], arr[..., 1], arr[..., 2], arr[..., 3]
+
+    # Softly neutralize any faint magenta/pink soil tint in the bottom earth fringe
+    ys = np.linspace(0.0, 1.0, h_src, dtype=np.float32)[:, None]
+    bottom_fringe = np.clip((ys - 0.80) / 0.10, 0.0, 1.0)
+    pinkish = np.clip(((r - g) - 0.05) / 0.12, 0.0, 1.0) * bottom_fringe
+    if np.any(pinkish > 0.01):
+        neutral = (r * 0.35 + g * 0.45 + b * 0.20) * 0.85
+        arr[..., 0] = r * (1.0 - pinkish) + neutral * pinkish
+        arr[..., 2] = b * (1.0 - pinkish) + neutral * 0.88 * pinkish
+        r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+
+    max_c = np.maximum(np.maximum(r, g), b)
+    min_c = np.minimum(np.minimum(r, g), b)
+    sat = (max_c - min_c) / (max_c + 1e-5)
+    upper_mask = np.clip((0.76 - ys) / 0.14, 0.0, 1.0)
+
+    if band_mode == "red":
+        red_excess = r - np.maximum(g, b)
+        w_raw = (
+            np.clip((red_excess - 0.06) / 0.14, 0.0, 1.0)
+            * np.clip((sat - 0.24) / 0.18, 0.0, 1.0)
+            * upper_mask
+            * (a > 0.05).astype(np.float32)
+        )
+        band_raw = 0.72 * r + 0.20 * g + 0.08 * b
+        shade_v = np.clip((band_raw - 0.06) / 0.78, 0.36, 1.0)
+    else:
+        w_br = _bs_smoothstep(16.0 / 255.0, 42.0 / 255.0, b - r)
+        w_bg = _bs_smoothstep(6.0 / 255.0, 26.0 / 255.0, b - g)
+        w_sat = _bs_smoothstep(0.24, 0.44, sat)
+        w_raw = w_br * w_bg * w_sat * upper_mask * (a > 12.0 / 255.0).astype(np.float32)
+        band_raw = 0.72 * b + 0.24 * g + 0.04 * r
+        shade_v = np.clip((band_raw - 0.08) / 0.76, 0.36, 1.0)
+
+    # Drop tiny isolated stray specks (< 12 px) so edges/highlights never pick up tint
+    core = w_raw > 0.20
+    labels, n_comp = ndimage.label(core)
+    if n_comp > 0:
+        sizes = ndimage.sum(core, labels, index=np.arange(1, n_comp + 1))
+        keep_ids = np.nonzero(sizes >= 12)[0] + 1
+        keep_mask = np.isin(labels, keep_ids)
+        keep_dilated = ndimage.binary_dilation(keep_mask, iterations=1)
+        w_band = np.where(keep_dilated, w_raw, 0.0).astype(np.float32)
+    else:
+        w_band = np.zeros_like(w_raw)
+
+    # Neutralize interior band pixels on base layer so zero red/blue fringe bleeds through
+    neutral_band = np.clip(shade_v * (185.0 / 255.0), 28.0 / 255.0, 210.0 / 255.0)
+    base_arr = np.dstack([
+        np.clip(r * (1.0 - w_band) + neutral_band * w_band, 0.0, 1.0),
+        np.clip(g * (1.0 - w_band) + neutral_band * w_band, 0.0, 1.0),
+        np.clip(b * (1.0 - w_band) + neutral_band * w_band, 0.0, 1.0),
+        a,
+    ])
+    tint_arr = np.dstack([
+        shade_v,
+        shade_v,
+        shade_v,
+        np.clip(a * w_band, 0.0, 1.0),
+    ])
+
+    base_full = Image.fromarray((base_arr * 255.0).astype(np.uint8), "RGBA")
+    tint_full = Image.fromarray((tint_arr * 255.0).astype(np.uint8), "RGBA")
+
+    s = min(34 / base_full.width, 40 / base_full.height)
+    nw = max(1, int(round(base_full.width * s)))
+    nh = max(1, int(round(base_full.height * s)))
+    base_cut = base_full.resize((nw, nh), Image.LANCZOS)
+    tint_cut = tint_full.resize((nw, nh), Image.LANCZOS)
+
+    px = (fw - nw) // 2
+    py = max(2, by - nh + 3)
+
+    base_canvas = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
+    shad = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
+    ImageDraw.Draw(shad).ellipse([cx - 13, by - 5, cx + 13, by + 5], fill=(16, 24, 14, 92))
+    shad = shad.filter(ImageFilter.GaussianBlur(radius=2.0))
+    base_canvas.alpha_composite(shad)
+    base_canvas.alpha_composite(base_cut, (px, py))
+
+    tint_canvas = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
+    tint_canvas.alpha_composite(tint_cut, (px, py))
+
+    tint_alpha = np.asarray(tint_canvas.getchannel("A"))
+    lit_px = int(np.count_nonzero(tint_alpha > 40))
+    assert lit_px >= 35, f"Border stone tint mask too sparse for {nation}_{variant}: {lit_px} px"
+    return base_canvas, tint_canvas
+
+
 def build_nature_atlas() -> Dict[str, Image.Image]:
     frames: Dict[str, Image.Image] = {}
     for kind in ("oak", "pine", "palm", "birch"):
@@ -1048,6 +1172,12 @@ def build_nature_atlas() -> Dict[str, Image.Image]:
     for player_id in range(1, 11):
         for variant in range(3):
             frames[f"border_stone_p{player_id}_{variant}"] = make_painted_border_stone(variant, player_id)
+
+    for nation in BORDER_STONE_FACTIONS:
+        for variant in range(3):
+            base_img, tint_img = make_faction_border_stone_pair(nation, variant)
+            frames[f"border_stone_{nation}_{variant}"] = base_img
+            frames[f"border_stone_{nation}_{variant}_tint"] = tint_img
     return frames
 
 
