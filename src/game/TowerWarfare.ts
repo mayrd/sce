@@ -43,6 +43,7 @@ export interface CombatEventRef {
   x: number;
   y: number;
   ownerId?: number;
+  prevOwnerId?: number;
 }
 
 export interface BuildingGarrisonBreakdown {
@@ -799,6 +800,7 @@ export function tickTowerDuelsAndCapture(
   combatVisualEvents: CombatEventRef[],
   alertInbox: AlertInbox,
   localPlayerId: number,
+  onBuildingCaptured?: (buildingIndex: number, hp: number) => void,
 ): boolean {
   let territoryChanged = false;
   const alive = unitManager.getAliveUnits();
@@ -978,7 +980,14 @@ export function tickTowerDuelsAndCapture(
       }
       b.desiredSwordsmen = Math.max(1, entered);
       b.desiredBowmen = 0;
-      combatVisualEvents.push({ type: 'tower_capture', x: b.x, y: b.y, ownerId: newOwner });
+      combatVisualEvents.push({
+        type: 'tower_capture',
+        x: b.x,
+        y: b.y,
+        ownerId: newOwner,
+        prevOwnerId: prevOwner,
+      });
+      onBuildingCaptured?.(b.index, b.hp);
       territoryChanged = true;
 
       if (newOwner === localPlayerId || prevOwner === localPlayerId) {
@@ -990,14 +999,14 @@ export function tickTowerDuelsAndCapture(
             params: { buildingKind: b.kind, x: Math.round(b.x), y: Math.round(b.y) },
             title: isLocalCapture ? 'Tower Captured!' : 'Tower Lost!',
             detail: isLocalCapture
-              ? `Your soldiers captured a ${b.kind === BuildingType.Fortress ? 'Fortress' : 'Guard Tower'} at (${b.x}, ${b.y})`
-              : `Enemy forces captured your tower at (${b.x}, ${b.y})`,
+              ? `Your soldiers captured a ${b.kind === BuildingType.Fortress ? 'Fortress' : 'Guard Tower'} at (${Math.round(b.x)}, ${Math.round(b.y)})`
+              : `Enemy forces captured your ${b.kind === BuildingType.Fortress ? 'Fortress' : 'Guard Tower'} at (${Math.round(b.x)}, ${Math.round(b.y)})`,
             x: b.x,
             y: b.y,
             tick,
             dedupeKey: `tower-cap-${b.index}-${prevOwner}-${newOwner}`,
           },
-          60,
+          10,
         );
       }
     }

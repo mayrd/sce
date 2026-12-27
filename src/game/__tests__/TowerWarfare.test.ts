@@ -447,4 +447,94 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     expect(castle.garrisonUnitIds).toContain(sw.id);
     expect(tower.garrisonUnitIds).toHaveLength(0);
   });
+
+  test('capturing an enemy GuardTower emits tower_captured at alerts[0] without bogus building_complete', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    const enemyTower = addBuilding(loop, BuildingType.GuardTower, 24, 20, 2);
+    // Warm up ticks past tick > 2 so any bogus building_complete would have triggered
+    for (let t = 0; t < 5; t++) loop.update(GameLoop.BASE_TICK_INTERVAL);
+
+    const capturer = loop.unitManager.spawnUnit(UnitKind.Swordsman, 23, 20);
+    capturer.ownerId = 1;
+    capturer.assaultTargetBuildingIndex = enemyTower.index;
+
+    for (let t = 0; t < 10; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (enemyTower.ownerId === 1) break;
+    }
+
+    expect(enemyTower.ownerId).toBe(1);
+    const alerts = loop.alertInbox.getAlerts();
+    expect(alerts[0]?.code).toBe('tower_captured');
+    expect(alerts.some((a) => a.code === 'building_complete' && a.x === enemyTower.x && a.y === enemyTower.y)).toBe(false);
+    const events = loop.drainCombatVisualEvents();
+    expect(events.some((e) => e.type === 'tower_capture' && e.ownerId === 1 && e.prevOwnerId === 2)).toBe(true);
+  });
+
+  test('losing a player GuardTower via enemy capture emits tower_lost without destroyed flag', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    const playerTower = addBuilding(loop, BuildingType.GuardTower, 24, 20, 1);
+    for (let t = 0; t < 5; t++) loop.update(GameLoop.BASE_TICK_INTERVAL);
+
+    const enemy = loop.unitManager.spawnUnit(UnitKind.Swordsman, 25, 20);
+    enemy.ownerId = 2;
+    enemy.assaultTargetBuildingIndex = playerTower.index;
+
+    for (let t = 0; t < 10; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (playerTower.ownerId === 2) break;
+    }
+
+    expect(playerTower.ownerId).toBe(2);
+    const alerts = loop.alertInbox.getAlerts();
+    expect(alerts[0]?.code).toBe('tower_lost');
+    expect(alerts[0]?.params?.destroyed).toBeFalsy();
+    const events = loop.drainCombatVisualEvents();
+    expect(events.some((e) => e.type === 'tower_capture' && e.ownerId === 2 && e.prevOwnerId === 1)).toBe(true);
+  });
+
+  test('losing a player GuardTower via enemy siege destruction emits tower_lost with destroyed: true', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    const playerTower = addBuilding(loop, BuildingType.GuardTower, 24, 20, 1);
+    playerTower.hp = 1;
+    for (let t = 0; t < 5; t++) loop.update(GameLoop.BASE_TICK_INTERVAL);
+
+    // Clear any prior alerts and position an enemy Bowman so siege destroys the tower on tick % 4 === 0
+    loop.alertInbox.clear();
+    const enemy = loop.unitManager.spawnUnit(UnitKind.Bowman, 26, 20);
+    enemy.ownerId = 2;
+    enemy.attackBuildingIndex = playerTower.index;
+
+    for (let t = 0; t < 8; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (playerTower.hp <= 0) break;
+    }
+
+    expect(playerTower.hp).toBe(0);
+    const alerts = loop.alertInbox.getAlerts();
+    expect(alerts[0]?.code).toBe('tower_lost');
+    expect(alerts[0]?.params?.destroyed).toBe(true);
+    expect(alerts.some((a) => a.code === 'building_under_attack')).toBe(false);
+  });
 });

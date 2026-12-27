@@ -711,6 +711,7 @@ export const EN_TRANSLATIONS = {
   'alert.towerCaptured.detail': 'Your soldiers captured a {building} at ({x}, {y})',
   'alert.towerLost.title': 'Tower Lost!',
   'alert.towerLost.detail': 'Enemy forces captured your {building} at ({x}, {y})',
+  'alert.towerLost.destroyedDetail': 'Enemy forces destroyed your {building} at ({x}, {y})',
 
   'm.toast.decorOutsideTerritory': 'Must place monument inside your territory',
   'm.toast.decorTileBlocked': 'Tile is blocked or unbuildable',
@@ -1515,6 +1516,7 @@ const DE_TRANSLATIONS: Record<TranslationKey, string> = {
   'alert.towerCaptured.detail': 'Deine Soldaten haben {building} bei ({x}, {y}) erobert',
   'alert.towerLost.title': 'Turm verloren!',
   'alert.towerLost.detail': 'Feindliche Truppen haben {building} bei ({x}, {y}) eingenommen',
+  'alert.towerLost.destroyedDetail': 'Feindliche Truppen haben {building} bei ({x}, {y}) zerstört',
 
   'm.toast.decorOutsideTerritory': 'Denkmal muss im eigenen Gebiet stehen',
   'm.toast.decorTileBlocked': 'Feld ist blockiert oder nicht bebaubar',
@@ -2317,6 +2319,7 @@ const FR_TRANSLATIONS: Record<TranslationKey, string> = {
   'alert.towerCaptured.detail': 'Vos soldats ont capturé : {building} en ({x}, {y})',
   'alert.towerLost.title': 'Tour perdue !',
   'alert.towerLost.detail': 'Les forces ennemies ont pris : {building} en ({x}, {y})',
+  'alert.towerLost.destroyedDetail': 'Les forces ennemies ont détruit : {building} en ({x}, {y})',
 
   'm.toast.decorOutsideTerritory': 'Le monument doit être placé sur votre territoire',
   'm.toast.decorTileBlocked': 'Case bloquée ou non constructible',
@@ -3119,6 +3122,7 @@ const ES_TRANSLATIONS: Record<TranslationKey, string> = {
   'alert.towerCaptured.detail': 'Tus soldados capturaron {building} en ({x}, {y})',
   'alert.towerLost.title': '¡Torre perdida!',
   'alert.towerLost.detail': 'Fuerzas enemigas capturaron {building} en ({x}, {y})',
+  'alert.towerLost.destroyedDetail': 'Fuerzas enemigas destruyeron {building} en ({x}, {y})',
 
   'm.toast.decorOutsideTerritory': 'El monumento debe colocarse en tu territorio',
   'm.toast.decorTileBlocked': 'Casilla bloqueada o no edificable',

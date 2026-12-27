@@ -643,7 +643,13 @@ export class IsoGameSession {
         this.sound.playSpatial('war_horn', ev.x, ev.y, centerTile.x, centerTile.y, camRadius * 1.4, 0.72);
         this.sound.reportCombatActivity(2.5);
       } else if (ev.type === 'tower_capture') {
-        this.sound.playSpatial('war_horn', ev.x, ev.y, centerTile.x, centerTile.y, camRadius * 1.3, 0.7);
+        if (ev.ownerId === this.loop.localPlayerId) {
+          this.sound.play('war_horn', 0.68);
+        } else if (ev.prevOwnerId === this.loop.localPlayerId) {
+          this.sound.play('alert', 0.72);
+        } else {
+          this.sound.playSpatial('war_horn', ev.x, ev.y, centerTile.x, centerTile.y, camRadius * 1.3, 0.7);
+        }
         this.sound.reportCombatActivity(1.5);
       }
     }
@@ -674,6 +680,10 @@ export class IsoGameSession {
       });
       if (hit.destroyed) {
         this.sound.play('destroy', 0.72);
+        const destroyedB = this.loop.economy.getBuilding(hit.buildingIndex);
+        if (destroyedB && destroyedB.ownerId === this.loop.localPlayerId && isTowerBuilding(destroyedB.kind)) {
+          this.sound.play('alert', 0.72);
+        }
       }
       this.sound.reportCombatActivity(hit.destroyed ? 2.0 : 0.65);
     }

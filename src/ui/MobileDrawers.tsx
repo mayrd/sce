@@ -351,11 +351,18 @@ export function MapDrawer({ state, store }: { state: GameStoreState; store: Game
             ) : (
               state.alerts.slice(0, 6).map((a) => {
                 const loc = tGameAlert(a, locale);
+                const isTowerAlert = a.code === 'tower_captured' || a.code === 'tower_lost';
+                const towerClass =
+                  a.code === 'tower_captured'
+                    ? 'is-tower-captured'
+                    : a.code === 'tower_lost'
+                      ? 'is-tower-lost'
+                      : '';
                 return (
                   <button
                     type="button"
                     key={a.id}
-                    class="m-alert-item"
+                    class={`m-alert-item ${towerClass}`}
                     data-testid="alert-item"
                     title={loc.detail}
                     onClick={() => {
@@ -364,6 +371,7 @@ export function MapDrawer({ state, store }: { state: GameStoreState; store: Game
                     }}
                   >
                     <b>{loc.title}</b>
+                    {isTowerAlert && <small class="m-alert-item-detail">{loc.detail}</small>}
                   </button>
                 );
               })

@@ -343,6 +343,11 @@ export interface GameCommands {
 export type StoreListener = (state: GameStoreState) => void;
 
 export const ALERT_BANNER_DURATION_MS = 4000;
+export const TOWER_ALERT_BANNER_DURATION_MS = 6500;
+
+export function isHighPriorityAlert(alert: GameAlert | null | undefined): boolean {
+  return alert?.code === 'tower_captured' || alert?.code === 'tower_lost';
+}
 
 export class GameStore {
   public state: GameStoreState;
@@ -455,17 +460,33 @@ export class GameStore {
         this.lastBannerAlertId = 0;
         nextPatch = { ...patch, bannerAlert: null };
       } else {
-        const newest = patch.alerts[0];
-        if (newest.id !== this.lastBannerAlertId) {
-          this.lastBannerAlertId = newest.id;
-          nextPatch = { ...patch, bannerAlert: newest };
-          this.clearAlertBannerTimer();
-          this.alertBannerTimer = setTimeout(() => {
-            this.alertBannerTimer = null;
-            this.update({ bannerAlert: null });
-          }, ALERT_BANNER_DURATION_MS);
-        } else if (this.state.bannerAlert && this.state.bannerAlert.id === newest.id) {
-          nextPatch = { ...patch, bannerAlert: newest };
+        if (patch.alerts[0].id < this.lastBannerAlertId) {
+          this.lastBannerAlertId = 0;
+        }
+        const unseen = patch.alerts.filter((a) => a.id > this.lastBannerAlertId);
+        if (unseen.length > 0) {
+          this.lastBannerAlertId = Math.max(...unseen.map((a) => a.id));
+          const candidate = unseen.find(isHighPriorityAlert) ?? unseen[0];
+          const protectCurrent =
+            this.state.bannerAlert !== null &&
+            isHighPriorityAlert(this.state.bannerAlert) &&
+            !isHighPriorityAlert(candidate);
+          if (!protectCurrent) {
+            nextPatch = { ...patch, bannerAlert: candidate };
+            this.clearAlertBannerTimer();
+            const durationMs = isHighPriorityAlert(candidate)
+              ? TOWER_ALERT_BANNER_DURATION_MS
+              : ALERT_BANNER_DURATION_MS;
+            this.alertBannerTimer = setTimeout(() => {
+              this.alertBannerTimer = null;
+              this.update({ bannerAlert: null });
+            }, durationMs);
+          }
+        } else if (this.state.bannerAlert) {
+          const refreshed = patch.alerts.find((a) => a.id === this.state.bannerAlert!.id);
+          if (refreshed) {
+            nextPatch = { ...patch, bannerAlert: refreshed };
+          }
         }
       }
     }

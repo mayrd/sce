@@ -31,6 +31,7 @@ export interface AlertParams {
   maxHp?: number;
   count?: number;
   max?: number;
+  destroyed?: boolean;
 }
 
 export interface GameAlert {
