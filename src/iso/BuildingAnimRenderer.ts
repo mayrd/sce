@@ -482,30 +482,31 @@ export class BuildingAnimRenderer {
     nation: SpriteBuildingNation,
     saw: NonNullable<ReturnType<typeof getBuildingAnimSpec>['saw']>,
   ): void {
-    const sf = animState.isProducing ? ((Math.floor(ctx.wallElapsed * 9.5 + b.index) % 4) + 4) % 4 : 0;
+    // At idle, let the crisp hand-painted base sprite rest naturally with no ghost overlay
+    if (!animState.isProducing) return;
+
+    const sawHz = saw.kind === 'circular' ? 14.0 : 8.5;
+    const sf = ((Math.floor(ctx.wallElapsed * sawHz + b.index) % 4) + 4) % 4;
     const sawTex = ctx.sprites.get(`${nation}_saw_${sf}`);
     if (sawTex !== Texture.EMPTY) {
       const sSp = ctx.worldPool.acquire(sawTex);
       resetPooledSprite(sSp);
       sSp.position.set(pos.x + saw.x, pos.y + saw.y);
-      sSp.scale.set(0.72);
-      sSp.alpha = animState.isProducing ? 0.96 : 0.72;
+      sSp.scale.set(saw.scale ?? 1.0);
       sSp.zIndex = isoDepth(b.x, b.y, 24.1);
     }
     if (saw.waterwheelX !== undefined && saw.waterwheelY !== undefined && nation === 'vikings') {
-      const wf = animState.isProducing ? ((Math.floor(ctx.wallElapsed * 5.2 + b.index) % 4) + 4) % 4 : 0;
+      const wf = ((Math.floor(ctx.wallElapsed * 5.2 + b.index) % 4) + 4) % 4;
       const wwTex = ctx.sprites.get(`vikings_waterwheel_${wf}`);
       if (wwTex !== Texture.EMPTY) {
         const wSp = ctx.worldPool.acquire(wwTex);
         resetPooledSprite(wSp);
         wSp.position.set(pos.x + saw.waterwheelX, pos.y + saw.waterwheelY);
-        wSp.scale.set(0.82);
+        wSp.scale.set(1.0);
         wSp.zIndex = isoDepth(b.x, b.y, 24.2);
       }
     }
-    if (animState.isProducing) {
-      ctx.drawWorkshopFleck(pos.x + saw.x, pos.y + saw.y + 4, 0xdca862, b.index);
-    }
+    ctx.drawWorkshopFleck(pos.x + saw.x, pos.y + saw.y + 2, 0xdca862, b.index);
   }
 
   private renderWaterworks(
