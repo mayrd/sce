@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { GameStore, GameStoreState } from '../app/GameStore';
 import { getPlayerColor } from '../app/AssetManifest';
 import { BuildingType, ResourceType } from '../economy/types';
-import { getLivestockRanchForNation } from '../economy/buildCategories';
+import { getGoodsDistributionPairs } from '../game/EconomyDistribution';
 import { getMedicineResourceForNation } from '../game/TowerMedicine';
 import { GIFT_BUNDLES, PING_INTENT_META } from '../game/CouchCoopActions';
 import type { PingIntent } from '../core/MultiplayerNetcode';
@@ -114,17 +114,7 @@ export function EconomyDrawer({ state, store }: { state: GameStoreState; store: 
   const { locale, t } = useTranslation();
   const [targetAlly, setTargetAlly] = useState<number>(state.allyIds[0] ?? 0);
   const effectiveAlly = state.allyIds.includes(targetAlly) ? targetAlly : (state.allyIds[0] ?? 0);
-  const ranchKind = getLivestockRanchForNation(state.nation).kind;
-  const pairs: Array<{ resource: ResourceType; building: BuildingType }> = [
-    { resource: ResourceType.Coal, building: BuildingType.IronSmelter },
-    { resource: ResourceType.Coal, building: BuildingType.GoldSmelter },
-    { resource: ResourceType.IronIngots, building: BuildingType.Toolsmith },
-    { resource: ResourceType.IronIngots, building: BuildingType.Weaponsmith },
-    { resource: ResourceType.Grain, building: BuildingType.Mill },
-    { resource: ResourceType.Grain, building: ranchKind },
-    { resource: ResourceType.Grain, building: BuildingType.Brewery },
-    { resource: ResourceType.Water, building: BuildingType.Brewery },
-  ];
+  const pairs = getGoodsDistributionPairs(state.nation);
   const current = store.commands.getDistributionSnapshot();
   const getWeight = (r: ResourceType, b: BuildingType) =>
     current.find((x) => x.resource === r && x.building === b)?.weight ?? 3;

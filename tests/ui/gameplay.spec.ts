@@ -1122,6 +1122,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
 
     await page.getByTestId('dock-economy').click();
     await expect(page.getByTestId('economy-drawer')).toBeVisible();
+    await expect(page.getByTestId('economy-drawer')).not.toContainText(/Brewery|Brauerei/i);
+    await expect(page.getByTestId('economy-drawer')).toContainText(/Bakery|Bäckerei/i);
 
     await page.getByTestId('dock-army').click();
     await expect(page.getByTestId('army-drawer')).toBeVisible();
