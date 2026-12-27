@@ -518,7 +518,11 @@ export function tGameAlert(
     case 'tower_lost':
       return {
         title: tLocale(locale, 'alert.towerLost.title'),
-        detail: tLocale(locale, 'alert.towerLost.detail', { building: tower, x, y }),
+        detail: tLocale(
+          locale,
+          p.destroyed ? 'alert.towerLost.destroyedDetail' : 'alert.towerLost.detail',
+          { building: tower, x, y },
+        ),
       };
   }
 }

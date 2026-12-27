@@ -189,6 +189,87 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       s?.store.update({ toast: null });
     });
 
+    // 4e. Verify watchtower capture & loss banners show title + detail, distinct colors, jump/dismiss, and MapDrawer entries
+    await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          syncStore: () => void;
+          loop: {
+            state: { ticks: number };
+            alertInbox: { push: (input: Record<string, unknown>, cooldownTicks?: number) => unknown };
+          };
+        };
+      }).s4wnSession;
+      if (!s) throw new Error('Missing window.s4wnSession');
+      s.loop.alertInbox.push(
+        {
+          category: 'warfare',
+          code: 'tower_captured',
+          params: { buildingKind: 18, x: 26, y: 18 },
+          title: 'Tower Captured!',
+          detail: 'Your soldiers captured a Guard Tower at (26, 18)',
+          x: 26,
+          y: 18,
+          tick: s.loop.state.ticks,
+          dedupeKey: 'e2e-tower-cap',
+        },
+        0,
+      );
+      s.syncStore();
+    });
+    const capPill = page.getByTestId('alert-pill');
+    await expect(capPill).toBeVisible();
+    await expect(capPill).toHaveClass(/is-tower-captured/);
+    await expect(capPill).toContainText('Tower Captured!');
+    await expect(capPill).toContainText('(26, 18)');
+    await capPill.click();
+    await expect(capPill).toBeHidden();
+
+    await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          syncStore: () => void;
+          loop: {
+            state: { ticks: number };
+            alertInbox: { push: (input: Record<string, unknown>, cooldownTicks?: number) => unknown };
+          };
+        };
+      }).s4wnSession;
+      if (!s) throw new Error('Missing window.s4wnSession');
+      s.loop.alertInbox.push(
+        {
+          category: 'warfare',
+          code: 'tower_lost',
+          params: { buildingKind: 18, x: 14, y: 22, destroyed: true },
+          title: 'Tower Lost!',
+          detail: 'Enemy forces destroyed your Guard Tower at (14, 22)',
+          x: 14,
+          y: 22,
+          tick: s.loop.state.ticks,
+          dedupeKey: 'e2e-tower-lost',
+        },
+        0,
+      );
+      s.syncStore();
+    });
+    await expect(capPill).toBeVisible();
+    await expect(capPill).toHaveClass(/is-tower-lost/);
+    await expect(capPill).toContainText('Tower Lost!');
+    await expect(capPill).toContainText('(14, 22)');
+    await page.getByTestId('dock-map').click();
+    await expect(page.getByTestId('map-drawer')).toBeVisible();
+    await expect(page.getByTestId('alert-item').nth(0)).toHaveClass(/is-tower-lost/);
+    await expect(page.getByTestId('alert-item').nth(0)).toContainText('destroyed');
+    await expect(page.getByTestId('alert-item').nth(1)).toHaveClass(/is-tower-captured/);
+    await expect(page.getByTestId('alert-item').nth(1)).toContainText('captured');
+    await capPill.click();
+    await page.getByTestId('dock-map').click();
+    await page.evaluate(() => {
+      const s = (window as unknown as { s4wnSession?: { focusCastle?: () => void; commands?: { focusCastle?: () => void } } }).s4wnSession;
+      if (s?.commands?.focusCastle) s.commands.focusCastle();
+      else s?.focusCastle?.();
+    });
+
     // 5. Open Build Drawer, verify Anno-style chains, filter pills, touch targets & separated categories
     await page.getByTestId('dock-build').click();
     await expect(page.getByTestId('build-drawer')).toBeVisible();

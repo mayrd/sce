@@ -77,6 +77,9 @@ export function App({ store }: { store: GameStore }) {
   const canConfirm = Boolean(state.pendingPlacementTile?.valid);
   const topAlert = state.bannerAlert;
   const topAlertText = topAlert ? tGameAlert(topAlert, locale) : null;
+  const isTowerCapturedAlert = topAlert?.code === 'tower_captured';
+  const isTowerLostAlert = topAlert?.code === 'tower_lost';
+  const isTowerOutcomeAlert = isTowerCapturedAlert || isTowerLostAlert;
 
   return (
     <div class="m-root m-playing">
@@ -141,18 +144,31 @@ export function App({ store }: { store: GameStore }) {
       {state.campaign && !isPlacing && <CampaignHud state={state} store={store} />}
 
       {/* Floating Alert Jump Pill */}
-      {topAlert && topAlertText && !isPlacing && (
+      {topAlert && topAlertText && (!isPlacing || isTowerOutcomeAlert) && (
         <button
           type="button"
-          class={`m-alert-pill ${state.campaign ? 'below-campaign' : ''}`}
+          class={`m-alert-pill ${state.campaign ? 'below-campaign' : ''} ${isTowerOutcomeAlert ? 'is-tower-alert' : ''} ${isTowerCapturedAlert ? 'is-tower-captured' : ''} ${isTowerLostAlert ? 'is-tower-lost' : ''}`}
           data-testid="alert-pill"
+          data-alert-code={topAlert.code ?? ''}
           title={topAlertText.detail}
           onClick={() => {
             store.commands.focusTile(topAlert.x, topAlert.y);
             store.dismissAlertBanner();
           }}
         >
-          🔔 {topAlertText.title}
+          {isTowerOutcomeAlert ? (
+            <>
+              <span class="m-alert-icon" aria-hidden="true">
+                {isTowerCapturedAlert ? '🚩' : '🔥'}
+              </span>
+              <span class="m-alert-copy">
+                <strong class="m-alert-title">{topAlertText.title}</strong>
+                <small class="m-alert-detail">{topAlertText.detail}</small>
+              </span>
+            </>
+          ) : (
+            <>🔔 {topAlertText.title}</>
+          )}
         </button>
       )}
 

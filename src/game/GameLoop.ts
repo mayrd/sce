@@ -33,6 +33,7 @@ import { Terrain, UnitKind, UnitState } from './types';
 import { getBuildingFootprintRadius } from './BuildCapabilities';
 import { findBuildingPerimeterTiles, getBuildingSiegeRange, SiegeHitEvent, tickBuildingSiege } from './BuildingSiege';
 import {
+  isTowerBuilding,
   tickTowerArcherFire,
   tickTowerDuelsAndCapture,
   tickTowerStaffing,
@@ -70,6 +71,7 @@ export interface CombatVisualEvent {
   x: number;
   y: number;
   ownerId?: number;
+  prevOwnerId?: number;
 }
 
 export class GameLoop {
@@ -521,12 +523,10 @@ export class GameLoop {
     const tick = this.state.ticks;
 
     for (const b of this.economy.buildings) {
-      if (b.ownerId !== this.localPlayerId) continue;
-
-      // 1. Track building completions (ignore initial starting buildings on tick <= 2)
+      // 1. Track building completions for ALL owners so capturing an enemy building never emits a bogus completion alert
       if (b.constructionProgress >= 1.0 && !this.completedBuildingIds.has(b.index)) {
         this.completedBuildingIds.add(b.index);
-        if (tick > 2) {
+        if (b.ownerId === this.localPlayerId && tick > 2) {
           this.alertInbox.push(
             {
               category: 'construction',
@@ -544,9 +544,11 @@ export class GameLoop {
         }
       }
 
-      // 2. Detect buildings taking enemy damage
+      if (b.ownerId !== this.localPlayerId) continue;
+
+      // 2. Detect buildings taking enemy damage (skip destroyed buildings so tower_lost isn't clobbered)
       const prevHp = this.prevBuildingHp.get(b.index);
-      if (prevHp !== undefined && b.hp < prevHp) {
+      if (prevHp !== undefined && b.hp < prevHp && b.hp > 0 && b.destructionTimer === null) {
         this.alertInbox.push(
           {
             category: 'warfare',
@@ -802,6 +804,27 @@ export class GameLoop {
       if (!b) continue;
 
       if (hit.destroyed) {
+        if (b.ownerId === this.localPlayerId && isTowerBuilding(b.kind)) {
+          this.alertInbox.push(
+            {
+              category: 'warfare',
+              code: 'tower_lost',
+              params: {
+                buildingKind: b.kind,
+                x: Math.round(b.x),
+                y: Math.round(b.y),
+                destroyed: true,
+              },
+              title: 'Tower Lost!',
+              detail: `Enemy forces destroyed your ${b.kind === BuildingType.Fortress ? 'Fortress' : 'Guard Tower'} at (${Math.round(b.x)}, ${Math.round(b.y)})`,
+              x: b.x,
+              y: b.y,
+              tick: this.state.ticks,
+              dedupeKey: `tower-destroyed-${b.index}`,
+            },
+            10,
+          );
+        }
         const drop = findBuildingPerimeterTiles(this.map, b.x, b.y, 1, hit.fromX, hit.fromY)[0];
         const trappedIds = new Set<number>(b.garrisonUnitIds ?? []);
         for (const u of alive) {
@@ -903,6 +926,10 @@ export class GameLoop {
       this.combatVisualEvents,
       this.alertInbox,
       this.localPlayerId,
+      (buildingIndex, hp) => {
+        this.completedBuildingIds.add(buildingIndex);
+        this.prevBuildingHp.set(buildingIndex, hp);
+      },
     );
 
     if (staffingChanged || duelChanged) {
@@ -1278,8 +1305,14 @@ export class GameLoop {
     }
     this.matchStatsSeeded = false;
     this.autoGarrisonPausedUntil.clear();
+    this.completedBuildingIds.clear();
+    this.prevBuildingHp.clear();
     this.spawnedHousingBuildingIds.clear();
     for (const b of this.economy.buildings) {
+      this.prevBuildingHp.set(b.index, b.hp);
+      if (b.constructionProgress >= 1.0) {
+        this.completedBuildingIds.add(b.index);
+      }
       if (isActiveHousingBuilding(b)) {
         this.spawnedHousingBuildingIds.add(b.index);
       }

@@ -1,4 +1,4 @@
-import { ALERT_BANNER_DURATION_MS, GameStore } from '../GameStore';
+import { ALERT_BANNER_DURATION_MS, GameStore, TOWER_ALERT_BANNER_DURATION_MS } from '../GameStore';
 import type { GameAlert } from '../../game/AlertInbox';
 
 function makeAlert(id: number, title = `Alert ${id}`): GameAlert {
@@ -107,5 +107,44 @@ describe('GameStore ephemeral top alert banner', () => {
 
     store.update({ alerts: [a1] });
     expect(store.state.bannerAlert?.id).toBe(1);
+  });
+
+  test('tower outcome alerts take priority over routine alerts, stay visible longer, and resist clobbering', () => {
+    const store = new GameStore(false);
+    const routine1 = makeAlert(1, 'Woodcutter complete');
+    const towerWin: GameAlert = {
+      ...makeAlert(2, 'Tower Captured!'),
+      category: 'warfare',
+      code: 'tower_captured',
+    };
+    const routine2 = makeAlert(3, 'Output full');
+    const towerLoss: GameAlert = {
+      ...makeAlert(4, 'Tower Lost!'),
+      category: 'warfare',
+      code: 'tower_lost',
+    };
+
+    // Routine newest alert sits at [0], tower capture in same batch at [1] -> tower capture wins
+    store.update({ screen: 'playing', alerts: [routine2, towerWin, routine1] });
+    expect(store.state.bannerAlert?.id).toBe(2);
+
+    // Later routine alert must NOT overwrite active tower banner
+    const routineLater = makeAlert(30, 'Mine depleted');
+    store.update({ alerts: [routineLater, routine2, towerWin, routine1] });
+    expect(store.state.bannerAlert?.id).toBe(2);
+
+    // Tower banner stays visible past routine 4s window and hides at 6.5s
+    jest.advanceTimersByTime(ALERT_BANNER_DURATION_MS + 100);
+    expect(store.state.bannerAlert?.id).toBe(2);
+    jest.advanceTimersByTime(TOWER_ALERT_BANNER_DURATION_MS - ALERT_BANNER_DURATION_MS - 100);
+    expect(store.state.bannerAlert).toBeNull();
+
+    // New tower loss immediately replaces an active tower capture banner
+    const towerWin2: GameAlert = { ...towerWin, id: 35, dedupeKey: 'k-35' };
+    const towerLoss2: GameAlert = { ...towerLoss, id: 36, dedupeKey: 'k-36' };
+    store.update({ alerts: [towerWin2, routineLater] });
+    expect(store.state.bannerAlert?.id).toBe(35);
+    store.update({ alerts: [towerLoss2, towerWin2, routineLater] });
+    expect(store.state.bannerAlert?.id).toBe(36);
   });
 });
