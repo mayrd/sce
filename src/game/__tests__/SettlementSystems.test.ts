@@ -14,7 +14,7 @@ import {
   shouldUnitLeaveFootpath,
 } from '../RoadNetwork';
 import { Pathfinder } from '../Pathfinder';
-import { EconomyDistribution } from '../EconomyDistribution';
+import { EconomyDistribution, getGoodsDistributionPairs } from '../EconomyDistribution';
 import { GeologistSystem } from '../GeologistSystem';
 
 describe('Settlement Systems (Roads, Distribution, Geologist)', () => {
@@ -81,6 +81,30 @@ describe('Settlement Systems (Roads, Distribution, Geologist)', () => {
     expect(dist.getPriority(ResourceType.Coal, BuildingType.IronSmelter)).toBe(5);
     dist.setPriority(ResourceType.Coal, BuildingType.IronSmelter, -2);
     expect(dist.getPriority(ResourceType.Coal, BuildingType.IronSmelter)).toBe(1);
+  });
+
+  test('getGoodsDistributionPairs omits removed Brewery and lists real Water consumers per faction', () => {
+    const nations = ['romans', 'vikings', 'incas', 'egyptians', 'ottomans', 'greeks', 'trojans'] as const;
+    const expectedRanch = {
+      romans: BuildingType.SheepRanch,
+      vikings: BuildingType.PigRanch,
+      incas: BuildingType.GoatRanch,
+      egyptians: BuildingType.GoatRanch,
+      ottomans: BuildingType.SheepRanch,
+      greeks: BuildingType.GoatRanch,
+      trojans: BuildingType.GooseRanch,
+    } as const;
+
+    for (const nation of nations) {
+      const pairs = getGoodsDistributionPairs(nation);
+      expect(pairs.some((p) => p.building === BuildingType.Brewery)).toBe(false);
+      expect(pairs).toContainEqual({ resource: ResourceType.Grain, building: expectedRanch[nation] });
+      expect(pairs).toContainEqual({ resource: ResourceType.Water, building: BuildingType.Bakery });
+      expect(pairs).toContainEqual({ resource: ResourceType.Water, building: expectedRanch[nation] });
+      expect(pairs.some((p) => p.resource === ResourceType.Water && p.building === BuildingType.Distillery)).toBe(
+        nation === 'incas',
+      );
+    }
   });
 
   test('GeologistSystem discovers mountain veins and grants mine bonus', () => {
