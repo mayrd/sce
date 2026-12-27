@@ -497,86 +497,57 @@ describe('IsoAnimationMath', () => {
     const fs = await import('fs');
     const path = await import('path');
     const { Path, Pathfinder } = await import('../../game/Pathfinder');
-    const { SETTLER_ROLE_SPECS, WALK_DIRECTIONS_CANONICAL, WALK_FRAME_COUNT } = await import('../SettlerAnimationSpecs');
+    const { SETTLER_ROLE_SPECS, WALK_FRAME_COUNT } = await import('../SettlerAnimationSpecs');
 
     // Unit at (10.7, 10.8) heading to (12, 11): tiles[0]=(10,10) must be trimmed
     const raw = new Path([{ x: 10, y: 10 }, { x: 11, y: 11 }, { x: 12, y: 11 }]);
     const trimmed = Pathfinder.trimStart(raw, 10.7, 10.8);
     expect(trimmed.start()).toEqual({ x: 11, y: 11 });
 
-    // Verify units_atlas.json + units_tunic_atlas.json (idle/crouch/work),
-    // units_walk_atlas.json + units_walk_tunic_atlas.json (540 12-frame 8-dir walk frames), and specs
-    const atlasPath = path.resolve(__dirname, '../../../assets/sprites/units_atlas.json');
-    const tunicAtlasPath = path.resolve(__dirname, '../../../assets/sprites/units_tunic_atlas.json');
-    const walkAtlasPath = path.resolve(__dirname, '../../../assets/sprites/units_walk_atlas.json');
-    const walkTunicAtlasPath = path.resolve(__dirname, '../../../assets/sprites/units_walk_tunic_atlas.json');
+    // Verify units_common_atlas.json (23 wares + 6 build-help badges),
+    // settler_plans.json, walk_specs.json, and all 6 per-faction unit atlases.
+    const commonPath = path.resolve(__dirname, '../../../assets/sprites/units_common_atlas.json');
     const plansPath = path.resolve(__dirname, '../../../scripts/iso_sprites/settler_plans.json');
     const walkSpecsPath = path.resolve(__dirname, '../../../scripts/iso_sprites/walk_specs.json');
 
-    const atlas = JSON.parse(fs.readFileSync(atlasPath, 'utf8'));
-    const tunicAtlas = JSON.parse(fs.readFileSync(tunicAtlasPath, 'utf8'));
-    const walkAtlas = JSON.parse(fs.readFileSync(walkAtlasPath, 'utf8'));
-    const walkTunicAtlas = JSON.parse(fs.readFileSync(walkTunicAtlasPath, 'utf8'));
+    const commonAtlas = JSON.parse(fs.readFileSync(commonPath, 'utf8'));
     const plans = JSON.parse(fs.readFileSync(plansPath, 'utf8'));
     const walkSpecs = JSON.parse(fs.readFileSync(walkSpecsPath, 'utf8'));
 
+    const expectedWares = [
+      'wood', 'planks', 'stone', 'coal', 'ironore', 'iron', 'gold',
+      'grain', 'flour', 'bread', 'fish', 'livestock', 'meat', 'water', 'beer',
+      'grapes', 'wine', 'honey', 'mead', 'agave', 'tequila', 'tools', 'weapons',
+    ];
+    for (const w of expectedWares) {
+      expect(commonAtlas.frames[`ware_${w}`]).toBeDefined();
+    }
+    for (const h of ['help_small', 'help_medium', 'help_large', 'help_mine', 'help_flag', 'ping_beacon']) {
+      expect(commonAtlas.frames[h]).toBeDefined();
+    }
+    expect(Object.keys(commonAtlas.frames).length).toBe(29);
+
     expect(WALK_FRAME_COUNT).toBe(12);
-    let walkFrameCount = 0;
-    for (const [role, spec] of Object.entries(SETTLER_ROLE_SPECS)) {
+    for (const [role] of Object.entries(SETTLER_ROLE_SPECS)) {
       expect(plans.roles[role]).toBeDefined();
       expect(walkSpecs.roles[role]).toBeDefined();
-
-      for (const dir of WALK_DIRECTIONS_CANONICAL) {
-        for (let f = 0; f < WALK_FRAME_COUNT; f++) {
-          const k = `${role}_walk_${dir}_${f}`;
-          const entry = walkAtlas.frames[k];
-          expect(entry).toBeDefined();
-          expect(entry.frame.w).toBe(walkSpecs.canvas.w);
-          expect(entry.frame.h).toBe(walkSpecs.canvas.h);
-          expect(walkTunicAtlas.frames[`${k}_tunic`]).toBeDefined();
-          walkFrameCount++;
-        }
-      }
-
-      for (const dir of ['front', 'back']) {
-        for (let f = 0; f < 2; f++) {
-          const k = `${role}_idle_${dir}_${f}`;
-          expect(atlas.frames[k]).toBeDefined();
-          expect(tunicAtlas.frames[`${k}_tunic`]).toBeDefined();
-        }
-        for (let f = 0; f < 4; f++) {
-          const k = `${role}_crouch_${dir}_${f}`;
-          expect(atlas.frames[k]).toBeDefined();
-          expect(tunicAtlas.frames[`${k}_tunic`]).toBeDefined();
-        }
-      }
-      if (spec.hasWorkCycle) {
-        for (let f = 0; f < 6; f++) {
-          const k = `${role}_work_${f}`;
-          expect(atlas.frames[k]).toBeDefined();
-          expect(tunicAtlas.frames[`${k}_tunic`]).toBeDefined();
-        }
-      }
     }
-    expect(walkFrameCount).toBe(540);
-    expect(Object.keys(walkAtlas.frames).length).toBe(540);
   });
 
-  test('every bespoke faction unit atlas in FACTION_UNIT_ATLASES has complete prefixed frames & 1:1 tunic parity', async () => {
+  test('every bespoke faction unit atlas across all 6 factions has complete prefixed frames & 1:1 tunic parity', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
-    const { FACTION_UNIT_ATLASES } = await import('../../app/AssetManifest');
+    const { FACTION_UNIT_ATLASES, SPRITE_BUILDING_NATIONS } = await import('../../app/AssetManifest');
     const { SETTLER_ROLE_SPECS, WALK_DIRECTIONS_CANONICAL, WALK_FRAME_COUNT } = await import('../SettlerAnimationSpecs');
 
     const walkSpecs = JSON.parse(
       fs.readFileSync(path.resolve(__dirname, '../../../scripts/iso_sprites/walk_specs.json'), 'utf8'),
     );
 
-    const readyFactions = Object.keys(FACTION_UNIT_ATLASES);
-    expect(readyFactions).toContain('romans');
-    expect(readyFactions).toContain('vikings');
+    expect(Object.keys(FACTION_UNIT_ATLASES).sort()).toEqual([...SPRITE_BUILDING_NATIONS].sort());
 
-    for (const faction of readyFactions) {
+    let totalWalkFrames = 0;
+    for (const faction of SPRITE_BUILDING_NATIONS) {
       const readJson = (rel: string) =>
         JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../../assets/sprites/${rel}`), 'utf8'));
       const base = readJson(`units_${faction}_atlas.json`);
@@ -597,6 +568,7 @@ describe('IsoAnimationMath', () => {
             expect(walk.frames[k].frame.w).toBe(walkSpecs.canvas.w);
             expect(walk.frames[k].frame.h).toBe(walkSpecs.canvas.h);
             expect(walkTunic.frames[`${k}_tunic`]).toBeDefined();
+            totalWalkFrames++;
           }
         }
         for (const dir of ['front', 'back']) {
@@ -620,6 +592,7 @@ describe('IsoAnimationMath', () => {
         }
       }
     }
+    expect(totalWalkFrames).toBe(3240);
   });
 
   test('getGroundWareSlotOffset centers single wares at ox=0 and stacks row 1 upward', () => {
