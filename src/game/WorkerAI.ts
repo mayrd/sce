@@ -9,15 +9,14 @@ import { Economy, BuildingData, MINE_FOODS, isFoodMine, getMineFavoriteFood } fr
 import { UnitManager } from './UnitManager';
 import { Map as GameMap } from './Map';
 import { UnitKind, UnitState } from './types';
-import { ResourceType, buildingInputs, requiresSettler } from '../economy/types';
+import { BuildingType, ResourceType, buildingInputs, requiresSettler } from '../economy/types';
 import { Pathfinder } from './Pathfinder';
-import { getBuildingFootprintRadius, isMineBuilding } from './BuildCapabilities';
+import { isMineBuilding } from './BuildCapabilities';
 import {
   FLAG_INPUT_WARE_TILE_OFFSET,
   resolveBuildingFlagTile,
   tickWorkerActivity,
   isWorkerActivityBuilding,
-  getBuildingWorkLayout,
   WorkerVisualEvent,
   BuildingSpriteNation,
 } from './WorkerActivity';

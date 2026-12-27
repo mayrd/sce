@@ -62,7 +62,6 @@ import {
   getGroundWareSlotOffset,
   getSettlerRoleSpec,
   mixRgbHex,
-  resolveGroundWareRenderTile,
   resolveSettlerRole,
   stepBuildingIdleTrack,
   stepUnitMotionTrack,
