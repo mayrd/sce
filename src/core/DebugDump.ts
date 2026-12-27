@@ -118,6 +118,7 @@ export interface GameDebugDump {
     campaignStage: number | null;
     localPlayerId: number;
     seatNations: Record<string, string>;
+    seatColors: Record<string, number>;
     seats: Array<{
       playerId: number;
       kind: string;
@@ -706,6 +707,10 @@ export function buildDebugDump(input: BuildDebugDumpInput): GameDebugDump {
   for (const [k, v] of Object.entries(loop.seatNations)) {
     seatNations[k] = v;
   }
+  const seatColors: Record<string, number> = {};
+  for (const [k, v] of Object.entries(loop.seatColors)) {
+    seatColors[k] = v;
+  }
 
   const errorCount = recentLogs.filter(
     (entry) => entry.level === LogLevel.ERROR || entry.level === LogLevel.FATAL,
@@ -730,6 +735,7 @@ export function buildDebugDump(input: BuildDebugDumpInput): GameDebugDump {
       campaignStage: loop.campaignState ? loop.campaignState.stageIndex + 1 : null,
       localPlayerId: localId,
       seatNations,
+      seatColors,
       seats: input.seats.map((s) => ({ ...s })),
       mapWidth: loop.map.width,
       mapHeight: loop.map.height,

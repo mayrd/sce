@@ -117,12 +117,48 @@ function sanitizeNation(n, fallback = 'romans') {
   return VALID_NATIONS.has(n) ? n : fallback;
 }
 
-function defaultSeats(hostNation, mode) {
+const PLAYER_COLOR_COUNT = 10;
+
+function sanitizeColorId(colorId, fallback = 1) {
+  const n = Number(colorId);
+  if (Number.isInteger(n) && n >= 1 && n <= PLAYER_COLOR_COUNT) {
+    return n;
+  }
+  return fallback;
+}
+
+function pickUnusedColorId(seats, preferred, excludePlayerId = null) {
+  const taken = new Set();
+  for (const s of seats) {
+    if (s.kind === 'empty') continue;
+    if (excludePlayerId !== null && s.playerId === excludePlayerId) continue;
+    taken.add(sanitizeColorId(s.colorId, s.playerId));
+  }
+  const pref = sanitizeColorId(preferred, 1);
+  if (!taken.has(pref)) return pref;
+  for (let cid = 1; cid <= PLAYER_COLOR_COUNT; cid++) {
+    if (!taken.has(cid)) return cid;
+  }
+  return pref;
+}
+
+function defaultSeats(hostNation, mode, hostColorId = 1) {
+  const c1 = sanitizeColorId(hostColorId, 1);
+  const used = new Set([c1]);
+  const pickNext = () => {
+    for (let cid = 1; cid <= PLAYER_COLOR_COUNT; cid++) {
+      if (!used.has(cid)) {
+        used.add(cid);
+        return cid;
+      }
+    }
+    return 1;
+  };
   return [
-    { playerId: 1, kind: 'human', nation: sanitizeNation(hostNation, 'romans'), team: 1, connected: true },
-    { playerId: 2, kind: 'human', nation: 'vikings', team: mode === 'coop' ? 1 : 2, connected: false },
-    { playerId: 3, kind: 'ai', nation: 'incas', team: 2, difficulty: 'normal' },
-    { playerId: 4, kind: 'ai', nation: 'egyptians', team: 2, difficulty: 'normal' },
+    { playerId: 1, kind: 'human', nation: sanitizeNation(hostNation, 'romans'), team: 1, colorId: c1, connected: true },
+    { playerId: 2, kind: 'human', nation: 'vikings', team: mode === 'coop' ? 1 : 2, colorId: pickNext(), connected: false },
+    { playerId: 3, kind: 'ai', nation: 'incas', team: 2, colorId: pickNext(), difficulty: 'normal' },
+    { playerId: 4, kind: 'ai', nation: 'egyptians', team: 2, colorId: pickNext(), difficulty: 'normal' },
   ];
 }
 
@@ -148,9 +184,11 @@ function buildPayload(room) {
       nation: p.nation,
       ready: p.ready,
       team: p.team,
+      colorId: p.colorId,
     })),
     seats: room.seats.map((s) => ({
       ...s,
+      colorId: sanitizeColorId(s.colorId, s.playerId),
       connected: s.kind === 'human' ? room.peers.some((p) => p.playerId === s.playerId) : undefined,
     })),
     started: room.started,
@@ -191,7 +229,13 @@ export function startRelayServer(port = PORT) {
       while (rooms.has(code)) code = generateRoomCode();
       const mode = msg.mode === 'pvp' ? 'pvp' : 'coop';
       const nation = sanitizeNation(msg.nation, 'romans');
-      const seats = Array.isArray(msg.seats) && msg.seats.length > 0 ? msg.seats : defaultSeats(nation, mode);
+      const hostColorId = sanitizeColorId(msg.colorId, 1);
+      const seats = Array.isArray(msg.seats) && msg.seats.length > 0
+        ? msg.seats.map((s) => ({
+            ...s,
+            colorId: sanitizeColorId(s.colorId, sanitizeColorId(s.playerId, 1)),
+          }))
+        : defaultSeats(nation, mode, hostColorId);
       const room = {
         roomCode: code,
         mode,
@@ -200,7 +244,14 @@ export function startRelayServer(port = PORT) {
         seed: crypto.randomInt(100000, 999999),
         started: false,
         seats,
-        peers: [{ playerId: 1, nation, team: seats[0]?.team ?? 1, ready: true, socket }],
+        peers: [{
+          playerId: 1,
+          nation,
+          team: seats[0]?.team ?? 1,
+          colorId: seats[0]?.colorId ?? hostColorId,
+          ready: true,
+          socket,
+        }],
         graceTimer: null,
       };
       rooms.set(code, room);
@@ -226,15 +277,18 @@ export function startRelayServer(port = PORT) {
         const seat = room.seats.find((s) => s.playerId === pid);
         const nation = sanitizeNation(msg.nation, seat?.nation || 'vikings');
         const team = seat?.team ?? 1;
+        const colorId = sanitizeColorId(seat?.colorId, sanitizeColorId(pid, 1));
         const existingIdx = room.peers.findIndex((p) => p.playerId === pid);
         if (existingIdx >= 0) {
           room.peers[existingIdx].socket = socket;
           room.peers[existingIdx].ready = true;
+          room.peers[existingIdx].colorId = colorId;
         } else {
           room.peers.push({
             playerId: pid,
             nation,
             team,
+            colorId,
             ready: true,
             socket,
           });
@@ -288,11 +342,19 @@ export function startRelayServer(port = PORT) {
 
       const seat = room.seats.find((s) => s.playerId === assignedId);
       const chosenNation = sanitizeNation(msg.nation, seat?.nation || 'vikings');
-      if (seat) seat.nation = chosenNation;
+      const fallbackColor = sanitizeColorId(seat?.colorId, sanitizeColorId(assignedId, 1));
+      const chosenColor = msg.colorId !== undefined
+        ? pickUnusedColorId(room.seats, sanitizeColorId(msg.colorId, fallbackColor), assignedId)
+        : pickUnusedColorId(room.seats, fallbackColor, assignedId);
+      if (seat) {
+        seat.nation = chosenNation;
+        seat.colorId = chosenColor;
+      }
       room.peers.push({
         playerId: assignedId,
         nation: chosenNation,
         team: seat?.team ?? 1,
+        colorId: chosenColor,
         ready: true,
         socket,
       });
@@ -305,7 +367,7 @@ export function startRelayServer(port = PORT) {
     const room = state.room;
     if (!room) return;
 
-    // Guest or host self-customization (own faction + Ready toggle)
+    // Guest or host self-customization (own faction, color + Ready toggle)
     if (msg.type === 'update_my_seat') {
       const peer = room.peers.find((p) => p.playerId === state.playerId);
       const seat = room.seats.find((s) => s.playerId === state.playerId);
@@ -313,6 +375,21 @@ export function startRelayServer(port = PORT) {
         if (typeof msg.nation === 'string' && VALID_NATIONS.has(msg.nation)) {
           peer.nation = msg.nation;
           if (seat) seat.nation = msg.nation;
+        }
+        if (msg.colorId !== undefined) {
+          const requestedColor = sanitizeColorId(msg.colorId, 0);
+          if (requestedColor >= 1) {
+            const heldByOther = room.seats.some(
+              (s) =>
+                s.kind !== 'empty' &&
+                s.playerId !== state.playerId &&
+                sanitizeColorId(s.colorId, s.playerId) === requestedColor,
+            );
+            if (!heldByOther) {
+              peer.colorId = requestedColor;
+              if (seat) seat.colorId = requestedColor;
+            }
+          }
         }
         if (typeof msg.ready === 'boolean') {
           peer.ready = msg.ready;
@@ -323,12 +400,16 @@ export function startRelayServer(port = PORT) {
     }
 
     if (msg.type === 'update_seats' && state.playerId === 1 && Array.isArray(msg.seats)) {
-      room.seats = msg.seats;
+      room.seats = msg.seats.map((s) => ({
+        ...s,
+        colorId: sanitizeColorId(s.colorId, sanitizeColorId(s.playerId, 1)),
+      }));
       for (const p of room.peers) {
         const s = room.seats.find((x) => x.playerId === p.playerId);
         if (s) {
           p.nation = s.nation;
           p.team = s.team;
+          p.colorId = s.colorId;
         }
       }
       broadcastRoomState(room);

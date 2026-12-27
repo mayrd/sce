@@ -358,6 +358,7 @@ describe('SaveManager', () => {
       }
       const loop = new GameLoop(map);
       loop.seatNations = { 1: 'vikings', 2: 'incas', 3: 'egyptians', 4: 'greeks' };
+      loop.seatColors = { 1: 5, 2: 7, 3: 9, 4: 10 };
       loop.economy.addResource(EconResource.Planks, 30, 1);
       loop.economy.addResource(EconResource.Stone, 30, 1);
 
@@ -383,6 +384,7 @@ describe('SaveManager', () => {
       expect(loop2.seatNations[2]).toBe('incas');
       expect(loop2.seatNations[3]).toBe('egyptians');
       expect(loop2.seatNations[4]).toBe('greeks');
+      expect(loop2.seatColors).toEqual({ 1: 5, 2: 7, 3: 9, 4: 10 });
 
       const restoredWc = loop2.economy.buildings.find((b) => b.kind === BuildingType.Woodcutter)!;
       expect(restoredWc.workCenterX).toBe(15);
@@ -392,15 +394,17 @@ describe('SaveManager', () => {
       expect(restoredSite!.deliveredMaterials[EconResource.Planks]).toBe(2);
       expect(loop2.economy.logistics.getItems().some((it) => it.type === EconResource.Wood)).toBe(true);
 
-      // Legacy 'mayans' save migration -> 'incas'
+      // Legacy 'mayans' save migration -> 'incas' and missing seatColors defaults to 1..4
       const raw = SaveManager.load(0)!;
       (raw as { nation: string; seatNations?: Record<number, string> }).nation = 'mayans';
       (raw as { seatNations?: Record<number, string> }).seatNations = { 1: 'mayans', 2: 'ottomans' };
+      delete (raw as { seatColors?: Record<number, number> }).seatColors;
       localStorage.setItem('s4wn_save_slot_1', JSON.stringify(raw));
       const migrated = new GameLoop(new Map(16, 16));
       expect(migrated.load(1)).toBe(true);
       expect(migrated.seatNations[1]).toBe('incas');
       expect(migrated.seatNations[2]).toBe('ottomans');
+      expect(migrated.seatColors).toEqual({ 1: 1, 2: 2, 3: 3, 4: 4 });
     });
   });
 });

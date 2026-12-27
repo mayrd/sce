@@ -47,7 +47,7 @@ export function Minimap({ store }: { store: GameStore }) {
       const getOwnerRgb = (ownerId: number): [number, number, number] => {
         let rgb = ownerRgbCache.get(ownerId);
         if (!rgb) {
-          rgb = parseHexRgb(getPlayerColor(ownerId).hex);
+          rgb = parseHexRgb(getPlayerColor(ownerId, data.seatColors).hex);
           ownerRgbCache.set(ownerId, rgb);
         }
         return rgb;
@@ -133,7 +133,7 @@ export function Minimap({ store }: { store: GameStore }) {
       ctx.putImageData(img, 0, 0);
 
       for (const b of data.buildings) {
-        ctx.fillStyle = getPlayerColor(b.ownerId).hex;
+        ctx.fillStyle = getPlayerColor(b.ownerId, data.seatColors).hex;
         const sz = b.isCastle ? 5 : 3;
         ctx.fillRect(b.x * sx - sz / 2, b.y * sy - sz / 2, sz, sz);
       }

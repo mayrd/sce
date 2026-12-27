@@ -348,7 +348,7 @@ export class IsoSpriteBank {
     return this.get(idleFallback);
   }
 
-  /** Hand-painted Settlers IV Grenzstein texture for player 1..4 and variant 0..2. */
+  /** Hand-painted Settlers IV Grenzstein texture for colorId 1..10 and variant 0..2. */
   borderStoneTexture(ownerId: number, variant: number): Texture {
     return this.get(borderStoneSpriteKey(ownerId, variant));
   }

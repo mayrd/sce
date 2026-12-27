@@ -30,12 +30,16 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('btn-host-couch')).toBeVisible();
     await expect(page.getByTestId('input-room-code')).toBeVisible();
 
-    // 3. Switch back to Solo, verify enlarged map sizes (128/160/208, default 160), pick Vikings, and launch settlement
+    // 3. Switch back to Solo, verify enlarged map sizes (128/160/208, default 160), pick Vikings + Player Color #5, and launch settlement
     await page.getByTestId('tab-solo').click();
     await expect(page.getByTestId('map-size-128')).toBeVisible();
     await expect(page.getByTestId('map-size-160')).toHaveClass(/active/);
     await expect(page.getByTestId('map-size-208')).toBeVisible();
     await page.getByTestId('nation-vikings').click();
+    for (let cid = 1; cid <= 10; cid++) {
+      await expect(page.getByTestId(`player-color-${cid}`)).toBeVisible();
+    }
+    await page.getByTestId('player-color-5').click();
     await page.getByTestId('btn-start-solo').click();
 
     // 4. Live PixiJS isometric canvas + Slim TopBar + 5-Tab S4 Bottom Dock render cleanly
@@ -48,6 +52,12 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       return m ? { width: m.width, height: m.height } : null;
     });
     expect(startedMapDim).toEqual({ width: 160, height: 160 });
+    const assignedColors = await page.evaluate(() => {
+      const s = (window as unknown as { s4wnSession?: { loop: { seatColors: Record<number, number> } } }).s4wnSession;
+      return s?.loop.seatColors ?? {};
+    });
+    expect(assignedColors[1]).toBe(5);
+    expect(assignedColors[2]).not.toBe(5);
     await expect(page.getByTestId('free-settlers-badge')).toBeVisible();
     await expect(page.getByTestId('dock-build')).toBeVisible();
     await expect(page.getByTestId('dock-settlers')).toBeVisible();
@@ -1532,6 +1542,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
 
     await page.getByTestId('lang-de').click();
     await expect(page.getByTestId('tab-solo')).toContainText('Solo gegen KI');
+    await expect(page.getByTestId('main-menu')).toContainText('Spielerfarbe');
     await expect(page.getByTestId('btn-start-solo')).toContainText('Siedlung starten');
 
     await page.getByTestId('btn-start-solo').click();

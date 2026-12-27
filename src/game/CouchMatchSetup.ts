@@ -15,6 +15,7 @@ import { Terrain, UnitKind, UnitStance } from './types';
 import { DifficultyLevel, EnemyAI } from './EnemyAI';
 import { applySeededMapVariation } from './VictoryConditions';
 import { spawnHQSpecialists } from './HQSpecialists';
+import { normalizePlayerColorId, type PlayerColorId } from '../app/AssetManifest';
 
 export type SeatPlayerId = 1 | 2 | 3 | 4;
 export type CouchNation = 'romans' | 'vikings' | 'incas' | 'egyptians' | 'ottomans' | 'greeks';
@@ -42,6 +43,7 @@ export interface CouchSeatConfig {
   kind: 'human' | 'ai';
   nation: CouchNation;
   team: number; // players sharing a team number are Co-op Allies with shared vision
+  colorId?: PlayerColorId;
   difficulty?: DifficultyLevel;
   label?: string;
 }
@@ -362,6 +364,10 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
   for (const seat of activeSeats) {
     loop.diplomacy.setTeam(seat.playerId, seat.team);
     loop.seatNations[seat.playerId] = seat.nation;
+    loop.seatColors[seat.playerId] = normalizePlayerColorId(
+      seat.colorId,
+      normalizePlayerColorId(seat.playerId, 1),
+    );
   }
 
   const isHostile = (a: number, b: number) => loop.diplomacy.isHostile(a, b);

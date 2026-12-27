@@ -25,7 +25,7 @@ import {
 } from '../game/WorkerActivity';
 import { getStoneDepositVisual, getTreeVisualScale } from '../game/WorldResources';
 import { WildlifeSim } from '../game/WildlifeSim';
-import { getPlayerColor, spriteNationKey } from '../app/AssetManifest';
+import { getPlayerColor, resolveSeatColorId, spriteNationKey } from '../app/AssetManifest';
 import { BuildingAnimRenderer } from './BuildingAnimRenderer';
 import {
   BASE_ANIM_PACE,
@@ -818,7 +818,7 @@ export class IsoWorldRenderer {
     }
 
     // ── 1b. Rounded Territory Ground Ribbon & Evenly Spaced Grenzsteine ──
-    this.renderRoundedTerritoryBorders(map, hf, bounds, loop.state.showFullMap);
+    this.renderRoundedTerritoryBorders(map, hf, bounds, loop.state.showFullMap, loop.seatColors);
 
     // ── 2. Geologist Ore Signposts & Surveyed Mountain Pegs ─────────
     const livingBuildingsForVeins = loop.economy.buildings
@@ -913,7 +913,7 @@ export class IsoWorldRenderer {
     }
     if (overlay.selectedBorderStone) {
       const bs = overlay.selectedBorderStone;
-      const pCol = getPlayerColor(localPlayerId).num;
+      const pCol = getPlayerColor(localPlayerId, loop.seatColors).num;
       const sPos = tileToIso(bs.wx, bs.wy, hf.getElevationAt(bs.wx, bs.wy));
       const rx = SCOUT_EXPLORE_RADIUS * ISO_CIRCLE_RX_PER_TILE;
       const ry = SCOUT_EXPLORE_RADIUS * ISO_CIRCLE_RY_PER_TILE;
@@ -1389,7 +1389,7 @@ export class IsoWorldRenderer {
 
       const elev = hf.getElevationAt(pose.renderX, pose.renderY);
       const pos = tileToIso(pose.renderX, pose.renderY, elev);
-      const pCol = getPlayerColor(u.ownerId || 1).num;
+      const pCol = getPlayerColor(u.ownerId || 1, loop.seatColors).num;
 
       // Spawn subtle biome-tinted alternating ground footstep dust motes on stride crossings or jump-rope landings
       if (
@@ -2663,7 +2663,7 @@ export class IsoWorldRenderer {
 
       const elev = hf.getElevationAt(mist.x, mist.y);
       const pos = tileToIso(mist.x, mist.y, elev);
-      const baseCol = getPlayerColor(mist.ownerId).num;
+      const baseCol = getPlayerColor(mist.ownerId, loop.seatColors).num;
       const g = mist.age / Math.max(0.01, mist.duration);
 
       if (g > 0 && g < 0.5) {
@@ -2819,8 +2819,8 @@ export class IsoWorldRenderer {
       const pos = tileToIso(ping.x, ping.y, elev);
       const pulse = (ping.age * 2.2) % 1;
       const col = ping.intent
-        ? PING_INTENT_COLORS[ping.intent] ?? getPlayerColor(ping.ownerId).num
-        : getPlayerColor(ping.ownerId).num;
+        ? PING_INTENT_COLORS[ping.intent] ?? getPlayerColor(ping.ownerId, loop.seatColors).num
+        : getPlayerColor(ping.ownerId, loop.seatColors).num;
       // Soft steady halo on ground
       this.fxGfx.ellipse(pos.x, pos.y, 18, 9).fill({ color: col, alpha: 0.18 });
       // Primary pulsing ring
@@ -3128,6 +3128,7 @@ export class IsoWorldRenderer {
     hf: IsoTerrainHeightfield,
     bounds: { minX: number; maxX: number; minY: number; maxY: number },
     showFullMap: boolean,
+    seatColors: Readonly<Record<number, number>>,
   ): void {
     const rounded = getRoundedTerritoryBorders(map);
     const minBx = bounds.minX - 2;
@@ -3136,7 +3137,7 @@ export class IsoWorldRenderer {
     const maxBy = bounds.maxY + 2;
 
     for (const contour of rounded.contours) {
-      const pCol = getPlayerColor(contour.ownerId).num;
+      const pCol = getPlayerColor(contour.ownerId, seatColors).num;
       const pts = contour.points;
       if (pts.length < 2) continue;
 
@@ -3194,7 +3195,8 @@ export class IsoWorldRenderer {
       if (!showFullMap && !map.isExplored(tx, ty)) continue;
       const stoneElev = hf.getElevationAt(st.wx, st.wy);
       const spPos = tileToIso(st.wx, st.wy, stoneElev);
-      const sp = this.worldPool.acquire(this.sprites.borderStoneTexture(st.ownerId, st.variant));
+      const stoneColorId = resolveSeatColorId(st.ownerId, seatColors);
+      const sp = this.worldPool.acquire(this.sprites.borderStoneTexture(stoneColorId, st.variant));
       sp.anchor.set(0.5, 0.85);
       sp.position.set(spPos.x + st.jitterX, spPos.y + st.jitterY);
       sp.scale.set(st.scale, st.scale);

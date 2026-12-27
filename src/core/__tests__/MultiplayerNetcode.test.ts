@@ -300,5 +300,17 @@ describe('MultiplayerNetcode (Track 4 — 2P Lockstep & Relay Client)', () => {
     expect(disconnected).toEqual([3]);
     expect(lobbyReturned).toBe(true);
     expect(typedPings).toEqual([{ from: 1, x: 8, y: 9, intent: 'defend', label: 'Defend!' }]);
+
+    expect(client.updateMySeat({ colorId: 7 })).toBe(true);
+    expect(client.createRoom('romans', 'coop', 72, 'spring', undefined, 5)).toBe(true);
+    expect(JSON.parse(mockSock.sent[4])).toEqual({ type: 'update_my_seat', colorId: 7 });
+    expect(JSON.parse(mockSock.sent[5])).toEqual({
+      type: 'create_room',
+      nation: 'romans',
+      mode: 'coop',
+      mapSize: 72,
+      theme: 'spring',
+      colorId: 5,
+    });
   });
 });

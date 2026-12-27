@@ -863,6 +863,8 @@ export class IsoGameSession {
       geologist: this.loop.geologist.serialize(),
       decorations: this.loop.decorations.serialize(),
       diplomacy: this.loop.diplomacy.serialize(),
+      seatNations: { ...this.loop.seatNations },
+      seatColors: { ...this.loop.seatColors },
     });
   }
 
@@ -2456,6 +2458,7 @@ export class IsoGameSession {
       pings,
       portalGate,
       cameraTile: centerTile,
+      seatColors: { ...this.loop.seatColors },
     };
   }
 
@@ -2774,6 +2777,7 @@ export class IsoGameSession {
     this.store.update({
       localPlayerId: localId,
       nation,
+      seatColors: { ...this.loop.seatColors },
       isPaused: this.loop.state.isPaused,
       gameSpeed: this.loop.state.gameSpeed,
       gameTime: this.loop.state.gameTime,

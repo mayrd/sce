@@ -34,6 +34,11 @@ import {
   saveReconnectSession,
 } from './game/CouchCoopActions';
 import { DEFAULT_MAP_SIZE, GameStore, MapSizeOption } from './app/GameStore';
+import {
+  normalizePlayerColorId,
+  pickDistinctPlayerColors,
+  type PlayerColorId,
+} from './app/AssetManifest';
 import { ActiveMpContext, IsoGameSession } from './app/IsoGameSession';
 import { MobileDeviceControls } from './app/MobileDeviceControls';
 import { i18n } from './i18n/store';
@@ -132,6 +137,7 @@ async function bootSession(
       selectedMountain: null,
       selectedBorderStone: null,
       localPlayerId: (next.loop.localPlayerId as SeatPlayerId) ?? config.localPlayerId ?? 1,
+      seatColors: { ...next.loop.seatColors },
       mapSize,
       campaign: null,
     });
@@ -190,6 +196,10 @@ function buildSeatsFromRoom(room: RoomStatePayload): CouchSeatConfig[] {
         kind: s.kind === 'human' ? 'human' : 'ai',
         nation: s.nation,
         team: s.team,
+        colorId:
+          s.colorId !== undefined
+            ? normalizePlayerColorId(s.colorId, normalizePlayerColorId(s.playerId, 1))
+            : undefined,
         difficulty: s.difficulty ?? 'normal',
       }));
   }
@@ -198,7 +208,25 @@ function buildSeatsFromRoom(room: RoomStatePayload): CouchSeatConfig[] {
     kind: 'human',
     nation: (p.nation as CouchNation) || 'romans',
     team: p.team ?? (room.mode === 'coop' ? 1 : p.playerId),
+    colorId:
+      p.colorId !== undefined
+        ? normalizePlayerColorId(p.colorId, normalizePlayerColorId(p.playerId, 1))
+        : undefined,
   }));
+}
+
+function roomSeatColors(room: RoomStatePayload): Record<number, PlayerColorId> {
+  const next: Record<number, PlayerColorId> = { 1: 1, 2: 2, 3: 3, 4: 4 };
+  if (room.seats && room.seats.length > 0) {
+    for (const s of room.seats) {
+      next[s.playerId] = normalizePlayerColorId(s.colorId, normalizePlayerColorId(s.playerId, 1));
+    }
+  } else {
+    for (const p of room.peers) {
+      next[p.playerId] = normalizePlayerColorId(p.colorId, normalizePlayerColorId(p.playerId, 1));
+    }
+  }
+  return next;
 }
 
 function ensureMpClient(): MultiplayerClient {
@@ -209,6 +237,7 @@ function ensureMpClient(): MultiplayerClient {
         mpConnected: true,
         mpRoom: room,
         localPlayerId: playerId,
+        seatColors: roomSeatColors(room),
         mpError: null,
         reconnectOffer: null,
       });
@@ -300,18 +329,22 @@ function ensureMpClient(): MultiplayerClient {
 }
 
 store.commands = {
-  startSoloMatch: (nation, mapSize, aiCount, difficulty) => {
+  startSoloMatch: (nation, mapSize, aiCount, difficulty, colorId) => {
     const aiNations: CouchNation[] = COUCH_NATIONS.filter((n) => n !== nation);
     aiNations.push(nation);
+    const playerColor = normalizePlayerColorId(colorId, 1);
+    const aiTotal = Math.min(3, Math.max(1, aiCount));
+    const aiColors = pickDistinctPlayerColors([playerColor], aiTotal);
     const seats: CouchSeatConfig[] = [
-      { playerId: 1, kind: 'human', nation, team: 1 },
+      { playerId: 1, kind: 'human', nation, team: 1, colorId: playerColor },
     ];
-    for (let i = 0; i < Math.min(3, Math.max(1, aiCount)); i++) {
+    for (let i = 0; i < aiTotal; i++) {
       seats.push({
         playerId: (i + 2) as SeatPlayerId,
         kind: 'ai',
         nation: aiNations[i % aiNations.length],
         team: i + 2,
+        colorId: aiColors[i],
         difficulty,
       });
     }
@@ -341,7 +374,11 @@ store.commands = {
       saved.localPlayerId === 2 || saved.localPlayerId === 3 || saved.localPlayerId === 4
         ? saved.localPlayerId
         : 1;
-    const seats: CouchSeatConfig[] = [{ playerId: 1, kind: 'human', nation: savedNation, team: 1 }];
+    const savedColorFor = (pid: SeatPlayerId): PlayerColorId =>
+      normalizePlayerColorId(saved.seatColors?.[pid], pid);
+    const seats: CouchSeatConfig[] = [
+      { playerId: 1, kind: 'human', nation: savedNation, team: 1, colorId: savedColorFor(1) },
+    ];
     if (saved.seatNations && typeof saved.seatNations === 'object') {
       for (const [idStr, nat] of Object.entries(saved.seatNations)) {
         const pid = Number(idStr) as SeatPlayerId;
@@ -351,12 +388,20 @@ store.commands = {
           kind: pid === localPlayerId ? 'human' : 'ai',
           nation: normalizeCouchNation(nat),
           team: pid,
+          colorId: savedColorFor(pid),
           difficulty: 'normal',
         });
       }
     }
     if (seats.length === 1) {
-      seats.push({ playerId: 2, kind: 'ai', nation: savedNation === 'vikings' ? 'romans' : 'vikings', team: 2, difficulty: 'normal' });
+      seats.push({
+        playerId: 2,
+        kind: 'ai',
+        nation: savedNation === 'vikings' ? 'romans' : 'vikings',
+        team: 2,
+        colorId: savedColorFor(2),
+        difficulty: 'normal',
+      });
     }
     void bootSession(
       {
@@ -488,23 +533,23 @@ store.commands = {
   clearUnreadChat: () => {
     if (store.state.mpUnreadChat !== 0) store.update({ mpUnreadChat: 0 });
   },
-  hostCouchRoom: async (nation, mode, mapSize, seats) => {
+  hostCouchRoom: async (nation, mode, mapSize, seats, colorId) => {
     store.update({ mpError: null });
     try {
       const client = ensureMpClient();
       await client.connect(resolveDefaultRelayUrl());
-      client.createRoom(nation, mode, mapSize, 'spring', seats);
+      client.createRoom(nation, mode, mapSize, 'spring', seats, colorId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Cannot reach couch relay';
       store.update({ mpError: tMultiplayerError(msg) });
     }
   },
-  joinCouchRoom: async (roomCode, nation) => {
+  joinCouchRoom: async (roomCode, nation, colorId) => {
     store.update({ mpError: null });
     try {
       const client = ensureMpClient();
       await client.connect(resolveDefaultRelayUrl());
-      client.joinRoom(roomCode, nation);
+      client.joinRoom(roomCode, nation, undefined, colorId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Cannot reach couch relay';
       store.update({ mpError: tMultiplayerError(msg) });

@@ -56,7 +56,7 @@ export interface RoundedTerritoryBorders {
 }
 
 export const BORDER_STONE_VARIANTS = 3;
-export const BORDER_STONE_PLAYERS = 4;
+export const BORDER_STONE_PLAYERS = 10;
 /** Inward offset from smoothed iso-0.5 border contour so touching rival borders stay separated. */
 export const ROUNDED_BORDER_INSET = 0.26;
 /** Target spacing between neighboring Grenzsteine along the rounded isometric contour in logical px. */
