@@ -13,8 +13,6 @@ import {
   createUnitMotionTrack,
   getGroundWareSlotOffset,
   resolveGroundWareRenderTile,
-  });
-
   resolveSettlerRole,
   resolveUnitSpriteKey,
   stepUnitMotionTrack,
