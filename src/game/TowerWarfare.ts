@@ -29,6 +29,7 @@ export const TOWER_ASSAULT_RANGE = 24;
 export const DUEL_ENGAGE_DIST = 4.2;
 export const DUEL_STANDOFF_RADIUS = 3.0;
 export const MIN_MILITARY_GARRISON = 1;
+export const TOWER_CONTEST_RADIUS = 6.0;
 
 export interface TowerProjectileEvent {
   fromX: number;
@@ -742,8 +743,12 @@ export function tickTowerStaffing(
       territoryChanged = true;
     }
 
-    // Release excess Bowmen back to Castle (never leave a military building empty)
-    if (br.bowmen.length > br.desiredBowmen && stationedTotal > MIN_MILITARY_GARRISON && castle) {
+    // Release excess Bowmen back to Castle (preserve 1 fallback Bowman while a tower
+    // still wants Swordsmen and has 0 Swordsmen stationed, and never leave a military building empty)
+    const minFallbackBowmen =
+      br.swordsmen.length === 0 && br.desiredSwordsmen > 0 ? 1 : 0;
+    const effectiveDesiredBowmen = Math.max(br.desiredBowmen, minFallbackBowmen);
+    if (br.bowmen.length > effectiveDesiredBowmen && stationedTotal > MIN_MILITARY_GARRISON && castle) {
       const excess = br.bowmen[br.bowmen.length - 1];
       economy.ungarrisonUnit(b.index, excess.id);
       excess.ungarrison();
@@ -844,7 +849,7 @@ export function tickTowerStaffing(
   return territoryChanged;
 }
 
-/** Check whether a building still has any living Swordsman defending it (garrisoned or dueling outside). */
+/** Check whether a building still has any living Swordsman defending it (garrisoned, dueling, or fighting outside). */
 export function hasDefendingSwordsmen(
   building: BuildingData,
   unitManager: UnitManager,
@@ -862,13 +867,17 @@ export function hasDefendingSwordsmen(
         u.ownerId === building.ownerId &&
         u.kind === UnitKind.Swordsman &&
         !u.isGarrisoned() &&
-        u.duelBuildingIndex === building.index,
+        (u.duelBuildingIndex === building.index ||
+          (u.duelBuildingIndex === null &&
+            u.assaultTargetBuildingIndex === null &&
+            Math.hypot(u.x - building.x, u.y - building.y) <= DUEL_ENGAGE_DIST)),
     );
 }
 
 /**
- * Orchestrate strict 1:1 Swordsman duels outside attacked buildings, breach routing of Bowmen
- * once all defending Swordsmen fall, and authentic tower capture.
+ * Orchestrate strict 1:1 Swordsman duels outside attacked buildings, multi-faction
+ * contest resolution, breach routing of Bowmen once all defending Swordsmen fall,
+ * and authentic uncontested tower capture.
  */
 export function tickTowerDuelsAndCapture(
   economy: Economy,
@@ -938,7 +947,7 @@ export function tickTowerDuelsAndCapture(
           (u) =>
             !u.isGarrisoned() &&
             diplomacy.isHostile(b.ownerId, u.ownerId) &&
-            Math.hypot(u.x - b.x, u.y - b.y) <= 6,
+            Math.hypot(u.x - b.x, u.y - b.y) <= TOWER_CONTEST_RADIUS,
         );
         if (!anyApproaching) {
           activeDefender.duelBuildingIndex = null;
@@ -954,20 +963,53 @@ export function tickTowerDuelsAndCapture(
 
     const br = getBuildingGarrisonBreakdown(b, unitManager);
 
-    // Step 1: If no active outside Swordsman defender, deploy highest-rank Swordsman from garrison
+    // Step 1: Adopt an existing outside friendly Swordsman before deploying another from garrison
     let defender = activeDefender ?? null;
-    if (!defender && br.swordsmen.length > 0) {
-      const nextDef = br.swordsmen[0];
-      economy.ungarrisonUnit(b.index, nextDef.id);
-      nextDef.ungarrison();
-      const drop = resolveDoorwayDropTile(map, b.x, b.y);
-      nextDef.x = drop.x;
-      nextDef.y = drop.y;
-      nextDef.duelBuildingIndex = b.index;
-      nextDef.homeBuildingIndex = b.index;
-      nextDef.duelPartnerId = null;
-      nextDef.stance = UnitStance.Aggressive;
-      defender = nextDef;
+    if (!defender) {
+      const outsideDefenders = alive
+        .filter((u) => {
+          if (
+            u.ownerId !== b.ownerId ||
+            u.kind !== UnitKind.Swordsman ||
+            u.isGarrisoned() ||
+            u.duelBuildingIndex !== null ||
+            u.assaultTargetBuildingIndex !== null
+          ) {
+            return false;
+          }
+          const dist = Math.hypot(u.x - b.x, u.y - b.y);
+          return (
+            dist <= DUEL_ENGAGE_DIST ||
+            (dist <= TOWER_CONTEST_RADIUS &&
+              (u.garrisonTargetBuildingIndex === b.index ||
+                (u.attackTargetId !== null && nearAttackers.some((a) => a.id === u.attackTargetId))))
+          );
+        })
+        .sort(
+          (a, c) =>
+            Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y) || a.id - c.id,
+        );
+      const nearbyDef = outsideDefenders[0];
+      if (nearbyDef) {
+        nearbyDef.duelBuildingIndex = b.index;
+        nearbyDef.homeBuildingIndex = b.index;
+        nearbyDef.garrisonTargetBuildingIndex = null;
+        nearbyDef.isReturningToGarrison = false;
+        nearbyDef.stance = UnitStance.Aggressive;
+        defender = nearbyDef;
+      } else if (br.swordsmen.length > 0) {
+        const nextDef = br.swordsmen[0];
+        economy.ungarrisonUnit(b.index, nextDef.id);
+        nextDef.ungarrison();
+        const drop = resolveDoorwayDropTile(map, b.x, b.y);
+        nextDef.x = drop.x;
+        nextDef.y = drop.y;
+        nextDef.duelBuildingIndex = b.index;
+        nextDef.homeBuildingIndex = b.index;
+        nextDef.duelPartnerId = null;
+        nextDef.stance = UnitStance.Aggressive;
+        defender = nextDef;
+      }
     }
 
     // Step 2: Strict 1:1 Swordsman duel lock — other waiting attackers hold perimeter outside!
@@ -980,11 +1022,20 @@ export function tickTowerDuelsAndCapture(
         !sortedAttackers.some((a) => a.id === defender!.duelPartnerId)
       ) {
         const oldPartner = unitManager.getUnit(defender.duelPartnerId);
-        if (oldPartner && oldPartner.duelPartnerId === defender.id) {
-          oldPartner.duelPartnerId = null;
-          if (oldPartner.attackTargetId === defender.id) oldPartner.attackTargetId = null;
+        const keepPartner = Boolean(
+          oldPartner &&
+            oldPartner.isAlive() &&
+            !oldPartner.isGarrisoned() &&
+            diplomacy.isHostile(b.ownerId, oldPartner.ownerId) &&
+            Math.hypot(oldPartner.x - b.x, oldPartner.y - b.y) <= TOWER_CONTEST_RADIUS,
+        );
+        if (!keepPartner) {
+          if (oldPartner && oldPartner.duelPartnerId === defender.id) {
+            oldPartner.duelPartnerId = null;
+            if (oldPartner.attackTargetId === defender.id) oldPartner.attackTargetId = null;
+          }
+          defender.duelPartnerId = null;
         }
-        defender.duelPartnerId = null;
       }
       if (defender.duelPartnerId === null) {
         const challenger = sortedAttackers.find((a) => a.duelPartnerId === null) ?? sortedAttackers[0];
@@ -993,12 +1044,16 @@ export function tickTowerDuelsAndCapture(
           challenger.duelPartnerId = defender.id;
           defender.attackTargetId = challenger.id;
           challenger.attackTargetId = defender.id;
+          defender.stance = UnitStance.Aggressive;
+          challenger.stance = UnitStance.Aggressive;
         }
       }
       for (const att of sortedAttackers) {
         if (att.id === defender.duelPartnerId) {
           att.duelPartnerId = defender.id;
           att.attackTargetId = defender.id;
+          att.stance = UnitStance.Aggressive;
+          defender.stance = UnitStance.Aggressive;
         } else {
           // Hold waiting attackers cleanly outside without dogpiling
           if (att.attackTargetId === defender.id) {
@@ -1009,14 +1064,185 @@ export function tickTowerDuelsAndCapture(
           }
           att.path = null;
           att.state = UnitState.Idle;
+          if (att.assaultTargetBuildingIndex === null) {
+            att.garrisonCooldownTicks = Math.max(att.garrisonCooldownTicks, 6);
+          }
         }
       }
       continue;
     }
 
-    // Step 3: 0 defending Swordsmen remain!
+    // Step 3: 0 defending Swordsmen remain! Check outside defenders, rival factions, and live combat.
+    const sortedNearAttackers = [...nearAttackers].sort(
+      (a, c) =>
+        Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y) || a.id - c.id,
+    );
+
+    // Guard 3A: Outside friendly or allied defenders still fighting/defending near the tower
+    const outsideAlliedDefenders = alive
+      .filter((u) => {
+        if (u.isGarrisoned() || !u.canFight()) return false;
+        if (diplomacy.isHostile(b.ownerId, u.ownerId)) return false;
+        if (u.ownerId !== b.ownerId && !diplomacy.areAllies(b.ownerId, u.ownerId)) return false;
+        const dist = Math.hypot(u.x - b.x, u.y - b.y);
+        return (
+          dist <= DUEL_ENGAGE_DIST ||
+          (dist <= TOWER_CONTEST_RADIUS &&
+            (u.duelBuildingIndex === b.index ||
+              u.garrisonTargetBuildingIndex === b.index ||
+              (u.attackTargetId !== null && sortedNearAttackers.some((a) => a.id === u.attackTargetId))))
+        );
+      })
+      .sort((a, c) => {
+        const aEngaged = a.duelPartnerId !== null || a.attackTargetId !== null ? 0 : 1;
+        const cEngaged = c.duelPartnerId !== null || c.attackTargetId !== null ? 0 : 1;
+        if (aEngaged !== cEngaged) return aEngaged - cEngaged;
+        return Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y) || a.id - c.id;
+      });
+
+    if (outsideAlliedDefenders.length > 0) {
+      const outDef = outsideAlliedDefenders[0];
+      let activeChallenger =
+        outDef.duelPartnerId !== null
+          ? sortedNearAttackers.find(
+              (a) => a.id === outDef.duelPartnerId && diplomacy.isHostile(outDef.ownerId, a.ownerId),
+            )
+          : undefined;
+      if (!activeChallenger) {
+        activeChallenger =
+          sortedNearAttackers.find((a) => a.duelPartnerId === null) ?? sortedNearAttackers[0];
+        if (activeChallenger) {
+          activeChallenger.duelPartnerId = outDef.id;
+          outDef.duelPartnerId = activeChallenger.id;
+          activeChallenger.attackTargetId = outDef.id;
+          outDef.attackTargetId = activeChallenger.id;
+          activeChallenger.stance = UnitStance.Aggressive;
+          outDef.stance = UnitStance.Aggressive;
+        }
+      }
+      for (const att of sortedNearAttackers) {
+        if (activeChallenger && att.id === activeChallenger.id) {
+          att.duelPartnerId = outDef.id;
+          att.attackTargetId = outDef.id;
+          att.stance = UnitStance.Aggressive;
+          outDef.stance = UnitStance.Aggressive;
+        } else {
+          if (att.attackTargetId === outDef.id) att.attackTargetId = null;
+          if (att.duelPartnerId === outDef.id || att.duelPartnerId !== null) {
+            att.duelPartnerId = null;
+          }
+          att.path = null;
+          att.state = UnitState.Idle;
+          if (att.assaultTargetBuildingIndex === null) {
+            att.garrisonCooldownTicks = Math.max(att.garrisonCooldownTicks, 6);
+          }
+        }
+      }
+      continue;
+    }
+
+    // Guard 3B: Mutually hostile attacking factions contesting the tower (e.g. Blue vs Yellow)
+    const contestingAttackers = alive
+      .filter((u) => {
+        if (u.isGarrisoned() || u.kind !== UnitKind.Swordsman) return false;
+        if (!diplomacy.isHostile(b.ownerId, u.ownerId)) return false;
+        const dist = Math.hypot(u.x - b.x, u.y - b.y);
+        if (dist <= DUEL_ENGAGE_DIST) return true;
+        return (
+          dist <= TOWER_CONTEST_RADIUS &&
+          (u.assaultTargetBuildingIndex === b.index ||
+            u.duelPartnerId !== null ||
+            u.attackTargetId !== null ||
+            sortedNearAttackers.some((a) => diplomacy.isHostile(a.ownerId, u.ownerId)))
+        );
+      })
+      .sort(
+        (a, c) =>
+          Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y) || a.id - c.id,
+      );
+
+    const hasMutuallyHostileAttackers = contestingAttackers.some((a, i) =>
+      contestingAttackers.slice(i + 1).some((c) => diplomacy.isHostile(a.ownerId, c.ownerId)),
+    );
+    if (hasMutuallyHostileAttackers) {
+      let pairA: Unit | null = null;
+      let pairB: Unit | null = null;
+      for (const u of contestingAttackers) {
+        if (u.duelPartnerId === null) continue;
+        const partner = contestingAttackers.find((c) => c.id === u.duelPartnerId);
+        if (partner && partner.duelPartnerId === u.id && diplomacy.isHostile(u.ownerId, partner.ownerId)) {
+          pairA = u;
+          pairB = partner;
+          break;
+        }
+      }
+      if (!pairA || !pairB) {
+        for (const a of contestingAttackers) {
+          const hostiles = contestingAttackers
+            .filter((c) => diplomacy.isHostile(a.ownerId, c.ownerId))
+            .sort(
+              (x, y) =>
+                Math.hypot(x.x - a.x, x.y - a.y) - Math.hypot(y.x - a.x, y.y - a.y) || x.id - y.id,
+            );
+          if (hostiles.length > 0) {
+            pairA = a;
+            pairB = hostiles[0];
+            break;
+          }
+        }
+        if (pairA && pairB) {
+          pairA.duelPartnerId = pairB.id;
+          pairB.duelPartnerId = pairA.id;
+          pairA.attackTargetId = pairB.id;
+          pairB.attackTargetId = pairA.id;
+          pairA.stance = UnitStance.Aggressive;
+          pairB.stance = UnitStance.Aggressive;
+        }
+      }
+      for (const att of contestingAttackers) {
+        if (pairA && pairB && (att.id === pairA.id || att.id === pairB.id)) {
+          const other = att.id === pairA.id ? pairB : pairA;
+          att.duelPartnerId = other.id;
+          att.attackTargetId = other.id;
+          att.stance = UnitStance.Aggressive;
+        } else {
+          att.duelPartnerId = null;
+          att.attackTargetId = null;
+          if (Math.hypot(att.x - b.x, att.y - b.y) <= DUEL_ENGAGE_DIST) {
+            att.path = null;
+            att.state = UnitState.Idle;
+            if (att.assaultTargetBuildingIndex === null) {
+              att.garrisonCooldownTicks = Math.max(att.garrisonCooldownTicks, 6);
+            }
+          }
+        }
+      }
+      continue;
+    }
+
+    // Guard 3C: Attacker still actively locked in live hostile combat near the tower
+    const anyAttackerInLiveCombat = sortedNearAttackers.some((a) => {
+      for (const targetId of [a.attackTargetId, a.duelPartnerId]) {
+        if (targetId === null) continue;
+        const target = unitManager.getUnit(targetId);
+        if (
+          target &&
+          target.isAlive() &&
+          !target.isGarrisoned() &&
+          diplomacy.isHostile(a.ownerId, target.ownerId) &&
+          Math.hypot(target.x - b.x, target.y - b.y) <= TOWER_CONTEST_RADIUS + 2.0
+        ) {
+          return true;
+        }
+      }
+      return false;
+    });
+    if (anyAttackerInLiveCombat) {
+      continue;
+    }
+
     if (isTowerBuilding(b.kind)) {
-      const closestAtt = nearAttackers[0];
+      const closestAtt = sortedNearAttackers[0];
       if (br.bowmen.length > 0 && b.hp > b.maxHp * 0.6) {
         // Breach the doorway while Bowmen fire down from the tower
         const breachDmg = Math.max(8, Math.round(closestAtt.getAttackDamage() * 0.35));
@@ -1025,7 +1251,7 @@ export function tickTowerDuelsAndCapture(
         continue;
       }
 
-      // Capture the tower! Route surviving defending Bowmen
+      // Capture the tower! Route surviving defending Bowmen and release previous owner's settlers
       const prevOwner = b.ownerId;
       const newOwner = closestAtt.ownerId;
       for (const bw of br.bowmen) {
@@ -1033,15 +1259,23 @@ export function tickTowerDuelsAndCapture(
         bw.ungarrison();
         bw.takeDamage(9999);
       }
+      for (const sid of b.assignedSettlers) {
+        const s = unitManager.getUnit(sid);
+        if (s && s.assignedBuilding === b.index) {
+          s.unassign();
+        }
+      }
+      b.assignedSettlers = [];
       b.ownerId = newOwner;
       b.hp = Math.max(Math.round(b.maxHp * 0.55), Math.round(b.hp));
 
       const limits = garrisonRoleLimits(b.kind);
-      const winners = nearAttackers.filter((u) => u.ownerId === newOwner && u.isAlive());
+      const winners = sortedNearAttackers.filter((u) => u.ownerId === newOwner && u.isAlive());
       let entered = 0;
       for (const w of winners) {
         w.assaultTargetBuildingIndex = null;
         w.duelPartnerId = null;
+        w.duelBuildingIndex = null;
         w.attackTargetId = null;
         if (entered < limits.maxSwordsmen && economy.garrisonUnit(b.index, w.id)) {
           w.garrison(b.index);
