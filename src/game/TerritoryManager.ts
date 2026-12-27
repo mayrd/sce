@@ -20,6 +20,7 @@ export interface InfluenceSource {
 
 export class TerritoryManager {
   private map: GameMap;
+  private unitManager: UnitManager;
   private economy: Economy;
   public borderPosts: BorderPostManager;
   public currentNationId: number = 1;
@@ -30,8 +31,9 @@ export class TerritoryManager {
   private static readonly TOWER_RADIUS = 10;
   private static readonly CASTLE_RADIUS = 15;
 
-  constructor(map: GameMap, _unitManager: UnitManager, economy: Economy) {
+  constructor(map: GameMap, unitManager: UnitManager, economy: Economy) {
     this.map = map;
+    this.unitManager = unitManager;
     this.economy = economy;
     this.borderPosts = new BorderPostManager();
   }
@@ -77,18 +79,27 @@ export class TerritoryManager {
   updateTerritory(): void {
     const influencePoints: InfluenceSource[] = [...this.claimedAnchors];
     const currentNationId = this.currentNationId;
+    const aliveUnits =
+      typeof this.unitManager?.getAliveUnits === 'function'
+        ? this.unitManager.getAliveUnits()
+        : [];
 
     // 1. Collect influence from live Castles and garrisoned Guard Towers / Fortresses
     for (const b of this.economy.getCompleteBuildings()) {
       if (b.hp <= 0 || b.destructionTimer !== null) continue;
       let radius = 0;
       const garrisonCount = b.garrisonUnitIds?.length ?? 0;
+      const hasOutsideDuelist =
+        garrisonCount === 0 &&
+        aliveUnits.some(
+          (u) => u.ownerId === b.ownerId && !u.isGarrisoned() && u.duelBuildingIndex === b.index,
+        );
       if (b.kind === BuildingType.Castle) {
         radius = TerritoryManager.CASTLE_RADIUS;
       } else if (b.kind === BuildingType.GuardTower) {
-        if (garrisonCount >= 1) radius = TerritoryManager.TOWER_RADIUS;
+        if (garrisonCount >= 1 || hasOutsideDuelist) radius = TerritoryManager.TOWER_RADIUS;
       } else if (b.kind === BuildingType.Fortress) {
-        if (garrisonCount >= 1) radius = TerritoryManager.CASTLE_RADIUS;
+        if (garrisonCount >= 1 || hasOutsideDuelist) radius = TerritoryManager.CASTLE_RADIUS;
       }
 
       if (radius > 0) {

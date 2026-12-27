@@ -447,4 +447,183 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     expect(castle.garrisonUnitIds).toContain(sw.id);
     expect(tower.garrisonUnitIds).toHaveLength(0);
   });
+
+  test('fallback Bowman stays garrisoned without ping-pong eviction until a Swordsman arrives (Issue #252)', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1);
+
+    const castle = addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    const bw1 = stationSoldier(loop, castle, UnitKind.Bowman, 0);
+    const bw2 = stationSoldier(loop, castle, UnitKind.Bowman, 0);
+
+    const tower = addBuilding(loop, BuildingType.GuardTower, 18, 10, 1);
+    // Default target: desiredSwordsmen=1, desiredBowmen=0 (no Swordsmen available in Castle)
+
+    for (let t = 0; t < 320; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+    }
+
+    const brFallback = getBuildingGarrisonBreakdown(tower, loop.unitManager);
+    expect(brFallback.bowmen).toHaveLength(1);
+    expect(brFallback.bowmen[0].id).toBe(bw1.id);
+    expect(castle.garrisonUnitIds).toContain(bw2.id);
+    expect(tower.garrisonUnitIds).toContain(bw1.id);
+
+    // Once a Swordsman is added to the Castle, it staffs the tower and the fallback Bowman returns
+    const sw = stationSoldier(loop, castle, UnitKind.Swordsman, 0);
+    for (let t = 0; t < 240; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+    }
+
+    const brReplaced = getBuildingGarrisonBreakdown(tower, loop.unitManager);
+    expect(brReplaced.swordsmen.map((u) => u.id)).toEqual([sw.id]);
+    expect(brReplaced.bowmen).toHaveLength(0);
+    expect(castle.garrisonUnitIds).toEqual(expect.arrayContaining([bw1.id, bw2.id]));
+  });
+
+  test('3-way Blue + Yellow vs Red assault never flips tower while defenders or rival attackers contest it (Issue #252)', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1); // Red
+    loop.diplomacy.setTeam(2, 2); // Blue
+    loop.diplomacy.setTeam(4, 4); // Yellow
+
+    const redTower = addBuilding(loop, BuildingType.GuardTower, 24, 20, 1);
+    const redSw = stationSoldier(loop, redTower, UnitKind.Swordsman, 0);
+    stationSoldier(loop, redTower, UnitKind.Bowman, 0);
+
+    const blueAtk1 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 21, 20);
+    blueAtk1.ownerId = 2;
+    blueAtk1.assaultTargetBuildingIndex = redTower.index;
+    const blueAtk2 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 21, 21);
+    blueAtk2.ownerId = 2;
+    blueAtk2.assaultTargetBuildingIndex = redTower.index;
+
+    const yellowAtk1 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 27, 20);
+    yellowAtk1.ownerId = 4;
+    yellowAtk1.assaultTargetBuildingIndex = redTower.index;
+    const yellowAtk2 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 27, 21);
+    yellowAtk2.ownerId = 4;
+    yellowAtk2.assaultTargetBuildingIndex = redTower.index;
+
+    loop.territoryManager.updateTerritory();
+    expect(map.get(24, 20)!.territory).toBe(1);
+
+    let sawRedMidDuelTerritory = false;
+    let sawRivalDuelAfterRedFell = false;
+    let arrowsDuringContest = 0;
+
+    for (let t = 0; t < 1200; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      arrowsDuringContest += loop.drainTowerProjectiles().length;
+
+      const blueNear = [blueAtk1, blueAtk2].filter(
+        (u) => u.isAlive() && !u.isGarrisoned() && Math.hypot(u.x - redTower.x, u.y - redTower.y) <= 4.2,
+      );
+      const yellowNear = [yellowAtk1, yellowAtk2].filter(
+        (u) => u.isAlive() && !u.isGarrisoned() && Math.hypot(u.x - redTower.x, u.y - redTower.y) <= 4.2,
+      );
+
+      // Red keeps tower ownership AND territory while sole Swordsman steps outside to duel
+      if (redSw.isAlive() && !redSw.isGarrisoned() && redSw.duelBuildingIndex === redTower.index) {
+        expect(redTower.ownerId).toBe(1);
+        if (map.get(24, 20)!.territory === 1) {
+          sawRedMidDuelTerritory = true;
+        }
+      }
+
+      // While Red Swordsman lives, tower must remain Red
+      if (redSw.isAlive()) {
+        expect(redTower.ownerId).toBe(1);
+      } else if (blueNear.length > 0 && yellowNear.length > 0) {
+        // While mutually hostile Blue & Yellow both contest the tower, it must NEVER flip prematurely
+        expect(redTower.ownerId).toBe(1);
+        if (
+          blueNear.some((b) => b.duelPartnerId !== null && yellowNear.some((y) => y.id === b.duelPartnerId))
+        ) {
+          sawRivalDuelAfterRedFell = true;
+        }
+      }
+
+      if (redTower.ownerId !== 1) break;
+    }
+
+    expect(sawRedMidDuelTerritory).toBe(true);
+    expect(redSw.isAlive()).toBe(false);
+    expect(arrowsDuringContest).toBeGreaterThan(0);
+    expect(sawRivalDuelAfterRedFell).toBe(true);
+    expect([2, 4]).toContain(redTower.ownerId);
+
+    const survivingBlue = [blueAtk1, blueAtk2].filter((u) => u.isAlive());
+    const survivingYellow = [yellowAtk1, yellowAtk2].filter((u) => u.isAlive());
+    // Capturing faction must be uncontested at the doorway
+    if (redTower.ownerId === 2) {
+      expect(survivingYellow).toHaveLength(0);
+      expect(survivingBlue.length).toBeGreaterThan(0);
+    } else {
+      expect(survivingBlue).toHaveLength(0);
+      expect(survivingYellow.length).toBeGreaterThan(0);
+    }
+  });
+
+  test('adopts nearby outside defender, picks closest uncontested attacker, and releases previous settlers on capture (Issue #252)', () => {
+    // Part A: Red tower with 0 garrisoned Swordsmen, 1 Red Swordsman outside, plus 1 assigned Red settler
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const redTower = addBuilding(loop, BuildingType.GuardTower, 24, 20, 1);
+    const redSettler = loop.unitManager.spawnUnit(UnitKind.Settler, 22, 20);
+    redSettler.ownerId = 1;
+    redSettler.assignTo(redTower.index);
+    redTower.assignedSettlers.push(redSettler.id);
+
+    const outsideRedSw = loop.unitManager.spawnUnit(UnitKind.Swordsman, 21.5, 20);
+    outsideRedSw.ownerId = 1;
+    outsideRedSw.duelBuildingIndex = null;
+
+    const blueAtk = loop.unitManager.spawnUnit(UnitKind.Swordsman, 23, 20);
+    blueAtk.ownerId = 2;
+    blueAtk.assaultTargetBuildingIndex = redTower.index;
+
+    loop.state.ticks = 1;
+    loop.tickPlayerDefenseAndHealing();
+    expect(outsideRedSw.duelBuildingIndex).toBe(redTower.index);
+    expect(outsideRedSw.duelPartnerId).toBe(blueAtk.id);
+    expect(blueAtk.duelPartnerId).toBe(outsideRedSw.id);
+    expect(redTower.ownerId).toBe(1);
+    expect(redSettler.assignedBuilding).toBe(redTower.index);
+
+    // Part B: Undefended tower approached by two allied factions — closer Yellow (higher ID) wins over farther Blue (lower ID)
+    const map2 = makeFlatMap(48, 48);
+    const loop2 = new GameLoop(map2);
+    loop2.state.isPaused = false;
+    loop2.diplomacy.setTeam(1, 1); // Red
+    loop2.diplomacy.setTeam(2, 2); // Blue & Yellow allied vs Red
+    loop2.diplomacy.setTeam(4, 2);
+
+    const tower2 = addBuilding(loop2, BuildingType.GuardTower, 24, 20, 1);
+    const settler2 = loop2.unitManager.spawnUnit(UnitKind.Settler, 22, 20);
+    settler2.ownerId = 1;
+    settler2.assignTo(tower2.index);
+    tower2.assignedSettlers.push(settler2.id);
+
+    const farBlue = loop2.unitManager.spawnUnit(UnitKind.Swordsman, 20.2, 20); // dist 3.8, lower ID
+    farBlue.ownerId = 2;
+    const closeYellow = loop2.unitManager.spawnUnit(UnitKind.Swordsman, 22.5, 20); // dist 1.5, higher ID
+    closeYellow.ownerId = 4;
+
+    loop2.state.ticks = 1;
+    loop2.tickPlayerDefenseAndHealing();
+    expect(tower2.ownerId).toBe(4);
+    expect(tower2.assignedSettlers).toHaveLength(0);
+    expect(settler2.assignedBuilding).toBeNull();
+    expect(farBlue.ownerId).toBe(2);
+    expect(closeYellow.garrisonBuildingIndex).toBe(tower2.index);
+  });
 });
