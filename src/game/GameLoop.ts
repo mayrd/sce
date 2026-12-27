@@ -295,7 +295,9 @@ export class GameLoop {
           }
           if (this.state.ticks % 20 === 0) {
             const ext = this.geologist.extractFromMine(b.kind, b.x, b.y, 1);
-            if (ext.depletedNow && b.ownerId === this.localPlayerId) {
+            const inRangeRemaining =
+              this.geologist.getMineVeinSummary(b.kind, b.x, b.y)?.remaining ?? 0;
+            if (ext.depletedNow && inRangeRemaining <= 0 && b.ownerId === this.localPlayerId) {
               this.alertInbox.push(
                 {
                   category: 'economy',

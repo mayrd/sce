@@ -22,7 +22,7 @@ import { MatchStatsData } from '../game/MatchStats';
 import { PingIntent, PlayerSlotId, RoomSeatInfo, RoomStatePayload } from '../core/MultiplayerNetcode';
 import { PlayerStanding, ReconnectSessionInfo } from '../game/CouchCoopActions';
 import type { BuildSubTab } from '../economy/buildCategories';
-import type { MineralType } from '../game/GeologistSystem';
+import type { MineralType, MineVeinSummary } from '../game/GeologistSystem';
 import type { SelectedUnitDetail } from '../game/UnitInspector';
 import type { HQSpecialistStatus } from '../game/HQSpecialists';
 import type { TowerSoldierItem } from '../game/TowerWarfare';
@@ -115,6 +115,7 @@ export interface SelectedBuildingSnapshot {
   statusLabel: string;
   veinRemaining: number | null;
   veinMax: number | null;
+  mineVeins: MineVeinSummary | null;
   production: BuildingProductionInfo | null;
   storageInventory: StorageInventoryEntry[] | null;
   storageCapacityBonus: number;

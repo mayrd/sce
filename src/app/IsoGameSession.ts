@@ -34,6 +34,7 @@ import { Terrain, UnitKind, UnitState } from '../game/types';
 import { DecorationTier } from '../game/Decorations';
 import {
   evaluateBuildingStatus,
+  getBuildingFootprintRadius,
   hasDecorationBuildingClearance,
   hasOutdoorWorkArea,
   isBuildingCompatibleWithTile,
@@ -1819,6 +1820,14 @@ export class IsoGameSession {
     for (const v of this.loop.geologist.getAllVeins()) {
       if (!v.discovered) continue;
       if (!showFull && !map.isExplored(v.x, v.y)) continue;
+      const coveredByFootprint =
+        map.isBlockedByBuilding(v.x, v.y) ||
+        this.loop.economy.buildings.some((b) => {
+          if (b.hp <= 0) return false;
+          const r = getBuildingFootprintRadius(b.kind);
+          return Math.abs(v.x - Math.round(b.x)) <= r && Math.abs(v.y - Math.round(b.y)) <= r;
+        });
+      if (coveredByFootprint) continue;
       const pos = tileToIso(v.x, v.y, hf.getTileElevation(v.x, v.y));
       veins.push({
         x: v.x,
@@ -2483,7 +2492,7 @@ export class IsoGameSession {
               )
             : null;
         const effectiveStatus = production ? production.status : status;
-        const vein = this.loop.geologist.getNearestVeinForMine(b.kind, b.x, b.y);
+        const mineVeins = this.loop.geologist.getMineVeinSummary(b.kind, b.x, b.y);
         const constructionMaterials =
           b.constructionProgress < 1.0
             ? this.loop.economy.getBuildingCost(b.kind).map((c) => ({
@@ -2597,8 +2606,9 @@ export class IsoGameSession {
               : null,
           status: effectiveStatus,
           statusLabel: tBuildingStatus(effectiveStatus),
-          veinRemaining: vein ? vein.remaining : null,
-          veinMax: vein ? vein.maxAmount : null,
+          veinRemaining: mineVeins && mineVeins.veinCount > 0 ? mineVeins.remaining : null,
+          veinMax: mineVeins && mineVeins.veinCount > 0 ? mineVeins.maxAmount : null,
+          mineVeins,
           production,
           storageInventory:
             isStorage && b.ownerId === localId && b.constructionProgress >= 1.0
