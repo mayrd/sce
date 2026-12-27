@@ -42,6 +42,7 @@ import {
 } from '../game/BuildCapabilities';
 import { Pathfinder } from '../game/Pathfinder';
 import { computeCameraBiomeWeights } from '../game/AudioEcology';
+import { countBuildingsByKind } from '../game/OverviewFilter';
 import { computeBuildingProductionInfo, resolveDoorwayDropTile } from '../game/WorkerActivity';
 import { type FoleySoundId } from '../audio/FoleySynth';
 import { SoundManager } from '../audio/SoundManager';
@@ -2781,6 +2782,9 @@ export class IsoGameSession {
       latestPing,
       musicTrackLabel: this.sound.getCurrentTrackLabel(),
       resources: this.loop.economy.getResourceCounts(localId),
+      buildingCounts: countBuildingsByKind(
+        this.loop.economy.buildings.filter((b) => b.ownerId === localId && b.hp > 0),
+      ),
       selectedBuilding,
       selectedUnits,
       selectedVein,

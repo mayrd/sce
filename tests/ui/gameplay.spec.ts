@@ -169,18 +169,54 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       s?.store.update({ toast: null });
     });
 
-    // 5. Open Build Drawer, verify separated Food/Smiths and Town/Military categories & no road button, choose Woodcutter
+    // 5. Open Build Drawer, verify Anno-style chains, filter pills, touch targets & separated categories
     await page.getByTestId('dock-build').click();
     await expect(page.getByTestId('build-drawer')).toBeVisible();
+    await expect(page.getByTestId('chain-filter-bar')).toBeVisible();
+    await expect(page.getByTestId('build-chain-planks')).toBeVisible();
+    await expect(page.getByTestId('build-chain-stone')).toBeVisible();
+    await expect(page.getByTestId('build-btn-12')).toBeVisible(); // Woodcutter
+    await expect(page.getByTestId('build-btn-71')).toBeVisible(); // Forester
+    await expect(page.getByTestId('build-btn-1')).toBeVisible(); // Sawmill
+    for (const testId of ['build-btn-12', 'build-btn-1']) {
+      const box = await page.getByTestId(testId).boundingBox();
+      expect(box, `Missing boundingBox for ${testId}`).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByTestId('chain-filter-planks').click();
+    await expect(page.getByTestId('build-chain-stone')).toHaveCount(0);
+    await page.getByTestId('chain-filter-all').click();
+    await expect(page.getByTestId('build-chain-stone')).toBeVisible();
+
     await page.getByTestId('build-subtab-food').click();
+    await expect(page.getByTestId('build-chain-bread')).toBeVisible();
+    await expect(page.getByTestId('build-chain-meat')).toBeVisible();
+    await page.getByTestId('chain-filter-bread').click();
+    await expect(page.getByTestId('build-chain-meat')).toHaveCount(0);
+    const bakeryBox = await page.getByTestId('build-btn-7').boundingBox();
+    expect(bakeryBox, 'Missing boundingBox for Bakery').not.toBeNull();
+    expect(bakeryBox!.x).toBeGreaterThanOrEqual(0);
+    expect(bakeryBox!.x + bakeryBox!.width).toBeLessThanOrEqual(390);
+    expect(bakeryBox!.height).toBeGreaterThanOrEqual(44);
+    await page.getByTestId('chain-filter-all').click();
+    await expect(page.getByTestId('build-chain-meat')).toBeVisible();
     await expect(page.getByTestId('build-btn-7')).toBeVisible(); // BuildingType.Bakery
     await expect(page.getByTestId('build-btn-88')).toHaveCount(0); // Brewery removed
     await expect(page.getByTestId('build-btn-74')).toBeVisible(); // BuildingType.PigRanch (Vikings)
     await expect(page.getByTestId('build-btn-8')).toBeVisible(); // BuildingType.Butcher
     await expect(page.getByTestId('build-btn-4')).toHaveCount(0); // Toolsmith moved to Smiths
     await page.getByTestId('build-subtab-smiths').click();
+    await expect(page.getByTestId('build-chain-iron_goods')).toBeVisible();
+    await expect(page.getByTestId('build-chain-gold')).toBeVisible();
+    await expect(page.getByTestId('build-btn-63')).toBeVisible(); // IronOreMine
+    await expect(page.getByTestId('build-btn-62')).toBeVisible(); // CoalMine
+    await expect(page.getByTestId('build-btn-66')).toBeVisible(); // IronSmelter
     await expect(page.getByTestId('build-btn-4')).toBeVisible(); // Toolsmith
     await expect(page.getByTestId('build-btn-5')).toBeVisible(); // Weaponsmith
+    await expect(page.getByTestId('build-btn-61')).toBeVisible(); // GoldMine
+    await expect(page.getByTestId('build-btn-65')).toBeVisible(); // GoldSmelter
     await page.getByTestId('build-subtab-settlement').click();
     await expect(page.getByTestId('build-btn-82')).toBeVisible(); // SmallResidence
     await expect(page.getByTestId('build-housing-82')).toContainText('+10');
@@ -1504,6 +1540,10 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('build-subtab-military')).toContainText('Militär');
     await expect(page.getByTestId('build-subtab-decor')).toContainText('Deko');
     await expect(page.getByTestId('build-btn-12')).toContainText('Holzfällerhütte');
+    await expect(page.getByTestId('build-chain-planks')).toContainText('Bretter');
+    await expect(page.getByTestId('build-chain-planks')).toContainText('Holzfällerhütte');
+    await expect(page.getByTestId('build-chain-planks')).toContainText('Försterhütte');
+    await expect(page.getByTestId('build-chain-planks')).toContainText('Sägewerk');
     await page.getByTestId('build-subtab-military').click();
     await expect(page.getByTestId('build-btn-80')).toContainText('Weinbauer');
     await expect(page.getByTestId('build-btn-89')).toContainText('Winzer');
