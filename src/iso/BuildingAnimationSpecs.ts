@@ -14,7 +14,7 @@ export type ChimneySmokeStyle = 'warm' | 'soot' | 'light';
 export type FireEmitterKind = 'oven' | 'forge' | 'furnace' | 'torch' | 'brazier';
 export type MillFacing = 'sw' | 'se';
 export type MineRailDir = 'sw_ne' | 'se_nw';
-export type SawKind = 'circular' | 'frame';
+export type SawKind = 'circular' | 'frame' | 'handsaw';
 
 export interface ChimneySocket {
   readonly x: number;
@@ -84,6 +84,7 @@ export interface SawSpec {
   readonly x: number;
   readonly y: number;
   readonly kind: SawKind;
+  readonly scale?: number;
   readonly waterwheelX?: number;
   readonly waterwheelY?: number;
 }
@@ -138,7 +139,7 @@ export const BUILDING_ANIM_SPECS: Readonly<Record<string, BuildingAnimSpec>> = {
   romans_castle: { roofRidgeY: -88, banner: { x: 1, y: -84, scale: 1 }, windows: [{ x: -13, y: -44, scale: 0.5 }, { x: 15, y: -42, scale: 0.5 }], fires: [] },
   romans_woodcutter: { roofRidgeY: -56, chimneys: [{ x: -22, y: -48, style: 'light', scale: 0.52 }], windows: [{ x: -10, y: -14, scale: 0.48 }] },
   romans_forester: { roofRidgeY: -48, chimneys: [{ x: -14, y: -44, style: 'light', scale: 0.48 }], windows: [{ x: -18, y: -20, scale: 0.45 }] },
-  romans_sawmill: { roofRidgeY: -62, chimneys: [{ x: -23, y: -57, style: 'warm', scale: 0.56 }], windows: [{ x: -30, y: -30, scale: 0.5 }], saw: { x: 27, y: -19, kind: 'circular' } },
+  romans_sawmill: { roofRidgeY: -62, chimneys: [{ x: -23, y: -57, style: 'warm', scale: 0.56 }], windows: [{ x: -30, y: -30, scale: 0.5 }], saw: { x: 27.5, y: -11.5, kind: 'circular' } },
   romans_stonecutter: { roofRidgeY: -52, windows: [{ x: -26, y: -18, scale: 0.46 }] },
   romans_mine: { roofRidgeY: -48, mineRail: { outerX: -23, outerY: 5, archX: 4, archY: -11, dir: 'sw_ne', fireX: -1, fireY: -22, lanternX: 5, lanternY: -21 } },
   romans_fisherman: { roofRidgeY: -48, chimneys: [{ x: 11, y: -40, style: 'light', scale: 0.48 }], windows: [{ x: -1, y: -22, scale: 0.45 }] },
@@ -162,7 +163,7 @@ export const BUILDING_ANIM_SPECS: Readonly<Record<string, BuildingAnimSpec>> = {
   vikings_castle: { roofRidgeY: -78, banner: { x: 0, y: -74, scale: 0.9 }, windows: [{ x: -2, y: -32, scale: 0.5 }] },
   vikings_woodcutter: { roofRidgeY: -56, chimneys: [{ x: -14, y: -50, style: 'light', scale: 0.52 }], windows: [{ x: -2, y: -20, scale: 0.46 }] },
   vikings_forester: { roofRidgeY: -48, chimneys: [{ x: 8, y: -42, style: 'light', scale: 0.48 }], windows: [{ x: -16, y: -18, scale: 0.45 }] },
-  vikings_sawmill: { roofRidgeY: -64, saw: { x: -4, y: -14, kind: 'frame', waterwheelX: 29, waterwheelY: -16 }, windows: [{ x: 26, y: -32, scale: 0.44 }] },
+  vikings_sawmill: { roofRidgeY: -64, saw: { x: 0.5, y: -8.5, kind: 'frame', waterwheelX: 30.5, waterwheelY: -13 }, windows: [{ x: 26, y: -32, scale: 0.44 }] },
   vikings_stonecutter: { roofRidgeY: -52, chimneys: [{ x: 10, y: -44, style: 'light', scale: 0.5 }], windows: [{ x: -18, y: -20, scale: 0.45 }] },
   vikings_mine: { roofRidgeY: -48, mineRail: { outerX: 23, outerY: 4, archX: 2, archY: -10, dir: 'se_nw', fireX: 7, fireY: -16, lanternX: 18, lanternY: -18 }, fires: [{ x: -8, y: -18, kind: 'torch', scale: 0.46, idleEmbers: false }] },
   vikings_fisherman: { roofRidgeY: -50, chimneys: [{ x: -13, y: -43, style: 'light', scale: 0.48 }], windows: [{ x: -8, y: -18, scale: 0.45 }] },
@@ -186,7 +187,7 @@ export const BUILDING_ANIM_SPECS: Readonly<Record<string, BuildingAnimSpec>> = {
   incas_castle: { roofRidgeY: -78, banner: { x: 6, y: -76, scale: 0.88 }, fires: [{ x: -18, y: -22, kind: 'brazier', scale: 0.45, idleEmbers: false }, { x: 14, y: -22, kind: 'brazier', scale: 0.45, idleEmbers: false }] },
   incas_woodcutter: { roofRidgeY: -50, windows: [{ x: -16, y: -16, scale: 0.4 }] },
   incas_forester: { roofRidgeY: -52, windows: [{ x: -14, y: -20, scale: 0.42 }] },
-  incas_sawmill: { roofRidgeY: -60, saw: { x: 24, y: -14, kind: 'circular' } },
+  incas_sawmill: { roofRidgeY: -60, saw: { x: 13.5, y: -5, kind: 'circular' } },
   incas_stonecutter: { roofRidgeY: -50, windows: [{ x: -14, y: -18, scale: 0.4 }] },
   incas_mine: { roofRidgeY: -52, mineRail: { outerX: -21, outerY: 5, archX: 2, archY: -11, dir: 'sw_ne', fireX: -2, fireY: -19, lanternX: -34, lanternY: -17 } },
   incas_fisherman: { roofRidgeY: -52, windows: [{ x: -12, y: -16, scale: 0.4 }] },
@@ -210,7 +211,7 @@ export const BUILDING_ANIM_SPECS: Readonly<Record<string, BuildingAnimSpec>> = {
   egyptians_castle: { roofRidgeY: -74, fires: [{ x: -4, y: -66, kind: 'brazier', scale: 0.48, idleEmbers: false }] },
   egyptians_woodcutter: { roofRidgeY: -36, windows: [{ x: -16, y: -18, scale: 0.42 }] },
   egyptians_forester: { roofRidgeY: -46, windows: [{ x: -8, y: -20, scale: 0.42 }] },
-  egyptians_sawmill: { roofRidgeY: -44, saw: { x: 18, y: -14, kind: 'circular' } },
+  egyptians_sawmill: { roofRidgeY: -44, saw: { x: 9, y: 1.5, kind: 'handsaw' } },
   egyptians_stonecutter: { roofRidgeY: -44, windows: [{ x: -2, y: -22, scale: 0.42 }] },
   egyptians_mine: { roofRidgeY: -48, mineRail: { outerX: -23, outerY: 5, archX: 2, archY: -13, dir: 'sw_ne', fireX: 0, fireY: -18, lanternX: -7, lanternY: -19 } },
   egyptians_fisherman: { roofRidgeY: -44, windows: [{ x: -4, y: -20, scale: 0.4 }] },
@@ -234,7 +235,7 @@ export const BUILDING_ANIM_SPECS: Readonly<Record<string, BuildingAnimSpec>> = {
   ottomans_castle: { roofRidgeY: -72, banner: { x: 16, y: -56, scale: 0.85 }, windows: [{ x: -14, y: -36, scale: 0.44 }, { x: 8, y: -30, scale: 0.44 }] },
   ottomans_woodcutter: { roofRidgeY: -50, chimneys: [{ x: 19, y: -34, style: 'light', scale: 0.48 }] },
   ottomans_forester: { roofRidgeY: -54, windows: [{ x: -8, y: -20, scale: 0.44 }] },
-  ottomans_sawmill: { roofRidgeY: -58, saw: { x: 22, y: -14, kind: 'circular' } },
+  ottomans_sawmill: { roofRidgeY: -58, saw: { x: 17, y: -6, kind: 'circular' } },
   ottomans_stonecutter: { roofRidgeY: -52 },
   ottomans_mine: { roofRidgeY: -48, mineRail: { outerX: 22, outerY: 5, archX: -2, archY: -13, dir: 'se_nw', fireX: -2, fireY: -19, lanternX: -4, lanternY: -22 } },
   ottomans_fisherman: { roofRidgeY: -48 },
@@ -258,7 +259,7 @@ export const BUILDING_ANIM_SPECS: Readonly<Record<string, BuildingAnimSpec>> = {
   greeks_castle: { roofRidgeY: -68, banner: { x: -34, y: -44, scale: 0.76 }, fires: [{ x: -48, y: -24, kind: 'brazier', scale: 0.44, idleEmbers: true }, { x: 26, y: -18, kind: 'brazier', scale: 0.44, idleEmbers: true }, { x: 4, y: -10, kind: 'brazier', scale: 0.42, idleEmbers: true }] },
   greeks_woodcutter: { roofRidgeY: -48, chimneys: [{ x: 2, y: -44, style: 'light', scale: 0.48 }], windows: [{ x: -16, y: -16, scale: 0.42 }] },
   greeks_forester: { roofRidgeY: -50, chimneys: [{ x: 2, y: -46, style: 'light', scale: 0.48 }], windows: [{ x: 16, y: -18, scale: 0.42 }] },
-  greeks_sawmill: { roofRidgeY: -54, saw: { x: 20, y: -18, kind: 'circular' }, windows: [{ x: -2, y: -24, scale: 0.42 }] },
+  greeks_sawmill: { roofRidgeY: -54, saw: { x: 13.5, y: -6.5, kind: 'circular' }, windows: [{ x: -2, y: -24, scale: 0.42 }] },
   greeks_stonecutter: { roofRidgeY: -48, chimneys: [{ x: -15, y: -42, style: 'light', scale: 0.46 }] },
   greeks_mine: { roofRidgeY: -48, mineRail: { outerX: -22, outerY: 4, archX: 2, archY: -12, dir: 'sw_ne', fireX: 0, fireY: -20, lanternX: 5, lanternY: -17 } },
   greeks_fisherman: { roofRidgeY: -48, chimneys: [{ x: 6, y: -42, style: 'light', scale: 0.48 }], windows: [{ x: -2, y: -16, scale: 0.42 }] },

@@ -82,6 +82,8 @@ def validate_spec(key: str, spec: Dict[str, Any], frame_w: float, frame_h: float
     if "saw" in spec:
         sw = spec["saw"]
         chk("saw", sw["x"], sw["y"])
+        if sw.get("kind") not in ("circular", "frame", "handsaw"):
+            errs.append(f"{key}.saw invalid kind {sw.get('kind')}")
         if "waterwheelX" in sw and "waterwheelY" in sw:
             chk("saw.waterwheel", sw["waterwheelX"], sw["waterwheelY"])
     if "banner" in spec:
@@ -155,7 +157,7 @@ def main() -> None:
         "export type FireEmitterKind = 'oven' | 'forge' | 'furnace' | 'torch' | 'brazier';",
         "export type MillFacing = 'sw' | 'se';",
         "export type MineRailDir = 'sw_ne' | 'se_nw';",
-        "export type SawKind = 'circular' | 'frame';",
+        "export type SawKind = 'circular' | 'frame' | 'handsaw';",
         "",
         "export interface ChimneySocket {",
         "  readonly x: number;",
@@ -225,6 +227,7 @@ def main() -> None:
         "  readonly x: number;",
         "  readonly y: number;",
         "  readonly kind: SawKind;",
+        "  readonly scale?: number;",
         "  readonly waterwheelX?: number;",
         "  readonly waterwheelY?: number;",
         "}",

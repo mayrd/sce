@@ -139,72 +139,307 @@ def build_minecart_wheel_frames() -> None:
     print("  ✓ 6 factions × 2 rolling minecart frames generated")
 
 
+CIRCULAR_SAW_SPECS: Dict[str, Dict[str, Any]] = {
+    "romans": {
+        "radius": 10.6,
+        "mid": (142, 155, 165),
+        "hi": (214, 224, 232),
+        "sh": (84, 96, 106),
+        "ink": (44, 36, 30, 235),
+    },
+    "incas": {
+        "radius": 9.2,
+        "mid": (186, 126, 66),
+        "hi": (238, 196, 132),
+        "sh": (114, 69, 32),
+        "ink": (48, 30, 18, 235),
+    },
+    "ottomans": {
+        "radius": 8.8,
+        "mid": (154, 166, 176),
+        "hi": (222, 230, 236),
+        "sh": (92, 104, 114),
+        "ink": (44, 36, 30, 235),
+    },
+    "greeks": {
+        "radius": 9.0,
+        "mid": (192, 157, 94),
+        "hi": (242, 218, 154),
+        "sh": (120, 92, 44),
+        "ink": (48, 34, 20, 235),
+    },
+}
+
+
+def _iso_plane_pt(cx: float, cy: float, u: float, v: float) -> tuple[float, float]:
+    """Project (u, v) in the vertical SW->NE isometric plane onto screen coords."""
+    # u axis goes right-up along SW->NE (+0.8944, -0.4472); v goes straight up (0, -1)
+    return (cx + u * 0.8944, cy - u * 0.4472 - v)
+
+
+def _render_iso_circular_saw(spec: Dict[str, Any], fi: int) -> Image.Image:
+    """Render one 4x-supersampled half-submerged SW->NE circular saw blade clipped to the bench slot."""
+    fw, fh = 44, 36
+    ss = 4
+    W, H = fw * ss, fh * ss
+    cx, cy = W * 0.5, H * 0.5
+    r = float(spec["radius"]) * ss
+    mid = spec["mid"]
+    hi = spec["hi"]
+    sh = spec["sh"]
+    ink = spec["ink"]
+
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    teeth = 16
+    rot = fi * (math.tau / teeth) * 0.25
+
+    # Directional raked rip-saw teeth around the 3D iso circle
+    tooth_pts = []
+    for t in range(teeth):
+        a0 = rot + t * (math.tau / teeth)
+        a_tip = a0 + (math.tau / teeth) * 0.34
+        a_root = a0 + (math.tau / teeth) * 0.58
+        tooth_pts.append(_iso_plane_pt(cx, cy, math.cos(a0) * r * 0.83, math.sin(a0) * r * 0.83))
+        tooth_pts.append(_iso_plane_pt(cx, cy, math.cos(a_tip) * r * 1.04, math.sin(a_tip) * r * 1.04))
+        tooth_pts.append(_iso_plane_pt(cx, cy, math.cos(a_root) * r * 0.84, math.sin(a_root) * r * 0.84))
+
+    d.polygon(tooth_pts, fill=(*mid, 255), outline=ink)
+
+    # Shaded lower/inner disc face + sunlit upper metallic band
+    disc_pts = [
+        _iso_plane_pt(cx, cy, math.cos(i * math.tau / 40) * r * 0.86, math.sin(i * math.tau / 40) * r * 0.86)
+        for i in range(40)
+    ]
+    d.polygon(disc_pts, fill=(*mid, 255), outline=(*sh, 235))
+
+    # Inner machined concentric groove ring
+    groove_pts = [
+        _iso_plane_pt(cx, cy, math.cos(i * math.tau / 32) * r * 0.56, math.sin(i * math.tau / 32) * r * 0.56)
+        for i in range(32)
+    ]
+    d.line(groove_pts + [groove_pts[0]], fill=(*sh, 195), width=max(1, int(0.8 * ss)))
+
+    # Soft directional warm-sunlit sheen arc sweeping across upper half
+    sheen_a0 = rot + math.pi * 0.18
+    for span_off, col, width in (
+        (0.0, (*hi, 175), int(1.9 * ss)),
+        (math.pi, (*hi, 130), int(1.5 * ss)),
+    ):
+        a = sheen_a0 + span_off
+        p_in = _iso_plane_pt(cx, cy, math.cos(a) * r * 0.22, math.sin(a) * r * 0.22)
+        p_out = _iso_plane_pt(cx, cy, math.cos(a) * r * 0.80, math.sin(a) * r * 0.80)
+        d.line([p_in, p_out], fill=col, width=max(1, width))
+
+    # Subtle tooth-tip sunlit glints advancing each frame
+    for t in range(teeth):
+        if (t + fi) % 4 != 0:
+            continue
+        a_tip = rot + t * (math.tau / teeth) + (math.tau / teeth) * 0.34
+        tx, ty = _iso_plane_pt(cx, cy, math.cos(a_tip) * r * 0.98, math.sin(a_tip) * r * 0.98)
+        gr = 1.05 * ss
+        d.ellipse([tx - gr, ty - gr, tx + gr, ty + gr], fill=(255, 248, 224, 190))
+
+    # Dark sepia-iron rim contour on protruding teeth
+    d.line(tooth_pts + [tooth_pts[0]], fill=ink, width=max(1, int(0.65 * ss)))
+
+    # Strict angled SW->NE bench-slot clip: keep ONLY pixels above dy <= -0.5 * dx + slot_offset
+    arr = np.asarray(im, dtype=np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    dx = xx - cx
+    dy = yy - cy
+    slot_y = -0.5 * dx + 0.4 * ss
+    dist_below = dy - slot_y
+    keep_alpha = np.clip(1.0 - dist_below / (1.0 * ss), 0.0, 1.0)
+    arr[..., 3] *= keep_alpha
+
+    # Subtle dark wood-kerf slot shadow right along the emerging blade seam
+    slot_band = np.exp(-((dist_below + 0.25 * ss) ** 2) / (2.0 * (0.95 * ss) ** 2))
+    in_width = (np.abs(dx) <= r * 1.02) & (arr[..., 3] > 24.0)
+    kerf_w = np.where(in_width, slot_band * 0.65, 0.0)[..., None]
+    kerf_rgb = np.array([36.0, 22.0, 12.0], dtype=np.float32)
+    arr[..., :3] = arr[..., :3] * (1.0 - kerf_w) + kerf_rgb * kerf_w
+
+    out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA")
+    return out.resize((fw, fh), Image.Resampling.LANCZOS)
+
+
+def _render_vikings_frame_saw(fi: int) -> Image.Image:
+    """Render 4-frame horizontal SW->NE Viking timber frame saw stroking vertically inside the posts."""
+    fw, fh = 36, 32
+    ss = 4
+    W, H = fw * ss, fh * ss
+    cx, cy = W * 0.5, H * 0.5
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    # Vertical reciprocating stroke inside the twin wooden posts
+    stroke_dy = math.sin(fi * math.pi * 0.5) * 2.4 * ss
+    # Subtle dark recessed shadow slit behind moving blade
+    s0 = _iso_plane_pt(cx, cy, -7.2 * ss, 0.0)
+    s1 = _iso_plane_pt(cx, cy, 7.2 * ss, 0.0)
+    sh_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh_layer).line([s0, s1], fill=(28, 18, 10, 95), width=int(4.8 * ss))
+    im.alpha_composite(sh_layer.filter(ImageFilter.GaussianBlur(radius=0.8 * ss)))
+
+    # Slender horizontal SW->NE steel blade bar
+    by = cy + stroke_dy
+    bl = _iso_plane_pt(cx, by, -6.8 * ss, 1.2 * ss)
+    br = _iso_plane_pt(cx, by, 6.8 * ss, 1.2 * ss)
+    br_b = _iso_plane_pt(cx, by, 6.8 * ss, -1.4 * ss)
+    bl_b = _iso_plane_pt(cx, by, -6.8 * ss, -1.4 * ss)
+    d.polygon([bl, br, br_b, bl_b], fill=(166, 178, 188, 252), outline=(44, 34, 26, 240))
+
+    # Sunlit top bevel streak along steel blade
+    hl0 = _iso_plane_pt(cx, by, -6.2 * ss, 0.6 * ss)
+    hl1 = _iso_plane_pt(cx, by, 6.2 * ss, 0.6 * ss)
+    d.line([hl0, hl1], fill=(230, 238, 244, 225), width=max(1, int(0.75 * ss)))
+
+    # Tiny serrated lower cutting teeth along the bottom edge
+    for k in range(6):
+        u0 = (-5.8 + k * 1.95) * ss
+        t0 = _iso_plane_pt(cx, by, u0, -1.4 * ss)
+        t1 = _iso_plane_pt(cx, by, u0 + 0.9 * ss, -2.8 * ss)
+        t2 = _iso_plane_pt(cx, by, u0 + 1.8 * ss, -1.4 * ss)
+        d.polygon([t0, t1, t2], fill=(208, 218, 226, 245), outline=(52, 42, 34, 220))
+
+    # Tiny turned wooden guide end-clamps holding the horizontal blade
+    for end_u in (-7.0 * ss, 7.0 * ss):
+        p_top = _iso_plane_pt(cx, by, end_u, 2.7 * ss)
+        p_bot = _iso_plane_pt(cx, by, end_u, -2.5 * ss)
+        d.line([p_top, p_bot], fill=(44, 31, 22, 240), width=int(2.9 * ss))
+        d.line([p_top, p_bot], fill=(134, 92, 54, 255), width=int(1.8 * ss))
+
+    return im.resize((fw, fh), Image.Resampling.LANCZOS)
+
+
+def _render_vikings_waterwheel(fi: int) -> Image.Image:
+    """Render 4-frame 3D isometric SW->NE wooden waterwheel matching the Viking sawmill wall."""
+    fw, fh = 44, 52
+    ss = 4
+    W, H = fw * ss, fh * ss
+    cx, cy = W * 0.5, H * 0.5
+    rx_u, ry_v = 9.6 * ss, 12.8 * ss
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def wpt(ang: float, scale: float = 1.0) -> tuple[float, float]:
+        # Foreshortened SW->NE vertical plane wheel
+        u = math.cos(ang) * rx_u * scale
+        v = math.sin(ang) * ry_v * scale
+        return (cx + u * 0.8944, cy - u * 0.4472 - v)
+
+    rot = fi * (math.tau / 8.0) * 0.25
+
+    # Back shaded rim depth thickness
+    back_pts = [wpt(i * math.tau / 36, 1.0) for i in range(36)]
+    back_shifted = [(x + 1.8 * ss, y + 1.0 * ss) for (x, y) in back_pts]
+    d.line(back_shifted + [back_shifted[0]], fill=(64, 40, 22, 235), width=int(3.6 * ss), joint="curve")
+
+    # 8 rotating oak spokes & outer splash paddles
+    for k in range(8):
+        a = rot + k * (math.tau / 8.0)
+        p_in = wpt(a, 0.14)
+        p_out = wpt(a, 0.94)
+        p_pad = wpt(a, 1.12)
+        d.line([p_in, p_out], fill=(44, 31, 22, 238), width=int(2.4 * ss))
+        d.line([p_in, p_out], fill=(138, 96, 56, 255), width=int(1.3 * ss))
+        # Outer oak paddle bucket
+        d.line([p_out, p_pad], fill=(44, 31, 22, 238), width=int(3.0 * ss))
+        d.line([p_out, p_pad], fill=(116, 78, 44, 255), width=int(1.8 * ss))
+
+    # Main outer wooden rim (sepia ink contour + oak mid + warm upper-left highlight)
+    rim_pts = [wpt(i * math.tau / 36, 0.94) for i in range(36)]
+    d.line(rim_pts + [rim_pts[0]], fill=(44, 31, 22, 240), width=int(3.8 * ss), joint="curve")
+    d.line(rim_pts + [rim_pts[0]], fill=(130, 90, 52, 255), width=int(2.3 * ss), joint="curve")
+    upper_rim = [wpt(math.pi * 0.45 + i * 0.10, 0.94) for i in range(12)]
+    d.line(upper_rim, fill=(176, 128, 78, 220), width=max(1, int(0.8 * ss)), joint="curve")
+
+    # Center iron-banded wooden hub
+    hub = [wpt(i * math.tau / 16, 0.22) for i in range(16)]
+    d.polygon(hub, fill=(104, 70, 40, 255), outline=(44, 31, 22, 240))
+    hub_hi = [wpt(i * math.tau / 16, 0.11) for i in range(16)]
+    d.polygon(hub_hi, fill=(142, 148, 154, 235), outline=(48, 40, 34, 230))
+
+    # Subtle animated water splash droplets at the bottom trough
+    for j in range(3):
+        sp_a = -math.pi * 0.62 + ((fi * 0.35 + j * 0.33) % 1.0) * 0.55
+        sx, sy = wpt(sp_a, 1.15 + ((fi + j) % 2) * 0.10)
+        sr = (0.85 if j != 1 else 1.15) * ss
+        d.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], fill=(214, 242, 252, 200))
+
+    return im.resize((fw, fh), Image.Resampling.LANCZOS)
+
+
+def _render_egyptians_handsaw(fi: int) -> Image.Image:
+    """Render 4-frame ancient Egyptian serrated bronze crosscut handsaw reciprocating over trestle logs."""
+    fw, fh = 44, 32
+    ss = 4
+    W, H = fw * ss, fh * ss
+    cx, cy = W * 0.5, H * 0.5
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    # Reciprocating stroke along NW->SE cutting axis
+    stroke = math.sin(fi * math.pi * 0.5) * 2.5 * ss
+    ax_x, ax_y = 0.86, 0.51
+    nx_x, nx_y = 0.51, -0.86  # perpendicular upward
+
+    def hpt(s: float, n: float) -> tuple[float, float]:
+        return (cx + (s + stroke) * ax_x * ss + n * nx_x * ss, cy + (s + stroke) * ax_y * ss + n * nx_y * ss)
+
+    # Subtle dark kerf shadow underneath blade on log
+    k0, k1 = hpt(-6.0, -0.8), hpt(7.0, -0.8)
+    kerf = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(kerf).line([k0, k1], fill=(38, 22, 10, 110), width=int(2.2 * ss))
+    im.alpha_composite(kerf.filter(ImageFilter.GaussianBlur(radius=0.7 * ss)))
+
+    # Tapered hammered bronze saw blade
+    blade = [hpt(-8.2, 2.3), hpt(8.6, 1.4), hpt(8.6, -1.2), hpt(-8.2, -1.5)]
+    d.polygon(blade, fill=(192, 146, 82, 255), outline=(48, 32, 18, 240))
+    # Sunlit upper bronze bevel
+    d.line([hpt(-7.8, 1.5), hpt(8.1, 0.9)], fill=(242, 212, 144, 225), width=max(1, int(0.8 * ss)))
+
+    # Serrated bottom bronze teeth
+    for k in range(8):
+        s0 = -7.2 + k * 1.9
+        d.polygon([hpt(s0, -1.3), hpt(s0 + 0.9, -2.9), hpt(s0 + 1.8, -1.2)], fill=(214, 172, 104, 245), outline=(56, 36, 18, 225))
+
+    # Turned warm cedar wood handle on NW end with brass rivets
+    handle = [hpt(-13.8, 3.6), hpt(-8.0, 2.9), hpt(-8.0, -1.8), hpt(-13.8, -1.2)]
+    d.polygon(handle, fill=(142, 86, 44, 255), outline=(44, 28, 16, 240))
+    d.line([hpt(-13.0, 2.4), hpt(-8.6, 2.0)], fill=(196, 134, 78, 220), width=max(1, int(0.8 * ss)))
+    for rs in (-9.3, -11.0):
+        rx, ry = hpt(rs, 0.8)
+        rr = 0.65 * ss
+        d.ellipse([rx - rr, ry - rr, rx + rr, ry + rr], fill=(232, 198, 108, 255))
+
+    # Tiny sunlit sawdust flecks bursting at log kerf
+    if fi in (1, 3):
+        for off_s, off_n in ((-1.5, -2.8), (1.8, -3.2), (0.2, 2.4)):
+            fx, fy = hpt(off_s, off_n)
+            fr = 0.75 * ss
+            d.ellipse([fx - fr, fy - fr, fx + fr, fy + fr], fill=(236, 198, 118, 210))
+
+    return im.resize((fw, fh), Image.Resampling.LANCZOS)
+
+
 def build_sawmill_mechanisms() -> None:
-    """Create 4-frame circular saws (5 factions) + reciprocating frame saw & waterwheel (Vikings)."""
+    """Create 4-frame style-matched sawmill blades (4 circular, 1 frame+waterwheel, 1 handsaw)."""
+    PARTS_DIR.mkdir(parents=True, exist_ok=True)
     for faction in FACTIONS:
         if faction == "vikings":
-            # 4-frame reciprocating vertical frame saw (40x48 @2x)
             for fi in range(4):
-                im = Image.new("RGBA", (40, 48), (0, 0, 0, 0))
-                d = ImageDraw.Draw(im)
-                dy = int(round(math.sin(fi * math.pi * 0.5) * 4.5))
-                # Steel toothed blade moving vertically inside wooden guide
-                d.rectangle([17, 10 + dy, 23, 38 + dy], fill=(196, 206, 214, 240), outline=INK, width=1)
-                for ty in range(12, 37, 4):
-                    d.polygon([(23, ty + dy), (26, ty + 2 + dy), (23, ty + 3 + dy)], fill=(230, 238, 245, 240))
-                # Sunlit metallic streak
-                d.line([(19, 12 + dy), (19, 36 + dy)], fill=(246, 250, 255, 210), width=1)
-                im.save(PARTS_DIR / f"vikings_saw_{fi}.png")
-
-            # 4-frame rotating wooden waterwheel (48x48 @2x, isometric SE vertical plane)
+                _render_vikings_frame_saw(fi).save(PARTS_DIR / f"vikings_saw_{fi}.png")
+                _render_vikings_waterwheel(fi).save(PARTS_DIR / f"vikings_waterwheel_{fi}.png")
+        elif faction == "egyptians":
             for fi in range(4):
-                im = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
-                d = ImageDraw.Draw(im)
-                cx, cy = 24.0, 24.0
-                # Outer rim ellipse (foreshortened)
-                d.ellipse([10, 6, 38, 42], outline=INK, width=5)
-                d.ellipse([10, 6, 38, 42], outline=(132, 92, 54, 245), width=3)
-                rot = fi * (math.pi / 8.0)
-                for k in range(8):
-                    a = rot + k * (math.pi * 0.25)
-                    ex = cx + math.cos(a) * 13.0
-                    ey = cy + math.sin(a) * 17.0
-                    d.line([(cx, cy), (ex, ey)], fill=INK, width=3)
-                    d.line([(cx, cy), (ex, ey)], fill=(150, 108, 66, 245), width=1)
-                    # Splash bucket paddle tip
-                    d.ellipse([ex - 2, ey - 2, ex + 2, ey + 2], fill=(104, 68, 38, 255), outline=INK, width=1)
-                # Center hub
-                d.ellipse([20, 20, 28, 28], fill=(116, 80, 46, 255), outline=INK, width=1)
-                im.save(PARTS_DIR / f"vikings_waterwheel_{fi}.png")
+                _render_egyptians_handsaw(fi).save(PARTS_DIR / f"egyptians_saw_{fi}.png")
         else:
-            # 4-frame spinning circular saw blade (44x44 @2x, painterly steel teeth + warm wood glint)
+            spec = CIRCULAR_SAW_SPECS[faction]
             for fi in range(4):
-                ss = 2
-                big = 88
-                im = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-                d = ImageDraw.Draw(im)
-                cx, cy = big * 0.5, big * 0.5
-                rot = fi * (math.pi / 12.0)
-                # Slight iso tilt (rx=24, ry=28)
-                rx, ry = 22.0, 29.0
-                # Blade body teeth
-                pts = []
-                teeth = 12
-                for t in range(teeth * 2):
-                    a = rot + t * (math.pi / teeth)
-                    rad_m = 1.0 if (t % 2 == 0) else 0.84
-                    pts.append((cx + math.cos(a) * rx * rad_m, cy + math.sin(a) * ry * rad_m))
-                d.polygon(pts, fill=(182, 192, 202, 232), outline=(62, 56, 52, 215))
-                # Inner steel sheen band
-                d.ellipse([cx - rx * 0.68, cy - ry * 0.68, cx + rx * 0.68, cy + ry * 0.68], fill=(208, 216, 224, 215), outline=(128, 136, 144, 180))
-                # Rotating specular glint arcs
-                for g_ang in (rot, rot + math.pi):
-                    gx0 = cx + math.cos(g_ang) * rx * 0.55
-                    gy0 = cy + math.sin(g_ang) * ry * 0.55
-                    d.line([(cx, cy), (gx0, gy0)], fill=(250, 252, 255, 195), width=3)
-                # Dark axle nut
-                d.ellipse([cx - 5, cy - 6, cx + 5, cy + 6], fill=(96, 86, 76, 255), outline=INK, width=2)
-                im.resize((44, 44), Image.LANCZOS).save(PARTS_DIR / f"{faction}_saw_{fi}.png")
+                _render_iso_circular_saw(spec, fi).save(PARTS_DIR / f"{faction}_saw_{fi}.png")
     print("  ✓ 6 factions sawmill blade (+ Viking waterwheel) frames generated")
 
 

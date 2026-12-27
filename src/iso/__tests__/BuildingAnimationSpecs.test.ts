@@ -119,6 +119,16 @@ describe('BuildingAnimationSpecs & atlas animation parity', () => {
       expect(Number.isFinite(mine.mineRail?.fireX)).toBe(true);
       expect(Number.isFinite(mine.mineRail?.fireY)).toBe(true);
       expect(buildingHasFire(BuildingType.Bakery, nation)).toBe(true);
+
+      const sawmill = getBuildingAnimSpec(BuildingType.Sawmill, nation);
+      expect(sawmill.saw).toBeDefined();
+      const expectedSawKind =
+        nation === 'vikings' ? 'frame' : nation === 'egyptians' ? 'handsaw' : 'circular';
+      expect(sawmill.saw?.kind).toBe(expectedSawKind);
+      if (nation === 'vikings') {
+        expect(Number.isFinite(sawmill.saw?.waterwheelX)).toBe(true);
+        expect(Number.isFinite(sawmill.saw?.waterwheelY)).toBe(true);
+      }
     }
   });
 
