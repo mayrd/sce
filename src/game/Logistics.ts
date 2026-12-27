@@ -250,15 +250,23 @@ export class LogisticsManager {
       }
     }
 
-    // Tier 3: StorageYard demands (overflow / central storage sweep)
+    // Tier 3: StorageYard & Castle warehouse demands (closest warehouse sweeps surplus goods)
     const storageYardDemands = this.demands.filter(
       d => d.isStorageYard && !d.isConstruction && (!predicate || predicate(d)),
     );
+    let bestStorageMatch: { demand: ResourceDemand; item: ResourceItem; distSq: number } | null = null;
     for (const demand of storageYardDemands) {
       const item = findItemFor(demand);
-      if (item) {
-        return { demand, item };
+      if (!item) continue;
+      const dx = item.x - demand.x;
+      const dy = item.y - demand.y;
+      const distSq = dx * dx + dy * dy;
+      if (!bestStorageMatch || distSq < bestStorageMatch.distSq) {
+        bestStorageMatch = { demand, item, distSq };
       }
+    }
+    if (bestStorageMatch) {
+      return { demand: bestStorageMatch.demand, item: bestStorageMatch.item };
     }
 
     return null;

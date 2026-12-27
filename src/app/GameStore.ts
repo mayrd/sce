@@ -117,6 +117,7 @@ export interface SelectedBuildingSnapshot {
   veinMax: number | null;
   production: BuildingProductionInfo | null;
   storageInventory: StorageInventoryEntry[] | null;
+  storageCapacity: number;
   storageCapacityBonus: number;
   barracksStatus: BarracksStatusSnapshot | null;
 }
