@@ -850,4 +850,74 @@ describe('IsoAnimationMath', () => {
     expect(loaded.railT).toBe(0);
     expect(loaded.oreKey).toBe('mine_ore_gold');
   });
+
+  test('ranch livestock herd simulation stays inside paddock, visits all poses, scales young bonus animal, and is deterministic', async () => {
+    const {
+      ranchAnimalSpeciesForBuilding,
+      samplePaddockPoint,
+      createRanchHerdTrack,
+      stepRanchHerd,
+    } = await import('../IsoAnimationMath');
+    const { getBuildingAnimSpec } = await import('../BuildingAnimationSpecs');
+
+    expect(ranchAnimalSpeciesForBuilding(BuildingType.GoatRanch)).toBe('goat');
+    expect(ranchAnimalSpeciesForBuilding(BuildingType.SheepRanch)).toBe('sheep');
+    expect(ranchAnimalSpeciesForBuilding(BuildingType.PigRanch)).toBe('pig');
+    expect(ranchAnimalSpeciesForBuilding(BuildingType.GooseRanch)).toBe('goose');
+    expect(ranchAnimalSpeciesForBuilding(BuildingType.DonkeyRanch)).toBe('goat');
+
+    const paddock = getBuildingAnimSpec(BuildingType.GoatRanch, 'incas').paddock!;
+    const minX = Math.min(...paddock.corners.map((c) => c.x));
+    const maxX = Math.max(...paddock.corners.map((c) => c.x));
+    const minY = Math.min(...paddock.corners.map((c) => c.y));
+    const maxY = Math.max(...paddock.corners.map((c) => c.y));
+
+    const center = samplePaddockPoint(paddock, 0.5, 0.5);
+    expect(center.x).toBeGreaterThanOrEqual(minX);
+    expect(center.x).toBeLessThanOrEqual(maxX);
+    expect(center.y).toBeGreaterThanOrEqual(minY);
+    expect(center.y).toBeLessThanOrEqual(maxY);
+
+    // Determinism check
+    const tA = createRanchHerdTrack(7, paddock, 1234);
+    const tB = createRanchHerdTrack(7, paddock, 1234);
+    expect(stepRanchHerd(tA, 0.1, paddock, 'goat', false)).toEqual(
+      stepRanchHerd(tB, 0.1, paddock, 'goat', false),
+    );
+
+    // Idle hides bonus animal slot; producing fades it in
+    const idleTrack = createRanchHerdTrack(11, paddock, 55);
+    const idlePoses = stepRanchHerd(idleTrack, 0.05, paddock, 'goat', false);
+    expect(idlePoses.length).toBe(paddock.baseCount);
+
+    const seenStates = new Set<string>();
+    const seenKeys = new Set<string>();
+    let sawYoungActive = false;
+    for (let s = 0; s < 140; s++) {
+      const poses = stepRanchHerd(idleTrack, 0.18, paddock, 'goat', true);
+      if (poses.length === paddock.activeCount) {
+        sawYoungActive = poses.some((p) => p.isYoung && p.scaleMul < 0.8);
+      }
+      for (let i = 0; i < poses.length; i++) {
+        const p = poses[i];
+        expect(p.x).toBeGreaterThanOrEqual(minX);
+        expect(p.x).toBeLessThanOrEqual(maxX);
+        expect(p.y).toBeGreaterThanOrEqual(minY);
+        expect(p.y).toBeLessThanOrEqual(maxY);
+        expect(p.facingX === 1 || p.facingX === -1).toBe(true);
+        if (i > 0) expect(p.y).toBeGreaterThanOrEqual(poses[i - 1].y);
+        seenStates.add(p.state);
+        seenKeys.add(p.spriteKey);
+      }
+    }
+    expect(sawYoungActive).toBe(true);
+    expect([...seenStates].sort()).toEqual(['graze', 'idle', 'walk']);
+    for (const k of [
+      'ranch_goat_idle_0', 'ranch_goat_idle_1',
+      'ranch_goat_graze_0', 'ranch_goat_graze_1',
+      'ranch_goat_walk_0', 'ranch_goat_walk_1',
+    ]) {
+      expect(seenKeys.has(k)).toBe(true);
+    }
+  });
 });

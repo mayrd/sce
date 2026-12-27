@@ -1706,6 +1706,10 @@ def build_buildings_common_atlas() -> Dict[str, Image.Image]:
             md.arc([6, 6, 90, 90], int(a_deg - 16), int(a_deg + 6), fill=(255, 252, 236, 145), width=2)
         frames[f"anim_mill_sweep_{f}"] = ms.filter(ImageFilter.GaussianBlur(radius=1.2))
 
+    # ── Articulated Ranch Livestock (goat, sheep, pig, goose × 6 frames) ─────
+    from build_ranch_animals import build_ranch_animal_frames
+
+    frames.update(build_ranch_animal_frames())
     return frames
 
 

@@ -261,7 +261,30 @@
         "y": -22,
         "scale": 0.45
       }
-    ]
+    ],
+    "paddock": {
+      "corners": [
+        {
+          "x": 17,
+          "y": -4
+        },
+        {
+          "x": 29,
+          "y": -11
+        },
+        {
+          "x": 39,
+          "y": -6
+        },
+        {
+          "x": 27,
+          "y": 0
+        }
+      ],
+      "animalScale": 0.52,
+      "baseCount": 3,
+      "activeCount": 4
+    }
   },
   "romans_brewery": {
     "roofRidgeY": -68,
@@ -793,7 +816,30 @@
         "y": -22,
         "scale": 0.44
       }
-    ]
+    ],
+    "paddock": {
+      "corners": [
+        {
+          "x": -12,
+          "y": 0
+        },
+        {
+          "x": 19,
+          "y": -9
+        },
+        {
+          "x": 31,
+          "y": -3
+        },
+        {
+          "x": 6,
+          "y": 7
+        }
+      ],
+      "animalScale": 0.52,
+      "baseCount": 3,
+      "activeCount": 4
+    }
   },
   "vikings_brewery": {
     "roofRidgeY": -64,
@@ -1221,7 +1267,30 @@
         "y": -22,
         "scale": 0.4
       }
-    ]
+    ],
+    "paddock": {
+      "corners": [
+        {
+          "x": -8,
+          "y": -5
+        },
+        {
+          "x": 2,
+          "y": -11
+        },
+        {
+          "x": 15,
+          "y": -4
+        },
+        {
+          "x": 2,
+          "y": 4
+        }
+      ],
+      "animalScale": 0.54,
+      "baseCount": 2,
+      "activeCount": 3
+    }
   },
   "incas_brewery": {
     "roofRidgeY": -60,
@@ -1555,7 +1624,30 @@
     ]
   },
   "egyptians_ranch": {
-    "roofRidgeY": -52
+    "roofRidgeY": -52,
+    "paddock": {
+      "corners": [
+        {
+          "x": 4,
+          "y": -3
+        },
+        {
+          "x": 16,
+          "y": -11
+        },
+        {
+          "x": 26,
+          "y": -6
+        },
+        {
+          "x": 14,
+          "y": 1
+        }
+      ],
+      "animalScale": 0.52,
+      "baseCount": 2,
+      "activeCount": 3
+    }
   },
   "egyptians_brewery": {
     "roofRidgeY": -54,
@@ -1872,7 +1964,30 @@
     "roofRidgeY": -54
   },
   "ottomans_ranch": {
-    "roofRidgeY": -54
+    "roofRidgeY": -54,
+    "paddock": {
+      "corners": [
+        {
+          "x": 3,
+          "y": -2
+        },
+        {
+          "x": 15,
+          "y": -11
+        },
+        {
+          "x": 25,
+          "y": -5
+        },
+        {
+          "x": 13,
+          "y": 2
+        }
+      ],
+      "animalScale": 0.52,
+      "baseCount": 2,
+      "activeCount": 3
+    }
   },
   "ottomans_brewery": {
     "roofRidgeY": -62,
@@ -2254,7 +2369,30 @@
     ]
   },
   "greeks_ranch": {
-    "roofRidgeY": -52
+    "roofRidgeY": -52,
+    "paddock": {
+      "corners": [
+        {
+          "x": 5,
+          "y": -3
+        },
+        {
+          "x": 18,
+          "y": -11
+        },
+        {
+          "x": 28,
+          "y": -5
+        },
+        {
+          "x": 15,
+          "y": 1
+        }
+      ],
+      "animalScale": 0.52,
+      "baseCount": 2,
+      "activeCount": 3
+    }
   },
   "greeks_brewery": {
     "roofRidgeY": -60,
