@@ -67,7 +67,7 @@ export function OutcomeModal({ state, store }: { state: GameStoreState; store: G
                 class={`m-standings-row ${row.isWinner ? 'is-winner' : ''} ${row.playerId === state.localPlayerId ? 'is-me' : ''}`}
               >
                 <span class="m-dot" style={{ background: getPlayerColor(row.playerId).hex }} />
-                <FactionEmblem nation={row.nation} size={18} />
+                <FactionEmblem nation={row.nation} size={22} />
                 <b class="m-standings-name">
                   P{row.playerId}{' '}
                   <small>
