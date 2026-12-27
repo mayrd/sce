@@ -333,11 +333,12 @@ export function resolveUnitActivity(unit: Unit, economy: Economy): UnitActivityD
           resource: cueResource ?? undefined,
         };
       }
-      if (unit.workPhase === 'walking_to_station') {
+      if (unit.workPhase === 'walking_to_station' || unit.workPhase === 'mine_pushing_in') {
         return { code: 'going_to_station', buildingKind: b.kind };
       }
       if (
         unit.workPhase === 'carrying_output' ||
+        unit.workPhase === 'mine_pushing_out' ||
         unit.workPhase === 'returning' ||
         unit.workPhase === 'depositing'
       ) {

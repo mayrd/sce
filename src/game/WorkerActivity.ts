@@ -86,7 +86,15 @@ interface FieldJobSpec {
 
 const DOOR_ANIM_TICKS = 3;
 const DEPOSIT_PAUSE_TICKS = 4;
+const MINE_CART_PUSH_TICKS = 5;
 const LOCAL_WALK_STEP = 0.11;
+
+function resetMineCart(building: BuildingData): void {
+  if (!isFoodMine(building.kind)) return;
+  building.mineCartPhase = 'parked_empty';
+  building.mineCartProgress = 0;
+  building.mineCartOre = null;
+}
 
 const FIELD_JOBS: Partial<Record<BuildingType, FieldJobSpec>> = {
   [BuildingType.Woodcutter]: {
@@ -611,7 +619,7 @@ export function getBuildingWorkLayout(
         station: null,
         tool: mine ? 'pickaxe' : 'hammer',
         chipKind: mine ? 'stone' : 'grain',
-        workTicks: 18,
+        workTicks: mine ? 10 : 18,
         restTicks: 8,
       };
     }
@@ -1272,6 +1280,17 @@ export function tickWorkerActivity(
     economy.getBuildingOutputTotal(building, dropTile.x, dropTile.y) >= Economy.BUILDING_OUTPUT_LIMIT;
 
   const enterWorkshopStationOrIndoor = (): void => {
+    if (isFoodMine(building.kind)) {
+      unit.workshopIndoorWork = true;
+      unit.workPhase = 'mine_pushing_in';
+      unit.workTimer = MINE_CART_PUSH_TICKS;
+      unit.workTargetX = doorFrontX;
+      unit.workTargetY = doorFrontY;
+      building.mineCartPhase = 'pushing_in';
+      building.mineCartProgress = 0;
+      building.mineCartOre = null;
+      return;
+    }
     if (layout.station !== null) {
       unit.workshopIndoorWork = false;
       unit.workPhase = 'walking_to_station';
@@ -1291,6 +1310,7 @@ export function tickWorkerActivity(
     if (building.assignedSettlers.length <= 1) {
       setDoorOpenProgress(building, 0);
       building.activelyProducing = false;
+      resetMineCart(building);
     }
     const goalNode = findPassableStartNear(map, doorFrontX, doorFrontY, building.x, building.y, allowMountain);
     const dist = Math.hypot(unit.x - doorFrontX, unit.y - doorFrontY);
@@ -1341,6 +1361,7 @@ export function tickWorkerActivity(
       building.activelyProducing = false;
       building.productionProgress = 0;
       setDoorOpenProgress(building, 0);
+      resetMineCart(building);
     }
 
     if (job) {
@@ -1592,6 +1613,85 @@ export function tickWorkerActivity(
     return true;
   }
 
+  // ── Phase: Miner Pushing Empty Cart Into Mine Tunnel ('mine_pushing_in') ─────
+  if (unit.workPhase === 'mine_pushing_in') {
+    unit.isInsideBuilding = false;
+    building.workerInside = false;
+    if (isPaused) {
+      refundWorkshopInputs(unit, building, economy, map);
+      unit.carrying = null;
+      unit.workshopIndoorWork = false;
+      resetMineCart(building);
+      unit.workPhase = 'walking_to_door';
+      unit.workTimer = DOOR_ANIM_TICKS;
+      return true;
+    }
+
+    unit.carrying = null;
+    unit.state = UnitState.Moving;
+    const total = Math.max(1, MINE_CART_PUSH_TICKS);
+    const stepFrac = Math.min(1, Math.max(0, (total - unit.workTimer + 1) / total));
+    building.mineCartPhase = 'pushing_in';
+    building.mineCartProgress = stepFrac;
+    building.mineCartOre = null;
+    unit.x = doorFrontX + (doorThresholdX - doorFrontX) * stepFrac;
+    unit.y = doorFrontY + (doorThresholdY - doorFrontY) * stepFrac;
+    unit.targetX = doorThresholdX;
+    unit.targetY = doorThresholdY;
+    setDoorOpenProgress(building, 0);
+
+    if (unit.workTimer > 1) {
+      unit.workTimer--;
+      return true;
+    }
+
+    // Enter tunnel shaft with cart — interior illuminates with fire while mining!
+    unit.isInsideBuilding = true;
+    unit.workPhase = 'working';
+    unit.workTimer = layout.workTicks;
+    unit.state = UnitState.Working;
+    building.workerInside = true;
+    building.activelyProducing = true;
+    building.mineCartPhase = 'underground';
+    building.mineCartProgress = 1;
+    building.mineCartOre = null;
+    return true;
+  }
+
+  // ── Phase: Miner Pushing Ore-Loaded Cart Out Of Tunnel ('mine_pushing_out') ──
+  if (unit.workPhase === 'mine_pushing_out') {
+    unit.isInsideBuilding = false;
+    building.workerInside = false;
+    unit.workTool = null;
+    unit.carrying = null;
+    unit.state = UnitState.Moving;
+    const outRes = unit.pendingWorkshopOutputs?.[0]?.resource ?? null;
+    const total = Math.max(1, MINE_CART_PUSH_TICKS);
+    const stepFrac = Math.min(1, Math.max(0, (unit.workTimer - 1) / total));
+    building.mineCartPhase = 'pushing_out';
+    building.mineCartProgress = stepFrac;
+    building.mineCartOre = outRes;
+    unit.x = doorFrontX + (doorThresholdX - doorFrontX) * stepFrac;
+    unit.y = doorFrontY + (doorThresholdY - doorFrontY) * stepFrac;
+    unit.targetX = doorFrontX;
+    unit.targetY = doorFrontY;
+    setDoorOpenProgress(building, 0);
+
+    if (unit.workTimer > 1) {
+      unit.workTimer--;
+      return true;
+    }
+
+    // Cart parked outside: unload ore and carry to front output stockpile
+    building.mineCartPhase = 'parked_empty';
+    building.mineCartProgress = 0;
+    building.mineCartOre = null;
+    unit.workshopIndoorWork = false;
+    unit.carrying = outRes !== null ? { resource: outRes, amount: 1 } : null;
+    unit.workPhase = 'carrying_output';
+    return true;
+  }
+
   // ── Phase: Outdoor Field Gatherer Walking To Nearest Item ('walking_to_site') ──
   if (unit.workPhase === 'walking_to_site' && job) {
     unit.isInsideBuilding = false;
@@ -1768,6 +1868,7 @@ export function tickWorkerActivity(
       unit.carrying = null;
       building.activelyProducing = false;
       building.productionProgress = 0;
+      resetMineCart(building);
       if (unit.workshopIndoorWork) {
         unit.workshopIndoorWork = false;
         unit.isInsideBuilding = true;
@@ -1784,6 +1885,10 @@ export function tickWorkerActivity(
 
     building.activelyProducing = true;
     building.productionProgress = Math.min(1, Math.max(0.05, 1 - unit.workTimer / Math.max(1, layout.workTicks)));
+    if (isFoodMine(building.kind)) {
+      building.mineCartPhase = 'underground';
+      building.mineCartProgress = 1;
+    }
 
     if (unit.workshopIndoorWork) {
       unit.isInsideBuilding = true;
@@ -1812,6 +1917,18 @@ export function tickWorkerActivity(
     building.activelyProducing = false;
     building.productionProgress = 1;
     unit.workTool = null;
+
+    if (isFoodMine(building.kind)) {
+      const outRes = unit.pendingWorkshopOutputs?.[0]?.resource ?? null;
+      building.workerInside = false;
+      building.mineCartOre = outRes;
+      building.mineCartPhase = 'pushing_out';
+      building.mineCartProgress = 1;
+      unit.isInsideBuilding = false;
+      unit.workPhase = 'mine_pushing_out';
+      unit.workTimer = MINE_CART_PUSH_TICKS;
+      return true;
+    }
 
     if (unit.workshopIndoorWork) {
       unit.workshopIndoorWork = false;
@@ -2391,6 +2508,10 @@ export function computeBuildingProductionInfo(
           workTicks +
           carryFromStationTicks;
       }
+    } else if (phase === 'mine_pushing_in') {
+      midRem = Math.max(0, worker.workTimer) + workTicks + MINE_CART_PUSH_TICKS + localWalkTicksEstimate(doorFrontX, doorFrontY, dropTile.x, dropTile.y) + 1;
+    } else if (phase === 'mine_pushing_out') {
+      midRem = Math.max(0, worker.workTimer) + localWalkTicksEstimate(doorFrontX, doorFrontY, dropTile.x, dropTile.y) + 1;
     } else if (phase === 'working') {
       midRem = worker.workTimer + 1 + carryFromStationTicks;
     } else if (phase === 'carrying_output') {

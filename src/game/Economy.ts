@@ -64,6 +64,12 @@ export interface BuildingData {
   constructionDeferredPayment?: boolean;
   /** True when the player paused construction on this incomplete building site. */
   constructionPaused?: boolean;
+  /** Current mine cart cycle stage for animated mine tracks. */
+  mineCartPhase?: 'parked_empty' | 'pushing_in' | 'underground' | 'pushing_out' | 'parked_loaded';
+  /** Normalized position of mine cart along rails: 0 = outer track stop, 1 = inside tunnel arch. */
+  mineCartProgress?: number;
+  /** Resource type currently heaped in the mine cart (null when empty). */
+  mineCartOre?: ResourceType | null;
 }
 
 /** All food types accepted by mines (Settlers IV flexible mine food rule). */

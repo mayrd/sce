@@ -1,0 +1,662 @@
+/**
+ * S4WN v3 — Batched 5-Layer Building Animation Renderer
+ *
+ * Renders per-faction calibrated idle & production animations strictly from
+ * `BuildingAnimationSpecs.ts` with multi-frame painterly FX cycling:
+ *   Layer 0 (z 20.5): Windmill dynamic blade cast shadow
+ *   Layer 2 (z 22–23): Calibrated doors, lit windows, banked/roaring hearths, mine tunnel fire
+ *   Layer 3 (z 23.5–25): 8-frame iso windmill rotors, rolling mine carts + ore, saws/wheels,
+ *                        waterworks streams, player-tinted fluttering banners
+ *   Layer 4 (z 25.5–27.5): Multi-frame chimney smoke, steam, sparks, bees, roof birds, butterflies
+ */
+
+import { Graphics, Sprite, Texture } from 'pixi.js';
+import { getPlayerColor, type SpriteBuildingNation } from '../app/AssetManifest';
+import { BuildingType, ResourceType, buildingInputs } from '../economy/types';
+import type { BuildingData } from '../game/Economy';
+import { MINE_FOODS, isFoodMine } from '../game/Economy';
+import type { GameLoop } from '../game/GameLoop';
+import { Terrain } from '../game/types';
+import { getBuildingWorkLayout } from '../game/WorkerActivity';
+import { getBuildingAnimSpec } from './BuildingAnimationSpecs';
+import {
+  GROUND_WARE_SCALE,
+  computeBannerWaveFrame,
+  computeFireFlicker,
+  computeMineCartVisual,
+  computeSmokePuffs,
+  createBuildingMillTrack,
+  stepMillRotor,
+  type BuildingAnimState,
+  type BuildingIdlePose,
+  type BuildingMillTrack,
+} from './IsoAnimationMath';
+import { isoDepth, tileToIso } from './IsoProjection';
+import type { IsoSpriteBank } from './IsoSpriteBank';
+import { getTerrainHeightfield } from './IsoTerrainHeight';
+
+export interface SpriteAcquirePool {
+  acquire(tex: Texture): Sprite;
+}
+
+export interface GraphicsAcquirePool {
+  acquire(): Graphics;
+}
+
+export interface BuildingAnimContext {
+  sprites: IsoSpriteBank;
+  worldPool: SpriteAcquirePool;
+  doorPool: GraphicsAcquirePool;
+  fxGfx: Graphics;
+  wallElapsed: number;
+  simElapsed: number;
+  dt: number;
+  drawWorkshopFleck: (x: number, y: number, color: number, seed: number) => void;
+  drawFlickerGlow: (
+    bx: number,
+    by: number,
+    gx: number,
+    gy: number,
+    baseScale: number,
+    baseAlpha: number,
+    seed: number,
+    tint?: number,
+    zBias?: number,
+  ) => void;
+  shouldDisplayGarrisonBanner: (b: BuildingData) => boolean;
+}
+
+/** Reset every transform/visual property on pooled sprites to eliminate reuse artifacts. */
+function resetPooledSprite(sp: Sprite): void {
+  sp.rotation = 0;
+  sp.skew.set(0, 0);
+  sp.alpha = 1;
+  sp.tint = 0xffffff;
+  sp.scale.set(1, 1);
+  sp.anchor.set(0.5, 0.5);
+}
+
+export class BuildingAnimRenderer {
+  private millTracks = new Map<number, BuildingMillTrack>();
+  private smoothCartT = new Map<number, number>();
+
+  prune(seenBuildings: Set<number>): void {
+    for (const idx of this.millTracks.keys()) {
+      if (!seenBuildings.has(idx)) {
+        this.millTracks.delete(idx);
+      }
+    }
+    for (const idx of this.smoothCartT.keys()) {
+      if (!seenBuildings.has(idx)) {
+        this.smoothCartT.delete(idx);
+      }
+    }
+  }
+
+  renderBuilding(
+    ctx: BuildingAnimContext,
+    b: BuildingData,
+    pos: { x: number; y: number },
+    loop: GameLoop,
+    animState: BuildingAnimState,
+    idlePose: BuildingIdlePose,
+    isSelected: boolean,
+    doorP: number,
+    seatNation: SpriteBuildingNation,
+  ): void {
+    const spec = getBuildingAnimSpec(b.kind, seatNation);
+    const wt = ctx.wallElapsed;
+    const t = ctx.simElapsed;
+
+    // ── Layer 2a: Calibrated Window Lantern Glows ───────────────────────────
+    const isNightish = loop.state.dayPhase > 0.56 || loop.state.dayPhase < 0.14;
+    const litWindows =
+      animState.windowLit ||
+      (animState.mechanismKind === 'residence' && isNightish) ||
+      (animState.isProducing && animState.mechanismKind === 'mill');
+    if (litWindows && spec.windows) {
+      for (const win of spec.windows) {
+        const wSp = ctx.worldPool.acquire(ctx.sprites.get('anim_window_glow'));
+        resetPooledSprite(wSp);
+        wSp.position.set(pos.x + win.x, pos.y + win.y);
+        wSp.scale.set(win.scale ?? 0.48);
+        wSp.alpha = animState.windowLit ? 0.34 : 0.22;
+        wSp.zIndex = isoDepth(b.x, b.y, 23);
+      }
+    }
+
+    // ── Layer 2b: Calibrated Doorway Swing & Warm Threshold Spill ───────────
+    if (doorP > 0.02) {
+      const layout = getBuildingWorkLayout(b.kind, seatNation);
+      if (layout.doorPx.style !== 'open') {
+        const { x: ox, y: oy, w, h, side, style } = layout.doorPx;
+        const dx = pos.x + ox;
+        const dy = pos.y + oy;
+        const halfW = w * 0.5;
+        const topY = dy - h;
+        const cornerR = Math.min(2.4, halfW * 0.55);
+        const dGfx = ctx.doorPool.acquire();
+        dGfx.zIndex = isoDepth(b.x, b.y, 22);
+        dGfx
+          .roundRect(dx - halfW, topY, w, h, cornerR)
+          .fill({ color: 0x1b110b, alpha: (style === 'arch' ? 0.58 : 0.92) * doorP });
+        dGfx
+          .ellipse(dx, dy - h * 0.42, halfW * 0.72, h * 0.36)
+          .fill({ color: 0xf8bd56, alpha: (style === 'arch' ? 0.28 : 0.36) * doorP });
+
+        if (style === 'door') {
+          dGfx
+            .roundRect(dx - halfW - 0.5, topY - 0.5, w + 1, h + 1, cornerR + 0.2)
+            .stroke({ color: 0x4b2f19, width: 1.0, alpha: 0.86 * doorP });
+          const swingDir = side === 'right' ? -1 : 1;
+          const hingeX = side === 'right' ? dx + halfW : dx - halfW;
+          const tipX = hingeX + swingDir * w * (1 - doorP * 0.48);
+          const swingY = doorP * 3.2;
+          dGfx
+            .poly([hingeX, topY + 0.5, tipX, topY + 0.5 + swingY, tipX, dy + swingY, hingeX, dy])
+            .fill({ color: 0x764925, alpha: 0.96 * doorP })
+            .stroke({ color: 0x3b2312, width: 0.95, alpha: 0.94 * doorP });
+        }
+
+        const dSp = ctx.worldPool.acquire(ctx.sprites.get('anim_door_glow'));
+        resetPooledSprite(dSp);
+        dSp.position.set(dx, dy - 1);
+        dSp.scale.set(style === 'arch' ? 0.52 : 0.48);
+        dSp.alpha = (style === 'arch' ? 0.26 : 0.30) * doorP;
+        dSp.zIndex = isoDepth(b.x, b.y, 23);
+      }
+    }
+
+    // ── Waiting Courtyard Input Piles ───────────────────────────────────────
+    this.renderInputPile(ctx, b, loop, seatNation);
+
+    // ── Layer 2c: Calibrated Oven / Forge / Furnace / Torch / Brazier Fires ─
+    if (spec.fires) {
+      const militaryBrazierActive =
+        isNightish || ((b.garrisonUnitIds?.length ?? 0) > 0);
+      for (let i = 0; i < spec.fires.length; i++) {
+        const fs = spec.fires[i];
+        const fireActive =
+          fs.kind === 'torch' || fs.kind === 'brazier'
+            ? militaryBrazierActive || animState.isProducing
+            : animState.isProducing;
+        if (!fireActive && !fs.idleEmbers) continue;
+        const fv = computeFireFlicker(wt, b.index + i * 3.7, fs.kind, fireActive);
+        const fTex = ctx.sprites.get(fv.spriteKey);
+        if (fTex !== Texture.EMPTY) {
+          const fSp = ctx.worldPool.acquire(fTex);
+          resetPooledSprite(fSp);
+          fSp.anchor.set(0.5, 0.78);
+          fSp.position.set(pos.x + fs.x, pos.y + fs.y + 4);
+          fSp.scale.set(fs.scale * fv.scale);
+          fSp.alpha = fv.alpha;
+          fSp.zIndex = isoDepth(b.x, b.y, 23.2 + i * 0.05);
+        }
+        ctx.drawFlickerGlow(
+          b.x,
+          b.y,
+          pos.x + fs.x,
+          pos.y + fs.y,
+          fs.scale * (fireActive ? 0.78 : 0.52),
+          fv.glowAlpha,
+          b.index + i * 5,
+          fv.tint,
+          23,
+        );
+      }
+    }
+
+    // ── Layer 3: Articulated Per-Faction Mechanisms ─────────────────────────
+    if (spec.millHub && animState.mechanismKind === 'mill') {
+      this.renderWindmill(ctx, b, pos, animState, idlePose, seatNation, spec.millHub);
+    }
+
+    if (spec.mineRail && animState.mechanismKind === 'mine') {
+      this.renderMine(ctx, b, pos, animState, seatNation, spec.mineRail);
+    }
+
+    if (spec.saw && animState.mechanismKind === 'sawmill') {
+      this.renderSawmill(ctx, b, pos, animState, seatNation, spec.saw);
+    }
+
+    if (spec.waterSpouts && animState.mechanismKind === 'waterworks') {
+      this.renderWaterworks(ctx, b, pos, animState, spec);
+    }
+
+    // Animated player-tinted painterly banners
+    if (ctx.shouldDisplayGarrisonBanner(b)) {
+      const bv = computeBannerWaveFrame(wt, b.index);
+      const bnTex = ctx.sprites.get(bv.spriteKey);
+      const bnSp = ctx.worldPool.acquire(bnTex !== Texture.EMPTY ? bnTex : ctx.sprites.get('anim_banner_0'));
+      resetPooledSprite(bnSp);
+      bnSp.anchor.set(0.22, 0.90);
+      const bx = spec.banner?.x ?? 6;
+      const by =
+        spec.banner?.y ??
+        (b.kind === BuildingType.Castle || b.kind === BuildingType.Fortress ? -68 : -54);
+      bnSp.position.set(pos.x + bx, pos.y + by);
+      bnSp.skew.set(0, bv.skewY);
+      bnSp.scale.set((spec.banner?.scale ?? 0.95) * bv.scaleX, spec.banner?.scale ?? 0.95);
+      bnSp.tint = getPlayerColor(b.ownerId).num;
+      bnSp.zIndex = isoDepth(b.x, b.y, 26);
+    }
+
+    // ── Layer 4a: Multi-Frame Painterly Chimney Smoke (ONLY where chimneys exist!) ─
+    if (spec.chimneys && spec.chimneys.length > 0) {
+      const isIdleResidence = animState.mechanismKind === 'residence';
+      const emitProducing = animState.isProducing || isIdleResidence;
+      const emitIdleWisp =
+        !emitProducing &&
+        idlePose.variant === 'chimney_wisp';
+      if (emitProducing || emitIdleWisp) {
+        const idleFade = emitIdleWisp ? Math.sin(idlePose.progress * Math.PI) : 1;
+        for (let ci = 0; ci < spec.chimneys.length; ci++) {
+          const ch = spec.chimneys[ci];
+          const puffs = computeSmokePuffs(wt, b.index + ci * 7, ch.style, emitProducing, idleFade);
+          for (let pi = 0; pi < puffs.length; pi++) {
+            const pf = puffs[pi];
+            const smTex = ctx.sprites.get(pf.spriteKey);
+            if (smTex === Texture.EMPTY) continue;
+            const smSp = ctx.worldPool.acquire(smTex);
+            resetPooledSprite(smSp);
+            smSp.anchor.set(0.5, 0.72);
+            smSp.position.set(pos.x + ch.x + pf.offsetX, pos.y + ch.y + pf.offsetY);
+            smSp.scale.set(ch.scale * pf.scale);
+            smSp.rotation = pf.rotationRad;
+            smSp.alpha = pf.alpha;
+            smSp.zIndex = isoDepth(b.x, b.y, 25.4 + pi * 0.08);
+          }
+        }
+      }
+    }
+
+    // ── Layer 4b: Painterly Steam, Forge Sparks, Apiaries & Shoreline Ripples ─
+    if (animState.isProducing) {
+      if (spec.steam) {
+        for (let si = 0; si < spec.steam.length; si++) {
+          const st = spec.steam[si];
+          const p = (wt * 0.56 + si * 0.37 + b.index * 0.13) % 1;
+          const sf = Math.min(3, Math.floor(p * 4));
+          const stTex = ctx.sprites.get(`steam_painterly_${sf}`);
+          if (stTex === Texture.EMPTY) continue;
+          const stSp = ctx.worldPool.acquire(stTex);
+          resetPooledSprite(stSp);
+          stSp.anchor.set(0.5, 0.75);
+          stSp.position.set(pos.x + st.x + Math.sin(wt * 2.4 + si + b.index) * 2.0, pos.y + st.y - p * 12);
+          stSp.scale.set(st.scale * (0.72 + p * 0.55));
+          stSp.alpha = 0.52 * Math.sin(p * Math.PI);
+          stSp.zIndex = isoDepth(b.x, b.y, 24.4 + si * 0.05);
+        }
+      }
+      if (animState.mechanismKind === 'forge' && ((wt + b.index * 0.4) % 1.15) < 0.55 && spec.fires?.[0]) {
+        ctx.drawWorkshopFleck(pos.x + spec.fires[0].x - 3, pos.y + spec.fires[0].y + 8, 0xffd058, b.index + Math.floor(t * 3));
+      } else if (animState.mechanismKind === 'smelter' && spec.fires?.[0]) {
+        ctx.drawWorkshopFleck(pos.x + spec.fires[0].x, pos.y + spec.fires[0].y + 2, 0xffaa38, b.index);
+      } else if (animState.mechanismKind === 'ranch') {
+        ctx.drawWorkshopFleck(pos.x + 14, pos.y + 2, 0xf4d862, b.index);
+      } else if (animState.mechanismKind === 'fisherman') {
+        this.renderShoreRipple(ctx, b, loop, t, 0.65);
+      }
+    }
+
+    // Buzzing bees on Apiary (soft when idle, lively when producing)
+    if (spec.bees) {
+      const bf = ((Math.floor(wt * (animState.isProducing ? 7.5 : 3.2) + b.index) % 3) + 3) % 3;
+      const beeTex = ctx.sprites.get(`anim_bees_${bf}`);
+      if (beeTex !== Texture.EMPTY) {
+        const beeSp = ctx.worldPool.acquire(beeTex);
+        resetPooledSprite(beeSp);
+        beeSp.position.set(
+          pos.x + spec.bees.x + Math.sin(wt * 2.1 + b.index) * 3.5,
+          pos.y + spec.bees.y + Math.cos(wt * 2.9 + b.index) * 2.2,
+        );
+        beeSp.scale.set(0.62);
+        beeSp.alpha = animState.isProducing ? 0.92 : 0.48;
+        beeSp.zIndex = isoDepth(b.x, b.y, 26.2);
+      }
+    }
+
+    // ── Layer 4c: Idle Nature Vignettes (Roof Bird, Breeze Leaves, Butterflies) ─
+    if (idlePose.variant === 'roof_bird') {
+      this.renderRoofBird(ctx, b, pos, spec.roofRidgeY, idlePose);
+    } else if (idlePose.variant === 'breeze_sway' && animState.mechanismKind !== 'mill') {
+      const fade = Math.sin(idlePose.progress * Math.PI);
+      for (let i = 0; i < 2; i++) {
+        const lp = (idlePose.progress + i * 0.35) % 1;
+        const lx = pos.x + (-18 + lp * 36) * idlePose.side;
+        const ly = pos.y + spec.roofRidgeY * 0.65 + Math.sin(lp * Math.PI * 2 + i) * 4 + lp * 12;
+        ctx.fxGfx.ellipse(lx, ly, 2.0, 1.0).fill({ color: i === 0 ? 0xd8cf7a : 0x9bc46c, alpha: 0.65 * fade });
+      }
+    } else if (idlePose.variant === 'courtyard_flutter') {
+      if (animState.mechanismKind === 'fisherman') {
+        this.renderShoreRipple(ctx, b, loop, t, 0.34 * Math.sin(idlePose.progress * Math.PI));
+      } else {
+        const fade = Math.sin(idlePose.progress * Math.PI);
+        const bfF = Math.floor(t * 7 + b.index) & 1;
+        const bfSp = ctx.worldPool.acquire(ctx.sprites.get(`butterfly_${bfF}`));
+        resetPooledSprite(bfSp);
+        bfSp.anchor.set(0.5, 0.7);
+        bfSp.position.set(
+          pos.x + Math.sin(idlePose.progress * Math.PI * 2) * 18 * idlePose.side,
+          pos.y - 24 + Math.sin(idlePose.progress * Math.PI * 4) * 6 - fade * 6,
+        );
+        bfSp.scale.set((Math.cos(idlePose.progress * Math.PI * 2) < 0 ? -1 : 1) * 0.26, 0.26);
+        bfSp.alpha = Math.min(1, fade * 1.35);
+        bfSp.zIndex = isoDepth(b.x, b.y, 27);
+      }
+    }
+
+    // Selected active workshop progress bar
+    if (isSelected && animState.isProducing && animState.productionProgress > 0.02 && animState.mechanismKind !== 'residence') {
+      const bw = 34;
+      const bx = pos.x - bw / 2;
+      const by = pos.y + Math.min(-54, spec.roofRidgeY - 4);
+      ctx.fxGfx.roundRect(bx, by, bw, 4, 2).fill({ color: 0x151a20, alpha: 0.85 });
+      ctx.fxGfx.roundRect(bx + 1, by + 1, Math.max(2, (bw - 2) * animState.productionProgress), 2, 1).fill({ color: 0x6ce5ff });
+    }
+  }
+
+  private renderWindmill(
+    ctx: BuildingAnimContext,
+    b: BuildingData,
+    pos: { x: number; y: number },
+    animState: BuildingAnimState,
+    idlePose: BuildingIdlePose,
+    nation: SpriteBuildingNation,
+    hub: NonNullable<ReturnType<typeof getBuildingAnimSpec>['millHub']>,
+  ): void {
+    let track = this.millTracks.get(b.index);
+    if (!track) {
+      track = createBuildingMillTrack(b.index, 0x51a3);
+      this.millTracks.set(b.index, track);
+    }
+    const pose = stepMillRotor(track, ctx.dt, animState.isProducing, idlePose);
+
+    // Layer 0 / 2.5: Soft cast blade shadow sweeping across tower masonry
+    const shTex = ctx.sprites.get(`${nation}_mill_shadow_${pose.frame}`);
+    if (shTex !== Texture.EMPTY) {
+      const shSp = ctx.worldPool.acquire(shTex);
+      resetPooledSprite(shSp);
+      shSp.position.set(pos.x + (hub.shadowX ?? hub.x + 8), pos.y + (hub.shadowY ?? hub.y + 10));
+      shSp.alpha = 0.24;
+      shSp.zIndex = isoDepth(b.x, b.y, 21.4);
+    }
+
+    // Layer 3: Crisp 8-frame isometric rotating sails anchored directly on axle hub
+    const blTex = ctx.sprites.get(`${nation}_mill_blades_${pose.frame}`);
+    if (blTex !== Texture.EMPTY) {
+      const blSp = ctx.worldPool.acquire(blTex);
+      resetPooledSprite(blSp);
+      blSp.position.set(pos.x + hub.x, pos.y + hub.y);
+      blSp.zIndex = isoDepth(b.x, b.y, 24.5);
+    }
+
+    if (animState.isProducing) {
+      if (hub.hoistX !== undefined && hub.hoistY !== undefined) {
+        const bob = Math.sin(ctx.wallElapsed * 4.2 + b.index) * 2.5;
+        ctx.fxGfx.circle(pos.x + hub.hoistX, pos.y + hub.hoistY + bob, 2.0).fill({ color: 0xf4e8c4, alpha: 0.78 });
+      }
+      ctx.drawWorkshopFleck(pos.x - 6, pos.y - 10, 0xfaf2dc, b.index);
+    }
+  }
+
+  private renderMine(
+    ctx: BuildingAnimContext,
+    b: BuildingData,
+    pos: { x: number; y: number },
+    animState: BuildingAnimState,
+    nation: SpriteBuildingNation,
+    rail: NonNullable<ReturnType<typeof getBuildingAnimSpec>['mineRail']>,
+  ): void {
+    const rawTargetT = Math.max(0, Math.min(1, b.mineCartProgress ?? 0));
+    const prevT = this.smoothCartT.get(b.index) ?? rawTargetT;
+    const smoothT = Math.abs(rawTargetT - prevT) > 0.65
+      ? rawTargetT
+      : prevT + (rawTargetT - prevT) * Math.min(1, Math.max(0.18, ctx.dt * 8));
+    this.smoothCartT.set(b.index, smoothT);
+
+    const vis = computeMineCartVisual(b.mineCartPhase, smoothT, b.mineCartOre, animState.isProducing, ctx.wallElapsed, b.index);
+
+    // Subtle hanging entrance lantern glow always breathes softly at idle
+    ctx.drawFlickerGlow(
+      b.x,
+      b.y,
+      pos.x + rail.lanternX,
+      pos.y + rail.lanternY,
+      0.34,
+      animState.isProducing ? 0.36 : 0.22,
+      b.index + 17,
+      0xffd878,
+      23.1,
+    );
+
+    // Tunnel interior fire illumination when miner works underground (ramps smoothly on entry/exit)
+    if (vis.fireAlpha > 0.02) {
+      const mfTex = ctx.sprites.get(`${nation}_mine_fire_${vis.fireFrame}`);
+      if (mfTex !== Texture.EMPTY) {
+        const mfSp = ctx.worldPool.acquire(mfTex);
+        resetPooledSprite(mfSp);
+        mfSp.position.set(pos.x + rail.fireX, pos.y + rail.fireY);
+        mfSp.alpha = vis.fireAlpha;
+        mfSp.zIndex = isoDepth(b.x, b.y, 22.8);
+      }
+      if (animState.isProducing) {
+        ctx.drawWorkshopFleck(pos.x + rail.archX, pos.y + rail.archY - 2, 0xc8ccd4, b.index);
+      }
+    }
+
+    // Rolling faction mine cart + optional typed ore heap
+    if (vis.visible) {
+      const cx = pos.x + rail.outerX + (rail.archX - rail.outerX) * vis.railT;
+      const cy = pos.y + rail.outerY + (rail.archY - rail.outerY) * vis.railT;
+      const cartTex = ctx.sprites.get(`${nation}_minecart_${vis.wheelFrame}`);
+      if (cartTex !== Texture.EMPTY) {
+        const cSp = ctx.worldPool.acquire(cartTex);
+        resetPooledSprite(cSp);
+        cSp.anchor.set(0.5, 0.85);
+        cSp.position.set(cx, cy + 4);
+        cSp.scale.set(0.86);
+        cSp.alpha = vis.alpha;
+        cSp.zIndex = isoDepth(b.x, b.y, 23.6 - vis.railT * 0.4);
+      }
+      if (vis.oreKey) {
+        const oreTex = ctx.sprites.get(vis.oreKey);
+        if (oreTex !== Texture.EMPTY) {
+          const oSp = ctx.worldPool.acquire(oreTex);
+          resetPooledSprite(oSp);
+          oSp.anchor.set(0.5, 0.72);
+          oSp.position.set(cx, cy - 3.5);
+          oSp.scale.set(0.76);
+          oSp.alpha = vis.alpha;
+          oSp.zIndex = isoDepth(b.x, b.y, 23.7 - vis.railT * 0.4);
+        }
+      }
+    }
+  }
+
+  private renderSawmill(
+    ctx: BuildingAnimContext,
+    b: BuildingData,
+    pos: { x: number; y: number },
+    animState: BuildingAnimState,
+    nation: SpriteBuildingNation,
+    saw: NonNullable<ReturnType<typeof getBuildingAnimSpec>['saw']>,
+  ): void {
+    const sf = animState.isProducing ? ((Math.floor(ctx.wallElapsed * 9.5 + b.index) % 4) + 4) % 4 : 0;
+    const sawTex = ctx.sprites.get(`${nation}_saw_${sf}`);
+    if (sawTex !== Texture.EMPTY) {
+      const sSp = ctx.worldPool.acquire(sawTex);
+      resetPooledSprite(sSp);
+      sSp.position.set(pos.x + saw.x, pos.y + saw.y);
+      sSp.scale.set(0.72);
+      sSp.alpha = animState.isProducing ? 0.96 : 0.72;
+      sSp.zIndex = isoDepth(b.x, b.y, 24.1);
+    }
+    if (saw.waterwheelX !== undefined && saw.waterwheelY !== undefined && nation === 'vikings') {
+      const wf = animState.isProducing ? ((Math.floor(ctx.wallElapsed * 5.2 + b.index) % 4) + 4) % 4 : 0;
+      const wwTex = ctx.sprites.get(`vikings_waterwheel_${wf}`);
+      if (wwTex !== Texture.EMPTY) {
+        const wSp = ctx.worldPool.acquire(wwTex);
+        resetPooledSprite(wSp);
+        wSp.position.set(pos.x + saw.waterwheelX, pos.y + saw.waterwheelY);
+        wSp.scale.set(0.82);
+        wSp.zIndex = isoDepth(b.x, b.y, 24.2);
+      }
+    }
+    if (animState.isProducing) {
+      ctx.drawWorkshopFleck(pos.x + saw.x, pos.y + saw.y + 4, 0xdca862, b.index);
+    }
+  }
+
+  private renderWaterworks(
+    ctx: BuildingAnimContext,
+    b: BuildingData,
+    pos: { x: number; y: number },
+    animState: BuildingAnimState,
+    spec: ReturnType<typeof getBuildingAnimSpec>,
+  ): void {
+    const wt = ctx.wallElapsed;
+    if (spec.waterSpouts) {
+      for (const sp of spec.waterSpouts) {
+        if (animState.isProducing) {
+          const pf = ((Math.floor(wt * 8.0 + b.index) % 4) + 4) % 4;
+          const wpTex = ctx.sprites.get(`water_pour_${pf}`);
+          if (wpTex !== Texture.EMPTY) {
+            const wSp = ctx.worldPool.acquire(wpTex);
+            resetPooledSprite(wSp);
+            wSp.anchor.set(0.5, 0.08);
+            wSp.position.set(pos.x + sp.x, pos.y + sp.y);
+            wSp.scale.set(0.42, Math.max(0.32, sp.dropH / 16));
+            wSp.alpha = 0.88;
+            wSp.zIndex = isoDepth(b.x, b.y, 24.0);
+          }
+          for (let r = 0; r < 2; r++) {
+            const rp = (wt * 1.45 + r * 0.5 + b.index * 0.13) % 1;
+            const ripR = 2.6 + rp * 6.5;
+            ctx.fxGfx.ellipse(pos.x + sp.basinX, pos.y + sp.basinY, ripR, ripR * 0.48).stroke({
+              color: 0xdaf6ff,
+              width: 1.2,
+              alpha: 0.65 * (1 - rp),
+            });
+          }
+        } else {
+          // Gentle single idle droplet shimmer
+          const dp = (wt * 0.65 + b.index * 0.29) % 1;
+          ctx.fxGfx.ellipse(pos.x + sp.basinX, pos.y + sp.basinY, 2.2 + dp * 3.5, 1.1 + dp * 1.7).stroke({
+            color: 0xdaf6ff,
+            width: 0.9,
+            alpha: 0.30 * (1 - dp),
+          });
+        }
+      }
+    }
+    if (spec.well && animState.isProducing) {
+      const wellBob = Math.sin(wt * 2.4 + b.index) * spec.well.bobAmp;
+      ctx.fxGfx.circle(pos.x + spec.well.x, pos.y + spec.well.y + wellBob, 1.8).fill({ color: 0xc2eeff, alpha: 0.65 });
+    }
+  }
+
+  private renderInputPile(
+    ctx: BuildingAnimContext,
+    b: BuildingData,
+    loop: GameLoop,
+    nation: SpriteBuildingNation,
+  ): void {
+    const inputKinds = isFoodMine(b.kind)
+      ? MINE_FOODS
+      : b.kind === BuildingType.Barracks
+        ? [ResourceType.Weapons]
+        : buildingInputs(b.kind).map((i) => i.resource);
+    if (inputKinds.length === 0) return;
+
+    const queuedInputs: ResourceType[] = [];
+    for (const r of inputKinds) {
+      const avail = b.inputBuffer[r as number] ?? 0;
+      for (let c = 0; c < avail && queuedInputs.length < 4; c++) {
+        queuedInputs.push(r);
+      }
+      if (queuedInputs.length >= 4) break;
+    }
+    if (queuedInputs.length === 0) return;
+
+    const layout = getBuildingWorkLayout(b.kind, nation);
+    const ix = b.x + layout.inputPile.dx;
+    const iy = b.y + layout.inputPile.dy;
+    const iElev = getTerrainHeightfield(loop.map).getElevationAt(ix, iy);
+    const iPos = tileToIso(ix, iy, iElev);
+    for (let k = 0; k < queuedInputs.length; k++) {
+      const sp = ctx.worldPool.acquire(ctx.sprites.get(ctx.sprites.wareKey(queuedInputs[k])));
+      resetPooledSprite(sp);
+      sp.anchor.set(0.5, 0.7);
+      sp.scale.set(GROUND_WARE_SCALE);
+      sp.position.set(iPos.x + (k % 2 - 0.5) * 6.5, iPos.y + 2 - Math.floor(k / 2) * 5);
+      sp.zIndex = isoDepth(ix, iy, 14 + k * 0.1);
+    }
+  }
+
+  private renderRoofBird(
+    ctx: BuildingAnimContext,
+    b: BuildingData,
+    pos: { x: number; y: number },
+    roofRidgeY: number,
+    idlePose: BuildingIdlePose,
+  ): void {
+    const p = idlePose.progress;
+    const side = idlePose.side;
+    const ridgeY = pos.y + roofRidgeY;
+    let bx = pos.x + side * 6;
+    let by = ridgeY;
+    let wingF = 0;
+    let flipX = side < 0 ? 1 : -1;
+    let alpha = 1;
+
+    if (p < 0.22) {
+      const ap = p / 0.22;
+      bx = pos.x + side * (26 - 20 * ap);
+      by = ridgeY - (1 - ap) * 18;
+      wingF = Math.floor(ctx.simElapsed * 10) & 1;
+    } else if (p < 0.78) {
+      const pp = (p - 0.22) / 0.56;
+      bx = pos.x + side * (6 - pp * 8);
+      by = ridgeY - Math.abs(Math.sin(pp * Math.PI * 2)) * 3.5;
+      flipX = pp < 0.5 ? -side : side;
+    } else {
+      const dp = (p - 0.78) / 0.22;
+      bx = pos.x - side * (2 + dp * 24);
+      by = ridgeY - dp * 20;
+      wingF = Math.floor(ctx.simElapsed * 10) & 1;
+      flipX = -side;
+      alpha = 1 - dp;
+    }
+
+    const birdSp = ctx.worldPool.acquire(ctx.sprites.get(`bird_${wingF}`));
+    resetPooledSprite(birdSp);
+    birdSp.anchor.set(0.5, 0.7);
+    birdSp.position.set(bx, by);
+    birdSp.scale.set(flipX * 0.30, 0.30);
+    birdSp.alpha = alpha;
+    birdSp.zIndex = isoDepth(b.x, b.y, 27);
+  }
+
+  private renderShoreRipple(
+    ctx: BuildingAnimContext,
+    b: BuildingData,
+    loop: GameLoop,
+    t: number,
+    alphaMul: number,
+  ): void {
+    for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]]) {
+      const wt = loop.map.get(b.x + dx, b.y + dy);
+      if (wt && (wt.terrain === Terrain.Water || wt.terrain === Terrain.DeepWater)) {
+        const wPos = tileToIso(b.x + dx, b.y + dy, 0);
+        const rp = (t * 1.4 + b.index) % 1;
+        ctx.fxGfx.ellipse(wPos.x, wPos.y, 4 + rp * 12, 2 + rp * 6).stroke({
+          color: 0xd4f4ff,
+          width: 1.4,
+          alpha: (1 - rp) * alphaMul,
+        });
+        break;
+      }
+    }
+  }
+}

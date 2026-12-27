@@ -7,10 +7,16 @@
  * vignettes are 100% Jest-testable.
  */
 
-import { BuildingType } from '../economy/types';
+import type { SpriteBuildingNation } from '../app/AssetManifest';
+import { BuildingType, ResourceType } from '../economy/types';
 import type { BuildingData } from '../game/Economy';
 import type { UnitActionCue } from '../game/Unit';
 import { UnitKind, UnitState } from '../game/types';
+import {
+  getBuildingAnimSpec,
+  type ChimneySmokeStyle,
+  type FireEmitterKind,
+} from './BuildingAnimationSpecs';
 import {
   CanonicalWalkDir,
   IsoFacing8,
@@ -993,7 +999,9 @@ export function resolveUnitSpriteKey(
 export function pickAllowedBuildingIdleVariants(
   mechanismKind: BuildingMechanismKind,
   buildingType: BuildingType,
+  nation?: SpriteBuildingNation,
 ): Exclude<BuildingIdleVariant, 'calm'>[] {
+  let pool: Exclude<BuildingIdleVariant, 'calm'>[];
   switch (mechanismKind) {
     case 'bakery':
     case 'forge':
@@ -1002,15 +1010,18 @@ export function pickAllowedBuildingIdleVariants(
     case 'butcher':
     case 'brewery':
     case 'residence':
-      return ['chimney_wisp', 'ember_breathe', 'roof_bird', 'breeze_sway', 'courtyard_flutter'];
+      pool = ['chimney_wisp', 'ember_breathe', 'roof_bird', 'breeze_sway', 'courtyard_flutter'];
+      break;
     case 'mill':
     case 'waterworks':
     case 'fisherman':
     case 'farm':
     case 'ranch':
-      return ['breeze_sway', 'roof_bird', 'courtyard_flutter'];
+      pool = ['breeze_sway', 'roof_bird', 'courtyard_flutter'];
+      break;
     case 'mine':
-      return ['ember_breathe', 'roof_bird', 'breeze_sway'];
+      pool = ['ember_breathe', 'roof_bird', 'breeze_sway'];
+      break;
     default:
       if (
         buildingType === BuildingType.Castle ||
@@ -1020,10 +1031,27 @@ export function pickAllowedBuildingIdleVariants(
         buildingType === BuildingType.Barracks ||
         buildingType === BuildingType.Fortress
       ) {
-        return ['chimney_wisp', 'ember_breathe', 'roof_bird', 'breeze_sway', 'courtyard_flutter'];
+        pool = ['chimney_wisp', 'ember_breathe', 'roof_bird', 'breeze_sway', 'courtyard_flutter'];
+      } else {
+        pool = ['roof_bird', 'breeze_sway', 'courtyard_flutter'];
       }
-      return ['roof_bird', 'breeze_sway', 'courtyard_flutter'];
+      break;
   }
+
+  if (nation) {
+    const spec = getBuildingAnimSpec(buildingType, nation);
+    const hasChimney = (spec.chimneys?.length ?? 0) > 0;
+    const hasFire = (spec.fires?.length ?? 0) > 0 || Boolean(spec.mineRail);
+    pool = pool.filter((v) => {
+      if (v === 'chimney_wisp') return hasChimney;
+      if (v === 'ember_breathe') return hasFire;
+      return true;
+    });
+    if (pool.length === 0) {
+      return ['roof_bird', 'breeze_sway'];
+    }
+  }
+  return pool;
 }
 
 export function createBuildingIdleTrack(buildingIndex: number, salt = 0): BuildingIdleTrack {
@@ -1046,6 +1074,7 @@ export function stepBuildingIdleTrack(
   mechanismKind: BuildingMechanismKind,
   buildingType: BuildingType,
   isProducing: boolean,
+  nation?: SpriteBuildingNation,
 ): BuildingIdlePose {
   const dt = track.lastElapsed >= 0 ? Math.max(0, Math.min(0.5, elapsedSec - track.lastElapsed)) : 0;
   track.lastElapsed = elapsedSec;
@@ -1060,7 +1089,7 @@ export function stepBuildingIdleTrack(
   track.timer += dt;
   if (track.timer >= track.duration) {
     if (track.variant === 'calm') {
-      const rawPool = pickAllowedBuildingIdleVariants(mechanismKind, buildingType);
+      const rawPool = pickAllowedBuildingIdleVariants(mechanismKind, buildingType, nation);
       const pool = rawPool.length > 1 ? rawPool.filter((v) => v !== track.lastVariant) : rawPool;
       const rPick = nextIdleRand(track.rngState);
       const chosen = pool[Math.min(pool.length - 1, Math.floor(rPick.value * pool.length))];
@@ -1241,3 +1270,264 @@ export function computeDeathMistPuffs(
 }
 
 
+
+// ── Per-Faction Building Mechanism Animation Kinematics (Pure, Pixi-Free) ────
+
+export interface BuildingMillTrack {
+  /** Cumulative rotor angle in radians (4-fold symmetry across 8 frames over [0, pi/2)). */
+  angleRad: number;
+  /** Current angular velocity in rad/s. */
+  angularVel: number;
+}
+
+export interface MillRotorPose {
+  frame: number; // 0..7
+  nextFrame: number; // 0..7
+  blend: number; // 0..1 smooth cross-frame blend
+  angularVel: number;
+  angleRad: number;
+}
+
+export const MILL_TARGET_SPEED_RAD_S = 1.05;
+export const MILL_FRAME_COUNT = 8;
+
+export function createBuildingMillTrack(buildingIndex: number, salt = 0): BuildingMillTrack {
+  const seed = ((Math.imul(buildingIndex + 1, 2654435761) ^ salt) >>> 0) % 8;
+  return {
+    angleRad: seed * (Math.PI / 16),
+    angularVel: 0,
+  };
+}
+
+/**
+ * Step a windmill rotor with physical spin-up acceleration (~1.4s), gentle
+ * friction coast-down when idle, and subtle breeze rock during `breeze_sway`.
+ */
+export function stepMillRotor(
+  track: BuildingMillTrack,
+  dt: number,
+  isProducing: boolean,
+  idlePose?: BuildingIdlePose,
+): MillRotorPose {
+  const clampedDt = Math.max(0, Math.min(0.25, Number.isFinite(dt) ? dt : 0));
+  const targetVel = isProducing ? MILL_TARGET_SPEED_RAD_S : 0;
+  const accel = isProducing ? 0.78 : 0.62;
+  track.angularVel += (targetVel - track.angularVel) * (1 - Math.exp(-accel * 2.1 * clampedDt));
+  if (!isProducing && Math.abs(track.angularVel) < 0.008) {
+    track.angularVel = 0;
+  }
+  track.angleRad += track.angularVel * clampedDt;
+
+  let displayAngle = track.angleRad;
+  if (!isProducing && track.angularVel < 0.05 && idlePose?.variant === 'breeze_sway') {
+    // Gentle breeze gust rocking (~10° back and forth) while unmistakably idle
+    displayAngle += Math.sin(idlePose.progress * Math.PI * 2) * 0.17 * idlePose.side;
+  }
+
+  const quarterTurn = Math.PI * 0.5;
+  const wrapped = ((displayAngle % quarterTurn) + quarterTurn) % quarterTurn;
+  const pos = (wrapped / quarterTurn) * MILL_FRAME_COUNT;
+  const frame = Math.floor(pos) % MILL_FRAME_COUNT;
+  const nextFrame = (frame + 1) % MILL_FRAME_COUNT;
+  const blend = smoothBlend(0.15, 0.95, pos - Math.floor(pos));
+
+  return { frame, nextFrame, blend, angularVel: track.angularVel, angleRad: displayAngle };
+}
+
+export interface SmokePuffVisual {
+  spriteKey: string;
+  offsetX: number;
+  offsetY: number;
+  scale: number;
+  rotationRad: number;
+  alpha: number;
+}
+
+export function computeSmokePuffs(
+  elapsedSec: number,
+  seed: number,
+  style: ChimneySmokeStyle,
+  isProducing: boolean,
+  idleFade = 1,
+): SmokePuffVisual[] {
+  const t = Number.isFinite(elapsedSec) ? elapsedSec : 0;
+  const useWisp = !isProducing || style === 'light';
+  const count = isProducing ? (style === 'light' ? 2 : 3) : 1;
+  const speed = isProducing ? (style === 'soot' ? 0.46 : 0.40) : 0.28;
+  const frameTotal = useWisp ? 4 : 6;
+  const prefix = isProducing ? (style === 'soot' ? 'smoke_soot_' : style === 'warm' ? 'smoke_warm_' : 'smoke_wisp_') : 'smoke_wisp_';
+  const baseMaxAlpha = isProducing ? (style === 'soot' ? 0.72 : style === 'warm' ? 0.66 : 0.48) : 0.34 * Math.max(0, Math.min(1, idleFade));
+  const riseH = isProducing ? (style === 'soot' ? 29 : 25) : 16;
+  const spinDir = seed % 2 === 0 ? 1 : -1;
+
+  const out: SmokePuffVisual[] = [];
+  for (let i = 0; i < count; i++) {
+    const p = ((t * speed + i / count + seed * 0.17) % 1 + 1) % 1;
+    const fIdx = Math.min(frameTotal - 1, Math.floor(p * frameTotal));
+    out.push({
+      spriteKey: `${prefix}${fIdx}`,
+      offsetX: p * 11.5 + Math.sin(t * 1.85 + i * 1.7 + seed) * 2.6,
+      offsetY: -p * riseH,
+      scale: (isProducing ? 0.56 : 0.44) * (0.58 + p * 0.88),
+      rotationRad: spinDir * (p * 0.95 + (seed % 5) * 0.12),
+      alpha: baseMaxAlpha * Math.sin(p * Math.PI),
+    });
+  }
+  return out;
+}
+
+export interface FireFlickerVisual {
+  spriteKey: string;
+  scale: number;
+  alpha: number;
+  glowAlpha: number;
+  tint: number;
+}
+
+export function computeFireFlicker(
+  elapsedSec: number,
+  seed: number,
+  kind: FireEmitterKind,
+  isProducing: boolean,
+): FireFlickerVisual {
+  const t = Number.isFinite(elapsedSec) ? elapsedSec : 0;
+  const rate = isProducing ? 7.2 : 2.6;
+  const frame = ((Math.floor(t * rate + seed * 1.3) % 4) + 4) % 4;
+  const flick = Math.sin(t * 8.1 + seed) * 0.6 + Math.cos(t * 13.7 + seed * 1.9) * 0.4;
+  const prefix =
+    kind === 'oven'
+      ? 'fire_oven_'
+      : kind === 'forge' || kind === 'furnace'
+        ? 'fire_forge_'
+        : 'torch_flame_';
+  const tint = kind === 'oven' ? 0xffcb72 : kind === 'torch' || kind === 'brazier' ? 0xffbe5e : 0xffaa48;
+
+  if (!isProducing) {
+    return {
+      spriteKey: `${prefix}${frame}`,
+      scale: 0.58 + flick * 0.04,
+      alpha: 0.24 + flick * 0.05,
+      glowAlpha: 0.16 + flick * 0.04,
+      tint,
+    };
+  }
+  return {
+    spriteKey: `${prefix}${frame}`,
+    scale: 0.96 + flick * 0.07,
+    alpha: 0.92 + flick * 0.06,
+    glowAlpha: 0.48 + flick * 0.10,
+    tint,
+  };
+}
+
+export interface BannerWaveVisual {
+  spriteKey: string;
+  skewY: number;
+  scaleX: number;
+}
+
+export function computeBannerWaveFrame(elapsedSec: number, seed: number): BannerWaveVisual {
+  const t = Number.isFinite(elapsedSec) ? elapsedSec : 0;
+  const frame = ((Math.floor(t * 5.2 + seed * 0.7) % 4) + 4) % 4;
+  return {
+    spriteKey: `banner_cloth_${frame}`,
+    skewY: Math.sin(t * 4.8 + seed) * 0.05,
+    scaleX: 0.96 + Math.cos(t * 6.4 + seed) * 0.04,
+  };
+}
+
+export type MineCartPhase = 'parked_empty' | 'pushing_in' | 'underground' | 'pushing_out' | 'parked_loaded';
+
+export interface MineCartVisual {
+  /** Interpolated position along rail: 0 = outer stop, 1 = inside tunnel arch. */
+  railT: number;
+  /** False only when deeply hidden underground inside the mine shaft. */
+  visible: boolean;
+  wheelFrame: 0 | 1;
+  oreKey: string | null;
+  alpha: number;
+  /** 0..1 warm interior fire illumination alpha for `{faction}_mine_fire_*`. */
+  fireAlpha: number;
+  fireFrame: number;
+}
+
+export function resourceToMineOreKey(ore: ResourceType | null | undefined): string | null {
+  switch (ore) {
+    case ResourceType.Coal: return 'mine_ore_coal';
+    case ResourceType.IronOre: return 'mine_ore_iron';
+    case ResourceType.Gold: return 'mine_ore_gold';
+    case ResourceType.Sulfur: return 'mine_ore_sulfur';
+    case ResourceType.Stone: return 'mine_ore_stone';
+    default: return null;
+  }
+}
+
+export function computeMineCartVisual(
+  phase: MineCartPhase | undefined,
+  progress: number | undefined,
+  ore: ResourceType | null | undefined,
+  isProducing: boolean,
+  elapsedSec: number,
+  seed: number,
+): MineCartVisual {
+  const t = Number.isFinite(elapsedSec) ? elapsedSec : 0;
+  const p = Math.max(0, Math.min(1, progress ?? 0));
+  const effPhase: MineCartPhase = phase ?? (isProducing ? 'underground' : 'parked_empty');
+  const fireFrame = ((Math.floor(t * 6.8 + seed * 1.1) % 4) + 4) % 4;
+  const flick = 0.90 + 0.10 * Math.sin(t * 7.6 + seed);
+
+  if (effPhase === 'underground') {
+    return {
+      railT: 1,
+      visible: false,
+      wheelFrame: 0,
+      oreKey: null,
+      alpha: 0,
+      fireAlpha: Math.min(1, 0.92 * flick),
+      fireFrame,
+    };
+  }
+  if (effPhase === 'pushing_in') {
+    return {
+      railT: p,
+      visible: p < 0.94,
+      wheelFrame: (Math.floor(p * 12) & 1) as 0 | 1,
+      oreKey: null,
+      alpha: p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.24) : 1,
+      fireAlpha: Math.min(1, (0.20 + p * 0.65) * flick),
+      fireFrame,
+    };
+  }
+  if (effPhase === 'pushing_out') {
+    return {
+      railT: p,
+      visible: p < 0.94,
+      wheelFrame: (Math.floor((1 - p) * 12) & 1) as 0 | 1,
+      oreKey: resourceToMineOreKey(ore),
+      alpha: p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.24) : 1,
+      fireAlpha: Math.min(1, (0.18 + p * 0.68) * flick),
+      fireFrame,
+    };
+  }
+  if (effPhase === 'parked_loaded') {
+    return {
+      railT: 0,
+      visible: true,
+      wheelFrame: 0,
+      oreKey: resourceToMineOreKey(ore),
+      alpha: 1,
+      fireAlpha: isProducing ? 0.55 * flick : 0.08 * flick,
+      fireFrame,
+    };
+  }
+  // parked_empty (default idle state)
+  return {
+    railT: 0,
+    visible: true,
+    wheelFrame: 0,
+    oreKey: null,
+    alpha: 1,
+    fireAlpha: isProducing ? 0.42 * flick : 0,
+    fireFrame,
+  };
+}

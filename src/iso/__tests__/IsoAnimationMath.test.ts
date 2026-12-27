@@ -725,4 +725,129 @@ describe('IsoAnimationMath', () => {
     expect(midSame).toEqual(mid);
     expect(midOther.map((p) => p.offsetX)).not.toEqual(mid.map((p) => p.offsetX));
   });
+
+  test('stepMillRotor ramps smoothly when producing, coasts down when idle, and breeze-rocks gently', async () => {
+    const { createBuildingMillTrack, stepMillRotor, MILL_TARGET_SPEED_RAD_S, MILL_FRAME_COUNT } =
+      await import('../IsoAnimationMath');
+    const track = createBuildingMillTrack(4, 99);
+    const seenFrames = new Set<number>();
+
+    // Spin up while producing
+    let pose = stepMillRotor(track, 0.05, true);
+    for (let i = 0; i < 60; i++) {
+      pose = stepMillRotor(track, 0.05, true);
+      expect(pose.frame).toBeGreaterThanOrEqual(0);
+      expect(pose.frame).toBeLessThan(MILL_FRAME_COUNT);
+      seenFrames.add(pose.frame);
+    }
+    expect(pose.angularVel).toBeGreaterThan(MILL_TARGET_SPEED_RAD_S * 0.85);
+    expect(seenFrames.size).toBeGreaterThanOrEqual(5);
+
+    // Coast down smoothly to rest when idle
+    const peakVel = pose.angularVel;
+    pose = stepMillRotor(track, 0.25, false);
+    expect(pose.angularVel).toBeLessThan(peakVel);
+    expect(pose.angularVel).toBeGreaterThan(0);
+    for (let i = 0; i < 50; i++) {
+      pose = stepMillRotor(track, 0.2, false);
+    }
+    expect(pose.angularVel).toBe(0);
+
+    // Gentle breeze rock while stopped
+    const calm = stepMillRotor(track, 0.05, false, { variant: 'calm', progress: 0, side: 1 });
+    const sway = stepMillRotor(track, 0.05, false, { variant: 'breeze_sway', progress: 0.25, side: 1 });
+    expect(Math.abs(sway.angleRad - calm.angleRad)).toBeGreaterThan(0.1);
+  });
+
+  test('computeSmokePuffs, computeFireFlicker, and computeBannerWaveFrame cycle multi-frame painterly keys', async () => {
+    const { computeSmokePuffs, computeFireFlicker, computeBannerWaveFrame } =
+      await import('../IsoAnimationMath');
+
+    // Smoke puffs cycle across >1 distinct sprite key and respect idleFade
+    const warmKeys = new Set<string>();
+    const sootKeys = new Set<string>();
+    const wispKeys = new Set<string>();
+    for (let i = 0; i < 20; i++) {
+      const t = i * 0.18;
+      for (const p of computeSmokePuffs(t, 2, 'warm', true)) warmKeys.add(p.spriteKey);
+      for (const p of computeSmokePuffs(t, 3, 'soot', true)) sootKeys.add(p.spriteKey);
+      for (const p of computeSmokePuffs(t, 4, 'warm', false, 0.5)) wispKeys.add(p.spriteKey);
+    }
+    expect(warmKeys.size).toBeGreaterThan(1);
+    expect(sootKeys.size).toBeGreaterThan(1);
+    expect(wispKeys.size).toBeGreaterThan(1);
+    expect([...warmKeys].every((k) => k.startsWith('smoke_warm_'))).toBe(true);
+    expect([...sootKeys].every((k) => k.startsWith('smoke_soot_'))).toBe(true);
+    expect([...wispKeys].every((k) => k.startsWith('smoke_wisp_'))).toBe(true);
+    const dimWisp = computeSmokePuffs(1.2, 1, 'warm', false, 0.0);
+    expect(dimWisp[0].alpha).toBe(0);
+
+    // Fire flicker distinguishes active vs banked idle embers across multiple frames
+    const ovenKeys = new Set<string>();
+    const forgeKeys = new Set<string>();
+    const torchKeys = new Set<string>();
+    for (let i = 0; i < 16; i++) {
+      const t = i * 0.11;
+      ovenKeys.add(computeFireFlicker(t, 1, 'oven', true).spriteKey);
+      forgeKeys.add(computeFireFlicker(t, 2, 'forge', true).spriteKey);
+      torchKeys.add(computeFireFlicker(t, 3, 'torch', true).spriteKey);
+    }
+    expect(ovenKeys.size).toBeGreaterThan(1);
+    expect(forgeKeys.size).toBeGreaterThan(1);
+    expect(torchKeys.size).toBeGreaterThan(1);
+    const activeFire = computeFireFlicker(0.5, 1, 'oven', true);
+    const idleEmber = computeFireFlicker(0.5, 1, 'oven', false);
+    expect(activeFire.scale).toBeGreaterThan(idleEmber.scale);
+    expect(activeFire.alpha).toBeGreaterThan(idleEmber.alpha);
+
+    // Banner waves across cloth frames 0..3 with non-zero skew
+    const bannerKeys = new Set<string>();
+    let sawSkew = false;
+    for (let i = 0; i < 16; i++) {
+      const bv = computeBannerWaveFrame(i * 0.15, 1);
+      bannerKeys.add(bv.spriteKey);
+      if (Math.abs(bv.skewY) > 0.01) sawSkew = true;
+    }
+    expect(bannerKeys.size).toBe(4);
+    expect(sawSkew).toBe(true);
+  });
+
+  test('computeMineCartVisual maps all mine phases and ore types accurately', async () => {
+    const { ResourceType } = await import('../../economy/types');
+    const { computeMineCartVisual } = await import('../IsoAnimationMath');
+
+    const parked = computeMineCartVisual('parked_empty', 0, null, false, 1.0, 1);
+    expect(parked.visible).toBe(true);
+    expect(parked.railT).toBe(0);
+    expect(parked.oreKey).toBeNull();
+    expect(parked.fireAlpha).toBe(0);
+
+    const pushIn = computeMineCartVisual('pushing_in', 0.5, null, true, 1.0, 1);
+    expect(pushIn.visible).toBe(true);
+    expect(pushIn.railT).toBeCloseTo(0.5, 5);
+    expect(pushIn.oreKey).toBeNull();
+    expect(pushIn.fireAlpha).toBeGreaterThan(0.2);
+
+    const underground = computeMineCartVisual('underground', 1.0, null, true, 1.0, 1);
+    expect(underground.visible).toBe(false);
+    expect(underground.fireAlpha).toBeGreaterThan(0.7);
+
+    const expectedOres: Array<[number, string]> = [
+      [ResourceType.Coal, 'mine_ore_coal'],
+      [ResourceType.IronOre, 'mine_ore_iron'],
+      [ResourceType.Gold, 'mine_ore_gold'],
+      [ResourceType.Sulfur, 'mine_ore_sulfur'],
+    ];
+    for (const [res, key] of expectedOres) {
+      const out = computeMineCartVisual('pushing_out', 0.4, res, true, 1.0, 1);
+      expect(out.visible).toBe(true);
+      expect(out.railT).toBeCloseTo(0.4, 5);
+      expect(out.oreKey).toBe(key);
+    }
+
+    const loaded = computeMineCartVisual('parked_loaded', 0, ResourceType.Gold, false, 1.0, 1);
+    expect(loaded.visible).toBe(true);
+    expect(loaded.railT).toBe(0);
+    expect(loaded.oreKey).toBe('mine_ore_gold');
+  });
 });

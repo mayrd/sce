@@ -151,6 +151,8 @@ export type WorkPhase =
   | 'exiting_door'
   | 'fetching_input'
   | 'walking_to_station'
+  | 'mine_pushing_in'
+  | 'mine_pushing_out'
   | 'walking_to_site'
   | 'working'
   | 'carrying_output'
