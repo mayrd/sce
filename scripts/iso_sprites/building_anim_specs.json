@@ -1,0 +1,2424 @@
+{
+  "romans_castle": {
+    "roofRidgeY": -88,
+    "banner": {
+      "x": 1,
+      "y": -84,
+      "scale": 1.0
+    },
+    "windows": [
+      {
+        "x": -13,
+        "y": -44,
+        "scale": 0.5
+      },
+      {
+        "x": 15,
+        "y": -42,
+        "scale": 0.5
+      }
+    ],
+    "fires": []
+  },
+  "romans_woodcutter": {
+    "roofRidgeY": -56,
+    "chimneys": [
+      {
+        "x": -22,
+        "y": -48,
+        "style": "light",
+        "scale": 0.52
+      }
+    ],
+    "windows": [
+      {
+        "x": -10,
+        "y": -14,
+        "scale": 0.48
+      }
+    ]
+  },
+  "romans_forester": {
+    "roofRidgeY": -48,
+    "chimneys": [
+      {
+        "x": -14,
+        "y": -44,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "windows": [
+      {
+        "x": -18,
+        "y": -20,
+        "scale": 0.45
+      }
+    ]
+  },
+  "romans_sawmill": {
+    "roofRidgeY": -62,
+    "chimneys": [
+      {
+        "x": -23,
+        "y": -57,
+        "style": "warm",
+        "scale": 0.56
+      }
+    ],
+    "windows": [
+      {
+        "x": -30,
+        "y": -30,
+        "scale": 0.5
+      }
+    ],
+    "saw": {
+      "x": 27,
+      "y": -19,
+      "kind": "circular"
+    }
+  },
+  "romans_stonecutter": {
+    "roofRidgeY": -52,
+    "windows": [
+      {
+        "x": -26,
+        "y": -18,
+        "scale": 0.46
+      }
+    ]
+  },
+  "romans_mine": {
+    "roofRidgeY": -48,
+    "mineRail": {
+      "outerX": -23,
+      "outerY": 5,
+      "archX": 4,
+      "archY": -11,
+      "dir": "sw_ne",
+      "fireX": -1,
+      "fireY": -22,
+      "lanternX": 5,
+      "lanternY": -21
+    }
+  },
+  "romans_fisherman": {
+    "roofRidgeY": -48,
+    "chimneys": [
+      {
+        "x": 11,
+        "y": -40,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "windows": [
+      {
+        "x": -1,
+        "y": -22,
+        "scale": 0.45
+      }
+    ]
+  },
+  "romans_waterworks": {
+    "roofRidgeY": -52,
+    "waterSpouts": [
+      {
+        "x": 34,
+        "y": -20,
+        "dropH": 10,
+        "basinX": 34,
+        "basinY": -11
+      }
+    ],
+    "well": {
+      "x": -15,
+      "y": -16,
+      "bobAmp": 2.2
+    },
+    "steam": [
+      {
+        "x": 34,
+        "y": -14,
+        "scale": 0.4
+      }
+    ]
+  },
+  "romans_farm": {
+    "roofRidgeY": -54,
+    "chimneys": [
+      {
+        "x": 6,
+        "y": -44,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "windows": [
+      {
+        "x": -18,
+        "y": -20,
+        "scale": 0.48
+      }
+    ]
+  },
+  "romans_mill": {
+    "roofRidgeY": -74,
+    "millHub": {
+      "x": -17,
+      "y": -56,
+      "facing": "sw",
+      "radiusPx": 35,
+      "hoistX": 25,
+      "hoistY": -41,
+      "shadowX": 2,
+      "shadowY": -35
+    },
+    "windows": [
+      {
+        "x": -1,
+        "y": -28,
+        "scale": 0.48
+      },
+      {
+        "x": 16,
+        "y": -22,
+        "scale": 0.44
+      }
+    ]
+  },
+  "romans_bakery": {
+    "roofRidgeY": -62,
+    "chimneys": [
+      {
+        "x": 20,
+        "y": -51,
+        "style": "warm",
+        "scale": 0.68
+      }
+    ],
+    "fires": [
+      {
+        "x": 28,
+        "y": -16,
+        "kind": "oven",
+        "scale": 0.72,
+        "idleEmbers": true
+      }
+    ],
+    "steam": [
+      {
+        "x": 10,
+        "y": -20,
+        "scale": 0.48
+      }
+    ],
+    "windows": [
+      {
+        "x": -18,
+        "y": -32,
+        "scale": 0.46
+      },
+      {
+        "x": -6,
+        "y": -27,
+        "scale": 0.46
+      }
+    ]
+  },
+  "romans_butcher": {
+    "roofRidgeY": -58,
+    "chimneys": [
+      {
+        "x": -4,
+        "y": -60,
+        "style": "warm",
+        "scale": 0.56
+      }
+    ],
+    "windows": [
+      {
+        "x": 14,
+        "y": -22,
+        "scale": 0.46
+      }
+    ]
+  },
+  "romans_ranch": {
+    "roofRidgeY": -50,
+    "chimneys": [
+      {
+        "x": 6,
+        "y": -41,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "windows": [
+      {
+        "x": -16,
+        "y": -22,
+        "scale": 0.45
+      }
+    ]
+  },
+  "romans_brewery": {
+    "roofRidgeY": -68,
+    "chimneys": [
+      {
+        "x": -20,
+        "y": -60,
+        "style": "warm",
+        "scale": 0.64
+      },
+      {
+        "x": -33,
+        "y": -36,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "steam": [
+      {
+        "x": -27,
+        "y": -10,
+        "scale": 0.55
+      }
+    ],
+    "windows": [
+      {
+        "x": -2,
+        "y": -42,
+        "scale": 0.48
+      }
+    ]
+  },
+  "romans_smelter": {
+    "roofRidgeY": -64,
+    "chimneys": [
+      {
+        "x": 17,
+        "y": -61,
+        "style": "soot",
+        "scale": 0.78
+      }
+    ],
+    "fires": [
+      {
+        "x": 12,
+        "y": -16,
+        "kind": "furnace",
+        "scale": 0.78,
+        "idleEmbers": true
+      }
+    ],
+    "steam": [
+      {
+        "x": 3,
+        "y": -11,
+        "scale": 0.42
+      }
+    ],
+    "windows": [
+      {
+        "x": -22,
+        "y": -30,
+        "scale": 0.45
+      }
+    ]
+  },
+  "romans_toolsmith": {
+    "roofRidgeY": -58,
+    "chimneys": [
+      {
+        "x": -18,
+        "y": -51,
+        "style": "soot",
+        "scale": 0.68
+      }
+    ],
+    "fires": [
+      {
+        "x": -14,
+        "y": -20,
+        "kind": "forge",
+        "scale": 0.72,
+        "idleEmbers": true
+      }
+    ],
+    "steam": [
+      {
+        "x": -8,
+        "y": -10,
+        "scale": 0.42
+      }
+    ],
+    "windows": [
+      {
+        "x": -34,
+        "y": -26,
+        "scale": 0.45
+      }
+    ]
+  },
+  "romans_weaponsmith": {
+    "roofRidgeY": -62,
+    "chimneys": [
+      {
+        "x": 12,
+        "y": -57,
+        "style": "soot",
+        "scale": 0.72
+      }
+    ],
+    "fires": [
+      {
+        "x": 17,
+        "y": -14,
+        "kind": "forge",
+        "scale": 0.74,
+        "idleEmbers": true
+      }
+    ],
+    "steam": [
+      {
+        "x": 6,
+        "y": -6,
+        "scale": 0.42
+      }
+    ],
+    "windows": [
+      {
+        "x": -18,
+        "y": -32,
+        "scale": 0.45
+      }
+    ]
+  },
+  "romans_residence_s": {
+    "roofRidgeY": -50,
+    "chimneys": [
+      {
+        "x": 2,
+        "y": -52,
+        "style": "light",
+        "scale": 0.5
+      }
+    ],
+    "windows": [
+      {
+        "x": -12,
+        "y": -18,
+        "scale": 0.45
+      },
+      {
+        "x": 14,
+        "y": -20,
+        "scale": 0.45
+      }
+    ]
+  },
+  "romans_residence_m": {
+    "roofRidgeY": -62,
+    "chimneys": [
+      {
+        "x": 12,
+        "y": -56,
+        "style": "light",
+        "scale": 0.52
+      }
+    ],
+    "windows": [
+      {
+        "x": -10,
+        "y": -36,
+        "scale": 0.45
+      },
+      {
+        "x": 0,
+        "y": -22,
+        "scale": 0.45
+      }
+    ]
+  },
+  "romans_storage": {
+    "roofRidgeY": -58,
+    "windows": [
+      {
+        "x": -8,
+        "y": -22,
+        "scale": 0.42
+      }
+    ]
+  },
+  "romans_tower": {
+    "roofRidgeY": -74,
+    "banner": {
+      "x": 1,
+      "y": -82,
+      "scale": 1.0
+    }
+  },
+  "romans_fortress": {
+    "roofRidgeY": -82,
+    "banner": {
+      "x": 11,
+      "y": -84,
+      "scale": 1.0
+    }
+  },
+  "romans_barracks": {
+    "roofRidgeY": -50,
+    "windows": [
+      {
+        "x": -16,
+        "y": -26,
+        "scale": 0.45
+      }
+    ]
+  },
+  "romans_healer": {
+    "roofRidgeY": -50,
+    "chimneys": [
+      {
+        "x": 6,
+        "y": -44,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "windows": [
+      {
+        "x": -2,
+        "y": -28,
+        "scale": 0.45
+      }
+    ]
+  },
+  "romans_vineyard": {
+    "roofRidgeY": -48,
+    "chimneys": [
+      {
+        "x": -22,
+        "y": -44,
+        "style": "light",
+        "scale": 0.5
+      }
+    ],
+    "windows": [
+      {
+        "x": -34,
+        "y": -18,
+        "scale": 0.45
+      }
+    ]
+  },
+  "romans_winery": {
+    "roofRidgeY": -74,
+    "chimneys": [
+      {
+        "x": -16,
+        "y": -70,
+        "style": "warm",
+        "scale": 0.56
+      }
+    ],
+    "windows": [
+      {
+        "x": 16,
+        "y": -40,
+        "scale": 0.46
+      }
+    ]
+  },
+  "vikings_castle": {
+    "roofRidgeY": -78,
+    "banner": {
+      "x": 0,
+      "y": -74,
+      "scale": 0.9
+    },
+    "windows": [
+      {
+        "x": -2,
+        "y": -32,
+        "scale": 0.5
+      }
+    ]
+  },
+  "vikings_woodcutter": {
+    "roofRidgeY": -56,
+    "chimneys": [
+      {
+        "x": -14,
+        "y": -50,
+        "style": "light",
+        "scale": 0.52
+      }
+    ],
+    "windows": [
+      {
+        "x": -2,
+        "y": -20,
+        "scale": 0.46
+      }
+    ]
+  },
+  "vikings_forester": {
+    "roofRidgeY": -48,
+    "chimneys": [
+      {
+        "x": 8,
+        "y": -42,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "windows": [
+      {
+        "x": -16,
+        "y": -18,
+        "scale": 0.45
+      }
+    ]
+  },
+  "vikings_sawmill": {
+    "roofRidgeY": -64,
+    "saw": {
+      "x": -4,
+      "y": -14,
+      "kind": "frame",
+      "waterwheelX": 29,
+      "waterwheelY": -16
+    },
+    "windows": [
+      {
+        "x": 26,
+        "y": -32,
+        "scale": 0.44
+      }
+    ]
+  },
+  "vikings_stonecutter": {
+    "roofRidgeY": -52,
+    "chimneys": [
+      {
+        "x": 10,
+        "y": -44,
+        "style": "light",
+        "scale": 0.5
+      }
+    ],
+    "windows": [
+      {
+        "x": -18,
+        "y": -20,
+        "scale": 0.45
+      }
+    ]
+  },
+  "vikings_mine": {
+    "roofRidgeY": -48,
+    "mineRail": {
+      "outerX": 23,
+      "outerY": 4,
+      "archX": 2,
+      "archY": -10,
+      "dir": "se_nw",
+      "fireX": 7,
+      "fireY": -16,
+      "lanternX": 18,
+      "lanternY": -18
+    },
+    "fires": [
+      {
+        "x": -8,
+        "y": -18,
+        "kind": "torch",
+        "scale": 0.46,
+        "idleEmbers": false
+      }
+    ]
+  },
+  "vikings_fisherman": {
+    "roofRidgeY": -50,
+    "chimneys": [
+      {
+        "x": -13,
+        "y": -43,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "windows": [
+      {
+        "x": -8,
+        "y": -18,
+        "scale": 0.45
+      }
+    ]
+  },
+  "vikings_waterworks": {
+    "roofRidgeY": -54,
+    "waterSpouts": [
+      {
+        "x": 25,
+        "y": -8,
+        "dropH": 6,
+        "basinX": 27,
+        "basinY": -4
+      }
+    ],
+    "well": {
+      "x": -12,
+      "y": -6,
+      "bobAmp": 1.8
+    },
+    "steam": [
+      {
+        "x": 26,
+        "y": -6,
+        "scale": 0.36
+      }
+    ]
+  },
+  "vikings_farm": {
+    "roofRidgeY": -52,
+    "chimneys": [
+      {
+        "x": 10,
+        "y": -42,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "windows": [
+      {
+        "x": -18,
+        "y": -20,
+        "scale": 0.45
+      }
+    ]
+  },
+  "vikings_mill": {
+    "roofRidgeY": -74,
+    "millHub": {
+      "x": 15,
+      "y": -52,
+      "facing": "se",
+      "radiusPx": 35,
+      "shadowX": 12,
+      "shadowY": -37
+    },
+    "windows": [
+      {
+        "x": -13,
+        "y": -34,
+        "scale": 0.44
+      }
+    ]
+  },
+  "vikings_bakery": {
+    "roofRidgeY": -66,
+    "chimneys": [
+      {
+        "x": 24,
+        "y": -47,
+        "style": "warm",
+        "scale": 0.66
+      }
+    ],
+    "fires": [
+      {
+        "x": 28,
+        "y": -18,
+        "kind": "oven",
+        "scale": 0.72,
+        "idleEmbers": true
+      }
+    ],
+    "steam": [
+      {
+        "x": 8,
+        "y": -20,
+        "scale": 0.46
+      }
+    ],
+    "windows": [
+      {
+        "x": -26,
+        "y": -24,
+        "scale": 0.46
+      },
+      {
+        "x": -10,
+        "y": -18,
+        "scale": 0.46
+      }
+    ]
+  },
+  "vikings_butcher": {
+    "roofRidgeY": -56,
+    "chimneys": [
+      {
+        "x": -8,
+        "y": -51,
+        "style": "warm",
+        "scale": 0.56
+      }
+    ],
+    "fires": [
+      {
+        "x": -16,
+        "y": -6,
+        "kind": "torch",
+        "scale": 0.42,
+        "idleEmbers": false
+      }
+    ],
+    "windows": [
+      {
+        "x": 16,
+        "y": -22,
+        "scale": 0.44
+      }
+    ]
+  },
+  "vikings_ranch": {
+    "roofRidgeY": -54,
+    "windows": [
+      {
+        "x": -16,
+        "y": -22,
+        "scale": 0.44
+      }
+    ]
+  },
+  "vikings_brewery": {
+    "roofRidgeY": -64,
+    "chimneys": [
+      {
+        "x": -18,
+        "y": -60,
+        "style": "warm",
+        "scale": 0.62
+      }
+    ],
+    "steam": [
+      {
+        "x": -28,
+        "y": -14,
+        "scale": 0.52
+      }
+    ],
+    "windows": [
+      {
+        "x": -4,
+        "y": -32,
+        "scale": 0.46
+      }
+    ]
+  },
+  "vikings_smelter": {
+    "roofRidgeY": -66,
+    "chimneys": [
+      {
+        "x": 12,
+        "y": -70,
+        "style": "soot",
+        "scale": 0.76
+      },
+      {
+        "x": -12,
+        "y": -42,
+        "style": "soot",
+        "scale": 0.52
+      }
+    ],
+    "fires": [
+      {
+        "x": -15,
+        "y": -15,
+        "kind": "furnace",
+        "scale": 0.74,
+        "idleEmbers": true
+      }
+    ],
+    "windows": [
+      {
+        "x": 18,
+        "y": -28,
+        "scale": 0.44
+      }
+    ]
+  },
+  "vikings_toolsmith": {
+    "roofRidgeY": -60,
+    "chimneys": [
+      {
+        "x": -20,
+        "y": -48,
+        "style": "soot",
+        "scale": 0.64
+      }
+    ],
+    "fires": [
+      {
+        "x": -14,
+        "y": -14,
+        "kind": "forge",
+        "scale": 0.7,
+        "idleEmbers": true
+      }
+    ],
+    "windows": [
+      {
+        "x": 16,
+        "y": -22,
+        "scale": 0.44
+      }
+    ]
+  },
+  "vikings_weaponsmith": {
+    "roofRidgeY": -62,
+    "chimneys": [
+      {
+        "x": 20,
+        "y": -44,
+        "style": "soot",
+        "scale": 0.64
+      }
+    ],
+    "fires": [
+      {
+        "x": 20,
+        "y": -16,
+        "kind": "forge",
+        "scale": 0.7,
+        "idleEmbers": true
+      }
+    ],
+    "windows": [
+      {
+        "x": -18,
+        "y": -24,
+        "scale": 0.44
+      }
+    ]
+  },
+  "vikings_residence_s": {
+    "roofRidgeY": -48,
+    "chimneys": [
+      {
+        "x": 10,
+        "y": -42,
+        "style": "light",
+        "scale": 0.5
+      }
+    ],
+    "windows": [
+      {
+        "x": -16,
+        "y": -18,
+        "scale": 0.44
+      }
+    ]
+  },
+  "vikings_residence_m": {
+    "roofRidgeY": -60,
+    "chimneys": [
+      {
+        "x": 2,
+        "y": -56,
+        "style": "light",
+        "scale": 0.52
+      }
+    ],
+    "windows": [
+      {
+        "x": -20,
+        "y": -22,
+        "scale": 0.45
+      },
+      {
+        "x": 12,
+        "y": -20,
+        "scale": 0.45
+      }
+    ]
+  },
+  "vikings_storage": {
+    "roofRidgeY": -62,
+    "windows": [
+      {
+        "x": 12,
+        "y": -22,
+        "scale": 0.42
+      }
+    ]
+  },
+  "vikings_tower": {
+    "roofRidgeY": -84,
+    "banner": {
+      "x": 13,
+      "y": -32,
+      "scale": 0.75
+    }
+  },
+  "vikings_fortress": {
+    "roofRidgeY": -72,
+    "chimneys": [
+      {
+        "x": 4,
+        "y": -54,
+        "style": "light",
+        "scale": 0.52
+      }
+    ],
+    "banner": {
+      "x": -4,
+      "y": -74,
+      "scale": 0.9
+    }
+  },
+  "vikings_barracks": {
+    "roofRidgeY": -56,
+    "windows": [
+      {
+        "x": -12,
+        "y": -24,
+        "scale": 0.44
+      }
+    ]
+  },
+  "vikings_healer": {
+    "roofRidgeY": -50,
+    "chimneys": [
+      {
+        "x": 10,
+        "y": -42,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "windows": [
+      {
+        "x": -14,
+        "y": -18,
+        "scale": 0.44
+      }
+    ]
+  },
+  "vikings_apiary": {
+    "roofRidgeY": -54,
+    "chimneys": [
+      {
+        "x": -10,
+        "y": -52,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "bees": {
+      "x": 20,
+      "y": -14,
+      "radius": 12
+    },
+    "windows": [
+      {
+        "x": -16,
+        "y": -22,
+        "scale": 0.42
+      }
+    ]
+  },
+  "incas_castle": {
+    "roofRidgeY": -78,
+    "banner": {
+      "x": 6,
+      "y": -76,
+      "scale": 0.88
+    },
+    "fires": [
+      {
+        "x": -18,
+        "y": -22,
+        "kind": "brazier",
+        "scale": 0.45,
+        "idleEmbers": false
+      },
+      {
+        "x": 14,
+        "y": -22,
+        "kind": "brazier",
+        "scale": 0.45,
+        "idleEmbers": false
+      }
+    ]
+  },
+  "incas_woodcutter": {
+    "roofRidgeY": -50,
+    "windows": [
+      {
+        "x": -16,
+        "y": -16,
+        "scale": 0.4
+      }
+    ]
+  },
+  "incas_forester": {
+    "roofRidgeY": -52,
+    "windows": [
+      {
+        "x": -14,
+        "y": -20,
+        "scale": 0.42
+      }
+    ]
+  },
+  "incas_sawmill": {
+    "roofRidgeY": -60,
+    "saw": {
+      "x": 24,
+      "y": -14,
+      "kind": "circular"
+    }
+  },
+  "incas_stonecutter": {
+    "roofRidgeY": -50,
+    "windows": [
+      {
+        "x": -14,
+        "y": -18,
+        "scale": 0.4
+      }
+    ]
+  },
+  "incas_mine": {
+    "roofRidgeY": -52,
+    "mineRail": {
+      "outerX": -21,
+      "outerY": 5,
+      "archX": 2,
+      "archY": -11,
+      "dir": "sw_ne",
+      "fireX": -2,
+      "fireY": -19,
+      "lanternX": -34,
+      "lanternY": -17
+    }
+  },
+  "incas_fisherman": {
+    "roofRidgeY": -52,
+    "windows": [
+      {
+        "x": -12,
+        "y": -16,
+        "scale": 0.4
+      }
+    ]
+  },
+  "incas_waterworks": {
+    "roofRidgeY": -56,
+    "waterSpouts": [
+      {
+        "x": -22,
+        "y": -14,
+        "dropH": 7,
+        "basinX": -18,
+        "basinY": -7
+      }
+    ],
+    "well": {
+      "x": 4,
+      "y": -22,
+      "bobAmp": 2.0
+    },
+    "steam": [
+      {
+        "x": -16,
+        "y": -8,
+        "scale": 0.38
+      }
+    ]
+  },
+  "incas_farm": {
+    "roofRidgeY": -50,
+    "windows": [
+      {
+        "x": -20,
+        "y": -20,
+        "scale": 0.4
+      }
+    ]
+  },
+  "incas_mill": {
+    "roofRidgeY": -76,
+    "millHub": {
+      "x": -14,
+      "y": -50,
+      "facing": "sw",
+      "radiusPx": 32,
+      "shadowX": -1,
+      "shadowY": -35
+    },
+    "windows": [
+      {
+        "x": 0,
+        "y": -26,
+        "scale": 0.44
+      },
+      {
+        "x": 16,
+        "y": -22,
+        "scale": 0.44
+      }
+    ]
+  },
+  "incas_bakery": {
+    "roofRidgeY": -62,
+    "chimneys": [
+      {
+        "x": 12,
+        "y": -56,
+        "style": "warm",
+        "scale": 0.6
+      }
+    ],
+    "fires": [
+      {
+        "x": 20,
+        "y": -16,
+        "kind": "oven",
+        "scale": 0.68,
+        "idleEmbers": true
+      }
+    ],
+    "steam": [
+      {
+        "x": 12,
+        "y": -20,
+        "scale": 0.44
+      }
+    ]
+  },
+  "incas_butcher": {
+    "roofRidgeY": -62,
+    "windows": [
+      {
+        "x": -20,
+        "y": -20,
+        "scale": 0.4
+      }
+    ]
+  },
+  "incas_ranch": {
+    "roofRidgeY": -52,
+    "windows": [
+      {
+        "x": -16,
+        "y": -22,
+        "scale": 0.4
+      }
+    ]
+  },
+  "incas_brewery": {
+    "roofRidgeY": -60,
+    "steam": [
+      {
+        "x": 20,
+        "y": -12,
+        "scale": 0.48
+      }
+    ]
+  },
+  "incas_smelter": {
+    "roofRidgeY": -66,
+    "chimneys": [
+      {
+        "x": -18,
+        "y": -64,
+        "style": "soot",
+        "scale": 0.76
+      }
+    ],
+    "fires": [
+      {
+        "x": -20,
+        "y": -18,
+        "kind": "furnace",
+        "scale": 0.74,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "incas_toolsmith": {
+    "roofRidgeY": -58,
+    "chimneys": [
+      {
+        "x": -20,
+        "y": -44,
+        "style": "soot",
+        "scale": 0.62
+      }
+    ],
+    "fires": [
+      {
+        "x": -22,
+        "y": -18,
+        "kind": "forge",
+        "scale": 0.66,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "incas_weaponsmith": {
+    "roofRidgeY": -60,
+    "chimneys": [
+      {
+        "x": 18,
+        "y": -44,
+        "style": "soot",
+        "scale": 0.64
+      }
+    ],
+    "fires": [
+      {
+        "x": 18,
+        "y": -18,
+        "kind": "forge",
+        "scale": 0.68,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "incas_residence_s": {
+    "roofRidgeY": -48,
+    "windows": [
+      {
+        "x": 10,
+        "y": -16,
+        "scale": 0.42
+      }
+    ]
+  },
+  "incas_residence_m": {
+    "roofRidgeY": -66,
+    "windows": [
+      {
+        "x": -12,
+        "y": -32,
+        "scale": 0.45
+      },
+      {
+        "x": 14,
+        "y": -28,
+        "scale": 0.45
+      }
+    ]
+  },
+  "incas_storage": {
+    "roofRidgeY": -60
+  },
+  "incas_tower": {
+    "roofRidgeY": -80,
+    "banner": {
+      "x": 16,
+      "y": -44,
+      "scale": 0.8
+    },
+    "fires": [
+      {
+        "x": 1,
+        "y": -62,
+        "kind": "brazier",
+        "scale": 0.56,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "incas_fortress": {
+    "roofRidgeY": -76,
+    "banner": {
+      "x": -26,
+      "y": -60,
+      "scale": 0.82
+    },
+    "fires": [
+      {
+        "x": -44,
+        "y": -46,
+        "kind": "brazier",
+        "scale": 0.52,
+        "idleEmbers": true
+      },
+      {
+        "x": 2,
+        "y": -68,
+        "kind": "brazier",
+        "scale": 0.52,
+        "idleEmbers": true
+      },
+      {
+        "x": 40,
+        "y": -32,
+        "kind": "brazier",
+        "scale": 0.48,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "incas_barracks": {
+    "roofRidgeY": -56
+  },
+  "incas_healer": {
+    "roofRidgeY": -48
+  },
+  "incas_agave": {
+    "roofRidgeY": -54,
+    "windows": [
+      {
+        "x": -14,
+        "y": -20,
+        "scale": 0.42
+      }
+    ]
+  },
+  "egyptians_castle": {
+    "roofRidgeY": -74,
+    "fires": [
+      {
+        "x": -4,
+        "y": -66,
+        "kind": "brazier",
+        "scale": 0.48,
+        "idleEmbers": false
+      }
+    ]
+  },
+  "egyptians_woodcutter": {
+    "roofRidgeY": -36,
+    "windows": [
+      {
+        "x": -16,
+        "y": -18,
+        "scale": 0.42
+      }
+    ]
+  },
+  "egyptians_forester": {
+    "roofRidgeY": -46,
+    "windows": [
+      {
+        "x": -8,
+        "y": -20,
+        "scale": 0.42
+      }
+    ]
+  },
+  "egyptians_sawmill": {
+    "roofRidgeY": -44,
+    "saw": {
+      "x": 18,
+      "y": -14,
+      "kind": "circular"
+    }
+  },
+  "egyptians_stonecutter": {
+    "roofRidgeY": -44,
+    "windows": [
+      {
+        "x": -2,
+        "y": -22,
+        "scale": 0.42
+      }
+    ]
+  },
+  "egyptians_mine": {
+    "roofRidgeY": -48,
+    "mineRail": {
+      "outerX": -23,
+      "outerY": 5,
+      "archX": 2,
+      "archY": -13,
+      "dir": "sw_ne",
+      "fireX": 0,
+      "fireY": -18,
+      "lanternX": -7,
+      "lanternY": -19
+    }
+  },
+  "egyptians_fisherman": {
+    "roofRidgeY": -44,
+    "windows": [
+      {
+        "x": -4,
+        "y": -20,
+        "scale": 0.4
+      }
+    ]
+  },
+  "egyptians_waterworks": {
+    "roofRidgeY": -44,
+    "waterSpouts": [
+      {
+        "x": -12,
+        "y": -6,
+        "dropH": 6,
+        "basinX": -4,
+        "basinY": -1
+      }
+    ],
+    "well": {
+      "x": -28,
+      "y": -20,
+      "bobAmp": 2.0
+    },
+    "steam": [
+      {
+        "x": -4,
+        "y": -4,
+        "scale": 0.36
+      }
+    ]
+  },
+  "egyptians_farm": {
+    "roofRidgeY": -42,
+    "windows": [
+      {
+        "x": 14,
+        "y": -22,
+        "scale": 0.42
+      }
+    ]
+  },
+  "egyptians_mill": {
+    "roofRidgeY": -74,
+    "millHub": {
+      "x": 15,
+      "y": -48,
+      "facing": "se",
+      "radiusPx": 35,
+      "shadowX": 8,
+      "shadowY": -34
+    },
+    "windows": [
+      {
+        "x": -8,
+        "y": -30,
+        "scale": 0.42
+      },
+      {
+        "x": 12,
+        "y": -24,
+        "scale": 0.42
+      }
+    ]
+  },
+  "egyptians_bakery": {
+    "roofRidgeY": -56,
+    "chimneys": [
+      {
+        "x": -19,
+        "y": -36,
+        "style": "warm",
+        "scale": 0.56
+      }
+    ],
+    "fires": [
+      {
+        "x": -18,
+        "y": -14,
+        "kind": "oven",
+        "scale": 0.66,
+        "idleEmbers": true
+      }
+    ],
+    "steam": [
+      {
+        "x": -12,
+        "y": -16,
+        "scale": 0.42
+      }
+    ]
+  },
+  "egyptians_butcher": {
+    "roofRidgeY": -54,
+    "chimneys": [
+      {
+        "x": 20,
+        "y": -32,
+        "style": "warm",
+        "scale": 0.48
+      }
+    ]
+  },
+  "egyptians_ranch": {
+    "roofRidgeY": -52
+  },
+  "egyptians_brewery": {
+    "roofRidgeY": -54,
+    "steam": [
+      {
+        "x": -22,
+        "y": -10,
+        "scale": 0.44
+      }
+    ]
+  },
+  "egyptians_smelter": {
+    "roofRidgeY": -56,
+    "chimneys": [
+      {
+        "x": 8,
+        "y": -56,
+        "style": "soot",
+        "scale": 0.72
+      }
+    ],
+    "fires": [
+      {
+        "x": 12,
+        "y": -16,
+        "kind": "furnace",
+        "scale": 0.72,
+        "idleEmbers": true
+      }
+    ],
+    "steam": [
+      {
+        "x": 4,
+        "y": -4,
+        "scale": 0.4
+      }
+    ]
+  },
+  "egyptians_toolsmith": {
+    "roofRidgeY": -54,
+    "chimneys": [
+      {
+        "x": -29,
+        "y": -38,
+        "style": "soot",
+        "scale": 0.58
+      }
+    ],
+    "fires": [
+      {
+        "x": -24,
+        "y": -16,
+        "kind": "forge",
+        "scale": 0.66,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "egyptians_weaponsmith": {
+    "roofRidgeY": -52,
+    "chimneys": [
+      {
+        "x": -22,
+        "y": -44,
+        "style": "soot",
+        "scale": 0.64
+      }
+    ],
+    "fires": [
+      {
+        "x": -20,
+        "y": -16,
+        "kind": "forge",
+        "scale": 0.66,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "egyptians_residence_s": {
+    "roofRidgeY": -40,
+    "windows": [
+      {
+        "x": 4,
+        "y": -18,
+        "scale": 0.42
+      }
+    ]
+  },
+  "egyptians_residence_m": {
+    "roofRidgeY": -58,
+    "windows": [
+      {
+        "x": -14,
+        "y": -30,
+        "scale": 0.44
+      },
+      {
+        "x": -14,
+        "y": -14,
+        "scale": 0.44
+      }
+    ]
+  },
+  "egyptians_storage": {
+    "roofRidgeY": -52
+  },
+  "egyptians_tower": {
+    "roofRidgeY": -76,
+    "fires": [
+      {
+        "x": -2,
+        "y": -64,
+        "kind": "brazier",
+        "scale": 0.64,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "egyptians_fortress": {
+    "roofRidgeY": -68,
+    "banner": {
+      "x": 20,
+      "y": -62,
+      "scale": 0.8
+    },
+    "fires": [
+      {
+        "x": -44,
+        "y": -42,
+        "kind": "brazier",
+        "scale": 0.48,
+        "idleEmbers": true
+      },
+      {
+        "x": 0,
+        "y": -64,
+        "kind": "brazier",
+        "scale": 0.56,
+        "idleEmbers": true
+      },
+      {
+        "x": 44,
+        "y": -42,
+        "kind": "brazier",
+        "scale": 0.48,
+        "idleEmbers": true
+      },
+      {
+        "x": 0,
+        "y": -30,
+        "kind": "brazier",
+        "scale": 0.5,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "egyptians_barracks": {
+    "roofRidgeY": -46
+  },
+  "egyptians_healer": {
+    "roofRidgeY": -42
+  },
+  "ottomans_castle": {
+    "roofRidgeY": -72,
+    "banner": {
+      "x": 16,
+      "y": -56,
+      "scale": 0.85
+    },
+    "windows": [
+      {
+        "x": -14,
+        "y": -36,
+        "scale": 0.44
+      },
+      {
+        "x": 8,
+        "y": -30,
+        "scale": 0.44
+      }
+    ]
+  },
+  "ottomans_woodcutter": {
+    "roofRidgeY": -50,
+    "chimneys": [
+      {
+        "x": 19,
+        "y": -34,
+        "style": "light",
+        "scale": 0.48
+      }
+    ]
+  },
+  "ottomans_forester": {
+    "roofRidgeY": -54,
+    "windows": [
+      {
+        "x": -8,
+        "y": -20,
+        "scale": 0.44
+      }
+    ]
+  },
+  "ottomans_sawmill": {
+    "roofRidgeY": -58,
+    "saw": {
+      "x": 22,
+      "y": -14,
+      "kind": "circular"
+    }
+  },
+  "ottomans_stonecutter": {
+    "roofRidgeY": -52
+  },
+  "ottomans_mine": {
+    "roofRidgeY": -48,
+    "mineRail": {
+      "outerX": 22,
+      "outerY": 5,
+      "archX": -2,
+      "archY": -13,
+      "dir": "se_nw",
+      "fireX": -2,
+      "fireY": -19,
+      "lanternX": -4,
+      "lanternY": -22
+    }
+  },
+  "ottomans_fisherman": {
+    "roofRidgeY": -48
+  },
+  "ottomans_waterworks": {
+    "roofRidgeY": -58,
+    "waterSpouts": [
+      {
+        "x": -1,
+        "y": -8,
+        "dropH": 6,
+        "basinX": -1,
+        "basinY": -2
+      }
+    ],
+    "steam": [
+      {
+        "x": -1,
+        "y": -4,
+        "scale": 0.36
+      }
+    ]
+  },
+  "ottomans_farm": {
+    "roofRidgeY": -56
+  },
+  "ottomans_mill": {
+    "roofRidgeY": -78,
+    "millHub": {
+      "x": 14,
+      "y": -54,
+      "facing": "se",
+      "radiusPx": 35,
+      "hoistX": -16,
+      "hoistY": -27,
+      "shadowX": 8,
+      "shadowY": -35
+    },
+    "windows": [
+      {
+        "x": 16,
+        "y": -22,
+        "scale": 0.42
+      },
+      {
+        "x": 16,
+        "y": -8,
+        "scale": 0.42
+      }
+    ]
+  },
+  "ottomans_bakery": {
+    "roofRidgeY": -58,
+    "chimneys": [
+      {
+        "x": -28,
+        "y": -40,
+        "style": "warm",
+        "scale": 0.6
+      }
+    ],
+    "fires": [
+      {
+        "x": -22,
+        "y": -16,
+        "kind": "oven",
+        "scale": 0.68,
+        "idleEmbers": true
+      }
+    ],
+    "steam": [
+      {
+        "x": -14,
+        "y": -20,
+        "scale": 0.42
+      }
+    ],
+    "windows": [
+      {
+        "x": -14,
+        "y": -34,
+        "scale": 0.44
+      }
+    ]
+  },
+  "ottomans_butcher": {
+    "roofRidgeY": -54
+  },
+  "ottomans_ranch": {
+    "roofRidgeY": -54
+  },
+  "ottomans_brewery": {
+    "roofRidgeY": -62,
+    "steam": [
+      {
+        "x": -20,
+        "y": -8,
+        "scale": 0.46
+      }
+    ]
+  },
+  "ottomans_smelter": {
+    "roofRidgeY": -68,
+    "chimneys": [
+      {
+        "x": 14,
+        "y": -69,
+        "style": "soot",
+        "scale": 0.78
+      }
+    ],
+    "fires": [
+      {
+        "x": 14,
+        "y": -12,
+        "kind": "furnace",
+        "scale": 0.74,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "ottomans_toolsmith": {
+    "roofRidgeY": -58,
+    "chimneys": [
+      {
+        "x": 18,
+        "y": -46,
+        "style": "soot",
+        "scale": 0.64
+      }
+    ],
+    "fires": [
+      {
+        "x": 18,
+        "y": -13,
+        "kind": "forge",
+        "scale": 0.48,
+        "idleEmbers": true
+      }
+    ],
+    "windows": [
+      {
+        "x": 0,
+        "y": -20,
+        "scale": 0.44
+      }
+    ]
+  },
+  "ottomans_weaponsmith": {
+    "roofRidgeY": -58,
+    "chimneys": [
+      {
+        "x": 14,
+        "y": -50,
+        "style": "soot",
+        "scale": 0.66
+      }
+    ],
+    "fires": [
+      {
+        "x": 17,
+        "y": -18,
+        "kind": "forge",
+        "scale": 0.68,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "ottomans_residence_s": {
+    "roofRidgeY": -60,
+    "chimneys": [
+      {
+        "x": 11,
+        "y": -58,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "windows": [
+      {
+        "x": 8,
+        "y": -28,
+        "scale": 0.44
+      }
+    ]
+  },
+  "ottomans_residence_m": {
+    "roofRidgeY": -66,
+    "chimneys": [
+      {
+        "x": 20,
+        "y": -56,
+        "style": "light",
+        "scale": 0.5
+      }
+    ],
+    "windows": [
+      {
+        "x": -8,
+        "y": -28,
+        "scale": 0.44
+      },
+      {
+        "x": 18,
+        "y": -28,
+        "scale": 0.44
+      }
+    ]
+  },
+  "ottomans_storage": {
+    "roofRidgeY": -60
+  },
+  "ottomans_tower": {
+    "roofRidgeY": -78,
+    "banner": {
+      "x": -1,
+      "y": -32,
+      "scale": 0.72
+    }
+  },
+  "ottomans_fortress": {
+    "roofRidgeY": -74,
+    "banner": {
+      "x": 0,
+      "y": -74,
+      "scale": 0.9
+    },
+    "fires": [
+      {
+        "x": -28,
+        "y": -14,
+        "kind": "torch",
+        "scale": 0.44,
+        "idleEmbers": true
+      },
+      {
+        "x": -14,
+        "y": -10,
+        "kind": "torch",
+        "scale": 0.44,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "ottomans_barracks": {
+    "roofRidgeY": -54,
+    "banner": {
+      "x": -44,
+      "y": -16,
+      "scale": 0.68
+    }
+  },
+  "ottomans_healer": {
+    "roofRidgeY": -52
+  },
+  "greeks_castle": {
+    "roofRidgeY": -68,
+    "banner": {
+      "x": -34,
+      "y": -44,
+      "scale": 0.76
+    },
+    "fires": [
+      {
+        "x": -48,
+        "y": -24,
+        "kind": "brazier",
+        "scale": 0.44,
+        "idleEmbers": true
+      },
+      {
+        "x": 26,
+        "y": -18,
+        "kind": "brazier",
+        "scale": 0.44,
+        "idleEmbers": true
+      },
+      {
+        "x": 4,
+        "y": -10,
+        "kind": "brazier",
+        "scale": 0.42,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "greeks_woodcutter": {
+    "roofRidgeY": -48,
+    "chimneys": [
+      {
+        "x": 2,
+        "y": -44,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "windows": [
+      {
+        "x": -16,
+        "y": -16,
+        "scale": 0.42
+      }
+    ]
+  },
+  "greeks_forester": {
+    "roofRidgeY": -50,
+    "chimneys": [
+      {
+        "x": 2,
+        "y": -46,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "windows": [
+      {
+        "x": 16,
+        "y": -18,
+        "scale": 0.42
+      }
+    ]
+  },
+  "greeks_sawmill": {
+    "roofRidgeY": -54,
+    "saw": {
+      "x": 20,
+      "y": -18,
+      "kind": "circular"
+    },
+    "windows": [
+      {
+        "x": -2,
+        "y": -24,
+        "scale": 0.42
+      }
+    ]
+  },
+  "greeks_stonecutter": {
+    "roofRidgeY": -48,
+    "chimneys": [
+      {
+        "x": -15,
+        "y": -42,
+        "style": "light",
+        "scale": 0.46
+      }
+    ]
+  },
+  "greeks_mine": {
+    "roofRidgeY": -48,
+    "mineRail": {
+      "outerX": -22,
+      "outerY": 4,
+      "archX": 2,
+      "archY": -12,
+      "dir": "sw_ne",
+      "fireX": 0,
+      "fireY": -20,
+      "lanternX": 5,
+      "lanternY": -17
+    }
+  },
+  "greeks_fisherman": {
+    "roofRidgeY": -48,
+    "chimneys": [
+      {
+        "x": 6,
+        "y": -42,
+        "style": "light",
+        "scale": 0.48
+      }
+    ],
+    "windows": [
+      {
+        "x": -2,
+        "y": -16,
+        "scale": 0.42
+      }
+    ]
+  },
+  "greeks_waterworks": {
+    "roofRidgeY": -56,
+    "waterSpouts": [
+      {
+        "x": -24,
+        "y": -10,
+        "dropH": 6,
+        "basinX": -22,
+        "basinY": -4
+      }
+    ],
+    "steam": [
+      {
+        "x": -22,
+        "y": -4,
+        "scale": 0.36
+      }
+    ]
+  },
+  "greeks_farm": {
+    "roofRidgeY": -52,
+    "windows": [
+      {
+        "x": -12,
+        "y": -20,
+        "scale": 0.42
+      }
+    ]
+  },
+  "greeks_mill": {
+    "roofRidgeY": -72,
+    "millHub": {
+      "x": 15,
+      "y": -51,
+      "facing": "se",
+      "radiusPx": 34,
+      "shadowX": 6,
+      "shadowY": -34
+    },
+    "windows": [
+      {
+        "x": -14,
+        "y": -28,
+        "scale": 0.42
+      },
+      {
+        "x": 4,
+        "y": -22,
+        "scale": 0.42
+      }
+    ]
+  },
+  "greeks_bakery": {
+    "roofRidgeY": -56,
+    "chimneys": [
+      {
+        "x": 18,
+        "y": -43,
+        "style": "warm",
+        "scale": 0.6
+      }
+    ],
+    "fires": [
+      {
+        "x": 22,
+        "y": -16,
+        "kind": "oven",
+        "scale": 0.66,
+        "idleEmbers": true
+      }
+    ],
+    "steam": [
+      {
+        "x": 12,
+        "y": -18,
+        "scale": 0.42
+      }
+    ]
+  },
+  "greeks_butcher": {
+    "roofRidgeY": -54,
+    "chimneys": [
+      {
+        "x": 26,
+        "y": -38,
+        "style": "warm",
+        "scale": 0.52
+      }
+    ]
+  },
+  "greeks_ranch": {
+    "roofRidgeY": -52
+  },
+  "greeks_brewery": {
+    "roofRidgeY": -60,
+    "steam": [
+      {
+        "x": 14,
+        "y": -12,
+        "scale": 0.45
+      }
+    ]
+  },
+  "greeks_smelter": {
+    "roofRidgeY": -66,
+    "chimneys": [
+      {
+        "x": -16,
+        "y": -64,
+        "style": "soot",
+        "scale": 0.78
+      }
+    ],
+    "fires": [
+      {
+        "x": -1,
+        "y": -16,
+        "kind": "furnace",
+        "scale": 0.74,
+        "idleEmbers": true
+      }
+    ],
+    "steam": [
+      {
+        "x": 8,
+        "y": -6,
+        "scale": 0.4
+      }
+    ]
+  },
+  "greeks_toolsmith": {
+    "roofRidgeY": -58,
+    "chimneys": [
+      {
+        "x": -26,
+        "y": -42,
+        "style": "soot",
+        "scale": 0.62
+      }
+    ],
+    "fires": [
+      {
+        "x": -22,
+        "y": -18,
+        "kind": "forge",
+        "scale": 0.66,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "greeks_weaponsmith": {
+    "roofRidgeY": -56,
+    "chimneys": [
+      {
+        "x": -15,
+        "y": -50,
+        "style": "soot",
+        "scale": 0.66
+      }
+    ],
+    "fires": [
+      {
+        "x": -11,
+        "y": -20,
+        "kind": "forge",
+        "scale": 0.68,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "greeks_residence_s": {
+    "roofRidgeY": -48,
+    "chimneys": [
+      {
+        "x": -16,
+        "y": -42,
+        "style": "light",
+        "scale": 0.5
+      }
+    ],
+    "windows": [
+      {
+        "x": -14,
+        "y": -16,
+        "scale": 0.44
+      },
+      {
+        "x": 14,
+        "y": -16,
+        "scale": 0.44
+      }
+    ]
+  },
+  "greeks_residence_m": {
+    "roofRidgeY": -64,
+    "windows": [
+      {
+        "x": -14,
+        "y": -32,
+        "scale": 0.44
+      },
+      {
+        "x": -12,
+        "y": -16,
+        "scale": 0.44
+      }
+    ]
+  },
+  "greeks_storage": {
+    "roofRidgeY": -60
+  },
+  "greeks_tower": {
+    "roofRidgeY": -78,
+    "banner": {
+      "x": 18,
+      "y": -78,
+      "scale": 0.92
+    },
+    "fires": [
+      {
+        "x": -1,
+        "y": -62,
+        "kind": "brazier",
+        "scale": 0.58,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "greeks_fortress": {
+    "roofRidgeY": -78,
+    "banner": {
+      "x": 12,
+      "y": -74,
+      "scale": 0.85
+    },
+    "fires": [
+      {
+        "x": -40,
+        "y": -52,
+        "kind": "brazier",
+        "scale": 0.48,
+        "idleEmbers": true
+      },
+      {
+        "x": -1,
+        "y": -44,
+        "kind": "brazier",
+        "scale": 0.5,
+        "idleEmbers": true
+      }
+    ]
+  },
+  "greeks_barracks": {
+    "roofRidgeY": -52
+  },
+  "greeks_healer": {
+    "roofRidgeY": -50
+  }
+}

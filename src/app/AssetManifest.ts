@@ -5,7 +5,7 @@
  * and PWA UI asset. Validated at build time by `scripts/validate_assets.mjs`.
  */
 
-export const ASSET_VERSION = 'iso-v25';
+export const ASSET_VERSION = 'iso-v26';
 
 export function versionedAssetUrl(url: string): string {
   return `${url}?v=${ASSET_VERSION}`;

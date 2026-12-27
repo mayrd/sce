@@ -1335,6 +1335,149 @@ BUILDING_KEYS = (
 )
 
 
+def _load_part(name: str) -> Image.Image | None:
+    p = ART_DIR / "building_parts" / f"{name}.png"
+    if not p.exists():
+        return None
+    return Image.open(p).convert("RGBA")
+
+
+def _draw_painterly_cloud_frame(
+    w: int,
+    h: int,
+    base_rgb: tuple[int, int, int],
+    hi_rgb: tuple[int, int, int],
+    sh_rgb: tuple[int, int, int],
+    phase: float,
+    seed: int,
+    puff_scale: float = 1.0,
+    max_alpha: int = 215,
+) -> Image.Image:
+    """Layered storybook gouache smoke/steam puff with warm highlight & soft shaded underside."""
+    rng = random.Random(seed)
+    ss = 2
+    img = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cx = w * 0.5 * ss + math.sin(phase * math.tau) * 3.0 * ss
+    cy = h * 0.62 * ss - phase * 10.0 * ss
+    blobs = []
+    count = 5
+    for i in range(count):
+        ang = phase * math.tau * 0.35 + i * (math.tau / count) + rng.uniform(-0.25, 0.25)
+        dist = (5.5 + (i % 2) * 3.5) * puff_scale * ss
+        bx = cx + math.cos(ang) * dist * 0.95
+        by = cy + math.sin(ang) * dist * 0.65 - (i == 0) * 3.0 * ss
+        br = (8.5 + (i % 3) * 2.2) * puff_scale * (0.85 + 0.25 * math.sin(phase * math.pi + i)) * ss
+        blobs.append((bx, by, br))
+
+    # Shaded underside pass
+    for bx, by, br in blobs:
+        d.ellipse([bx - br, by - br * 0.85 + 2.5 * ss, bx + br, by + br * 0.92 + 2.5 * ss], fill=(*sh_rgb, int(max_alpha * 0.72)))
+    # Mid gouache body pass
+    for bx, by, br in blobs:
+        d.ellipse([bx - br * 0.96, by - br * 0.88, bx + br * 0.96, by + br * 0.86], fill=(*base_rgb, max_alpha))
+    # Upper-left sunlit crest highlights (matches world lighting [-0.55, 0.35, 0.76])
+    for bx, by, br in blobs:
+        hx = bx - br * 0.24
+        hy = by - br * 0.26
+        hr = br * 0.60
+        d.ellipse([hx - hr, hy - hr * 0.84, hx + hr, hy + hr * 0.80], fill=(*hi_rgb, int(max_alpha * 0.82)))
+    # Soft painterly edge contour (subtle, never harsh cartoon black)
+    return img.resize((w, h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(radius=1.15))
+
+
+def _draw_painterly_flame_frame(
+    w: int,
+    h: int,
+    fi: int,
+    core_rgb: tuple[int, int, int],
+    body_rgb: tuple[int, int, int],
+    tip_rgb: tuple[int, int, int],
+    halo_alpha: int = 128,
+) -> Image.Image:
+    """Painterly multi-tongue hearth/oven/forge/torch flame matching portal_flame quality."""
+    ss = 2
+    img = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cx = w * 0.5 * ss
+    by = h * 0.80 * ss
+    ph = fi * (math.tau / 4.0)
+
+    # Soft warm bounce halo
+    halo_r = min(w, h) * 0.38 * ss * (0.94 + 0.08 * math.sin(ph))
+    d.ellipse([cx - halo_r, by - halo_r * 1.45, cx + halo_r, by + halo_r * 0.35], fill=(*tip_rgb, halo_alpha))
+
+    # 3 layered flickering flame tongues (outer crimson-orange -> body amber -> cream-gold core)
+    for idx, (dx, h_mul, w_mul, off) in enumerate(((-6.0, 0.80, 0.62, 0.9), (6.0, 0.72, 0.56, 2.2), (0.0, 1.0, 0.82, 0.0))):
+        sway = math.sin(ph + off) * 3.2 * ss
+        fh = (h * 0.54) * h_mul * (0.90 + 0.14 * math.cos(ph + off * 1.3)) * ss
+        fw = (w * 0.17) * w_mul * ss
+        ox = cx + dx * ss
+        # Outer warm tip
+        d.polygon([
+            (ox - fw, by),
+            (ox - fw * 0.65 + sway * 0.35, by - fh * 0.55),
+            (ox + sway, by - fh),
+            (ox + fw * 0.65 + sway * 0.35, by - fh * 0.55),
+            (ox + fw, by),
+        ], fill=(*tip_rgb, 215))
+        # Amber body
+        d.polygon([
+            (ox - fw * 0.74, by - 1 * ss),
+            (ox - fw * 0.42 + sway * 0.25, by - fh * 0.48),
+            (ox + sway * 0.78, by - fh * 0.80),
+            (ox + fw * 0.42 + sway * 0.25, by - fh * 0.48),
+            (ox + fw * 0.74, by - 1 * ss),
+        ], fill=(*body_rgb, 238))
+        # Cream-white hot core
+        d.ellipse([
+            ox - fw * 0.46,
+            by - fh * 0.44,
+            ox + fw * 0.46,
+            by - 1.5 * ss,
+        ], fill=(*core_rgb, 245))
+
+    return img.resize((w, h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(radius=0.8))
+
+
+def _draw_mine_ore_heap(kind: str) -> Image.Image:
+    """Painterly heaped mineral chunk pile shaped cleanly to fit inside mine cart beds (36x28 @2x)."""
+    palettes = {
+        "coal": ((42, 42, 48), (78, 80, 90), (22, 22, 26)),
+        "iron": ((124, 96, 78), (176, 146, 124), (72, 52, 40)),
+        "gold": ((214, 168, 42), (255, 228, 108), (138, 98, 22)),
+        "sulfur": ((208, 198, 56), (248, 242, 128), (138, 124, 30)),
+        "stone": ((148, 148, 142), (198, 196, 186), (94, 94, 90)),
+    }
+    base, hi, sh = palettes[kind]
+    ss = 2
+    w, h = 36, 28
+    img = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    rng = random.Random(hash(kind) & 0xFFFF)
+    rocks = [
+        (11, 18, 7), (18, 19, 7.5), (25, 18, 7),
+        (14, 13, 6.5), (22, 13, 6.5), (18, 9.5, 6),
+    ]
+    for rx, ry, rr in rocks:
+        cx, cy, r = rx * ss, ry * ss, rr * ss
+        pts = [
+            (cx - r * 0.95, cy + r * 0.25),
+            (cx - r * 0.72, cy - r * 0.65),
+            (cx + r * 0.15, cy - r * 0.88),
+            (cx + r * 0.92, cy - r * 0.22),
+            (cx + r * 0.68, cy + r * 0.70),
+            (cx - r * 0.35, cy + r * 0.78),
+        ]
+        pts = [(x + rng.uniform(-1.4, 1.4), y + rng.uniform(-1.4, 1.4)) for x, y in pts]
+        d.polygon(pts, fill=(*base, 255), outline=(44, 31, 22, 235))
+        # Upper-left sunlit facet
+        d.polygon([pts[0], pts[1], pts[2], (cx, cy + 0.5)], fill=(*hi, 240))
+        # Lower-right shaded facet
+        d.polygon([pts[3], pts[4], pts[5], (cx, cy + 0.5)], fill=(*sh, 215))
+    return img.resize((w, h), Image.LANCZOS)
+
+
 def build_faction_buildings_atlas(faction: str) -> Dict[str, Image.Image]:
     frames: Dict[str, Image.Image] = {}
     b_dir = ART_DIR / "buildings"
@@ -1356,6 +1499,32 @@ def build_faction_buildings_atlas(faction: str) -> Dict[str, Image.Image]:
             ART_DIR / "decor" / f"{faction}_monument.webp", dw, dh, anchor_y=0.80,
         )
 
+    # Pack style-matched per-faction animated building mechanisms
+    for fi in range(8):
+        b_im = _load_part(f"{faction}_mill_blades_{fi}")
+        if b_im is not None:
+            frames[f"{faction}_mill_blades_{fi}"] = b_im
+        s_im = _load_part(f"{faction}_mill_shadow_{fi}")
+        if s_im is not None:
+            frames[f"{faction}_mill_shadow_{fi}"] = s_im
+
+    for fi in range(2):
+        mc = _load_part(f"{faction}_minecart_{fi}")
+        if mc is not None:
+            frames[f"{faction}_minecart_{fi}"] = mc
+
+    for fi in range(4):
+        mf = _load_part(f"{faction}_mine_fire_{fi}")
+        if mf is not None:
+            frames[f"{faction}_mine_fire_{fi}"] = mf
+        sw = _load_part(f"{faction}_saw_{fi}")
+        if sw is not None:
+            frames[f"{faction}_saw_{fi}"] = sw
+        if faction == "vikings":
+            ww = _load_part(f"vikings_waterwheel_{fi}")
+            if ww is not None:
+                frames[f"vikings_waterwheel_{fi}"] = ww
+
     return frames
 
 
@@ -1373,6 +1542,7 @@ def build_buildings_common_atlas() -> Dict[str, Image.Image]:
     frames["romans_winery"] = fit_building_to_frame(b_dir / "romans_winery.webp", 240, 228)
     frames["vikings_apiary"] = fit_building_to_frame(b_dir / "vikings_apiary.webp", 212, 202)
     frames["incas_agave"] = fit_building_to_frame(b_dir / "incas_agave.webp", 240, 228)
+
     # Animated fountain (136x144)
     fnt_base = fit_building_to_frame(ART_DIR / "decor" / "fountain.webp", 136, 144, anchor_y=0.80)
     for f in range(4):
@@ -1403,18 +1573,90 @@ def build_buildings_common_atlas() -> Dict[str, Image.Image]:
         ov = _shear_sway(flw_base, (-1.2, 0.0, 1.2)[f])
         frames[f"decor_flowers_{f}"] = ov
 
-    # Soft painterly chimney smoke (64x72)
-    for f in range(4):
-        sm = Image.new("RGBA", (64, 72), (0, 0, 0, 0))
-        d = ImageDraw.Draw(sm)
-        y_shift = f * 9
-        alpha = 155 - f * 30
-        r = 8 + f * 3
-        d.ellipse([32 - r + f * 2, 50 - y_shift - r, 32 + r + f * 2, 50 - y_shift + r], fill=(246, 240, 232, alpha))
-        d.ellipse([28 - r // 2, 58 - y_shift - r // 2, 28 + r // 2, 58 - y_shift + r // 2], fill=(250, 244, 238, max(30, alpha - 35)))
-        frames[f"anim_smoke_{f}"] = sm.filter(ImageFilter.GaussianBlur(radius=3.5))
+    # ── Painterly Multi-Frame Shared Building FX ─────────────────────────────
+    for f in range(6):
+        ph = f / 6.0
+        frames[f"smoke_warm_{f}"] = _draw_painterly_cloud_frame(
+            64, 72, (232, 222, 208), (250, 244, 232), (176, 160, 144), ph, 100 + f, 1.05, 212
+        )
+        frames[f"smoke_soot_{f}"] = _draw_painterly_cloud_frame(
+            64, 72, (124, 116, 110), (176, 164, 152), (72, 64, 60), ph, 200 + f, 1.12, 216
+        )
 
-    # Soft hearth firelight glow (56x56)
+    for f in range(4):
+        ph = f / 4.0
+        frames[f"smoke_wisp_{f}"] = _draw_painterly_cloud_frame(
+            48, 64, (238, 232, 222), (252, 248, 240), (192, 180, 168), ph, 300 + f, 0.72, 155
+        )
+        frames[f"steam_painterly_{f}"] = _draw_painterly_cloud_frame(
+            48, 56, (236, 244, 248), (252, 254, 255), (186, 202, 212), ph, 400 + f, 0.76, 165
+        )
+        frames[f"fire_oven_{f}"] = _draw_painterly_flame_frame(
+            44, 44, f, (255, 244, 192), (255, 178, 54), (224, 88, 28), 118
+        )
+        frames[f"fire_forge_{f}"] = _draw_painterly_flame_frame(
+            48, 48, f, (255, 250, 214), (255, 162, 42), (218, 64, 22), 132
+        )
+        frames[f"torch_flame_{f}"] = _draw_painterly_flame_frame(
+            32, 40, f, (255, 246, 196), (255, 170, 48), (228, 78, 24), 112
+        )
+
+    # Painterly animated pouring water stream for Waterworks (36x48 @2x)
+    for f in range(4):
+        wp = Image.new("RGBA", (36, 48), (0, 0, 0, 0))
+        wd = ImageDraw.Draw(wp)
+        sw = math.sin(f * math.tau / 4.0) * 1.4
+        wd.polygon([(14, 4), (22, 4), (24 + sw, 40), (12 + sw, 40)], fill=(122, 198, 226, 205))
+        wd.polygon([(16, 4), (20, 4), (21 + sw, 38), (15 + sw, 38)], fill=(214, 246, 255, 225))
+        # Animated falling foam beads
+        for b_i in range(3):
+            by = 8 + ((f * 9 + b_i * 12) % 34)
+            wd.ellipse([16 + sw * 0.5, by, 20 + sw * 0.5, by + 5], fill=(248, 254, 255, 235))
+        frames[f"water_pour_{f}"] = wp.filter(ImageFilter.GaussianBlur(radius=0.5))
+
+    # Painterly grayscale shaded fluttering banner cloth (40x48 @2x, player-tinted in renderer)
+    for f in range(4):
+        bn = Image.new("RGBA", (40, 48), (0, 0, 0, 0))
+        d = ImageDraw.Draw(bn)
+        # Carved wooden pole
+        d.rectangle([7, 5, 11, 45], fill=(138, 96, 56, 255), outline=(44, 31, 22, 220))
+        d.ellipse([6, 3, 12, 8], fill=(208, 174, 96, 255), outline=(44, 31, 22, 220))
+        ph = f * math.tau / 4.0
+        w1 = math.sin(ph) * 2.8
+        w2 = math.sin(ph + 1.3) * 3.4
+        poly = [
+            (11, 8),
+            (21, 9.5 + w1),
+            (35, 11.5 + w2),
+            (29, 17.5 + w2),
+            (35, 23.0 + w2),
+            (21, 22.5 + w1),
+            (11, 24),
+        ]
+        d.polygon(poly, fill=(238, 238, 238, 252), outline=(44, 31, 22, 215))
+        # Subtle painted cloth fold shadow across lower wave
+        d.polygon([(11, 16), (22, 16.5 + w1), (30, 17.5 + w2), (22, 22.0 + w1), (11, 23.5)], fill=(192, 192, 192, 180))
+        frames[f"banner_cloth_{f}"] = bn
+
+    # Painterly heaped ore bed inserts for loaded mine carts
+    for ore in ("coal", "iron", "gold", "sulfur", "stone"):
+        frames[f"mine_ore_{ore}"] = _draw_mine_ore_heap(ore)
+
+    # Painterly hovering apiary bees (48x40 @2x)
+    for f in range(3):
+        bee = Image.new("RGBA", (48, 40), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(bee)
+        for idx, (ox, oy, sp) in enumerate(((12, 14, 0), (26, 22, 1.8), (34, 10, 3.6))):
+            ph = f * math.tau / 3.0 + sp
+            bx = ox + math.cos(ph) * 4.5
+            by = oy + math.sin(ph * 2.0) * 3.0
+            bd.ellipse([bx - 3, by - 4, bx + 3, by], fill=(248, 252, 255, 165))
+            bd.ellipse([bx - 2.2, by - 1.5, bx + 2.2, by + 2.0], fill=(246, 198, 56, 250), outline=(44, 31, 22, 220))
+        frames[f"anim_bees_{f}"] = bee
+
+    # ── Legacy FX aliases kept for backwards compatibility ───────────────────
+    for f in range(4):
+        frames[f"anim_smoke_{f}"] = frames[f"smoke_warm_{f}"]
     for f in range(3):
         gl = Image.new("RGBA", (56, 56), (0, 0, 0, 0))
         d = ImageDraw.Draw(gl)
@@ -1422,42 +1664,21 @@ def build_buildings_common_atlas() -> Dict[str, Image.Image]:
         d.ellipse([28 - r, 28 - r, 28 + r, 28 + r], fill=(255, 146, 40, 140 - f * 15))
         d.ellipse([28 - r // 2, 28 - r // 2, 28 + r // 2, 28 + r // 2], fill=(255, 224, 118, 210))
         frames[f"anim_glow_{f}"] = gl.filter(ImageFilter.GaussianBlur(radius=4.5))
+        frames[f"anim_banner_{f}"] = frames[f"banner_cloth_{f}"]
+        frames[f"anim_steam_{f}"] = frames[f"steam_painterly_{f}"]
 
-    # Waving faction banner (40x48, white cloth tinted by player color in renderer)
-    for f in range(3):
-        bn = Image.new("RGBA", (40, 48), (0, 0, 0, 0))
-        d = ImageDraw.Draw(bn)
-        d.rectangle([8, 6, 11, 44], fill=(134, 92, 52, 255), outline=(44, 31, 22, 180))
-        wave = (-3, 2, -1)[f]
-        d.polygon([(11, 8), (33, 13 + wave), (28, 20 + wave), (11, 23)], fill=(255, 255, 255, 245), outline=(52, 38, 28, 170))
-        frames[f"anim_banner_{f}"] = bn
-
-    # Warm lit cottage / workshop window halo (40x40)
     win = Image.new("RGBA", (40, 40), (0, 0, 0, 0))
     wd = ImageDraw.Draw(win)
     wd.ellipse([4, 6, 36, 34], fill=(255, 198, 72, 125))
     wd.ellipse([11, 12, 29, 28], fill=(255, 240, 175, 215))
     frames["anim_window_glow"] = win.filter(ImageFilter.GaussianBlur(radius=3.5))
 
-    # Warm doorway threshold lantern spill when worker enters/exits (48x48)
     door = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
     dd = ImageDraw.Draw(door)
     dd.ellipse([8, 14, 40, 42], fill=(255, 206, 108, 135))
     dd.polygon([(18, 16), (30, 16), (38, 40), (10, 40)], fill=(255, 232, 160, 165))
     frames["anim_door_glow"] = door.filter(ImageFilter.GaussianBlur(radius=3.2))
 
-    # Rising translucent warm steam / flour mist wisps (48x56)
-    for f in range(3):
-        st = Image.new("RGBA", (48, 56), (0, 0, 0, 0))
-        sd = ImageDraw.Draw(st)
-        dy = f * 8
-        rx = 7 + f * 3
-        al = 135 - f * 28
-        sd.ellipse([24 - rx - f, 36 - dy - rx, 24 + rx - f, 36 - dy + rx], fill=(248, 250, 255, al))
-        sd.ellipse([27 - rx // 2, 42 - dy - rx // 2, 27 + rx // 2, 42 - dy + rx // 2], fill=(255, 252, 246, max(25, al - 30)))
-        frames[f"anim_steam_{f}"] = st.filter(ImageFilter.GaussianBlur(radius=3.0))
-
-    # Rotating circular saw glint disk overlay for active Sawmills (44x44)
     for f in range(3):
         sg = Image.new("RGBA", (44, 44), (0, 0, 0, 0))
         sd = ImageDraw.Draw(sg)
@@ -1467,7 +1688,6 @@ def build_buildings_common_atlas() -> Dict[str, Image.Image]:
         sd.ellipse([16, 16, 28, 28], fill=(240, 248, 255, 90))
         frames[f"anim_saw_glint_{f}"] = sg.filter(ImageFilter.GaussianBlur(radius=0.9))
 
-    # Rotating sunlit wind-sail sweep overlay for active Windmills (96x96)
     for f in range(4):
         ms = Image.new("RGBA", (96, 96), (0, 0, 0, 0))
         md = ImageDraw.Draw(ms)
