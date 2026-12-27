@@ -76,7 +76,7 @@ export function Minimap({ store }: { store: GameStore }) {
             );
           }
           if (t.territory > 0) {
-            ctx.fillStyle = getPlayerColor(t.territory).hex + '55';
+            ctx.fillStyle = getPlayerColor(t.territory, data.seatColors).hex + '55';
             ctx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy));
           }
           if (!t.visible) {
@@ -87,7 +87,7 @@ export function Minimap({ store }: { store: GameStore }) {
       }
 
       for (const b of data.buildings) {
-        ctx.fillStyle = getPlayerColor(b.ownerId).hex;
+        ctx.fillStyle = getPlayerColor(b.ownerId, data.seatColors).hex;
         const sz = b.isCastle ? 5 : 3;
         ctx.fillRect(b.x * sx - sz / 2, b.y * sy - sz / 2, sz, sz);
       }

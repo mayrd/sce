@@ -11,6 +11,7 @@ import { Map as GameMap } from './Map';
 import { Nation } from './Nation';
 import type { CouchNation } from './CouchMatchSetup';
 import { COUCH_NATIONS, normalizeCouchNation } from './CouchMatchSetup';
+import { normalizePlayerColorId, type PlayerColorId } from '../app/AssetManifest';
 import { WorkerAI } from './WorkerAI';
 import { CombatAI } from './CombatAI';
 import { TerritoryManager } from './TerritoryManager';
@@ -94,6 +95,13 @@ export class GameLoop {
     2: 'vikings',
     3: 'incas',
     4: 'egyptians',
+  };
+  /** Player color ID (1..10) per seat ID (1..4). */
+  seatColors: Record<number, PlayerColorId> = {
+    1: 1,
+    2: 2,
+    3: 3,
+    4: 4,
   };
   constructionManager: ConstructionManager;
   roadNetwork: RoadNetwork;
@@ -1060,6 +1068,7 @@ export class GameLoop {
       difficulty: this.enemyAI.getDifficulty(),
       localPlayerId: this.localPlayerId,
       seatNations: { ...this.seatNations },
+      seatColors: { ...this.seatColors },
       geologist: this.geologist.serialize(),
       roads: this.roadNetwork.serialize(),
       matchStats: this.matchStats.serialize(),
@@ -1115,6 +1124,17 @@ export class GameLoop {
       (typeof data.nation === 'string' && (COUCH_NATIONS as readonly string[]).includes(data.nation))
     ) {
       this.seatNations[this.localPlayerId] = normalizeCouchNation(data.nation);
+    }
+
+    if (data.seatColors && typeof data.seatColors === 'object') {
+      const nextColors: Record<number, PlayerColorId> = { 1: 1, 2: 2, 3: 3, 4: 4 };
+      for (const [k, v] of Object.entries(data.seatColors)) {
+        const pid = Number(k);
+        if (Number.isInteger(pid) && pid >= 1 && pid <= 4) {
+          nextColors[pid] = normalizePlayerColorId(v, normalizePlayerColorId(pid, 1));
+        }
+      }
+      this.seatColors = nextColors;
     }
 
     this.diplomacy = new DiplomacyManager();

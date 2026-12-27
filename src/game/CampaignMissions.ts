@@ -473,6 +473,8 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   loop.territoryManager.currentNationId = 1;
   loop.seatNations[1] = 'romans';
   loop.seatNations[2] = 'vikings';
+  loop.seatColors[1] = 1;
+  loop.seatColors[2] = 2;
   loop.diplomacy.setTeam(1, 1);
 
   const eco = loop.economy;

@@ -27,6 +27,7 @@ import type { SelectedUnitDetail } from '../game/UnitInspector';
 import type { HQSpecialistStatus } from '../game/HQSpecialists';
 import type { TowerSoldierItem } from '../game/TowerWarfare';
 import type { TowerMedicineStatus } from '../game/TowerMedicine';
+import type { PlayerColorId } from './AssetManifest';
 
 export type { TowerSoldierItem, TowerMedicineStatus };
 
@@ -181,6 +182,7 @@ export interface GameStoreState {
   hasSave: boolean;
   localPlayerId: SeatPlayerId;
   nation: CouchNation;
+  seatColors: Record<number, PlayerColorId>;
   mapSize: MapSizeOption;
   isPaused: boolean;
   gameSpeed: number;
@@ -248,7 +250,7 @@ export interface GameStoreState {
 }
 
 export interface GameCommands {
-  startSoloMatch: (nation: CouchNation, mapSize: MapSizeOption, aiCount: number, difficulty: DifficultyLevel) => void;
+  startSoloMatch: (nation: CouchNation, mapSize: MapSizeOption, aiCount: number, difficulty: DifficultyLevel, colorId?: PlayerColorId) => void;
   startCampaignMission: (missionId: CampaignMissionId) => void;
   startCouchMatch: (seats: CouchSeatConfig[], mapSize: MapSizeOption, localPlayerId: SeatPlayerId, seed?: number) => void;
   continueSavedGame: () => void;
@@ -308,12 +310,12 @@ export interface GameCommands {
   setPingIntent: (intent: PingIntent) => void;
   sendCouchChat: (text: string) => void;
   clearUnreadChat: () => void;
-  hostCouchRoom: (nation: CouchNation, mode: 'coop' | 'pvp', mapSize: MapSizeOption, seats?: RoomSeatInfo[]) => Promise<void>;
-  joinCouchRoom: (roomCode: string, nation: CouchNation) => Promise<void>;
+  hostCouchRoom: (nation: CouchNation, mode: 'coop' | 'pvp', mapSize: MapSizeOption, seats?: RoomSeatInfo[], colorId?: PlayerColorId) => Promise<void>;
+  joinCouchRoom: (roomCode: string, nation: CouchNation, colorId?: PlayerColorId) => Promise<void>;
   reconnectCouchRoom: (info: ReconnectSessionInfo) => Promise<void>;
   dismissReconnectOffer: () => void;
   updateCouchSeats: (seats: RoomSeatInfo[]) => void;
-  updateMyCouchSeat: (patch: { nation?: CouchNation; ready?: boolean }) => void;
+  updateMyCouchSeat: (patch: { nation?: CouchNation; ready?: boolean; colorId?: PlayerColorId }) => void;
   launchCouchRoomMatch: () => void;
   requestCouchRematch: () => void;
   returnToCouchLobby: () => void;
@@ -337,6 +339,7 @@ export interface GameCommands {
     pings: Array<{ x: number; y: number; color: string; age: number }>;
     portalGate?: { x: number; y: number; ownerId: number; captured: boolean } | null;
     cameraTile: { x: number; y: number };
+    seatColors?: Record<number, PlayerColorId>;
   } | null;
 }
 
@@ -358,6 +361,7 @@ export class GameStore {
       hasSave,
       localPlayerId: 1,
       nation: 'romans',
+      seatColors: { 1: 1, 2: 2, 3: 3, 4: 4 },
       mapSize: 72,
       isPaused: false,
       gameSpeed: 1,

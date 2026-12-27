@@ -62,7 +62,7 @@ describe('IsoBorderStones', () => {
     expect(separation).toBeLessThan(18);
   });
 
-  test('borderStoneSpriteKey wraps cleanly and all 12 frames exist in nature_atlas.json', () => {
+  test('borderStoneSpriteKey wraps cleanly and all 30 frames exist in nature_atlas.json', () => {
     const atlasPath = path.resolve(__dirname, '../../../assets/sprites/nature_atlas.json');
     const atlas = JSON.parse(fs.readFileSync(atlasPath, 'utf8'));
 
@@ -76,9 +76,11 @@ describe('IsoBorderStones', () => {
       }
     }
 
-    // Out-of-range ownerIds & variants wrap deterministically
+    // Explicit checks for new colors & wrap behavior
+    expect(borderStoneSpriteKey(5, 0)).toBe('border_stone_p5_0');
+    expect(borderStoneSpriteKey(10, 2)).toBe('border_stone_p10_2');
     expect(borderStoneSpriteKey(0, 0)).toBe('border_stone_p1_0');
-    expect(borderStoneSpriteKey(5, 4)).toBe('border_stone_p1_1');
+    expect(borderStoneSpriteKey(11, 4)).toBe('border_stone_p1_1');
   });
 
   test('border stones never mirror horizontally while exercising all 3 variants', () => {

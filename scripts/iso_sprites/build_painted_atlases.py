@@ -941,10 +941,16 @@ def make_signpost(color: Tuple[int, int, int], empty: bool = False) -> Image.Ima
 
 
 BORDER_STONE_COLORS: Dict[int, Tuple[float, float, float]] = {
-    1: (0.90, 0.30, 0.27),  # Crimson (original painted pigment)
-    2: (0.24, 0.59, 0.98),  # Azure
-    3: (0.18, 0.78, 0.48),  # Emerald
-    4: (0.96, 0.72, 0.22),  # Gold
+    1: (0.90, 0.30, 0.27),   # Crimson (#e5534b, original painted pigment)
+    2: (0.24, 0.59, 0.98),   # Azure (#4ea1ff)
+    3: (0.18, 0.78, 0.48),   # Emerald (#3ec985)
+    4: (0.96, 0.72, 0.22),   # Gold (#f2b84b)
+    5: (0.66, 0.39, 1.00),   # Violet (#a864ff)
+    6: (1.00, 0.50, 0.20),   # Orange (#ff7f32)
+    7: (0.13, 0.83, 0.93),   # Turquoise (#22d3ee)
+    8: (0.96, 0.38, 0.69),   # Rose (#f462b0)
+    9: (0.95, 0.96, 0.99),   # Ivory / White (#eef2f7)
+    10: (0.20, 0.23, 0.30),  # Obsidian / Charcoal (#454d5e)
 }
 
 
@@ -968,7 +974,7 @@ def make_painted_border_stone(variant: int, player_id: int) -> Image.Image:
         arr[..., 2] = b * (1.0 - pinkish) + neutral * 0.88 * pinkish
         r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
 
-    # Recolor ONLY the saturated crimson-red heraldic band/shield/cap on upper 72% for players 2..4
+    # Recolor ONLY the saturated crimson-red heraldic band/shield/cap on upper 72% for colors 2..10
     if player_id != 1 and player_id in BORDER_STONE_COLORS:
         max_c = np.maximum(np.maximum(r, g), b)
         min_c = np.minimum(np.minimum(r, g), b)
@@ -984,9 +990,10 @@ def make_painted_border_stone(variant: int, player_id: int) -> Image.Image:
         tr, tg, tb = BORDER_STONE_COLORS[player_id]
         shade = np.clip(max_c / 0.82, 0.14, 1.18)
         spec = np.clip((min_c / (max_c + 1e-5) - 0.14) * 1.45, 0.0, 0.72)
-        nr = np.clip(tr * shade * (1.0 - spec * 0.62) + spec * 0.62, 0.0, 1.0)
-        ng = np.clip(tg * shade * (1.0 - spec * 0.62) + spec * 0.62, 0.0, 1.0)
-        nb = np.clip(tb * shade * (1.0 - spec * 0.62) + spec * 0.62, 0.0, 1.0)
+        spec_w = 0.20 if player_id == 10 else 0.62
+        nr = np.clip(tr * shade * (1.0 - spec * spec_w) + spec * spec_w, 0.0, 1.0)
+        ng = np.clip(tg * shade * (1.0 - spec * spec_w) + spec * spec_w, 0.0, 1.0)
+        nb = np.clip(tb * shade * (1.0 - spec * spec_w) + spec * spec_w, 0.0, 1.0)
         arr[..., 0] = r * (1.0 - w_red) + nr * w_red
         arr[..., 1] = g * (1.0 - w_red) + ng * w_red
         arr[..., 2] = b * (1.0 - w_red) + nb * w_red
@@ -1038,7 +1045,7 @@ def build_nature_atlas() -> Dict[str, Image.Image]:
     frames["sign_gold"] = make_signpost((248, 206, 64))
     frames["sign_empty"] = make_signpost((180, 70, 70), empty=True)
 
-    for player_id in (1, 2, 3, 4):
+    for player_id in range(1, 11):
         for variant in range(3):
             frames[f"border_stone_p{player_id}_{variant}"] = make_painted_border_stone(variant, player_id)
     return frames

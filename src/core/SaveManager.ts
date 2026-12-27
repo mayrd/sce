@@ -37,6 +37,7 @@ export interface SaveExtras {
   difficulty?: string;
   localPlayerId?: number;
   seatNations?: Record<number, string>;
+  seatColors?: Record<number, number>;
   geologist?: SerializedGeologistState;
   roads?: SerializedRoadState;
   controlGroups?: Record<number, number[]>;

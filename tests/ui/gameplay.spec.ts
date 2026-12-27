@@ -30,14 +30,24 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('btn-host-couch')).toBeVisible();
     await expect(page.getByTestId('input-room-code')).toBeVisible();
 
-    // 3. Switch back to Solo, pick Vikings, and launch settlement
+    // 3. Switch back to Solo, pick Vikings + Player Color #5, and launch settlement
     await page.getByTestId('tab-solo').click();
     await page.getByTestId('nation-vikings').click();
+    for (let cid = 1; cid <= 10; cid++) {
+      await expect(page.getByTestId(`player-color-${cid}`)).toBeVisible();
+    }
+    await page.getByTestId('player-color-5').click();
     await page.getByTestId('btn-start-solo').click();
 
     // 4. Live PixiJS isometric canvas + Slim TopBar + 5-Tab S4 Bottom Dock render cleanly
     await expect(page.locator('#renderCanvas')).toBeVisible();
     await expect(page.getByTestId('topbar-resources')).toBeVisible({ timeout: 15000 });
+    const assignedColors = await page.evaluate(() => {
+      const s = (window as unknown as { s4wnSession?: { loop: { seatColors: Record<number, number> } } }).s4wnSession;
+      return s?.loop.seatColors ?? {};
+    });
+    expect(assignedColors[1]).toBe(5);
+    expect(assignedColors[2]).not.toBe(5);
     await expect(page.getByTestId('free-settlers-badge')).toBeVisible();
     await expect(page.getByTestId('dock-build')).toBeVisible();
     await expect(page.getByTestId('dock-settlers')).toBeVisible();
@@ -1362,6 +1372,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
 
     await page.getByTestId('lang-de').click();
     await expect(page.getByTestId('tab-solo')).toContainText('Solo gegen KI');
+    await expect(page.getByTestId('main-menu')).toContainText('Spielerfarbe');
     await expect(page.getByTestId('btn-start-solo')).toContainText('Siedlung starten');
 
     await page.getByTestId('btn-start-solo').click();

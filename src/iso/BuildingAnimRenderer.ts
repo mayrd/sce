@@ -237,7 +237,7 @@ export class BuildingAnimRenderer {
       bnSp.position.set(pos.x + bx, pos.y + by);
       bnSp.skew.set(0, bv.skewY);
       bnSp.scale.set((spec.banner?.scale ?? 0.95) * bv.scaleX, spec.banner?.scale ?? 0.95);
-      bnSp.tint = getPlayerColor(b.ownerId).num;
+      bnSp.tint = getPlayerColor(b.ownerId, loop.seatColors).num;
       bnSp.zIndex = isoDepth(b.x, b.y, 26);
     }
 

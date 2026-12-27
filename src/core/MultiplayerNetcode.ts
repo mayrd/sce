@@ -49,6 +49,7 @@ export interface RoomPeerInfo {
   nation: string;
   ready: boolean;
   team?: number;
+  colorId?: number;
 }
 
 export type NetNation = 'romans' | 'vikings' | 'incas' | 'egyptians' | 'ottomans' | 'greeks';
@@ -58,6 +59,7 @@ export interface RoomSeatInfo {
   kind: 'human' | 'ai' | 'empty';
   nation: NetNation;
   team: number;
+  colorId?: number;
   difficulty?: 'easy' | 'normal' | 'hard';
   connected?: boolean;
 }
@@ -74,10 +76,10 @@ export interface RoomStatePayload {
 }
 
 export type NetMessage =
-  | { type: 'create_room'; nation: string; mode: MultiplayerMode; mapSize: number; theme: string; seats?: RoomSeatInfo[] }
-  | { type: 'join_room'; roomCode: string; nation: string; reconnectPlayerId?: PlayerSlotId }
+  | { type: 'create_room'; nation: string; mode: MultiplayerMode; mapSize: number; theme: string; seats?: RoomSeatInfo[]; colorId?: number }
+  | { type: 'join_room'; roomCode: string; nation: string; reconnectPlayerId?: PlayerSlotId; colorId?: number }
   | { type: 'update_seats'; seats: RoomSeatInfo[] }
-  | { type: 'update_my_seat'; nation?: NetNation; ready?: boolean }
+  | { type: 'update_my_seat'; nation?: NetNation; ready?: boolean; colorId?: number }
   | { type: 'room_state'; room: RoomStatePayload; assignedPlayerId: PlayerSlotId }
   | { type: 'start_match'; room: RoomStatePayload }
   | { type: 'rematch' }
@@ -465,16 +467,31 @@ export class MultiplayerClient {
     mapSize: number,
     theme: string,
     seats?: RoomSeatInfo[],
+    colorId?: number,
   ): boolean {
-    return this.send({ type: 'create_room', nation, mode, mapSize, theme, seats });
+    return this.send({
+      type: 'create_room',
+      nation,
+      mode,
+      mapSize,
+      theme,
+      seats,
+      ...(colorId !== undefined ? { colorId } : {}),
+    });
   }
 
-  joinRoom(roomCode: string, nation: string, reconnectPlayerId?: PlayerSlotId): boolean {
+  joinRoom(
+    roomCode: string,
+    nation: string,
+    reconnectPlayerId?: PlayerSlotId,
+    colorId?: number,
+  ): boolean {
     return this.send({
       type: 'join_room',
       roomCode: roomCode.trim().toUpperCase(),
       nation,
       reconnectPlayerId,
+      ...(colorId !== undefined ? { colorId } : {}),
     });
   }
 
@@ -482,7 +499,7 @@ export class MultiplayerClient {
     return this.send({ type: 'update_seats', seats });
   }
 
-  updateMySeat(patch: { nation?: NetNation; ready?: boolean }): boolean {
+  updateMySeat(patch: { nation?: NetNation; ready?: boolean; colorId?: number }): boolean {
     return this.send({ type: 'update_my_seat', ...patch });
   }
 

@@ -144,7 +144,7 @@ export function EconomyDrawer({ state, store }: { state: GameStoreState; store: 
                   data-testid={`gift-ally-${aid}`}
                   onClick={() => setTargetAlly(aid)}
                 >
-                  <span class="m-dot" style={{ background: getPlayerColor(aid).hex }} />
+                  <span class="m-dot" style={{ background: getPlayerColor(aid, state.seatColors).hex }} />
                   {t('m.couch.giftTo', { player: aid })}
                 </button>
               ))}
@@ -336,7 +336,7 @@ export function MapDrawer({ state, store }: { state: GameStoreState; store: Game
                 ) : (
                   state.mpChatLog.slice(-4).map((m, i) => (
                     <div class="m-chat-line" key={`${m.from}-${i}`}>
-                      <span class="m-dot" style={{ background: getPlayerColor(m.from).hex }} />
+                      <span class="m-dot" style={{ background: getPlayerColor(m.from, state.seatColors).hex }} />
                       <b>P{m.from}:</b> <span>{m.text}</span>
                     </div>
                   ))
