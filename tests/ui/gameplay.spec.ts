@@ -415,10 +415,72 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     expect(afterCall.highStaysInCastle).toBe(true);
     expect(afterCall.lowLeftCastle).toBe(true);
 
+    // Verify a GuardTower with only 1 stationed soldier disables withdrawal buttons and shows hint
+    const lastSoldierId = await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          selectedBuildingIndex: number | null;
+          selectedUnitIds: Set<number>;
+          syncStore: () => void;
+          loop: {
+            economy: {
+              nextBuildingIndex: number;
+              buildings: Array<Record<string, unknown>>;
+              garrisonUnit: (bIdx: number, uId: number) => boolean;
+            };
+            unitManager: {
+              spawnUnit: (kind: number, x: number, y: number) => {
+                id: number;
+                ownerId: number;
+                garrison: (bIdx: number) => void;
+              };
+            };
+          };
+        };
+      }).s4wnSession!;
+      const castle = s.loop.economy.buildings.find((b) => b.kind === 0 && b.ownerId === 1) as { x: number; y: number };
+      const soloTower = {
+        index: s.loop.economy.nextBuildingIndex++,
+        kind: 18,
+        x: Math.max(4, castle.x - 6),
+        y: Math.max(4, castle.y - 6),
+        hp: 300,
+        maxHp: 300,
+        constructionProgress: 1.0,
+        isActive: true,
+        productionProgress: 0,
+        productionCounter: 0,
+        inputBuffer: new Array(29).fill(0),
+        outputBuffer: new Array(29).fill(0),
+        assignedSettlers: [],
+        maxSettlers: 0,
+        destructionTimer: null,
+        destructionProgress: null,
+        ownerId: 1,
+        garrisonUnitIds: [] as number[],
+        desiredSwordsmen: 1,
+        desiredBowmen: 0,
+      };
+      s.loop.economy.buildings.push(soloTower);
+      const sole = s.loop.unitManager.spawnUnit(1, soloTower.x, soloTower.y);
+      sole.ownerId = 1;
+      s.loop.economy.garrisonUnit(soloTower.index, sole.id);
+      sole.garrison(soloTower.index);
+      s.selectedUnitIds.clear();
+      s.selectedBuildingIndex = soloTower.index;
+      s.syncStore();
+      return sole.id;
+    });
+    await expect(page.getByTestId('btn-tower-sword-minus')).toBeDisabled();
+    await expect(page.getByTestId(`btn-tower-send-castle-${lastSoldierId}`)).toBeDisabled();
+    await expect(page.getByTestId('tower-keep-last-hint')).toBeVisible();
+
     // Ensure friendlyTower still has 2 stationed Swordsmen for the subsequent S2 assault test
     await page.evaluate((ids) => {
       const s = (window as unknown as {
         s4wnSession?: {
+          selectedBuildingIndex: number | null;
+          selectedUnitIds: Set<number>;
           syncStore: () => void;
           loop: {
             economy: {
@@ -438,6 +500,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       extra.garrison(tw.index);
       tw.desiredSwordsmen = 2;
       tw.desiredBowmen = 1;
+      s.selectedUnitIds.clear();
+      s.selectedBuildingIndex = ids.towerIndex;
       s.syncStore();
     }, exactIds);
     await page.getByTestId('btn-tower-sword-plus').click();

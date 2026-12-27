@@ -28,6 +28,7 @@ import { findBuildingPerimeterTiles } from './BuildingSiege';
 export const TOWER_ASSAULT_RANGE = 24;
 export const DUEL_ENGAGE_DIST = 4.2;
 export const DUEL_STANDOFF_RADIUS = 3.0;
+export const MIN_MILITARY_GARRISON = 1;
 
 export interface TowerProjectileEvent {
   fromX: number;
@@ -104,9 +105,17 @@ export interface TowerSoldierTransferResult {
     | 'role_full'
     | 'invalid_soldier'
     | 'not_in_tower'
-    | 'not_in_castle';
+    | 'not_in_castle'
+    | 'last_soldier';
   unitId?: number;
   territoryChanged?: boolean;
+}
+
+export interface UngarrisonMilitaryResult {
+  ok: boolean;
+  reason?: 'invalid_building' | 'empty' | 'last_soldier';
+  unitId?: number;
+  isTower?: boolean;
 }
 
 export function isMilitaryGarrisonBuilding(kind: BuildingType): boolean {
@@ -210,8 +219,13 @@ export function setTowerGarrisonTarget(
     return false;
   }
   const limits = garrisonRoleLimits(b.kind);
-  b.desiredSwordsmen = Math.max(0, Math.min(limits.maxSwordsmen, Math.floor(desiredSwordsmen)));
-  b.desiredBowmen = Math.max(0, Math.min(limits.maxBowmen, Math.floor(desiredBowmen)));
+  const nextSw = Math.max(0, Math.min(limits.maxSwordsmen, Math.floor(desiredSwordsmen)));
+  const nextBw = Math.max(0, Math.min(limits.maxBowmen, Math.floor(desiredBowmen)));
+  if (nextSw + nextBw < MIN_MILITARY_GARRISON) {
+    return false;
+  }
+  b.desiredSwordsmen = nextSw;
+  b.desiredBowmen = nextBw;
   return true;
 }
 
@@ -305,12 +319,16 @@ export function sendTowerSoldierToCastle(
   if (!isGarrisonedInTower && !isEnRouteToTower) {
     return { ok: false, reason: 'not_in_tower' };
   }
+
+  // Capture breakdown before mutating so last-soldier & desired counts stay synchronized
+  const br = getBuildingGarrisonBreakdown(b, unitManager);
+  if (isGarrisonedInTower && br.total <= MIN_MILITARY_GARRISON) {
+    return { ok: false, reason: 'last_soldier' };
+  }
   if (!canAcceptGarrisonSoldier(castle, soldier.kind, unitManager)) {
     return { ok: false, reason: 'castle_full' };
   }
 
-  // Capture breakdown before mutating so desired counts stay synchronized with remaining committed soldiers
-  const br = getBuildingGarrisonBreakdown(b, unitManager);
   let territoryChanged = false;
 
   if (isGarrisonedInTower) {
@@ -327,15 +345,28 @@ export function sendTowerSoldierToCastle(
   soldier.isReturningToGarrison = true;
   unitManager.moveUnitTo(soldier.id, castle.x, castle.y, map);
 
+  let nextDesSw = br.desiredSwordsmen;
+  let nextDesBw = br.desiredBowmen;
   if (soldier.kind === UnitKind.Swordsman) {
     const rem = Math.max(0, br.swordsmen.length + br.enRouteSwordsmen - 1);
-    b.desiredSwordsmen = Math.min(br.desiredSwordsmen, rem);
-    b.desiredBowmen = br.desiredBowmen;
+    nextDesSw = Math.min(br.desiredSwordsmen, rem);
   } else {
     const rem = Math.max(0, br.bowmen.length + br.enRouteBowmen - 1);
-    b.desiredBowmen = Math.min(br.desiredBowmen, rem);
-    b.desiredSwordsmen = br.desiredSwordsmen;
+    nextDesBw = Math.min(br.desiredBowmen, rem);
   }
+
+  const remStationedSwords =
+    br.swordsmen.length - (isGarrisonedInTower && soldier.kind === UnitKind.Swordsman ? 1 : 0);
+  const remStationedBows =
+    br.bowmen.length - (isGarrisonedInTower && soldier.kind === UnitKind.Bowman ? 1 : 0);
+  const remStationedTotal = remStationedSwords + remStationedBows;
+  if (remStationedTotal >= MIN_MILITARY_GARRISON && nextDesSw + nextDesBw < MIN_MILITARY_GARRISON) {
+    if (remStationedSwords > 0) nextDesSw = MIN_MILITARY_GARRISON;
+    else if (remStationedBows > 0) nextDesBw = MIN_MILITARY_GARRISON;
+    else nextDesSw = MIN_MILITARY_GARRISON;
+  }
+  b.desiredSwordsmen = nextDesSw;
+  b.desiredBowmen = nextDesBw;
 
   return { ok: true, unitId: soldier.id, territoryChanged };
 }
@@ -414,6 +445,47 @@ export function callCastleSoldierToTower(
   return { ok: true, unitId: soldier.id, territoryChanged: true };
 }
 
+/** Withdraw one garrisoned soldier from a military/garrison building while always keeping >= 1 inside. */
+export function ungarrisonMilitaryBuilding(
+  economy: Economy,
+  unitManager: UnitManager,
+  map: GameMap,
+  buildingIndex: number,
+  ownerId: number,
+): UngarrisonMilitaryResult {
+  const b = economy.getBuilding(buildingIndex);
+  if (!b || b.ownerId !== ownerId || b.hp <= 0 || b.destructionTimer !== null) {
+    return { ok: false, reason: 'invalid_building' };
+  }
+
+  const liveIds = (b.garrisonUnitIds ?? []).filter((id) => {
+    const u = unitManager.getUnit(id);
+    return Boolean(u && u.isAlive() && u.garrisonBuildingIndex === b.index);
+  });
+  if (liveIds.length === 0) {
+    return { ok: false, reason: 'empty' };
+  }
+  if (liveIds.length <= MIN_MILITARY_GARRISON) {
+    return { ok: false, reason: 'last_soldier' };
+  }
+
+  const unitId = liveIds[liveIds.length - 1];
+  if (!economy.ungarrisonUnit(b.index, unitId)) {
+    return { ok: false, reason: 'invalid_building' };
+  }
+
+  const soldier = unitManager.getUnit(unitId);
+  if (soldier && soldier.isAlive()) {
+    soldier.ungarrison();
+    const drop = resolveDoorwayDropTile(map, b.x, b.y);
+    soldier.x = drop.x;
+    soldier.y = drop.y;
+    soldier.state = UnitState.Idle;
+  }
+
+  return { ok: true, unitId, isTower: isTowerBuilding(b.kind) };
+}
+
 /** Plan a Settlers II assault from nearby friendly towers/castles, always keeping >= 1 defender per source. */
 export function planTowerAssault(
   economy: Economy,
@@ -488,7 +560,11 @@ export function launchTowerAssault(
     const src = economy.getBuilding(srcInfo.buildingIndex);
     if (!src) continue;
     const br = getBuildingGarrisonBreakdown(src, unitManager);
-    const take = Math.min(toSend - dispatched, srcInfo.availableSwordsmen);
+    const take = Math.min(
+      toSend - dispatched,
+      srcInfo.availableSwordsmen,
+      Math.max(0, br.total - MIN_MILITARY_GARRISON),
+    );
 
     for (let i = 0; i < take; i++) {
       const soldier = br.swordsmen[i];
@@ -648,8 +724,9 @@ export function tickTowerStaffing(
       }
     }
 
-    // Release excess Swordsmen back to Castle
-    if (br.swordsmen.length > br.desiredSwordsmen && castle) {
+    let stationedTotal = br.total;
+    // Release excess Swordsmen back to Castle (never leave a military building empty)
+    if (br.swordsmen.length > br.desiredSwordsmen && stationedTotal > MIN_MILITARY_GARRISON && castle) {
       const excess = br.swordsmen[br.swordsmen.length - 1]; // lowest rank returns
       economy.ungarrisonUnit(b.index, excess.id);
       excess.ungarrison();
@@ -660,11 +737,12 @@ export function tickTowerStaffing(
       excess.garrisonTargetBuildingIndex = castle.index;
       excess.isReturningToGarrison = true;
       unitManager.moveUnitTo(excess.id, castle.x, castle.y, map);
+      stationedTotal--;
       territoryChanged = true;
     }
 
-    // Release excess Bowmen back to Castle
-    if (br.bowmen.length > br.desiredBowmen && castle) {
+    // Release excess Bowmen back to Castle (never leave a military building empty)
+    if (br.bowmen.length > br.desiredBowmen && stationedTotal > MIN_MILITARY_GARRISON && castle) {
       const excess = br.bowmen[br.bowmen.length - 1];
       economy.ungarrisonUnit(b.index, excess.id);
       excess.ungarrison();
@@ -675,6 +753,7 @@ export function tickTowerStaffing(
       excess.garrisonTargetBuildingIndex = castle.index;
       excess.isReturningToGarrison = true;
       unitManager.moveUnitTo(excess.id, castle.x, castle.y, map);
+      stationedTotal--;
       territoryChanged = true;
     }
   }
