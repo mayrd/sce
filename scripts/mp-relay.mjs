@@ -195,7 +195,7 @@ export function startRelayServer(port = PORT) {
       const room = {
         roomCode: code,
         mode,
-        mapSize: Number(msg.mapSize) || 72,
+        mapSize: Number(msg.mapSize) || 160,
         theme: msg.theme || 'spring',
         seed: crypto.randomInt(100000, 999999),
         started: false,

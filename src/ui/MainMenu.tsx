@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { GameStore, GameStoreState, MapSizeOption } from '../app/GameStore';
+import { DEFAULT_MAP_SIZE, GameStore, GameStoreState, MapSizeOption } from '../app/GameStore';
 import { COUCH_NATIONS, CouchNation } from '../game/CouchMatchSetup';
 import { CAMPAIGN_MISSION_LIST } from '../game/CampaignMissions';
 import { DifficultyLevel } from '../game/EnemyAI';
@@ -56,7 +56,7 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
 
   const [modeTab, setModeTab] = useState<'solo' | 'campaign' | 'couch'>(urlRoom ? 'couch' : 'solo');
   const [nation, setNation] = useState<CouchNation>('romans');
-  const [mapSize, setMapSize] = useState<MapSizeOption>(72);
+  const [mapSize, setMapSize] = useState<MapSizeOption>(DEFAULT_MAP_SIZE);
   const [aiCount, setAiCount] = useState<number>(1);
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('normal');
 
@@ -309,14 +309,15 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
               <label class="m-field-label">{t('m.menu.mapSize')}</label>
               <div class="m-seg-group full">
                 {([
-                  [56, 'm.menu.sizeCozy'],
-                  [72, 'm.menu.sizeStandard'],
-                  [88, 'm.menu.sizeBig'],
+                  [128, 'm.menu.sizeCozy'],
+                  [160, 'm.menu.sizeStandard'],
+                  [208, 'm.menu.sizeBig'],
                 ] as Array<[MapSizeOption, TranslationKey]>).map(([sz, lblKey]) => (
                   <button
                     type="button"
                     key={sz}
                     class={`m-seg-btn ${mapSize === sz ? 'active' : ''}`}
+                    data-testid={`map-size-${sz}`}
                     onClick={() => setMapSize(sz)}
                   >
                     {t(lblKey)} ({sz})
@@ -434,6 +435,27 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
                     >
                       {t('m.menu.pvpFfa')}
                     </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="m-field-label">{t('m.menu.mapSize')}</label>
+                  <div class="m-seg-group full">
+                    {([
+                      [128, 'm.menu.sizeCozy'],
+                      [160, 'm.menu.sizeStandard'],
+                      [208, 'm.menu.sizeBig'],
+                    ] as Array<[MapSizeOption, TranslationKey]>).map(([sz, lblKey]) => (
+                      <button
+                        type="button"
+                        key={sz}
+                        class={`m-seg-btn ${mapSize === sz ? 'active' : ''}`}
+                        data-testid={`couch-map-size-${sz}`}
+                        onClick={() => setMapSize(sz)}
+                      >
+                        {t(lblKey)} ({sz})
+                      </button>
+                    ))}
                   </div>
                 </div>
 

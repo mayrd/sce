@@ -33,7 +33,7 @@ import {
   loadReconnectSession,
   saveReconnectSession,
 } from './game/CouchCoopActions';
-import { GameStore, MapSizeOption } from './app/GameStore';
+import { DEFAULT_MAP_SIZE, GameStore, MapSizeOption } from './app/GameStore';
 import { ActiveMpContext, IsoGameSession } from './app/IsoGameSession';
 import { MobileDeviceControls } from './app/MobileDeviceControls';
 import { i18n } from './i18n/store';
@@ -120,7 +120,7 @@ async function bootSession(
     win.sceSession = next;
     win.s4wnSession = next;
     const loadedW = next.loop.map.width;
-    const mapSize: MapSizeOption = loadedW <= 60 ? 56 : loadedW >= 84 ? 88 : 72;
+    const mapSize: MapSizeOption = loadedW <= 140 ? 128 : loadedW >= 184 ? 208 : 160;
     store.update({
       screen: 'playing',
       activeTab: 'none',
@@ -231,8 +231,8 @@ function ensureMpClient(): MultiplayerClient {
       const seats = buildSeatsFromRoom(room);
       void bootSession(
         {
-          width: room.mapSize || 72,
-          height: room.mapSize || 72,
+          width: room.mapSize || DEFAULT_MAP_SIZE,
+          height: room.mapSize || DEFAULT_MAP_SIZE,
           seats,
           localPlayerId: playerId,
           seed: room.seed,
