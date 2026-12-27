@@ -366,7 +366,6 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           </div>
         )}
 
-<<<<<<< HEAD
         {storageInv && (
           <div class="m-prod-card m-storage-card" data-testid="storage-inventory-card">
             <div class="m-storage-head">
@@ -437,13 +436,10 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           </div>
         )}
 
-        {isTower && (
-=======
         {isTower && (() => {
           const totalDesired = b.desiredSwordsmen + b.desiredBowmen;
           const atMinDesired = totalDesired <= 1;
           return (
->>>>>>> origin/fix/keep-last-soldier-in-military-building
           <div class="m-prod-card m-war-card" data-testid="tower-garrison-card">
             <div class="m-prod-top">
               <span class="m-prod-lbl">{t('m.tower.garrisonTitle')}</span>

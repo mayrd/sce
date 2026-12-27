@@ -16,6 +16,7 @@ import { DifficultyLevel, EnemyAI } from './EnemyAI';
 import { applySeededMapVariation } from './VictoryConditions';
 import { spawnHQSpecialists } from './HQSpecialists';
 import { normalizePlayerColorId, type PlayerColorId } from '../app/AssetManifest';
+import { resolveBuildingFlagTile } from './WorkerActivity';
 
 export type SeatPlayerId = 1 | 2 | 3 | 4;
 export type CouchNation = 'romans' | 'vikings' | 'incas' | 'egyptians' | 'ottomans' | 'greeks';
@@ -410,10 +411,11 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
       garrisonStartingSoldier(loop, castle, UnitKind.Bowman, seat.playerId, castleStance);
     }
 
-    // Physical starting crates beside the Castle front courtyard
-    for (let i = 0; i < 3; i++) {
-      eco.logistics.spawnItem(ResourceType.Planks, a.x + 2, a.y);
-      eco.logistics.spawnItem(ResourceType.Stone, a.x, a.y + 2);
+    // Physical starting crates at the Castle front flag
+    const castleFlag = resolveBuildingFlagTile(map, castle);
+    for (let i = 0; i < 2; i++) {
+      eco.logistics.spawnItem(ResourceType.Planks, castleFlag.x, castleFlag.y);
+      eco.logistics.spawnItem(ResourceType.Stone, castleFlag.x, castleFlag.y);
     }
 
     if (seat.kind === 'human') {

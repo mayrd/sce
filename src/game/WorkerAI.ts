@@ -9,10 +9,12 @@ import { Economy, BuildingData, MINE_FOODS, isFoodMine, getMineFavoriteFood } fr
 import { UnitManager } from './UnitManager';
 import { Map as GameMap } from './Map';
 import { UnitKind, UnitState } from './types';
-import { BuildingType, ResourceType, buildingInputs, requiresSettler } from '../economy/types';
+import { ResourceType, buildingInputs, requiresSettler } from '../economy/types';
 import { Pathfinder } from './Pathfinder';
 import { getBuildingFootprintRadius, isMineBuilding } from './BuildCapabilities';
 import {
+  FLAG_INPUT_WARE_TILE_OFFSET,
+  resolveBuildingFlagTile,
   tickWorkerActivity,
   isWorkerActivityBuilding,
   getBuildingWorkLayout,
@@ -171,74 +173,22 @@ export class WorkerAI {
           continue;
         }
 
-        const hasInputPile =
-          building.constructionProgress >= 1.0 &&
-          (isFoodMine(building.kind) ||
-            building.kind === BuildingType.Barracks ||
-            this.economy.getBuildingInputs(building.kind).length > 0);
-        const inputPilePos = hasInputPile
-          ? (() => {
-              const layout = getBuildingWorkLayout(building.kind, this.nationResolver(building.ownerId));
-              return { x: building.x + layout.inputPile.dx, y: building.y + layout.inputPile.dy };
-            })()
-          : null;
+        const flagTile = resolveBuildingFlagTile(this.map, building);
         const allowMountain =
           Pathfinder.isMountainTile(this.map, unit.x, unit.y) ||
           isMineBuilding(building.kind) ||
           Pathfinder.isMountainTile(this.map, building.x, building.y);
-        const frontSwX = Math.floor(building.x);
-        const frontSwY = Math.floor(building.y) + 1;
-        const frontSwPassable =
-          inputPilePos !== null && Pathfinder.isPassableFor(this.map, frontSwX, frontSwY, null, allowMountain);
-        const isLargeFootprint = getBuildingFootprintRadius(building.kind) > 0;
-        // Pathfinder snaps blocked building centers up to r=2 (hypot(2,2) = 2.83)
-        const arrivalDist = isLargeFootprint ? 3.4 : 2.95;
-        const closeArrivalDist = isLargeFootprint ? 2.35 : 1.55;
+        const flagBlocked =
+          this.map.isBlockedByBuilding(flagTile.x, flagTile.y) ||
+          !Pathfinder.isPassableFor(this.map, flagTile.x, flagTile.y, null, allowMountain);
+        const distToFlag = Math.hypot(unit.x - flagTile.x, unit.y - flagTile.y);
         const distToBuilding = Math.hypot(unit.x - building.x, unit.y - building.y);
-        const distToInput = inputPilePos
-          ? Math.hypot(unit.x - inputPilePos.x, unit.y - inputPilePos.y)
-          : distToBuilding;
-        const isCloseEnough = frontSwPassable
-          ? distToInput <= 0.75 || distToBuilding <= 0.35
-          : distToBuilding <= closeArrivalDist;
-        const pathFinished = !unit.path || unit.path.len() === 0 || unit.state !== UnitState.Moving;
-
-        if (!isCloseEnough && pathFinished) {
-          const startTileX = Math.floor(unit.x);
-          const startTileY = Math.floor(unit.y);
-          const primaryPath = frontSwPassable
-            ? Pathfinder.findPath(
-                this.map,
-                { x: startTileX, y: startTileY },
-                { x: frontSwX, y: frontSwY },
-                allowMountain,
-              )
-            : undefined;
-          const path =
-            primaryPath ??
-            Pathfinder.findPath(
-              this.map,
-              { x: startTileX, y: startTileY },
-              { x: Math.floor(building.x), y: Math.floor(building.y) },
-              allowMountain,
-            );
-          const trimmed = path ? Pathfinder.trimStart(path, unit.x, unit.y, this.map) : null;
-          const trimmedStart = trimmed?.start();
-          const alreadyAtClosestTile =
-            trimmed !== null &&
-            trimmed.len() === 1 &&
-            trimmedStart !== undefined &&
-            trimmedStart.x === startTileX &&
-            trimmedStart.y === startTileY;
-          if (trimmed && trimmed.len() > 0 && !alreadyAtClosestTile) {
-            unit.moveAlong(trimmed);
-            unit.state = UnitState.Moving;
-            continue;
-          }
-        }
-
-        if (isCloseEnough || (pathFinished && distToBuilding <= arrivalDist)) {
-          // Deliver resource up to building's strict input cap; drop any overflow unreserved
+        const movingOnPath = unit.state === UnitState.Moving && Boolean(unit.path && !unit.path.isEmpty());
+        const effectiveFlagDist = movingOnPath
+          ? (flagBlocked ? 2.2 : 0.65)
+          : (flagBlocked ? 2.2 : 1.05);
+        if (distToFlag <= effectiveFlagDist || distToBuilding <= 0.5) {
+          // Deliver resource up to building's strict input cap; drop any overflow unreserved at flag
           const res = unit.carrying.resource;
           const amount = unit.carrying.amount;
           const accepted = this.economy.depositBuildingInput(building, res, amount);
@@ -247,8 +197,8 @@ export class WorkerAI {
           }
           const overflow = amount - accepted;
           if (overflow > 0) {
-            const dx = Math.round(unit.x);
-            const dy = Math.round(unit.y);
+            const dx = flagBlocked ? Math.round(unit.x) : flagTile.x;
+            const dy = flagBlocked ? Math.round(unit.y) : flagTile.y;
             for (let k = 0; k < overflow; k++) {
               if (!this.economy.logistics.spawnItem(res, dx, dy)) {
                 this.economy.logistics.spawnItem(res, dx, dy, true);
@@ -263,20 +213,34 @@ export class WorkerAI {
             'put_down',
             3,
             res,
-            inputPilePos ? inputPilePos.x : building.x,
-            inputPilePos ? inputPilePos.y : building.y,
+            flagTile.x + FLAG_INPUT_WARE_TILE_OFFSET.dx,
+            flagTile.y + FLAG_INPUT_WARE_TILE_OFFSET.dy,
           );
-        } else if (pathFinished) {
-          // Building unreachable: drop item at current tile and free carrier
-          this.economy.logistics.spawnItem(
-            unit.carrying.resource,
-            Math.floor(unit.x),
-            Math.floor(unit.y),
-          );
-          unit.carrying = null;
-          unit.logisticsTargetBuildingIndex = null;
-          unit.state = UnitState.Idle;
-          unit.path = null;
+        } else {
+          // Continue moving/pathfinding directly to the building's front flag tile
+          if (!unit.path || unit.path.len() === 0 || unit.state !== UnitState.Moving) {
+            const path = Pathfinder.findPath(
+              this.map,
+              { x: Math.floor(unit.x), y: Math.floor(unit.y) },
+              { x: flagTile.x, y: flagTile.y },
+              allowMountain,
+            );
+            if (path) {
+              unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, this.map));
+              unit.state = UnitState.Moving;
+            } else {
+              // Building unreachable: drop item at current tile and free carrier
+              this.economy.logistics.spawnItem(
+                unit.carrying.resource,
+                Math.floor(unit.x),
+                Math.floor(unit.y),
+              );
+              unit.carrying = null;
+              unit.logisticsTargetBuildingIndex = null;
+              unit.state = UnitState.Idle;
+              unit.path = null;
+            }
+          }
         }
       }
     }
@@ -519,9 +483,22 @@ export class WorkerAI {
   }
 
   private handleDelivery(unit: any, building: BuildingData): void {
-    const dist = Math.sqrt((unit.x - building.x) ** 2 + (unit.y - building.y) ** 2);
-    if (dist < 1.5) {
-      // Deliver resource up to building's strict input cap; drop any overflow unreserved
+    const flagTile = resolveBuildingFlagTile(this.map, building);
+    const allowMountain =
+      Pathfinder.isMountainTile(this.map, unit.x, unit.y) ||
+      isMineBuilding(building.kind) ||
+      Pathfinder.isMountainTile(this.map, building.x, building.y);
+    const flagBlocked =
+      this.map.isBlockedByBuilding(flagTile.x, flagTile.y) ||
+      !Pathfinder.isPassableFor(this.map, flagTile.x, flagTile.y, null, allowMountain);
+    const distToFlag = Math.hypot(unit.x - flagTile.x, unit.y - flagTile.y);
+    const distToBuilding = Math.hypot(unit.x - building.x, unit.y - building.y);
+    const movingOnPath = unit.state === UnitState.Moving && Boolean(unit.path && !unit.path.isEmpty());
+    const effectiveFlagDist = movingOnPath
+      ? (flagBlocked ? 2.2 : 0.65)
+      : (flagBlocked ? 2.2 : 1.05);
+    if (distToFlag <= effectiveFlagDist || distToBuilding <= 0.5) {
+      // Deliver resource up to building's strict input cap; drop any overflow unreserved at flag
       const res = unit.carrying.resource;
       const amount = unit.carrying.amount;
       const accepted = this.economy.depositBuildingInput(building, res, amount);
@@ -530,8 +507,8 @@ export class WorkerAI {
       }
       const overflow = amount - accepted;
       if (overflow > 0) {
-        const dx = Math.round(unit.x);
-        const dy = Math.round(unit.y);
+        const dx = flagBlocked ? Math.round(unit.x) : flagTile.x;
+        const dy = flagBlocked ? Math.round(unit.y) : flagTile.y;
         for (let k = 0; k < overflow; k++) {
           if (!this.economy.logistics.spawnItem(res, dx, dy)) {
             this.economy.logistics.spawnItem(res, dx, dy, true);
@@ -541,15 +518,11 @@ export class WorkerAI {
       unit.carrying = null;
       unit.state = UnitState.Idle;
     } else {
-      // Move to building
-      const allowMountain =
-        Pathfinder.isMountainTile(this.map, unit.x, unit.y) ||
-        isMineBuilding(building.kind) ||
-        Pathfinder.isMountainTile(this.map, building.x, building.y);
+      // Move directly to the building's front flag tile
       const path = Pathfinder.findPath(
         this.map,
         { x: Math.floor(unit.x), y: Math.floor(unit.y) },
-        { x: building.x, y: building.y },
+        { x: flagTile.x, y: flagTile.y },
         allowMountain,
       );
       if (path) {

@@ -17,7 +17,9 @@ import type { BuildingData } from '../game/Economy';
 import { MINE_FOODS, isFoodMine } from '../game/Economy';
 import type { GameLoop } from '../game/GameLoop';
 import { Terrain } from '../game/types';
-import { getBuildingWorkLayout } from '../game/WorkerActivity';
+import { getBuildingWorkLayout, resolveBuildingFlagTile } from '../game/WorkerActivity';
+import { getMedicineResourceForNation } from '../game/TowerMedicine';
+import { isTowerBuilding } from '../game/TowerWarfare';
 import { getBuildingAnimSpec } from './BuildingAnimationSpecs';
 import {
   GROUND_WARE_SCALE,
@@ -27,6 +29,7 @@ import {
   computeSmokePuffs,
   createBuildingMillTrack,
   createRanchHerdTrack,
+  getFlagInputWareSlotOffset,
   ranchAnimalSpeciesForBuilding,
   stepMillRotor,
   stepRanchHerd,
@@ -113,8 +116,10 @@ export class BuildingAnimRenderer {
     isSelected: boolean,
     doorP: number,
     seatNation: SpriteBuildingNation,
+    flagTile?: { x: number; y: number },
   ): void {
     const spec = getBuildingAnimSpec(b.kind, seatNation);
+    const resolvedFlag = flagTile ?? resolveBuildingFlagTile(loop.map, b);
     const wt = ctx.wallElapsed;
     const t = ctx.simElapsed;
 
@@ -177,8 +182,8 @@ export class BuildingAnimRenderer {
       }
     }
 
-    // ── Waiting Courtyard Input Piles ───────────────────────────────────────
-    this.renderInputPile(ctx, b, loop, seatNation);
+    // ── Waiting Flag Input Piles (left side of front player flag) ───────────
+    this.renderInputPile(ctx, b, loop, seatNation, resolvedFlag);
 
     // ── Layer 2c: Calibrated Oven / Forge / Furnace / Torch / Brazier Fires ─
     if (spec.fires) {
@@ -626,36 +631,37 @@ export class BuildingAnimRenderer {
     b: BuildingData,
     loop: GameLoop,
     nation: SpriteBuildingNation,
+    flagTile: { x: number; y: number },
   ): void {
     const inputKinds = isFoodMine(b.kind)
       ? MINE_FOODS
       : b.kind === BuildingType.Barracks
         ? [ResourceType.Weapons]
-        : buildingInputs(b.kind).map((i) => i.resource);
+        : isTowerBuilding(b.kind)
+          ? [getMedicineResourceForNation(nation)]
+          : buildingInputs(b.kind).map((i) => i.resource);
     if (inputKinds.length === 0) return;
 
     const queuedInputs: ResourceType[] = [];
     for (const r of inputKinds) {
       const avail = b.inputBuffer[r as number] ?? 0;
-      for (let c = 0; c < avail && queuedInputs.length < 4; c++) {
+      for (let c = 0; c < avail && queuedInputs.length < 6; c++) {
         queuedInputs.push(r);
       }
-      if (queuedInputs.length >= 4) break;
+      if (queuedInputs.length >= 6) break;
     }
     if (queuedInputs.length === 0) return;
 
-    const layout = getBuildingWorkLayout(b.kind, nation);
-    const ix = b.x + layout.inputPile.dx;
-    const iy = b.y + layout.inputPile.dy;
-    const iElev = getTerrainHeightfield(loop.map).getElevationAt(ix, iy);
-    const iPos = tileToIso(ix, iy, iElev);
+    const fElev = getTerrainHeightfield(loop.map).getElevationAt(flagTile.x, flagTile.y);
+    const fPos = tileToIso(flagTile.x, flagTile.y, fElev);
     for (let k = 0; k < queuedInputs.length; k++) {
+      const slot = getFlagInputWareSlotOffset(k);
       const sp = ctx.worldPool.acquire(ctx.sprites.get(ctx.sprites.wareKey(queuedInputs[k])));
       resetPooledSprite(sp);
       sp.anchor.set(0.5, 0.7);
       sp.scale.set(GROUND_WARE_SCALE);
-      sp.position.set(iPos.x + (k % 2 - 0.5) * 6.5, iPos.y + 2 - Math.floor(k / 2) * 5);
-      sp.zIndex = isoDepth(ix, iy, 14 + k * 0.1);
+      sp.position.set(fPos.x + slot.ox, fPos.y + slot.oy);
+      sp.zIndex = isoDepth(flagTile.x, flagTile.y, 14.8 + k * 0.08);
     }
   }
 

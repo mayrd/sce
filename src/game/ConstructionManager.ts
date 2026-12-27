@@ -15,6 +15,7 @@ import { UnitKind, UnitState } from './types';
 import { Map as GameMap } from './Map';
 import { Pathfinder } from './Pathfinder';
 import { getBuildingFootprintRadius, isMineBuilding } from './BuildCapabilities';
+import { resolveBuildingFlagTile } from './WorkerActivity';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -128,9 +129,8 @@ export class ConstructionManager {
     // Check if terrain is uneven within the building footprint
     const needsDigging = this.checkTerrainNeedsDigging(x, y, map);
 
-    // Compute dropoff tile (nearest free adjacent tile, mountain fallback for mines)
-    const allowMountain = this.siteAllowsMountain({ kind, x, y }, map);
-    const dropoffTile = this.findDropoffTile(x, y, map, allowMountain);
+    // Compute dropoff tile at the building's canonical front player flag
+    const dropoffTile = resolveBuildingFlagTile(map, { kind, x, y });
 
     const site: ConstructionSite = {
       buildingIndex,
@@ -941,24 +941,6 @@ export class ConstructionManager {
     return allowMountain
       ? [ring1Flat, ring1Mountain, ring2Flat, ring2Mountain]
       : [ring1Flat, ring2Flat];
-  }
-
-  /**
-   * Find the nearest free passable tile adjacent to the building for material drop-off.
-   */
-  private findDropoffTile(
-    x: number,
-    y: number,
-    map: GameMap,
-    allowMountain = false,
-  ): { x: number; y: number } | null {
-    const buckets = this.collectAdjacentBuckets(x, y, map, allowMountain);
-    for (const bucket of buckets) {
-      if (bucket.length > 0) return bucket[0];
-    }
-
-    // Fallback: return the building tile itself
-    return { x, y };
   }
 
   /**
