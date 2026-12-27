@@ -88,6 +88,19 @@ def validate_spec(key: str, spec: Dict[str, Any], frame_w: float, frame_h: float
         chk("banner", spec["banner"]["x"], spec["banner"]["y"])
     if "bees" in spec:
         chk("bees", spec["bees"]["x"], spec["bees"]["y"])
+    if "paddock" in spec:
+        pd = spec["paddock"]
+        corners = pd.get("corners", [])
+        if len(corners) != 4:
+            errs.append(f"{key}.paddock must have exactly 4 corners, got {len(corners)}")
+        for i, pt in enumerate(corners):
+            chk(f"paddock.corners[{i}]", float(pt["x"]), float(pt["y"]))
+        if float(pd.get("animalScale", 0)) <= 0:
+            errs.append(f"{key}.paddock.animalScale must be > 0")
+        bc = int(pd.get("baseCount", 0))
+        ac = int(pd.get("activeCount", 0))
+        if not (1 <= bc <= ac):
+            errs.append(f"{key}.paddock invalid counts baseCount={bc} activeCount={ac}")
     return errs
 
 
@@ -99,7 +112,7 @@ def fmt_val(v: Any) -> str:
     if isinstance(v, (int, float)):
         if float(v).is_integer():
             return str(int(v))
-        return f"{v:.1f}"
+        return f"{v:.2f}".rstrip("0").rstrip(".")
     if isinstance(v, list):
         return "[" + ", ".join(fmt_val(x) for x in v) + "]"
     if isinstance(v, dict):
@@ -228,6 +241,20 @@ def main() -> None:
         "  readonly radius?: number;",
         "}",
         "",
+        "export type RanchAnimalSpecies = 'goat' | 'sheep' | 'pig' | 'goose';",
+        "",
+        "export interface RanchPaddockPoint {",
+        "  readonly x: number;",
+        "  readonly y: number;",
+        "}",
+        "",
+        "export interface RanchPaddockSpec {",
+        "  readonly corners: readonly [RanchPaddockPoint, RanchPaddockPoint, RanchPaddockPoint, RanchPaddockPoint];",
+        "  readonly animalScale: number;",
+        "  readonly baseCount: number;",
+        "  readonly activeCount: number;",
+        "}",
+        "",
         "export interface BuildingAnimSpec {",
         "  readonly roofRidgeY: number;",
         "  readonly chimneys?: readonly ChimneySocket[];",
@@ -241,6 +268,7 @@ def main() -> None:
         "  readonly saw?: SawSpec;",
         "  readonly banner?: BannerSocket;",
         "  readonly bees?: BeesSocket;",
+        "  readonly paddock?: RanchPaddockSpec;",
         "}",
         "",
         "const DEFAULT_ANIM_SPEC: BuildingAnimSpec = {",

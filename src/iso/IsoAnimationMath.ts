@@ -17,6 +17,8 @@ import {
   getBuildingAnimSpec,
   type ChimneySmokeStyle,
   type FireEmitterKind,
+  type RanchAnimalSpecies,
+  type RanchPaddockSpec,
 } from './BuildingAnimationSpecs';
 import {
   CanonicalWalkDir,
@@ -51,7 +53,14 @@ export {
   CROUCH_FRAME_COUNT,
   WORK_FRAME_COUNT,
 };
-export type { CanonicalWalkDir, IsoFacing8, SettlerIdleVariant, SettlerSpriteRole };
+export type {
+  CanonicalWalkDir,
+  IsoFacing8,
+  RanchAnimalSpecies,
+  RanchPaddockSpec,
+  SettlerIdleVariant,
+  SettlerSpriteRole,
+};
 
 /** Calm animation clock multiplier at 1× speed so visual loops match the relaxed 2.5 Hz simulation pace. */
 export const BASE_ANIM_PACE = 0.6;
@@ -2110,3 +2119,330 @@ export function computeIdleJumpRopeVisual(
     wristOffsetY: -Math.cos(theta) * 0.45,
   };
 }
+
+export type RanchAnimalState = 'idle' | 'graze' | 'walk';
+
+export interface RanchAnimalTrack {
+  u: number;
+  v: number;
+  targetU: number;
+  targetV: number;
+  facingX: -1 | 1;
+  state: RanchAnimalState;
+  stateTimer: number;
+  stateDuration: number;
+  animPhase: number;
+  hopPhase: number;
+  hopCooldown: number;
+  alpha: number;
+  isYoung: boolean;
+  scaleMul: number;
+}
+
+export interface RanchHerdTrack {
+  rngState: number;
+  animals: RanchAnimalTrack[];
+}
+
+export interface RanchAnimalPose {
+  x: number;
+  y: number;
+  facingX: -1 | 1;
+  state: RanchAnimalState;
+  spriteKey: string;
+  nextSpriteKey: string | null;
+  crossfade: number;
+  bobY: number;
+  scaleMul: number;
+  rotationRad: number;
+  alpha: number;
+  isYoung: boolean;
+}
+
+/** Map a livestock ranch `BuildingType` to its painted animal sprite species. */
+export function ranchAnimalSpeciesForBuilding(kind: BuildingType): RanchAnimalSpecies {
+  switch (kind) {
+    case BuildingType.GoatRanch:
+      return 'goat';
+    case BuildingType.PigRanch:
+      return 'pig';
+    case BuildingType.GooseRanch:
+      return 'goose';
+    case BuildingType.SheepRanch:
+      return 'sheep';
+    case BuildingType.DonkeyRanch:
+    default:
+      return 'goat';
+  }
+}
+
+/** Bilinearly sample a local building offset inside a 4-corner convex paddock floor quad. */
+export function samplePaddockPoint(
+  paddock: RanchPaddockSpec,
+  u: number,
+  v: number,
+): { x: number; y: number } {
+  const cu = Math.max(0, Math.min(1, u));
+  const cv = Math.max(0, Math.min(1, v));
+  const [p0, p1, p2, p3] = paddock.corners;
+  const topX = p0.x * (1 - cu) + p1.x * cu;
+  const topY = p0.y * (1 - cu) + p1.y * cu;
+  const botX = p3.x * (1 - cu) + p2.x * cu;
+  const botY = p3.y * (1 - cu) + p2.y * cu;
+  return {
+    x: topX * (1 - cv) + botX * cv,
+    y: topY * (1 - cv) + botY * cv,
+  };
+}
+
+function nextHerdRand(state: number): { value: number; nextState: number } {
+  const next = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+  return { value: next / 4294967296, nextState: next };
+}
+
+function pickSeparatedTarget(
+  track: RanchHerdTrack,
+  selfIndex: number,
+): { u: number; v: number } {
+  const self = track.animals[selfIndex];
+  let bestU = 0.5;
+  let bestV = 0.5;
+  let bestScore = -Infinity;
+  const minUv = 0.12;
+  const spanUv = 0.76;
+
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const ru = nextHerdRand(track.rngState);
+    track.rngState = ru.nextState;
+    const rv = nextHerdRand(track.rngState);
+    track.rngState = rv.nextState;
+    const cu = minUv + ru.value * spanUv;
+    const cv = minUv + rv.value * spanUv;
+    const travel = Math.hypot(cu - self.u, cv - self.v);
+    let minPeer = Infinity;
+    for (let j = 0; j < track.animals.length; j++) {
+      if (j === selfIndex) continue;
+      const other = track.animals[j];
+      const d = Math.hypot(cu - other.targetU, cv - other.targetV);
+      if (d < minPeer) minPeer = d;
+    }
+    const travelBonus = travel >= 0.24 ? 0.35 : travel;
+    const score = Math.min(0.65, minPeer) + travelBonus;
+    if (score > bestScore) {
+      bestScore = score;
+      bestU = cu;
+      bestV = cv;
+    }
+  }
+  return { u: bestU, v: bestV };
+}
+
+/** Create a deterministic staggered herd track inside a ranch paddock. */
+export function createRanchHerdTrack(
+  buildingIndex: number,
+  paddock: RanchPaddockSpec,
+  seed = 0x5c3a1,
+): RanchHerdTrack {
+  let rng = (Math.imul(buildingIndex + 1, 2654435761) ^ Math.imul(seed | 0, 1597334677)) >>> 0;
+  const rand = (): number => {
+    const r = nextHerdRand(rng);
+    rng = r.nextState;
+    return r.value;
+  };
+
+  const total = Math.max(1, paddock.activeCount);
+  const baseCount = Math.max(1, Math.min(total, paddock.baseCount));
+  const animals: RanchAnimalTrack[] = [];
+  const initStates: readonly RanchAnimalState[] = ['graze', 'idle', 'walk', 'graze'];
+
+  for (let i = 0; i < total; i++) {
+    const angle = (i / total) * Math.PI * 2 + rand() * 0.45;
+    const u = Math.max(0.14, Math.min(0.86, 0.5 + Math.cos(angle) * 0.28));
+    const v = Math.max(0.14, Math.min(0.86, 0.5 + Math.sin(angle) * 0.26));
+    const st = initStates[i % initStates.length];
+    const isYoung = total > 1 && i === total - 1;
+    const dur =
+      st === 'graze' ? 2.2 + rand() * 2.2 : st === 'idle' ? 1.6 + rand() * 1.6 : 1.5 + rand() * 1.0;
+
+    animals.push({
+      u,
+      v,
+      targetU: u,
+      targetV: v,
+      facingX: rand() < 0.5 ? -1 : 1,
+      state: st,
+      stateTimer: rand() * dur * 0.5,
+      stateDuration: dur,
+      animPhase: rand() * Math.PI * 2,
+      hopPhase: 0,
+      hopCooldown: 2.5 + rand() * 4.5,
+      alpha: i < baseCount ? 1 : 0,
+      isYoung,
+      scaleMul: isYoung ? 0.74 : 0.94 + rand() * 0.10,
+    });
+  }
+
+  const track: RanchHerdTrack = { rngState: rng, animals };
+  for (let i = 0; i < animals.length; i++) {
+    if (animals[i].state === 'walk') {
+      const next = pickSeparatedTarget(track, i);
+      animals[i].targetU = next.u;
+      animals[i].targetV = next.v;
+    }
+  }
+  return track;
+}
+
+/**
+ * Advance all herd animals inside a ranch paddock and return visible poses
+ * sorted back-to-front by local `y`.
+ */
+export function stepRanchHerd(
+  track: RanchHerdTrack,
+  dt: number,
+  paddock: RanchPaddockSpec,
+  species: RanchAnimalSpecies,
+  isProducing: boolean,
+): RanchAnimalPose[] {
+  const safeDt = Math.max(0, Math.min(0.25, Number.isFinite(dt) ? dt : 0));
+  const baseCount = Math.max(1, Math.min(track.animals.length, paddock.baseCount));
+  const poses: RanchAnimalPose[] = [];
+
+  for (let i = 0; i < track.animals.length; i++) {
+    const a = track.animals[i];
+
+    // Smoothly fade bonus young livestock in while producing and out when idle
+    const targetAlpha = i < baseCount || isProducing ? 1 : 0;
+    const fadeRate = safeDt * 1.4;
+    if (a.alpha < targetAlpha) {
+      a.alpha = Math.min(targetAlpha, a.alpha + fadeRate);
+    } else if (a.alpha > targetAlpha) {
+      a.alpha = Math.max(targetAlpha, a.alpha - fadeRate);
+    }
+
+    a.stateTimer += safeDt;
+
+    const prevPos = samplePaddockPoint(paddock, a.u, a.v);
+    let bobY = 0;
+    let rotationRad = 0;
+    let rateHz = 1.5;
+
+    if (a.state === 'walk') {
+      const du = a.targetU - a.u;
+      const dv = a.targetV - a.v;
+      const dist = Math.hypot(du, dv);
+      const baseSpeed = isProducing ? 0.30 : 0.19;
+      const speed = baseSpeed * (a.isYoung ? 1.22 : 1.0);
+      const step = speed * safeDt;
+      rateHz = isProducing ? 4.8 : 3.6;
+
+      if (dist <= step || dist < 0.015) {
+        a.u = Math.max(0.12, Math.min(0.88, a.targetU));
+        a.v = Math.max(0.12, Math.min(0.88, a.targetV));
+        const rNext = nextHerdRand(track.rngState);
+        track.rngState = rNext.nextState;
+        const rDur = nextHerdRand(track.rngState);
+        track.rngState = rDur.nextState;
+        if (rNext.value < 0.60) {
+          a.state = 'graze';
+          a.stateDuration = 2.2 + rDur.value * 2.2;
+        } else {
+          a.state = 'idle';
+          a.stateDuration = 1.6 + rDur.value * 1.6;
+        }
+        a.stateTimer = 0;
+      } else {
+        a.u = Math.max(0.12, Math.min(0.88, a.u + (du / dist) * step));
+        a.v = Math.max(0.12, Math.min(0.88, a.v + (dv / dist) * step));
+      }
+
+      const nextPos = samplePaddockPoint(paddock, a.u, a.v);
+      const dx = nextPos.x - prevPos.x;
+      if (Math.abs(dx) > 0.01) {
+        a.facingX = dx >= 0 ? 1 : -1;
+      }
+      bobY = -Math.abs(Math.sin(a.animPhase * Math.PI)) * (a.isYoung ? 1.35 : 0.95);
+      rotationRad = Math.sin(a.animPhase * Math.PI) * 0.045 * a.facingX;
+    } else if (a.state === 'graze') {
+      rateHz = isProducing ? 2.8 : 2.2;
+      if (a.stateTimer >= a.stateDuration) {
+        const rNext = nextHerdRand(track.rngState);
+        track.rngState = rNext.nextState;
+        const rDur = nextHerdRand(track.rngState);
+        track.rngState = rDur.nextState;
+        a.stateTimer = 0;
+        if (rNext.value < 0.58) {
+          const next = pickSeparatedTarget(track, i);
+          a.targetU = next.u;
+          a.targetV = next.v;
+          a.state = 'walk';
+          a.stateDuration = 2.5;
+        } else {
+          a.state = 'idle';
+          a.stateDuration = 1.6 + rDur.value * 1.6;
+        }
+      }
+    } else {
+      // idle
+      rateHz = 1.5;
+      if (a.stateTimer >= a.stateDuration) {
+        const next = pickSeparatedTarget(track, i);
+        a.targetU = next.u;
+        a.targetV = next.v;
+        a.state = 'walk';
+        a.stateTimer = 0;
+        a.stateDuration = 2.5;
+      }
+    }
+
+    // Playful little goat hop now and then (especially lively for young kids!)
+    if (species === 'goat' && a.alpha > 0.2) {
+      if (a.hopPhase > 0) {
+        a.hopPhase += safeDt * 2.8;
+        if (a.hopPhase >= 1) {
+          a.hopPhase = 0;
+        } else {
+          bobY -= Math.sin(a.hopPhase * Math.PI) * (a.isYoung ? 3.2 : 2.4);
+          rotationRad += Math.sin(a.hopPhase * Math.PI * 2) * 0.09 * a.facingX;
+        }
+      } else {
+        a.hopCooldown -= safeDt * (isProducing ? 1.4 : 0.85);
+        if (a.hopCooldown <= 0 && a.state !== 'graze') {
+          a.hopPhase = 0.01;
+          const rCd = nextHerdRand(track.rngState);
+          track.rngState = rCd.nextState;
+          a.hopCooldown = 3.2 + rCd.value * 5.0;
+        }
+      }
+    }
+
+    a.animPhase += safeDt * rateHz;
+    if (a.alpha <= 0.02) continue;
+
+    const cycle = a.animPhase % 2;
+    const f0 = cycle < 1 ? 0 : 1;
+    const f1 = f0 === 0 ? 1 : 0;
+    const frac = cycle < 1 ? cycle : cycle - 1;
+    const crossfade = frac > 0.55 ? (frac - 0.55) / 0.45 : 0;
+
+    const pos = samplePaddockPoint(paddock, a.u, a.v);
+    poses.push({
+      x: pos.x,
+      y: pos.y,
+      facingX: a.facingX,
+      state: a.state,
+      spriteKey: `ranch_${species}_${a.state}_${f0}`,
+      nextSpriteKey: crossfade > 0.06 ? `ranch_${species}_${a.state}_${f1}` : null,
+      crossfade,
+      bobY,
+      scaleMul: a.scaleMul,
+      rotationRad,
+      alpha: a.alpha,
+      isYoung: a.isYoung,
+    });
+  }
+
+  poses.sort((p1, p2) => p1.y - p2.y);
+  return poses;
+}
+

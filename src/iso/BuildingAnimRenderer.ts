@@ -26,10 +26,14 @@ import {
   computeMineCartVisual,
   computeSmokePuffs,
   createBuildingMillTrack,
+  createRanchHerdTrack,
+  ranchAnimalSpeciesForBuilding,
   stepMillRotor,
+  stepRanchHerd,
   type BuildingAnimState,
   type BuildingIdlePose,
   type BuildingMillTrack,
+  type RanchHerdTrack,
 } from './IsoAnimationMath';
 import { isoDepth, tileToIso } from './IsoProjection';
 import type { IsoSpriteBank } from './IsoSpriteBank';
@@ -79,6 +83,7 @@ function resetPooledSprite(sp: Sprite): void {
 export class BuildingAnimRenderer {
   private millTracks = new Map<number, BuildingMillTrack>();
   private smoothCartT = new Map<number, number>();
+  private ranchHerds = new Map<number, RanchHerdTrack>();
 
   prune(seenBuildings: Set<number>): void {
     for (const idx of this.millTracks.keys()) {
@@ -89,6 +94,11 @@ export class BuildingAnimRenderer {
     for (const idx of this.smoothCartT.keys()) {
       if (!seenBuildings.has(idx)) {
         this.smoothCartT.delete(idx);
+      }
+    }
+    for (const idx of this.ranchHerds.keys()) {
+      if (!seenBuildings.has(idx)) {
+        this.ranchHerds.delete(idx);
       }
     }
   }
@@ -221,6 +231,10 @@ export class BuildingAnimRenderer {
 
     if (spec.waterSpouts && animState.mechanismKind === 'waterworks') {
       this.renderWaterworks(ctx, b, pos, animState, spec);
+    }
+
+    if (spec.paddock && animState.mechanismKind === 'ranch') {
+      this.renderRanchLivestock(ctx, b, pos, animState, spec.paddock);
     }
 
     // Animated player-tinted painterly banners
@@ -553,6 +567,56 @@ export class BuildingAnimRenderer {
     if (spec.well && animState.isProducing) {
       const wellBob = Math.sin(wt * 2.4 + b.index) * spec.well.bobAmp;
       ctx.fxGfx.circle(pos.x + spec.well.x, pos.y + spec.well.y + wellBob, 1.8).fill({ color: 0xc2eeff, alpha: 0.65 });
+    }
+  }
+
+  private renderRanchLivestock(
+    ctx: BuildingAnimContext,
+    b: BuildingData,
+    pos: { x: number; y: number },
+    animState: BuildingAnimState,
+    paddock: NonNullable<ReturnType<typeof getBuildingAnimSpec>['paddock']>,
+  ): void {
+    let track = this.ranchHerds.get(b.index);
+    if (!track || track.animals.length !== paddock.activeCount) {
+      track = createRanchHerdTrack(b.index, paddock);
+      this.ranchHerds.set(b.index, track);
+    }
+
+    const species = ranchAnimalSpeciesForBuilding(b.kind);
+    const poses = stepRanchHerd(track, ctx.dt, paddock, species, animState.isProducing);
+
+    for (let i = 0; i < poses.length; i++) {
+      const a = poses[i];
+      const tex = ctx.sprites.get(a.spriteKey);
+      if (tex === Texture.EMPTY) continue;
+
+      const z = isoDepth(b.x, b.y, 22.8 + (a.y + 30) * 0.015);
+      const sx = a.facingX * paddock.animalScale * a.scaleMul;
+      const sy = paddock.animalScale * a.scaleMul;
+
+      const sp = ctx.worldPool.acquire(tex);
+      resetPooledSprite(sp);
+      sp.anchor.set(0.5, 0.84);
+      sp.position.set(pos.x + a.x, pos.y + a.y + a.bobY);
+      sp.scale.set(sx, sy);
+      sp.rotation = a.rotationRad;
+      sp.alpha = a.alpha;
+      sp.zIndex = z;
+
+      if (a.nextSpriteKey && a.crossfade > 0.06) {
+        const nextTex = ctx.sprites.get(a.nextSpriteKey);
+        if (nextTex !== Texture.EMPTY) {
+          const nSp = ctx.worldPool.acquire(nextTex);
+          resetPooledSprite(nSp);
+          nSp.anchor.set(0.5, 0.84);
+          nSp.position.set(pos.x + a.x, pos.y + a.y + a.bobY);
+          nSp.scale.set(sx, sy);
+          nSp.rotation = a.rotationRad;
+          nSp.alpha = a.alpha * a.crossfade;
+          nSp.zIndex = z + 0.004;
+        }
+      }
     }
   }
 
