@@ -34,6 +34,8 @@ import {
   CARRY_HAND_OFFSETS_8,
   GROUND_WARE_SCALE,
   GROUND_WARE_VISUAL_CENTER_DY,
+  IDLE_BOOK_SCALE,
+  IDLE_ROPE_ANCHOR_Y,
   UNIT_WORLD_SCALE,
   type UnitMotionTrack,
   type UnitVisualPose,
@@ -45,6 +47,8 @@ import {
   computeDeathMistPuffs,
   computeFallingTreePose,
   computeFoliageWindTransform,
+  computeIdleBookVisual,
+  computeIdleJumpRopeVisual,
   computeSproutSaplingScale,
   createBuildingIdleTrack,
   createUnitMotionTrack,
@@ -54,6 +58,7 @@ import {
   resolveSettlerRole,
   stepBuildingIdleTrack,
   stepUnitMotionTrack,
+  usesCarryPostureForIdleQuirk,
 } from './IsoAnimationMath';
 import { IsoCamera } from './IsoCamera';
 import { getRoundedTerritoryBorders } from './IsoBorderStones';
@@ -1352,16 +1357,24 @@ export class IsoWorldRenderer {
         }
       }
 
-      // Show carry-hands posture only when actually holding the crate (smooth handoff during crouch)
-      const visualCarrying =
-        activeCue !== 'none' ? pose.wareVisibleDuringAction : Boolean(u.carrying);
-
       const visualWalkActive =
         pose.isMoving &&
         pose.crouchFrame === null &&
         u.state !== UnitState.Fighting &&
         u.state !== UnitState.Working;
       const effectiveState = visualWalkActive ? UnitState.Moving : u.state;
+      const idleUsesCarryPosture =
+        !isDying &&
+        !visualWalkActive &&
+        activeCue === 'none' &&
+        u.state === UnitState.Idle &&
+        usesCarryPostureForIdleQuirk(u.kind, pose.idleVariant, Boolean(u.carrying));
+
+      // Show carry-hands posture when holding a crate or cradling an open book while idle
+      const visualCarrying =
+        activeCue !== 'none'
+          ? pose.wareVisibleDuringAction
+          : Boolean(u.carrying) || idleUsesCarryPosture;
       const unitNation = spriteNationKey(loop.seatNations[u.ownerId] ?? 'romans');
 
       const uTex = this.sprites.unitTexture(
@@ -1576,9 +1589,9 @@ export class IsoWorldRenderer {
         }
       }
 
-      // Charming classic Settlers IV idle vignettes (bubblegum, reading book, jump rope, whistling, loitering...)
+      // Charming classic Settlers IV idle vignettes rendered as Y-sorted painterly sprites
       if (!isDying && pose.idleFx !== 'none') {
-        this.renderSettlerIdleVignette(pos, pose, u.id);
+        this.renderSettlerIdleVignette(pos, pose, u.id, unitZ, unitScale, idleUsesCarryPosture);
       }
 
       // Action tool / weapon strike arcs + tactile impact sparks on apex frame
@@ -2172,183 +2185,183 @@ export class IsoWorldRenderer {
   }
 
   /**
-   * Render charming classic Settlers IV idle vignette props layered cleanly with the settler:
-   * chewing gum (inflating pink bubble + pop burst), reading a miniature book (turning pages),
-   * rope jumping (spinning 3D jump rope arc), whistling (floating musical notes), loitering
-   * (kicked bouncing pebble), wiping brow (sweat droplet), stretching sigh, and gear glint.
+   * Render charming classic Settlers IV idle vignette props as Y-sorted painterly
+   * `@2x` sprites inside `worldLayer` so books, braided jump ropes, bubblegum, notes,
+   * pebbles, and sweat match the character art style and occlude accurately behind
+   * buildings, trees, and the settler's own body.
    */
   private renderSettlerIdleVignette(
     pos: { x: number; y: number },
     pose: UnitVisualPose,
     unitId: number,
+    unitZ: number,
+    unitScale: number,
+    usesCarryPosture: boolean,
   ): void {
     const dir = pose.facingFlip ? -1 : 1;
     const p = pose.idleProgress;
     const spec = getSettlerRoleSpec(pose.role);
-    const bodyY = pos.y + pose.bobY * UNIT_WORLD_SCALE;
-    const mouthX = pos.x + dir * spec.mouthOffsetPx.x;
-    const mouthY = bodyY + spec.mouthOffsetPx.y;
+    const scaleRatio = unitScale / UNIT_WORLD_SCALE;
+    const bodyY = pos.y + pose.bobY * unitScale;
+    const mouthX = pos.x + dir * spec.mouthOffsetPx.x * scaleRatio;
+    const mouthY = bodyY + spec.mouthOffsetPx.y * scaleRatio;
 
     switch (pose.idleFx) {
       case 'bubblegum': {
         if (pose.backFacing) return;
         if (p >= 0.24 && p < 0.78) {
-          // Inflate translucent pink bubblegum balloon right from the settler's mouth
+          const bTex = this.sprites.get('idle_bubble_0');
+          if (bTex === Texture.EMPTY) return;
           const inflate = Math.min(1, (p - 0.24) / 0.50);
           const wobble = Math.sin(p * Math.PI * 12) * 0.18;
           const r = 0.8 + inflate * 2.9 + wobble;
-          const bx = mouthX + dir * (r * 0.85);
-          const by = mouthY + 0.4;
-          this.fxGfx
-            .circle(bx, by, r)
-            .fill({ color: 0xf78fb8, alpha: 0.82 })
-            .stroke({ color: 0xd94f86, width: 0.75, alpha: 0.85 });
-          // Glossy specular highlight dot
-          this.fxGfx.circle(bx - r * 0.32, by - r * 0.32, Math.max(0.5, r * 0.28)).fill({
-            color: 0xffeef6,
-            alpha: 0.9,
-          });
+          const sp = this.worldPool.acquire(bTex);
+          sp.anchor.set(0.5, 0.5);
+          sp.position.set(mouthX + dir * (r * 0.85), mouthY + 0.4 * scaleRatio);
+          const s = ((r * 2.0) / 12.0) * scaleRatio;
+          sp.scale.set(s, s);
+          sp.alpha = 0.94;
+          sp.zIndex = unitZ + 0.06;
         } else if (p >= 0.78 && p < 0.92) {
-          // POP! Tiny pink radial starburst
+          const pTex = this.sprites.get('idle_bubble_1');
+          if (pTex === Texture.EMPTY) return;
           const popT = (p - 0.78) / 0.14;
-          const bx = mouthX + dir * 2.6;
-          const by = mouthY + 0.4;
-          const rad = 2.2 + popT * 3.8;
-          const alpha = (1 - popT) * 0.9;
-          for (let i = 0; i < 6; i++) {
-            const a = (i / 6) * Math.PI * 2 + 0.3;
-            this.fxGfx
-              .moveTo(bx + Math.cos(a) * (rad * 0.45), by + Math.sin(a) * (rad * 0.45))
-              .lineTo(bx + Math.cos(a) * rad, by + Math.sin(a) * rad)
-              .stroke({ color: 0xffa6ca, width: 1.0, alpha });
-          }
+          const sp = this.worldPool.acquire(pTex);
+          sp.anchor.set(0.5, 0.5);
+          sp.position.set(mouthX + dir * 2.6 * scaleRatio, mouthY + 0.4 * scaleRatio);
+          const s = (0.55 + popT * 0.40) * scaleRatio;
+          sp.scale.set(s, s);
+          sp.rotation = dir * popT * 0.25;
+          sp.alpha = (1 - popT) * 0.95;
+          sp.zIndex = unitZ + 0.06;
         }
         break;
       }
       case 'book': {
-        // Miniature leather-bound open book held in front of chest with fluttering page turn
-        const fade = Math.min(1, p / 0.12) * Math.min(1, (1 - p) / 0.12);
-        if (fade <= 0.05) return;
-        const bx = pos.x + dir * (spec.handOffsetPx.x + 1.0);
-        const by = bodyY + spec.handOffsetPx.y + 0.5;
-        // Brown leather binding spine & covers
-        this.fxGfx
-          .poly([bx - 5.2, by - 1.2, bx, by + 0.4, bx + 5.2, by - 1.2, bx + 4.8, by + 3.2, bx, by + 4.6, bx - 4.8, by + 3.2])
-          .fill({ color: 0x6b3e22, alpha: 0.94 * fade })
-          .stroke({ color: 0x2c190c, width: 0.75, alpha: 0.85 * fade });
-        // Cream open left & right pages
-        this.fxGfx
-          .poly([bx - 4.4, by - 0.9, bx - 0.3, by + 0.4, bx - 0.3, by + 3.7, bx - 4.2, by + 2.4])
-          .fill({ color: 0xf7edd2, alpha: 0.96 * fade });
-        this.fxGfx
-          .poly([bx + 0.3, by + 0.4, bx + 4.4, by - 0.9, bx + 4.2, by + 2.4, bx + 0.3, by + 3.7])
-          .fill({ color: 0xefe2be, alpha: 0.96 * fade });
-        // Subtle animated flipping page leaf around p = 0.45..0.62
-        if (p > 0.42 && p < 0.62) {
-          const ft = (p - 0.42) / 0.20;
-          const leafX = bx + (1 - ft * 2) * 3.8;
-          const leafTopY = by - 2.2 - Math.sin(ft * Math.PI) * 1.8;
-          this.fxGfx
-            .moveTo(bx, by + 3.4)
-            .lineTo(leafX, leafTopY)
-            .lineTo(leafX, leafTopY + 3.0)
-            .stroke({ color: 0xfff8e4, width: 1.1, alpha: 0.92 * fade });
-        }
+        const vis = computeIdleBookVisual(pose, usesCarryPosture);
+        if (!vis.visible) return;
+        const bTex = this.sprites.get(vis.spriteKey);
+        if (bTex === Texture.EMPTY) return;
+        const sp = this.worldPool.acquire(bTex);
+        sp.anchor.set(0.5, 0.5);
+        sp.position.set(pos.x + vis.offsetX * scaleRatio, bodyY + vis.offsetY * scaleRatio);
+        sp.scale.set(dir * IDLE_BOOK_SCALE * scaleRatio, IDLE_BOOK_SCALE * scaleRatio);
+        sp.rotation = vis.rotationRad;
+        sp.alpha = vis.alpha;
+        sp.zIndex = unitZ + (vis.inFront ? 0.06 : -0.05);
         break;
       }
       case 'jumprope': {
-        // Spinning 3D jump rope arc synced with the 4 rhythmic skips
-        const fade = Math.min(1, p / 0.12) * Math.min(1, (1 - p) / 0.12);
-        if (fade <= 0.05) return;
-        const activeStart = 0.12;
-        const activeEnd = 0.88;
-        const skips = 4;
-        const phase =
-          p >= activeStart && p <= activeEnd
-            ? ((p - activeStart) / (activeEnd - activeStart)) * skips * Math.PI * 2
-            : 0;
-        const handL_X = pos.x - 6.8;
-        const handR_X = pos.x + 6.8;
-        const handY = bodyY - 9.2;
-        // Apex swings smoothly from overhead (y - 26) down underneath boots (y + 3.2)
-        const sinP = Math.sin(phase);
-        const ropeApexY = pos.y - 10.5 + sinP * 14.5;
-        const ropeAlpha = (sinP >= -0.1 ? 0.85 : 0.42) * fade;
-        this.fxGfx
-          .moveTo(handL_X, handY)
-          .quadraticCurveTo(pos.x, ropeApexY, handR_X, handY)
-          .stroke({ color: 0xd9b87a, width: 1.15, alpha: ropeAlpha });
-        // Tiny wooden rope handles in hands
-        this.fxGfx
-          .circle(handL_X, handY, 0.9)
-          .circle(handR_X, handY, 0.9)
-          .fill({ color: 0x7c4a24, alpha: 0.9 * fade });
+        const vis = computeIdleJumpRopeVisual(pose);
+        if (!vis.visible) return;
+        const rTex = this.sprites.get(vis.ropeKey);
+        if (rTex !== Texture.EMPTY) {
+          const rSp = this.worldPool.acquire(rTex);
+          rSp.anchor.set(0.5, IDLE_ROPE_ANCHOR_Y);
+          // Ground-anchored so the rope sweeps under the airborne boots while hand ends track the hop
+          rSp.position.set(pos.x, pos.y);
+          rSp.scale.set(dir * unitScale, unitScale);
+          rSp.alpha = vis.alpha;
+          rSp.zIndex = unitZ + (vis.inFront ? 0.06 : -0.04);
+        }
+        const hTex = this.sprites.get('idle_rope_handles');
+        if (hTex !== Texture.EMPTY) {
+          const hSp = this.worldPool.acquire(hTex);
+          hSp.anchor.set(0.5, 0.5);
+          hSp.position.set(
+            pos.x + vis.wristOffsetX * dir * scaleRatio,
+            bodyY - 7.14 * scaleRatio + vis.wristOffsetY * scaleRatio,
+          );
+          hSp.scale.set(dir * unitScale, unitScale);
+          hSp.alpha = vis.handlesAlpha;
+          hSp.zIndex = unitZ + (pose.backFacing ? -0.05 : 0.05);
+        }
         break;
       }
       case 'whistle': {
-        // Two cheerful golden-ivory musical notes floating lazily upward from the mouth
+        // Two warm hand-painted golden-parchment musical notes floating upward from the mouth
         for (let n = 0; n < 2; n++) {
           const np = (p * 1.45 + n * 0.48) % 1;
           if (p < 0.08 + n * 0.14 || p > 0.94) continue;
-          const noteAlpha = Math.sin(np * Math.PI) * 0.92;
-          const nx = mouthX + dir * (2.5 + np * 5.2) + Math.sin(np * Math.PI * 2 + unitId + n) * 1.8;
-          const ny = mouthY - 2.0 - np * 13.5;
-          const col = n === 0 ? 0xffe478 : 0xfff6d2;
-          // Notehead + stem + curved eighth-note flag
-          this.fxGfx.ellipse(nx, ny, 1.35, 1.0).fill({ color: col, alpha: noteAlpha });
-          this.fxGfx
-            .moveTo(nx + 1.1, ny)
-            .lineTo(nx + 1.1, ny - 4.2)
-            .lineTo(nx + 3.0, ny - 3.0)
-            .stroke({ color: col, width: 0.95, alpha: noteAlpha });
+          const nTex = this.sprites.get(n === 0 ? 'idle_note_0' : 'idle_note_1');
+          if (nTex === Texture.EMPTY) continue;
+          const sp = this.worldPool.acquire(nTex);
+          sp.anchor.set(0.5, 0.5);
+          sp.position.set(
+            mouthX + dir * (2.5 + np * 5.2) * scaleRatio + Math.sin(np * Math.PI * 2 + unitId + n) * 1.8,
+            mouthY - (2.0 + np * 13.5) * scaleRatio,
+          );
+          const s = (n === 0 ? 0.48 : 0.44) * scaleRatio;
+          sp.scale.set(s, s);
+          sp.rotation = Math.sin(np * Math.PI * 2 + unitId + n) * 0.14;
+          sp.alpha = Math.sin(np * Math.PI) * 0.94;
+          sp.zIndex = unitZ + 0.06;
         }
         break;
       }
       case 'pebble': {
-        // Casual boot-kick sending a tiny pebble bouncing across the grass
+        // Casual boot-kick sending a painted meadow pebble bouncing across the ground
         if (p >= 0.36 && p <= 0.84) {
+          const pebTex = this.sprites.get('idle_pebble');
+          if (pebTex === Texture.EMPTY) return;
           const kp = (p - 0.36) / 0.48;
-          // Two decreasing parabolic bounces
           const bounce =
             kp < 0.62
               ? Math.sin((kp / 0.62) * Math.PI) * 3.8
               : Math.sin(((kp - 0.62) / 0.38) * Math.PI) * 1.4;
-          const px = pos.x + dir * (2.5 + kp * 13.5);
-          const py = pos.y + 1.2 - bounce;
-          const alpha = Math.min(1, (1 - kp) * 2.2) * 0.88;
-          this.fxGfx.circle(px, py, 1.15).fill({ color: 0x8d887e, alpha });
+          const sp = this.worldPool.acquire(pebTex);
+          sp.anchor.set(0.5, 0.5);
+          sp.position.set(
+            pos.x + dir * (2.5 + kp * 13.5) * scaleRatio,
+            pos.y + (1.2 - bounce) * scaleRatio,
+          );
+          const s = 0.46 * scaleRatio;
+          sp.scale.set(s, s);
+          sp.rotation = kp * Math.PI * 2 * dir;
+          sp.alpha = Math.min(1, (1 - kp) * 2.2) * 0.92;
+          sp.zIndex = unitZ + 0.04;
         }
         break;
       }
       case 'sweat': {
-        // Glistening sweat droplet arcing off the forehead
+        // Painterly sky-ivory sweat droplet arcing off the forehead
+        const sTex = this.sprites.get('idle_sweat');
+        if (sTex === Texture.EMPTY) return;
         const st = Math.max(0, Math.min(1, (p - 0.32) / 0.46));
-        const sx = mouthX + dir * (2.2 + st * 4.5);
-        const sy = mouthY - 3.5 + st * st * 6.5 - st * 1.5;
-        this.fxGfx
-          .circle(sx, sy, 1.15)
-          .fill({ color: 0xbce6ff, alpha: (1 - st) * 0.88 });
+        const sp = this.worldPool.acquire(sTex);
+        sp.anchor.set(0.5, 0.5);
+        sp.position.set(
+          mouthX + dir * (2.2 + st * 4.5) * scaleRatio,
+          mouthY + (-3.5 + st * st * 6.5 - st * 1.5) * scaleRatio,
+        );
+        const s = 0.44 * scaleRatio;
+        sp.scale.set(dir * s, s);
+        sp.rotation = dir * (0.28 + st * 0.35);
+        sp.alpha = (1 - st) * 0.92;
+        sp.zIndex = unitZ + 0.06;
         break;
       }
       case 'sigh': {
         const st = Math.max(0, Math.min(1, (p - 0.42) / 0.26));
-        const sx = mouthX + dir * (1.8 + st * 2.5);
-        const sy = mouthY - 1.5 - st * 2.8;
-        this.fxGfx.circle(sx, sy, 1.2 + st * 0.7).fill({ color: 0xf7f2de, alpha: (1 - st) * 0.45 });
+        const sx = mouthX + dir * (1.8 + st * 2.5) * scaleRatio;
+        const sy = mouthY - (1.5 + st * 2.8) * scaleRatio;
+        this.fxGfx
+          .circle(sx, sy, (1.1 + st * 0.65) * scaleRatio)
+          .fill({ color: 0xf7f2de, alpha: (1 - st) * 0.34 });
         break;
       }
       case 'glint': {
         const gt = Math.sin(Math.max(0, Math.min(1, (p - 0.30) / 0.40)) * Math.PI);
-        const gx = pos.x + dir * 4.5;
-        const gy = bodyY - 10;
-        const arm = 1.9 * gt;
+        const gx = pos.x + dir * 4.5 * scaleRatio;
+        const gy = bodyY - 10 * scaleRatio;
+        const arm = 1.65 * gt * scaleRatio;
         if (arm > 0.25) {
           this.fxGfx
             .moveTo(gx - arm, gy)
             .lineTo(gx + arm, gy)
             .moveTo(gx, gy - arm)
             .lineTo(gx, gy + arm)
-            .stroke({ color: 0xfff6d2, width: 1.1, alpha: 0.88 * gt });
+            .stroke({ color: 0xfff6d2, width: 0.95, alpha: 0.72 * gt });
         }
         break;
       }

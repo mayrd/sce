@@ -525,7 +525,19 @@ describe('IsoAnimationMath', () => {
     for (const h of ['help_small', 'help_medium', 'help_large', 'help_mine', 'help_flag', 'ping_beacon']) {
       expect(commonAtlas.frames[h]).toBeDefined();
     }
-    expect(Object.keys(commonAtlas.frames).length).toBe(29);
+    const expectedIdleProps = [
+      'idle_book_0', 'idle_book_1', 'idle_book_2',
+      'idle_rope_0', 'idle_rope_1', 'idle_rope_2', 'idle_rope_3',
+      'idle_rope_4', 'idle_rope_5', 'idle_rope_6', 'idle_rope_7',
+      'idle_rope_rest', 'idle_rope_handles',
+      'idle_bubble_0', 'idle_bubble_1',
+      'idle_note_0', 'idle_note_1',
+      'idle_pebble', 'idle_sweat',
+    ];
+    for (const k of expectedIdleProps) {
+      expect(commonAtlas.frames[k]).toBeDefined();
+    }
+    expect(Object.keys(commonAtlas.frames).length).toBe(48);
 
     expect(WALK_FRAME_COUNT).toBe(12);
     for (const [role] of Object.entries(SETTLER_ROLE_SPECS)) {
@@ -849,5 +861,84 @@ describe('IsoAnimationMath', () => {
     expect(loaded.visible).toBe(true);
     expect(loaded.railT).toBe(0);
     expect(loaded.oreKey).toBe('mine_ore_gold');
+  });
+
+  test('usesCarryPostureForIdleQuirk, computeIdleBookVisual, and computeIdleJumpRopeVisual drive pose and depth sort', async () => {
+    const {
+      usesCarryPostureForIdleQuirk,
+      computeIdleBookVisual,
+      computeIdleJumpRopeVisual,
+    } = await import('../IsoAnimationMath');
+
+    // Only unburdened civilian settlers switch to arms-raised carry posture for reading_book
+    expect(usesCarryPostureForIdleQuirk(UnitKind.Settler, 'reading_book', false)).toBe(true);
+    expect(usesCarryPostureForIdleQuirk(UnitKind.Settler, 'reading_book', true)).toBe(false);
+    expect(usesCarryPostureForIdleQuirk(UnitKind.Settler, 'rope_jumping', false)).toBe(false);
+    expect(usesCarryPostureForIdleQuirk(UnitKind.Worker, 'reading_book', false)).toBe(false);
+
+    // Book fades in/out, visits all 3 page frames, and sorts behind when backFacing
+    const bookStart = computeIdleBookVisual(
+      { idleProgress: 0.001, facingFlip: false, backFacing: false, rotationRad: 0 },
+      true,
+    );
+    expect(bookStart.visible).toBe(false);
+
+    const bookKeys = new Set<string>();
+    for (const p of [0.25, 0.45, 0.55, 0.75, 0.80]) {
+      const bv = computeIdleBookVisual(
+        { idleProgress: p, facingFlip: false, backFacing: false, rotationRad: 0.05 },
+        true,
+      );
+      expect(bv.visible).toBe(true);
+      expect(bv.inFront).toBe(true);
+      bookKeys.add(bv.spriteKey);
+    }
+    expect([...bookKeys].sort()).toEqual(['idle_book_0', 'idle_book_1', 'idle_book_2']);
+
+    const bookBack = computeIdleBookVisual(
+      { idleProgress: 0.45, facingFlip: false, backFacing: true, rotationRad: 0 },
+      true,
+    );
+    expect(bookBack.visible).toBe(true);
+    expect(bookBack.inFront).toBe(false);
+    expect(bookBack.alpha).toBeLessThan(1);
+
+    // Jump rope rests outside [0.12, 0.88], visits all 8 frames, and toggles front/behind accurately
+    const ropeHidden = computeIdleJumpRopeVisual({ idleProgress: 0.001, backFacing: false });
+    expect(ropeHidden.visible).toBe(false);
+
+    const ropeRest = computeIdleJumpRopeVisual({ idleProgress: 0.06, backFacing: false });
+    expect(ropeRest.visible).toBe(true);
+    expect(ropeRest.ropeKey).toBe('idle_rope_rest');
+    expect(ropeRest.inFront).toBe(false);
+
+    const seenRopeFrames = new Set<number>();
+    const activeStart = 0.12;
+    const activeEnd = 0.88;
+    const spanPerSkip = (activeEnd - activeStart) / 4;
+    for (let k = 0; k < 8; k++) {
+      const frac = (k + 0.5) / 8;
+      const p = activeStart + frac * spanPerSkip;
+      const rv = computeIdleJumpRopeVisual({ idleProgress: p, backFacing: false });
+      expect(rv.visible).toBe(true);
+      expect(rv.frameIndex).toBe(k);
+      expect(rv.ropeKey).toBe(`idle_rope_${k}`);
+      seenRopeFrames.add(rv.frameIndex);
+
+      const expectedFront = k >= 1 && k <= 4;
+      expect(rv.inFront).toBe(expectedFront);
+
+      const rvBack = computeIdleJumpRopeVisual({ idleProgress: p, backFacing: true });
+      expect(rvBack.inFront).toBe(!expectedFront);
+    }
+    expect(seenRopeFrames.size).toBe(8);
+
+    // Peak hop (frac = 0.5) maps to underfoot frame 4 drawn in front of the settler
+    const peakHop = computeIdleJumpRopeVisual({
+      idleProgress: activeStart + 0.5 * spanPerSkip,
+      backFacing: false,
+    });
+    expect(peakHop.ropeKey).toBe('idle_rope_4');
+    expect(peakHop.inFront).toBe(true);
   });
 });

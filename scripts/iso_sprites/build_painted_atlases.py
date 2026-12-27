@@ -1772,6 +1772,10 @@ def _build_units_wares_and_badges() -> Dict[str, Image.Image]:
 
     for hkey in ("help_small", "help_medium", "help_large", "help_mine", "help_flag", "ping_beacon"):
         frames[hkey] = make_build_help_badge(hkey)
+
+    from build_settler_idle_props import build_settler_idle_props
+
+    frames.update(build_settler_idle_props())
     return frames
 
 
