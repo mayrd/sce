@@ -1035,6 +1035,37 @@ function stepTowardLocal(unit: Unit, targetX: number, targetY: number, step = LO
   return false;
 }
 
+/** Walk cleanly around any intervening building footprint via A* before taking short local courtyard steps. */
+function walkAroundOrStepLocal(
+  unit: Unit,
+  targetX: number,
+  targetY: number,
+  building: BuildingData,
+  map: GameMap,
+  allowMountain: boolean,
+): boolean {
+  const dist = Math.hypot(unit.x - targetX, unit.y - targetY);
+  if (dist > 1.05 && !Pathfinder.hasBuildingClearLine(map, unit.x, unit.y, targetX, targetY)) {
+    if (unit.path && !unit.path.isEmpty() && unit.state === UnitState.Moving) {
+      return false;
+    }
+    const startNode = findPassableStartNear(map, unit.x, unit.y, Math.round(unit.x), Math.round(unit.y), allowMountain);
+    const destNode = findPassableStartNear(map, targetX, targetY, building.x, building.y, allowMountain);
+    if (startNode.x !== destNode.x || startNode.y !== destNode.y) {
+      const path = Pathfinder.findPath(map, startNode, destNode, allowMountain);
+      if (path) {
+        const trimmed = Pathfinder.trimStart(path, unit.x, unit.y, map);
+        if (trimmed.len() > 0) {
+          unit.moveAlong(trimmed);
+          unit.state = UnitState.Moving;
+          return false;
+        }
+      }
+    }
+  }
+  return stepTowardLocal(unit, targetX, targetY);
+}
+
 function setDoorOpenProgress(building: BuildingData, progress: number): void {
   const clamped = Math.max(0, Math.min(1, progress));
   building.doorOpenProgress = clamped;
@@ -1317,7 +1348,10 @@ export function tickWorkerActivity(
     const arrivedAtGoal =
       Math.hypot(unit.x - goalNode.x, unit.y - goalNode.y) <= 0.65 &&
       (!allowMountain || Math.hypot(unit.x - building.x, unit.y - building.y) <= 2.95);
-    if (dist <= 1.8 || arrivedAtGoal) {
+    if (
+      arrivedAtGoal ||
+      (dist <= 1.8 && Pathfinder.hasBuildingClearLine(map, unit.x, unit.y, goalNode.x, goalNode.y))
+    ) {
       unit.path = null;
       unit.carrying = null;
       unit.workTool = null;
@@ -1334,7 +1368,7 @@ export function tickWorkerActivity(
         unit.workTimer = DOOR_ANIM_TICKS;
       } else {
         const path = Pathfinder.findPath(map, startNode, goalNode, canClimb);
-        const trimmed = path ? Pathfinder.trimStart(path, unit.x, unit.y) : null;
+        const trimmed = path ? Pathfinder.trimStart(path, unit.x, unit.y, map) : null;
         if (trimmed && trimmed.len() > 0) {
           unit.moveAlong(trimmed);
           unit.state = UnitState.Moving;
@@ -1474,7 +1508,7 @@ export function tickWorkerActivity(
       const path = Pathfinder.findPath(map, startTile, { x: Math.round(sx), y: Math.round(sy) });
       unit.workPhase = 'walking_to_site';
       if (path) {
-        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y));
+        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, map));
         unit.state = UnitState.Moving;
       } else {
         // Target blocked before stepping out -> walk back in cleanly
@@ -1710,7 +1744,7 @@ export function tickWorkerActivity(
     const sy = unit.workStandY ?? unit.workTargetY ?? building.y;
     const dist = Math.hypot(unit.x - sx, unit.y - sy);
 
-    if (dist <= 1.25) {
+    if (dist <= 1.25 && Pathfinder.hasBuildingClearLine(map, unit.x, unit.y, sx, sy)) {
       unit.path = null;
       const arrived = stepTowardLocal(unit, sx, sy);
       if (arrived) {
@@ -1753,7 +1787,7 @@ export function tickWorkerActivity(
         { x: Math.round(sx), y: Math.round(sy) },
       );
       if (path) {
-        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y));
+        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, map));
         unit.state = UnitState.Moving;
       } else {
         // Target became unreachable — return cleanly without chopping empty grass
@@ -1855,7 +1889,7 @@ export function tickWorkerActivity(
         goalNode,
       );
       if (path) {
-        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y));
+        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, map));
         unit.state = UnitState.Moving;
       }
       return true;
@@ -1978,14 +2012,20 @@ export function tickWorkerActivity(
       const dropStand = computeDepositStandPos(dropTile.x, dropTile.y, unit.x, unit.y);
       const dist = Math.hypot(unit.x - dropStand.x, unit.y - dropStand.y);
       const goalDist = Math.hypot(unit.x - goalNode.x, unit.y - goalNode.y);
-      if (dist <= 1.25 || goalDist <= 0.65) {
+      if (
+        goalDist <= 0.65 ||
+        (dist <= 1.25 && Pathfinder.hasBuildingClearLine(map, unit.x, unit.y, dropStand.x, dropStand.y))
+      ) {
         handleArrival();
         return true;
       }
     } else {
       const dist = Math.hypot(unit.x - doorFrontX, unit.y - doorFrontY);
       const goalDist = Math.hypot(unit.x - goalNode.x, unit.y - goalNode.y);
-      if (dist <= 1.35 || goalDist <= 0.65) {
+      if (
+        goalDist <= 0.65 ||
+        (dist <= 1.25 && Pathfinder.hasBuildingClearLine(map, unit.x, unit.y, goalNode.x, goalNode.y))
+      ) {
         handleArrival();
         return true;
       }
@@ -1998,7 +2038,7 @@ export function tickWorkerActivity(
         return true;
       }
       const path = Pathfinder.findPath(map, startNode, goalNode);
-      const trimmed = path ? Pathfinder.trimStart(path, unit.x, unit.y) : null;
+      const trimmed = path ? Pathfinder.trimStart(path, unit.x, unit.y, map) : null;
       if (trimmed && trimmed.len() > 0) {
         unit.moveAlong(trimmed);
         unit.state = UnitState.Moving;
@@ -2016,7 +2056,7 @@ export function tickWorkerActivity(
     unit.workTool = null;
 
     const dropStand = computeDepositStandPos(dropTile.x, dropTile.y, unit.x, unit.y);
-    const arrived = stepTowardLocal(unit, dropStand.x, dropStand.y);
+    const arrived = walkAroundOrStepLocal(unit, dropStand.x, dropStand.y, building, map, allowMountain);
     if (!arrived) return true;
 
     const outRes = unit.carrying?.resource ?? unit.pendingWorkshopOutputs?.[0]?.resource ?? null;
@@ -2070,7 +2110,7 @@ export function tickWorkerActivity(
     building.workerInside = false;
     unit.workTool = null;
 
-    const arrived = stepTowardLocal(unit, doorFrontX, doorFrontY);
+    const arrived = walkAroundOrStepLocal(unit, doorFrontX, doorFrontY, building, map, allowMountain);
     if (!arrived) {
       return true;
     }

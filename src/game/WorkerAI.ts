@@ -134,7 +134,7 @@ export class WorkerAI {
               allowMountain,
             );
             if (path) {
-              unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y));
+              unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, this.map));
               unit.state = UnitState.Moving;
             } else {
               // Unreachable item: release reservation and immediately return carrier to Idle pool
@@ -215,7 +215,7 @@ export class WorkerAI {
               allowMountain,
             );
             if (path) {
-              unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y));
+              unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, this.map));
               unit.state = UnitState.Moving;
             } else {
               // Building unreachable: drop item at current tile and free carrier
@@ -355,7 +355,7 @@ export class WorkerAI {
         carrier.logisticsTargetBuildingIndex = demand.buildingIndex;
         carrier.state = UnitState.Moving;
         if (path) {
-          carrier.moveAlong(Pathfinder.trimStart(path, carrier.x, carrier.y));
+          carrier.moveAlong(Pathfinder.trimStart(path, carrier.x, carrier.y, this.map));
         }
       }
     }

@@ -105,7 +105,7 @@ export class UnitManager {
     );
     if (!path) return false;
 
-    unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y));
+    unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, map));
     unit.state = UnitState.Moving;
     unit.targetX = x;
     unit.targetY = y;
@@ -387,6 +387,49 @@ export class UnitManager {
         let tiles = unit.path.getTiles();
         let consumed = false;
 
+        if (typeof map?.isBlockedByBuilding === 'function' && tiles.length > 0) {
+          const lookahead = Math.min(6, tiles.length);
+          let obstructed = false;
+          for (let k = 0; k < lookahead; k++) {
+            const wp = tiles[k];
+            if (map.isBlockedByBuilding(wp.x, wp.y)) {
+              obstructed = true;
+              break;
+            }
+            if (
+              k === 0 &&
+              !map.isBlockedByBuilding(unit.x, unit.y) &&
+              !Pathfinder.hasBuildingClearLine(map, unit.x, unit.y, wp.x, wp.y)
+            ) {
+              obstructed = true;
+              break;
+            }
+            if (
+              k > 0 &&
+              !Pathfinder.hasBuildingClearLine(map, tiles[k - 1].x, tiles[k - 1].y, wp.x, wp.y)
+            ) {
+              obstructed = true;
+              break;
+            }
+          }
+          if (obstructed) {
+            const goal = tiles[tiles.length - 1];
+            const allowMountain =
+              unit.kind === UnitKind.Geologist ||
+              Pathfinder.isMountainTile(map, unit.x, unit.y) ||
+              Pathfinder.isMountainTile(map, goal.x, goal.y);
+            const detour = Pathfinder.findPathForUnit(
+              map,
+              { x: Math.round(unit.x), y: Math.round(unit.y) },
+              goal,
+              unit.kind,
+              allowMountain,
+            );
+            tiles = detour ? Pathfinder.trimStart(detour, unit.x, unit.y, map).getTiles() : [];
+            consumed = true;
+          }
+        }
+
         while (remaining > 1e-6 && tiles.length > 0) {
           const nextTile = tiles[0];
           const dx = nextTile.x - unit.x;
@@ -476,12 +519,7 @@ export class UnitManager {
               { x: targetTileX, y: targetTileY },
             );
             if (path) {
-              const tiles = path.getTiles();
-              const trimmed =
-                tiles.length > 1 && tiles[0].x === startX && tiles[0].y === startY
-                  ? new Path(tiles.slice(1))
-                  : path;
-              unit.moveAlong(trimmed);
+              unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, map));
             }
           }
           unit.state = UnitState.Moving;

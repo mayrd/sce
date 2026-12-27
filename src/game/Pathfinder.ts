@@ -57,6 +57,9 @@ type CameFromMap = Map<number, PathPoint>;
  */
 const MOUNTAIN_TRAVERSABLE_UNITS = new Set<UnitKind>([UnitKind.Geologist]);
 
+/** Soft cost multiplier for 1-tile building eaves so passersby sweep cleanly around sprites while tight alleys & doorways remain accessible. */
+export const BUILDING_EAVES_COST_MULTIPLIER = 3.2;
+
 export class Pathfinder {
   /**
    * Check whether the given tile coordinate is Mountain terrain.
@@ -67,10 +70,74 @@ export class Pathfinder {
   }
 
   /**
+   * Verify that the straight line segment `(x0, y0) -> (x1, y1)` stays outside every
+   * building-blocked tile (including exact diagonal corners via symmetric `margin` check).
+   */
+  static hasBuildingClearLine(
+    map: GameMap,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    margin = 0.52,
+  ): boolean {
+    if (typeof map.isBlockedByBuilding !== 'function') return true;
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    if (Math.hypot(dx, dy) < 1e-6) return true;
+    const minX = Math.floor(Math.min(x0, x1) - margin);
+    const maxX = Math.ceil(Math.max(x0, x1) + margin);
+    const minY = Math.floor(Math.min(y0, y1) - margin);
+    const maxY = Math.ceil(Math.max(y0, y1) + margin);
+    for (let cy = minY; cy <= maxY; cy++) {
+      for (let cx = minX; cx <= maxX; cx++) {
+        if (!map.isBlockedByBuilding(cx, cy)) continue;
+        let tMin = 0;
+        let tMax = 1;
+        if (Math.abs(dx) < 1e-9) {
+          if (x0 < cx - margin || x0 > cx + margin) continue;
+        } else {
+          const invDx = 1 / dx;
+          let tx1 = (cx - margin - x0) * invDx;
+          let tx2 = (cx + margin - x0) * invDx;
+          if (tx1 > tx2) {
+            const tmp = tx1;
+            tx1 = tx2;
+            tx2 = tmp;
+          }
+          tMin = Math.max(tMin, tx1);
+          tMax = Math.min(tMax, tx2);
+          if (tMin > tMax) continue;
+        }
+        if (Math.abs(dy) < 1e-9) {
+          if (y0 < cy - margin || y0 > cy + margin) continue;
+        } else {
+          const invDy = 1 / dy;
+          let ty1 = (cy - margin - y0) * invDy;
+          let ty2 = (cy + margin - y0) * invDy;
+          if (ty1 > ty2) {
+            const tmp = ty1;
+            ty1 = ty2;
+            ty2 = tmp;
+          }
+          tMin = Math.max(tMin, ty1);
+          tMax = Math.min(tMax, ty2);
+          if (tMin > tMax) continue;
+        }
+        if (tMax > 1e-6 && tMin < 1 - 1e-6) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  /**
    * Remove redundant starting tile `tiles[0]` when the unit is already inside or past it
    * so starting a path never makes a settler snap/turn backwards toward `Math.floor(x, y)`.
+   * When `map` is provided, preserves `tiles[0]` if skipping straight to `tiles[1]` would clip a building corner.
    */
-  static trimStart(path: Path, unitX: number, unitY: number): Path {
+  static trimStart(path: Path, unitX: number, unitY: number, map?: GameMap): Path {
     const tiles = path.getTiles();
     if (tiles.length <= 1) return path;
     const t0 = tiles[0];
@@ -80,6 +147,9 @@ export class Pathfinder {
     const segLen = Math.hypot(t1.x - t0.x, t1.y - t0.y);
     const d1 = Math.hypot(t1.x - unitX, t1.y - unitY);
     if (d0 < 0.35 || (sameFloor && d1 <= segLen + 0.35)) {
+      if (map && !Pathfinder.hasBuildingClearLine(map, unitX, unitY, t1.x, t1.y)) {
+        return path;
+      }
       return new Path(tiles.slice(1));
     }
     return path;
@@ -208,6 +278,18 @@ export class Pathfinder {
         if (closedSet[neighborIdx]) continue;
         if (!Pathfinder.isPassableFor(map, neighbor.x, neighbor.y, unitKind, allowMountain)) continue;
 
+        const dx = neighbor.x - currentX;
+        const dy = neighbor.y - currentY;
+        if (
+          dx !== 0 &&
+          dy !== 0 &&
+          !(currentIdx === startIdx && map.isBlockedByBuilding(currentX, currentY)) &&
+          (map.isBlockedByBuilding(currentX + dx, currentY) ||
+            map.isBlockedByBuilding(currentX, currentY + dy))
+        ) {
+          continue;
+        }
+
         // Terrain traversal cost: speedMultiplier gives 0.5-1.0 for difficult terrain.
         // Cost = 1 / (terrainSpeed * roadPreference), gently drawing settlers onto beaten paths.
         const speedMult =
@@ -219,12 +301,10 @@ export class Pathfinder {
           terrainCost *= 1.8;
         }
         if (neighborIdx !== goalIdx && map.isNearBuildingEaves(neighbor.x, neighbor.y)) {
-          terrainCost *= 1.45;
+          terrainCost *= BUILDING_EAVES_COST_MULTIPLIER;
         }
 
         // Diagonal moves cost slightly more (sqrt(2) factor)
-        const dx = neighbor.x - currentX;
-        const dy = neighbor.y - currentY;
         const moveCost = (dx !== 0 && dy !== 0) ? Math.SQRT2 : 1.0;
 
         const tentativeG = gScore[currentIdx] + terrainCost * moveCost;
