@@ -8,10 +8,14 @@ import {
   GROUND_WARE_VISUAL_CENTER_DY,
   computeBuildingAnimationState,
   computeFallingTreePose,
+  computeFishingRigPose,
   computeSproutSaplingScale,
   createUnitMotionTrack,
   getGroundWareSlotOffset,
   resolveGroundWareRenderTile,
+  });
+
+  resolveSettlerRole,
   resolveUnitSpriteKey,
   stepUnitMotionTrack,
 } from '../IsoAnimationMath';
@@ -910,5 +914,91 @@ describe('IsoAnimationMath', () => {
       x: 10.68,
       y: 10.06,
     });
+  });
+
+  test('rod and bucket decouple from farmer sprite role while scythe remains farmer', () => {
+    expect(resolveSettlerRole(UnitKind.Settler, false, 'rod')).toBe('settler');
+    expect(resolveSettlerRole(UnitKind.Settler, false, 'bucket')).toBe('settler');
+    expect(resolveSettlerRole(UnitKind.Settler, false, 'scythe')).toBe('farmer');
+    expect(resolveUnitSpriteKey(UnitKind.Settler, UnitState.Working, false, 'rod', false, 0, 0, 2)).not.toMatch(
+      /^farmer_/,
+    );
+    expect(resolveUnitSpriteKey(UnitKind.Settler, UnitState.Moving, false, 'rod', false, 3, 0, 0, null, 'se')).not.toMatch(
+      /^farmer_/,
+    );
+    expect(resolveUnitSpriteKey(UnitKind.Settler, UnitState.Working, false, 'bucket', false, 0, 0, 1)).not.toMatch(
+      /^farmer_/,
+    );
+  });
+
+  test('computeFishingRigPose drives carry, cast, wait, bite, and reel-in-fish across all 4 iso water directions', () => {
+    // Carrying rod while walking to/from shore
+    const carry = computeFishingRigPose(false, 0, 0, 0, false, 0.5, 3);
+    expect(carry.phase).toBe('carry');
+    expect(carry.bobberVisible).toBe(true);
+    expect(carry.fishVisible).toBe(false);
+    expect(carry.splashStrength).toBe(0);
+    expect(carry.rodTipY).toBeLessThan(carry.handY);
+
+    // Full 4-phase cycle aimed SE toward water
+    const castBack = computeFishingRigPose(true, 0.05, 32, 16, false, 1.0, 1);
+    const castPlop = computeFishingRigPose(true, 0.15, 32, 16, false, 1.0, 1);
+    const wait = computeFishingRigPose(true, 0.35, 32, 16, false, 1.0, 1);
+    const bite = computeFishingRigPose(true, 0.65, 32, 16, false, 1.0, 1);
+    const reelStart = computeFishingRigPose(true, 0.76, 32, 16, false, 1.0, 1);
+    const reelMid = computeFishingRigPose(true, 0.88, 32, 16, false, 1.0, 1);
+    const reelEnd = computeFishingRigPose(true, 0.98, 32, 16, false, 1.0, 1);
+
+    expect(castBack.phase).toBe('cast');
+    expect(castBack.fishVisible).toBe(false);
+    expect(castPlop.phase).toBe('cast');
+    expect(castPlop.splashStrength).toBeGreaterThan(0.2);
+
+    expect(wait.phase).toBe('wait');
+    expect(wait.bobberVisible).toBe(true);
+    expect(wait.bobberSubmerge).toBe(0);
+    expect(wait.fishVisible).toBe(false);
+
+    expect(bite.phase).toBe('bite');
+    expect(bite.bobberVisible).toBe(true);
+    expect(bite.bobberSubmerge).toBeGreaterThan(0.3);
+    expect(bite.rodTipY).toBeGreaterThan(wait.rodTipY);
+    expect(bite.splashStrength).toBeGreaterThan(wait.splashStrength);
+
+    expect(reelStart.phase).toBe('reel');
+    expect(reelMid.phase).toBe('reel');
+    expect(reelEnd.phase).toBe('reel');
+    expect(reelStart.fishVisible).toBe(true);
+    expect(reelMid.fishVisible).toBe(true);
+    expect(reelEnd.fishVisible).toBe(true);
+    expect(reelMid.bobberVisible).toBe(false);
+    expect(reelStart.splashStrength).toBeGreaterThan(0.5);
+    expect(reelMid.rodTipY).toBeLessThan(wait.rodTipY);
+    expect(reelMid.bodyLeanRad).toBeLessThan(0); // Leaning back pulling right-facing water
+
+    // Fish travels monotonically from water surface toward fisherman's hand with upward arc lift
+    const dStart = Math.hypot(reelStart.fishX - reelStart.handX, reelStart.fishY - reelStart.handY);
+    const dMid = Math.hypot(reelMid.fishX - reelMid.handX, reelMid.fishY - reelMid.handY);
+    const dEnd = Math.hypot(reelEnd.fishX - reelEnd.handX, reelEnd.fishY - reelEnd.handY);
+    expect(dStart).toBeGreaterThan(dMid);
+    expect(dMid).toBeGreaterThan(dEnd);
+    expect(dEnd).toBeLessThan(5.5);
+    const reelDone = computeFishingRigPose(true, 1.0, 32, 16, false, 1.0, 1);
+    expect(Math.hypot(reelDone.fishX - reelDone.handX, reelDone.fishY - (reelDone.handY - 2))).toBeLessThan(0.01);
+
+    // Works symmetrically across SE, SW, NE, NW water targets
+    for (const [wx, wy] of [
+      [32, 16],
+      [-32, 16],
+      [32, -16],
+      [-32, -16],
+    ] as const) {
+      const r = computeFishingRigPose(true, 0.88, wx, wy, wx < 0, 2.0, 2);
+      expect(r.phase).toBe('reel');
+      expect(r.fishVisible).toBe(true);
+      expect(Math.sign(r.waterX)).toBe(Math.sign(wx));
+      expect(Math.sign(r.waterY)).toBe(Math.sign(wy));
+      expect(Math.sign(r.bodyLeanRad)).toBe(-Math.sign(wx));
+    }
   });
 });

@@ -629,6 +629,7 @@ export function stepUnitMotionTrack(
     if (track.idleDuration < 1.2) track.idleDuration = 1.8;
 
     const isFishing = workTool === 'rod' && state === UnitState.Working;
+    const isDrawingWater = workTool === 'bucket' && state === UnitState.Working;
     const isSawing = workTool === 'saw' && state === UnitState.Working;
 
     const effectiveRate = isFishing
@@ -651,10 +652,14 @@ export function stepUnitMotionTrack(
     const swing = Math.sin(swingPhase);
 
     if (isFishing) {
-      // Calm cast (0..1) -> serene rod bobbing (2..3) -> gentle tug (4..5)
-      isStrikeApex = workFrame === 4;
-      targetRotRad = swing * 0.028 * dirSign;
-      targetSkewX = -swing * 0.022 * dirSign;
+      // Fishing torso lean & water splashes are driven by computeFishingRigPose()
+      isStrikeApex = false;
+      targetRotRad = 0;
+      targetSkewX = 0;
+    } else if (isDrawingWater) {
+      isStrikeApex = false;
+      targetRotRad = swing * 0.04 * dirSign;
+      targetSkewX = -swing * 0.03 * dirSign;
     } else if (isSawing) {
       // Reciprocating smooth sawmill push-pull rhythm
       isStrikeApex = workFrame === 2 || workFrame === 4;
@@ -1621,5 +1626,336 @@ export function computeMineCartVisual(
     alpha: 1,
     fireAlpha: isProducing ? 0.42 * flick : 0,
     fireFrame,
+  };
+}
+
+export type FishingPhase = 'carry' | 'cast' | 'wait' | 'bite' | 'reel';
+
+export interface FishingRigPose {
+  phase: FishingPhase;
+  handX: number;
+  handY: number;
+  rodMidX: number;
+  rodMidY: number;
+  rodTipX: number;
+  rodTipY: number;
+  lineVisible: boolean;
+  lineMidX: number;
+  lineMidY: number;
+  lineEndX: number;
+  lineEndY: number;
+  bobberVisible: boolean;
+  bobberSubmerge: number;
+  splashStrength: number;
+  waterX: number;
+  waterY: number;
+  fishVisible: boolean;
+  fishX: number;
+  fishY: number;
+  fishRotRad: number;
+  fishScaleMul: number;
+  bodyLeanRad: number;
+}
+
+/**
+ * Pure 4-phase fishing animation model in logical world px relative to the Fisherman's foot origin:
+ *   - `'carry'`: walking between hut and shore with angled bamboo rod & dangling bobber
+ *   - `'cast'` (`p < 0.18`): wind-up backswing -> forward whip cast -> water entry plop
+ *   - `'wait'` (`0.18 <= p < 0.60`): calm floating bobber with gentle line catenary
+ *   - `'bite'` (`0.60 <= p < 0.74`): rapid tugs bend rod tip down & submerge bobber
+ *   - `'reel'` (`p >= 0.74`): Fisherman leans back, sweeps rod up, and reels a wriggling fish out of the water
+ */
+export function computeFishingRigPose(
+  isWorking: boolean,
+  cycleProgress: number,
+  waterRelX: number,
+  waterRelY: number,
+  facingFlip: boolean,
+  elapsedSec: number,
+  unitId = 0,
+): FishingRigPose {
+  const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+  const ease = (v: number): number => {
+    const t = clamp01(v);
+    return t * t * (3 - 2 * t);
+  };
+
+  if (!isWorking) {
+    const dir = facingFlip ? -1 : 1;
+    const handX = dir * 4.5;
+    const handY = -10.5;
+    const sway = Math.sin(elapsedSec * 6.5 + unitId) * 0.9;
+    const rodTipX = handX + dir * 13.5;
+    const rodTipY = handY - 13.0 + sway;
+    const rodMidX = (handX + rodTipX) * 0.5 - dir * 1.1;
+    const rodMidY = (handY + rodTipY) * 0.5 - 2.0;
+    const lineSway = Math.sin(elapsedSec * 5.2 + unitId * 0.7) * 1.1;
+    const lineEndX = rodTipX + lineSway;
+    const lineEndY = rodTipY + 5.5;
+    return {
+      phase: 'carry',
+      handX,
+      handY,
+      rodMidX,
+      rodMidY,
+      rodTipX,
+      rodTipY,
+      lineVisible: true,
+      lineMidX: rodTipX + lineSway * 0.45,
+      lineMidY: (rodTipY + lineEndY) * 0.5,
+      lineEndX,
+      lineEndY,
+      bobberVisible: true,
+      bobberSubmerge: 0,
+      splashStrength: 0,
+      waterX: rodTipX,
+      waterY: rodTipY,
+      fishVisible: false,
+      fishX: 0,
+      fishY: 0,
+      fishRotRad: 0,
+      fishScaleMul: 0,
+      bodyLeanRad: 0,
+    };
+  }
+
+  const p = clamp01(cycleProgress);
+  const rawLen = Math.hypot(waterRelX, waterRelY);
+  const fallbackDir = facingFlip ? -1 : 1;
+  const rawX = rawLen < 1e-3 ? fallbackDir * 26 : waterRelX;
+  const rawY = rawLen < 1e-3 ? 12 : waterRelY;
+  const normLen = rawLen < 1e-3 ? Math.hypot(rawX, rawY) : rawLen;
+  const ux = rawX / normLen;
+  const uy = rawY / normLen;
+  const targetDist = Math.max(18, Math.min(34, normLen * 0.85));
+  const waterX = ux * targetDist;
+  const waterY = uy * targetDist;
+
+  const dir = waterX >= 0 ? 1 : -1;
+  const handX = dir * 4.5;
+  const handY = -10.5;
+  const steadyTipX = handX + ux * 17.5;
+  const steadyTipY = handY - 9.5 + uy * 5.0;
+
+  // Phase 1: Cast (wind-up backswing -> forward whip cast -> water entry plop)
+  if (p < 0.18) {
+    const cp = p / 0.18;
+    const backTipX = handX - dir * 5.5;
+    const backTipY = handY - 19.5;
+    const extTipX = steadyTipX + ux * 1.5;
+    const extTipY = steadyTipY - 1.5;
+
+    if (cp < 0.38) {
+      const t = ease(cp / 0.38);
+      const rodTipX = steadyTipX + (backTipX - steadyTipX) * t;
+      const rodTipY = steadyTipY + (backTipY - steadyTipY) * t;
+      const rodMidX = (handX + rodTipX) * 0.5 - dir * (1.2 + t * 1.6);
+      const rodMidY = (handY + rodTipY) * 0.5 - 2.2;
+      const lineEndX = rodTipX - dir * (1.0 + t * 1.5);
+      const lineEndY = rodTipY + 5.5;
+      return {
+        phase: 'cast',
+        handX,
+        handY,
+        rodMidX,
+        rodMidY,
+        rodTipX,
+        rodTipY,
+        lineVisible: true,
+        lineMidX: (rodTipX + lineEndX) * 0.5 - dir * 0.8,
+        lineMidY: (rodTipY + lineEndY) * 0.5,
+        lineEndX,
+        lineEndY,
+        bobberVisible: true,
+        bobberSubmerge: 0,
+        splashStrength: 0,
+        waterX,
+        waterY,
+        fishVisible: false,
+        fishX: 0,
+        fishY: 0,
+        fishRotRad: 0,
+        fishScaleMul: 0,
+        bodyLeanRad: -dir * 0.08 * t,
+      };
+    }
+
+    if (cp < 0.72) {
+      const t = ease((cp - 0.38) / 0.34);
+      const rodTipX = backTipX + (extTipX - backTipX) * t;
+      const rodTipY = backTipY + (extTipY - backTipY) * t;
+      const rodMidX = (handX + rodTipX) * 0.5;
+      const rodMidY = (handY + rodTipY) * 0.5 - 2.4;
+      const startBobX = backTipX - dir * 2.5;
+      const startBobY = backTipY + 5.5;
+      const lineEndX = startBobX + (waterX - startBobX) * t;
+      const lineEndY = startBobY + (waterY - startBobY) * t - Math.sin(t * Math.PI) * 11;
+      return {
+        phase: 'cast',
+        handX,
+        handY,
+        rodMidX,
+        rodMidY,
+        rodTipX,
+        rodTipY,
+        lineVisible: true,
+        lineMidX: (rodTipX + lineEndX) * 0.5,
+        lineMidY: (rodTipY + lineEndY) * 0.5 - Math.sin(t * Math.PI) * 3.5,
+        lineEndX,
+        lineEndY,
+        bobberVisible: true,
+        bobberSubmerge: 0,
+        splashStrength: 0,
+        waterX,
+        waterY,
+        fishVisible: false,
+        fishX: 0,
+        fishY: 0,
+        fishRotRad: 0,
+        fishScaleMul: 0,
+        bodyLeanRad: dir * 0.09 * Math.sin(t * Math.PI),
+      };
+    }
+
+    const t = ease((cp - 0.72) / 0.28);
+    const rodTipX = extTipX + (steadyTipX - extTipX) * t;
+    const rodTipY = extTipY + (steadyTipY - extTipY) * t;
+    const rodMidX = (handX + rodTipX) * 0.5;
+    const rodMidY = (handY + rodTipY) * 0.5 - 2.0;
+    return {
+      phase: 'cast',
+      handX,
+      handY,
+      rodMidX,
+      rodMidY,
+      rodTipX,
+      rodTipY,
+      lineVisible: true,
+      lineMidX: (rodTipX + waterX) * 0.5,
+      lineMidY: (rodTipY + waterY) * 0.5 + 2.4 * t,
+      lineEndX: waterX,
+      lineEndY: waterY,
+      bobberVisible: true,
+      bobberSubmerge: 0,
+      splashStrength: Math.sin(t * Math.PI) * 0.78,
+      waterX,
+      waterY,
+      fishVisible: false,
+      fishX: 0,
+      fishY: 0,
+      fishRotRad: 0,
+      fishScaleMul: 0,
+      bodyLeanRad: dir * 0.03 * (1 - t),
+    };
+  }
+
+  // Phase 2: Wait (calm breathing rod + floating bobber + slack catenary)
+  if (p < 0.60) {
+    const breath = Math.sin(elapsedSec * 2.2 + unitId) * 0.6;
+    const bob = Math.sin(elapsedSec * 3.4 + unitId) * 0.75;
+    const rodTipX = steadyTipX;
+    const rodTipY = steadyTipY + breath;
+    const lineEndX = waterX;
+    const lineEndY = waterY + bob;
+    return {
+      phase: 'wait',
+      handX,
+      handY,
+      rodMidX: (handX + rodTipX) * 0.5,
+      rodMidY: (handY + rodTipY) * 0.5 - 2.0,
+      rodTipX,
+      rodTipY,
+      lineVisible: true,
+      lineMidX: (rodTipX + lineEndX) * 0.5,
+      lineMidY: (rodTipY + lineEndY) * 0.5 + 3.0,
+      lineEndX,
+      lineEndY,
+      bobberVisible: true,
+      bobberSubmerge: 0,
+      splashStrength: 0.22,
+      waterX,
+      waterY,
+      fishVisible: false,
+      fishX: 0,
+      fishY: 0,
+      fishRotRad: 0,
+      fishScaleMul: 0,
+      bodyLeanRad: 0,
+    };
+  }
+
+  // Phase 3: Bite (rapid fish tugs flex rod downward and submerge bobber)
+  if (p < 0.74) {
+    const bp = (p - 0.60) / 0.14;
+    const tug = Math.abs(Math.sin(bp * Math.PI * 3.5));
+    const rodTipX = steadyTipX + ux * (tug * 1.2);
+    const rodTipY = steadyTipY + 1.5 + tug * 4.8;
+    const rodMidX = (handX + rodTipX) * 0.5;
+    const rodMidY = (handY + rodTipY) * 0.5 - (3.2 + tug * 2.2);
+    const lineEndX = waterX + Math.sin(bp * Math.PI * 7) * 1.1;
+    const lineEndY = waterY + 2.4 * tug;
+    return {
+      phase: 'bite',
+      handX,
+      handY,
+      rodMidX,
+      rodMidY,
+      rodTipX,
+      rodTipY,
+      lineVisible: true,
+      lineMidX: (rodTipX + lineEndX) * 0.5,
+      lineMidY: (rodTipY + lineEndY) * 0.5,
+      lineEndX,
+      lineEndY,
+      bobberVisible: true,
+      bobberSubmerge: 0.35 + tug * 0.65,
+      splashStrength: 0.55 + tug * 0.45,
+      waterX,
+      waterY,
+      fishVisible: false,
+      fishX: 0,
+      fishY: 0,
+      fishRotRad: 0,
+      fishScaleMul: 0,
+      bodyLeanRad: dir * 0.04 * tug,
+    };
+  }
+
+  // Phase 4: Reel in (fisherman leans back, sweeps rod up, pulls wriggling fish out of water)
+  const rp = (p - 0.74) / 0.26;
+  const eased = ease(rp);
+  const rodTipX = handX + ux * (17.5 - 8.5 * eased);
+  const rodTipY = steadyTipY - 10.5 * eased;
+  const rodMidX = (handX + rodTipX) * 0.5 + ux * (2.2 * Math.sin(rp * Math.PI));
+  const rodMidY = (handY + rodTipY) * 0.5 - (3.4 + 2.6 * Math.sin(rp * Math.PI));
+  const fishX = waterX + (handX - waterX) * eased;
+  const fishY = waterY + (handY - 2 - waterY) * eased - Math.sin(rp * Math.PI) * 13.5;
+  const fishScaleMul = 0.45 + 0.55 * Math.min(1, rp / 0.22);
+  const fishRotRad = Math.sin(rp * Math.PI * 6) * 0.36 + (dir > 0 ? -0.32 : 0.32);
+
+  return {
+    phase: 'reel',
+    handX,
+    handY,
+    rodMidX,
+    rodMidY,
+    rodTipX,
+    rodTipY,
+    lineVisible: true,
+    lineMidX: (rodTipX + fishX) * 0.5,
+    lineMidY: (rodTipY + fishY - 1.5) * 0.5,
+    lineEndX: fishX,
+    lineEndY: fishY - 1.5,
+    bobberVisible: false,
+    bobberSubmerge: 0,
+    splashStrength: rp < 0.55 ? 1 - rp / 0.55 : 0,
+    waterX,
+    waterY,
+    fishVisible: true,
+    fishX,
+    fishY,
+    fishRotRad,
+    fishScaleMul,
+    bodyLeanRad: -dir * 0.11 * Math.sin(rp * Math.PI),
   };
 }

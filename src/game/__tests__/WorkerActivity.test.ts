@@ -851,4 +851,59 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
     castleMap.setTerrain(12, 10, Terrain.Water);
     expect(resolveDoorwayDropTile(castleMap, 10, 10)).toEqual({ x: 10, y: 12 });
   });
+
+  test('fisherman equips rod (not scythe), emits water splash chips on cast/reel, and catches Fish; waterworks equips bucket', () => {
+    const map = createFlatGrassMap(24);
+    for (let y = 10; y <= 14; y++) {
+      for (let x = 12; x <= 15; x++) {
+        map.setTerrain(x, y, Terrain.Water);
+      }
+    }
+
+    const fishLayout = getBuildingWorkLayout(BuildingType.Fisherman, 'romans');
+    expect(fishLayout.tool).toBe('rod');
+    expect(fishLayout.chipKind).toBe('water');
+
+    const waterLayout = getBuildingWorkLayout(BuildingType.Waterworks, 'romans');
+    expect(waterLayout.tool).toBe('bucket');
+    expect(waterLayout.chipKind).toBe('water');
+
+    const economy = new Economy();
+    economy.addResource(ResourceType.Planks, 20);
+    economy.addResource(ResourceType.Stone, 20);
+    const hut = economy.tryPlaceBuilding(BuildingType.Fisherman, 9, 12, map, 1)!;
+    hut.constructionProgress = 1.0;
+    hut.isActive = true;
+
+    const um = new UnitManager();
+    const fisher = um.spawnUnit(UnitKind.Settler, 10, 12);
+    fisher.ownerId = 1;
+    fisher.assignTo(hut.index);
+    hut.assignedSettlers.push(fisher.id);
+
+    const events: WorkerVisualEvent[] = [];
+    let sawRodWorking = false;
+    let sawCaughtFish = false;
+
+    for (let t = 0; t < 240; t++) {
+      um.tick(map);
+      tickWorkerActivity(fisher, hut, economy, map, events, t, 'romans');
+      if (fisher.workPhase === 'working') {
+        expect(fisher.workTool).toBe('rod');
+        expect(fisher.workTool).not.toBe('scythe');
+        sawRodWorking = true;
+      }
+      if (fisher.carrying?.resource === ResourceType.Fish) {
+        sawCaughtFish = true;
+        break;
+      }
+    }
+
+    expect(sawRodWorking).toBe(true);
+    expect(sawCaughtFish).toBe(true);
+
+    const splashEvents = events.filter((e) => e.type === 'work_chips');
+    expect(splashEvents).toHaveLength(2);
+    expect(splashEvents.every((e) => e.kind === 'water')).toBe(true);
+  });
 });

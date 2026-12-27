@@ -247,7 +247,7 @@ export class Unit {
   /** True while the worker is inside their assigned hut (hidden outside, window light ON). */
   isInsideBuilding: boolean = false;
   /** Visible hand tool while walking to work site or working. */
-  workTool: 'axe' | 'pickaxe' | 'scythe' | 'rod' | 'hammer' | 'saw' | null = null;
+  workTool: 'axe' | 'pickaxe' | 'scythe' | 'rod' | 'bucket' | 'hammer' | 'saw' | null = null;
   /** Current Settlers-style worker loop phase. */
   workPhase: WorkPhase = 'idle';
   /** Remaining simulation ticks in current workPhase. */

@@ -366,7 +366,6 @@ describe('Paused Production & Balanced Settler Logistics', () => {
     expect(carrier.isIdle()).toBe(true);
   });
 
-<<<<<<< HEAD
   test('surplus Wood flows into Castle after Sawmill (Tier 2), and nearest warehouse wins (with filter fallback)', () => {
     const map = createFlatGrassMap(34);
     const economy = new Economy();
@@ -438,7 +437,8 @@ describe('Paused Production & Balanced Settler Logistics', () => {
     economy.setStorageResourceAllowed(castle.index, ResourceType.Wood, false);
     const matchFallback = economy.logistics.matchDemand();
     expect(matchFallback?.demand.buildingIndex).toBe(yard.index);
-=======
+  });
+
   test('carrier delivering to radius-0 Sawmill walks right up to SW courtyard inputPile and aims put_down actionCue there', () => {
     const map = createFlatGrassMap(24);
     const economy = new Economy();
@@ -482,6 +482,5 @@ describe('Paused Production & Balanced Settler Logistics', () => {
     expect(deliveredDistToInput).toBeLessThanOrEqual(0.8);
     expect(cueX).toBeCloseTo(expectedX, 3);
     expect(cueY).toBeCloseTo(expectedY, 3);
->>>>>>> origin/feat/closer-building-wares
   });
 });
