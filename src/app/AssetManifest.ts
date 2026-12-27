@@ -5,7 +5,7 @@
  * and PWA UI asset. Validated at build time by `scripts/validate_assets.mjs`.
  */
 
-export const ASSET_VERSION = 'iso-v23';
+export const ASSET_VERSION = 'iso-v24';
 
 export function versionedAssetUrl(url: string): string {
   return `${url}?v=${ASSET_VERSION}`;
@@ -185,6 +185,22 @@ export const SPRITE_ATLASES = {
   unitsWalkImage: '/sprites/units_walk_atlas.webp',
   unitsWalkTunicJson: '/sprites/units_walk_tunic_atlas.json',
   unitsWalkTunicImage: '/sprites/units_walk_tunic_atlas.webp',
+  unitsRomansJson: '/sprites/units_romans_atlas.json',
+  unitsRomansImage: '/sprites/units_romans_atlas.webp',
+  unitsRomansTunicJson: '/sprites/units_romans_tunic_atlas.json',
+  unitsRomansTunicImage: '/sprites/units_romans_tunic_atlas.webp',
+  unitsRomansWalkJson: '/sprites/units_romans_walk_atlas.json',
+  unitsRomansWalkImage: '/sprites/units_romans_walk_atlas.webp',
+  unitsRomansWalkTunicJson: '/sprites/units_romans_walk_tunic_atlas.json',
+  unitsRomansWalkTunicImage: '/sprites/units_romans_walk_tunic_atlas.webp',
+  unitsVikingsJson: '/sprites/units_vikings_atlas.json',
+  unitsVikingsImage: '/sprites/units_vikings_atlas.webp',
+  unitsVikingsTunicJson: '/sprites/units_vikings_tunic_atlas.json',
+  unitsVikingsTunicImage: '/sprites/units_vikings_tunic_atlas.webp',
+  unitsVikingsWalkJson: '/sprites/units_vikings_walk_atlas.json',
+  unitsVikingsWalkImage: '/sprites/units_vikings_walk_atlas.webp',
+  unitsVikingsWalkTunicJson: '/sprites/units_vikings_walk_tunic_atlas.json',
+  unitsVikingsWalkTunicImage: '/sprites/units_vikings_walk_tunic_atlas.webp',
 } as const;
 
 export const FACTION_BUILDING_ATLASES: Readonly<Record<SpriteBuildingNation, { json: string; image: string }>> = {
@@ -211,6 +227,41 @@ export const FACTION_BUILDING_ATLASES: Readonly<Record<SpriteBuildingNation, { j
   greeks: {
     json: SPRITE_ATLASES.buildingsGreeksJson,
     image: SPRITE_ATLASES.buildingsGreeksImage,
+  },
+};
+
+export interface FactionUnitAtlasPack {
+  json: string;
+  image: string;
+  tunicJson: string;
+  tunicImage: string;
+  walkJson: string;
+  walkImage: string;
+  walkTunicJson: string;
+  walkTunicImage: string;
+}
+
+/** Lazy-loaded bespoke per-faction unit atlases (remaining 4 factions use legacy units_* fallback until generated). */
+export const FACTION_UNIT_ATLASES: Readonly<Partial<Record<SpriteBuildingNation, FactionUnitAtlasPack>>> = {
+  romans: {
+    json: SPRITE_ATLASES.unitsRomansJson,
+    image: SPRITE_ATLASES.unitsRomansImage,
+    tunicJson: SPRITE_ATLASES.unitsRomansTunicJson,
+    tunicImage: SPRITE_ATLASES.unitsRomansTunicImage,
+    walkJson: SPRITE_ATLASES.unitsRomansWalkJson,
+    walkImage: SPRITE_ATLASES.unitsRomansWalkImage,
+    walkTunicJson: SPRITE_ATLASES.unitsRomansWalkTunicJson,
+    walkTunicImage: SPRITE_ATLASES.unitsRomansWalkTunicImage,
+  },
+  vikings: {
+    json: SPRITE_ATLASES.unitsVikingsJson,
+    image: SPRITE_ATLASES.unitsVikingsImage,
+    tunicJson: SPRITE_ATLASES.unitsVikingsTunicJson,
+    tunicImage: SPRITE_ATLASES.unitsVikingsTunicImage,
+    walkJson: SPRITE_ATLASES.unitsVikingsWalkJson,
+    walkImage: SPRITE_ATLASES.unitsVikingsWalkImage,
+    walkTunicJson: SPRITE_ATLASES.unitsVikingsWalkTunicJson,
+    walkTunicImage: SPRITE_ATLASES.unitsVikingsWalkTunicImage,
   },
 };
 

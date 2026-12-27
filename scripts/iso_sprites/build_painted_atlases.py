@@ -1541,9 +1541,8 @@ def make_build_help_badge(kind: str) -> Image.Image:
     return img
 
 
-def build_units_atlases() -> Tuple[Dict[str, Image.Image], Dict[str, Image.Image]]:
-    frames, tunic_frames, _plans = build_non_walk_unit_frames_with_tunics(ART_DIR / "units")
-
+def _build_units_wares_and_badges() -> Dict[str, Image.Image]:
+    frames: Dict[str, Image.Image] = {}
     for wkey in (
         "wood", "planks", "stone", "coal", "ironore", "iron", "gold",
         "grain", "flour", "bread", "fish", "livestock", "meat", "water", "beer",
@@ -1553,7 +1552,38 @@ def build_units_atlases() -> Tuple[Dict[str, Image.Image], Dict[str, Image.Image
 
     for hkey in ("help_small", "help_medium", "help_large", "help_mine", "help_flag", "ping_beacon"):
         frames[hkey] = make_build_help_badge(hkey)
+    return frames
 
+
+def build_units_common_atlas() -> Dict[str, Image.Image]:
+    return _build_units_wares_and_badges()
+
+
+def build_faction_unit_atlases(faction: str) -> Tuple[Dict[str, Image.Image], Dict[str, Image.Image]]:
+    raw_frames, raw_tunic_frames, _plans = build_non_walk_unit_frames_with_tunics(ART_DIR / "units" / faction)
+    prefix = f"{faction}_"
+    frames = {f"{prefix}{k}": v for k, v in raw_frames.items()}
+    tunic_frames = {f"{prefix}{k}": v for k, v in raw_tunic_frames.items()}
+    return frames, tunic_frames
+
+
+def build_faction_walk_atlases(
+    faction: str,
+    walk_dir: Path | None = None,
+) -> Tuple[Dict[str, Image.Image], Dict[str, Image.Image]]:
+    from synthesize_full_walk_cycles import WALK_SYNTH_DIR
+
+    src = walk_dir if walk_dir is not None else (WALK_SYNTH_DIR / faction)
+    raw_frames, raw_tunic_frames = build_walk_atlas_frames_with_tunics(src)
+    prefix = f"{faction}_"
+    frames = {f"{prefix}{k}": v for k, v in raw_frames.items()}
+    tunic_frames = {f"{prefix}{k}": v for k, v in raw_tunic_frames.items()}
+    return frames, tunic_frames
+
+
+def build_units_atlases() -> Tuple[Dict[str, Image.Image], Dict[str, Image.Image]]:
+    frames, tunic_frames, _plans = build_non_walk_unit_frames_with_tunics(ART_DIR / "units")
+    frames.update(_build_units_wares_and_badges())
     return frames, tunic_frames
 
 
@@ -1645,6 +1675,24 @@ def main() -> None:
         help="Rebuild only units_atlas and units_tunic_atlas (skips walk/terrain/nature/buildings).",
     )
     ap.add_argument(
+        "--units-common-only",
+        action="store_true",
+        help="Rebuild only units_common_atlas (shared wares & build-help badges).",
+    )
+    ap.add_argument(
+        "--units-faction",
+        type=str,
+        choices=ALL_BUILDING_FACTIONS,
+        default=None,
+        help="Rebuild the 4 per-faction unit atlases (base, tunic, walk, walk_tunic).",
+    )
+    ap.add_argument(
+        "--walk-dir",
+        type=Path,
+        default=None,
+        help="Optional synthesized walk frame directory for --units-faction.",
+    )
+    ap.add_argument(
         "--nature-only",
         action="store_true",
         help="Rebuild only nature_atlas (skips terrain/buildings/units).",
@@ -1668,7 +1716,21 @@ def main() -> None:
     )
     args = ap.parse_args()
 
-    if args.faction:
+    if args.units_faction:
+        f = args.units_faction
+        uf, utf = build_faction_unit_atlases(f)
+        wf, wtf = build_faction_walk_atlases(f, walk_dir=args.walk_dir)
+        atlases = [
+            (f"units_{f}_atlas", uf),
+            (f"units_{f}_tunic_atlas", utf),
+            (f"units_{f}_walk_atlas", wf),
+            (f"units_{f}_walk_tunic_atlas", wtf),
+        ]
+    elif args.units_common_only:
+        atlases = [
+            ("units_common_atlas", build_units_common_atlas()),
+        ]
+    elif args.faction:
         atlases = [
             (f"buildings_{args.faction}_atlas", build_faction_buildings_atlas(args.faction)),
         ]
