@@ -6,6 +6,7 @@
  * sprite variety stay 100% unit-testable in Node/Jest.
  */
 
+import { spriteNationKey } from '../app/AssetManifest';
 import { Terrain } from '../game/types';
 import { tileToIso } from './IsoProjection';
 
@@ -137,6 +138,18 @@ export function borderStoneSpriteKey(ownerId: number, variant: number): string {
   const pid = (((Math.max(1, Math.floor(ownerId)) - 1) % BORDER_STONE_PLAYERS) + BORDER_STONE_PLAYERS) % BORDER_STONE_PLAYERS + 1;
   const v = ((Math.floor(variant) % BORDER_STONE_VARIANTS) + BORDER_STONE_VARIANTS) % BORDER_STONE_VARIANTS;
   return `border_stone_p${pid}_${v}`;
+}
+
+/** Resolve the nature_atlas base frame key for a faction's painted border stone variant. */
+export function factionBorderStoneSpriteKey(nation: string, variant: number): string {
+  const v = ((Math.floor(variant) % BORDER_STONE_VARIANTS) + BORDER_STONE_VARIANTS) % BORDER_STONE_VARIANTS;
+  return `border_stone_${spriteNationKey(nation)}_${v}`;
+}
+
+/** Resolve the pixel-aligned grayscale player-color tint overlay frame key for a faction border stone. */
+export function factionBorderStoneTintKey(nation: string, variant: number): string {
+  const v = ((Math.floor(variant) % BORDER_STONE_VARIANTS) + BORDER_STONE_VARIANTS) % BORDER_STONE_VARIANTS;
+  return `border_stone_${spriteNationKey(nation)}_${v}_tint`;
 }
 
 function isWaterTerrain(terrain: Terrain | undefined): boolean {

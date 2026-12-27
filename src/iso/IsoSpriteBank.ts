@@ -22,7 +22,11 @@ import {
   computeConstructionVisuals,
   getBuildingSilhouette,
 } from './BuildingSilhouettes';
-import { borderStoneSpriteKey } from './IsoBorderStones';
+import {
+  borderStoneSpriteKey,
+  factionBorderStoneSpriteKey,
+  factionBorderStoneTintKey,
+} from './IsoBorderStones';
 import { resolveUnitSpriteKey, type CanonicalWalkDir } from './IsoAnimationMath';
 
 export class IsoSpriteBank {
@@ -348,8 +352,18 @@ export class IsoSpriteBank {
     return this.get(idleFallback);
   }
 
-  /** Hand-painted Settlers IV Grenzstein texture for player 1..4 and variant 0..2. */
-  borderStoneTexture(ownerId: number, variant: number): Texture {
+  /** Hand-painted Settlers IV Grenzstein base texture (faction-specific when nation is given, legacy fallback otherwise). */
+  borderStoneTexture(ownerId: number, variant: number, nation?: SpriteBuildingNation): Texture {
+    if (nation) {
+      const key = factionBorderStoneSpriteKey(nation, variant);
+      if (this.has(key)) return this.get(key);
+    }
     return this.get(borderStoneSpriteKey(ownerId, variant));
+  }
+
+  /** Pixel-aligned grayscale player-color tint overlay for a faction border stone (or null if absent). */
+  borderStoneTintTexture(nation: SpriteBuildingNation, variant: number): Texture | null {
+    const key = factionBorderStoneTintKey(nation, variant);
+    return this.has(key) ? this.get(key) : null;
   }
 }

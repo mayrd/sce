@@ -1,10 +1,13 @@
 import fs from 'fs';
 import path from 'path';
+import { SPRITE_BUILDING_NATIONS } from '../../app/AssetManifest';
 import {
   BORDER_STONE_PLAYERS,
   BORDER_STONE_VARIANTS,
   borderStoneSpriteKey,
   computeTileBorderStones,
+  factionBorderStoneSpriteKey,
+  factionBorderStoneTintKey,
 } from '../IsoBorderStones';
 import { tileToIso } from '../IsoProjection';
 
@@ -79,6 +82,31 @@ describe('IsoBorderStones', () => {
     // Out-of-range ownerIds & variants wrap deterministically
     expect(borderStoneSpriteKey(0, 0)).toBe('border_stone_p1_0');
     expect(borderStoneSpriteKey(5, 4)).toBe('border_stone_p1_1');
+  });
+
+  test('all 6 factions have 3 base + 3 pixel-aligned tint frames (44x52) in nature_atlas.json', () => {
+    const atlasPath = path.resolve(__dirname, '../../../assets/sprites/nature_atlas.json');
+    const atlas = JSON.parse(fs.readFileSync(atlasPath, 'utf8'));
+
+    for (const nation of SPRITE_BUILDING_NATIONS) {
+      for (let v = 0; v < BORDER_STONE_VARIANTS; v++) {
+        const baseKey = factionBorderStoneSpriteKey(nation, v);
+        const tintKey = factionBorderStoneTintKey(nation, v);
+        expect(baseKey).toBe(`border_stone_${nation}_${v}`);
+        expect(tintKey).toBe(`border_stone_${nation}_${v}_tint`);
+        expect(atlas.frames[baseKey]).toBeDefined();
+        expect(atlas.frames[tintKey]).toBeDefined();
+        expect(atlas.frames[baseKey].frame.w).toBe(44);
+        expect(atlas.frames[baseKey].frame.h).toBe(52);
+        expect(atlas.frames[tintKey].frame.w).toBe(44);
+        expect(atlas.frames[tintKey].frame.h).toBe(52);
+      }
+    }
+
+    // Legacy alias & variant wrap
+    expect(factionBorderStoneSpriteKey('mayans', 4)).toBe('border_stone_incas_1');
+    expect(factionBorderStoneTintKey('mayans', 4)).toBe('border_stone_incas_1_tint');
+    expect(factionBorderStoneSpriteKey('trojans', -1)).toBe('border_stone_romans_2');
   });
 
   test('border stones never mirror horizontally while exercising all 3 variants', () => {
