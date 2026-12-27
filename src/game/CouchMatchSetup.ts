@@ -332,10 +332,10 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
       garrisonStartingSoldier(loop, castle, UnitKind.Bowman, seat.playerId, castleStance);
     }
 
-    // Physical starting crates outside the Castle
+    // Physical starting crates beside the Castle front courtyard
     for (let i = 0; i < 3; i++) {
-      eco.logistics.spawnItem(ResourceType.Planks, a.x - 2, a.y - 1);
-      eco.logistics.spawnItem(ResourceType.Stone, a.x - 1, a.y - 2);
+      eco.logistics.spawnItem(ResourceType.Planks, a.x + 2, a.y);
+      eco.logistics.spawnItem(ResourceType.Stone, a.x, a.y + 2);
     }
 
     if (seat.kind === 'human') {

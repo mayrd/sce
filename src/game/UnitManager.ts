@@ -6,7 +6,7 @@
  */
 
 import { Unit } from './Unit';
-import { UnitKind, UnitState, UnitStance } from './types';
+import { Terrain, UnitKind, UnitState, UnitStance } from './types';
 import { Map as GameMap } from './Map';
 import { Pathfinder, Path } from './Pathfinder';
 import { computeSoldierHitDamage } from './SoldierRanks';
@@ -342,6 +342,7 @@ export class UnitManager {
         unit.logisticsTargetBuildingIndex === null &&
         unit.carrying === null &&
         !(unit.assignedBuilding !== null && (unit.path !== null || unit.workPhase === 'idle')) &&
+        !(unit.path !== null && map.get(Math.floor(unit.x), Math.floor(unit.y))?.terrain === Terrain.Mountain) &&
         !(
           unit.kind === UnitKind.Geologist &&
           (unit.path !== null ||

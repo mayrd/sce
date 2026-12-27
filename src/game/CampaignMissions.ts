@@ -499,8 +499,8 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   garrisonSoldier(loop, p1Castle, UnitKind.Bowman, 1, UnitStance.Defensive);
 
   for (let i = 0; i < 3; i++) {
-    eco.logistics.spawnItem(ResourceType.Planks, p1X - 2, p1Y - 1);
-    eco.logistics.spawnItem(ResourceType.Stone, p1X - 1, p1Y - 2);
+    eco.logistics.spawnItem(ResourceType.Planks, p1X + 2, p1Y);
+    eco.logistics.spawnItem(ResourceType.Stone, p1X, p1Y + 2);
   }
 
   if (isCh1) {
