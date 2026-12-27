@@ -25,7 +25,14 @@ import { Map as GameMap } from './Map';
 import { Terrain, UnitState } from './types';
 import { BuildingType, ResourceType, buildingOutputs, productionInterval, requiresSettler } from '../economy/types';
 import { Pathfinder } from './Pathfinder';
-import type { BuildingHealthStatus } from './BuildCapabilities';
+import {
+  getBuildingFootprintRadius,
+  isMineBuilding,
+  type BuildingHealthStatus,
+} from './BuildCapabilities';
+
+/** Fractional tile offset from a building's flag tile to its left-side waiting input stack (~-12, +2 px iso). */
+export const FLAG_INPUT_WARE_TILE_OFFSET = { dx: -0.125, dy: 0.25 } as const;
 
 export interface WorkerVisualEvent {
   type: 'tree_fall' | 'tree_plant' | 'work_chips' | 'produce';
@@ -972,26 +979,26 @@ export function resolveDoorwayDropTile(
   buildingX: number,
   buildingY: number,
   allowMountain = false,
+  footprintRadius = 0,
 ): { x: number; y: number } {
   const bx = Math.floor(buildingX);
   const by = Math.floor(buildingY);
-  const offsets: Array<[number, number]> = [
-    // Front-right courtyard output spot first (visually separated from left door/input stack)
+  const frontOffsets: Array<[number, number]> = [
     [1, 1],
     [0, 1],
     [1, 0],
     [1, 2],
-    [0, 2],
-    [-1, 2],
     [2, 1],
-    // Radius 1 ring
+    [0, 2],
+    [2, 0],
+  ];
+  const fallbackOffsets: Array<[number, number]> = [
+    [-1, 2],
     [-1, 0],
     [0, -1],
     [-1, 1],
     [1, -1],
     [-1, -1],
-    // Radius 2 ring (clears 3x3 building footprints)
-    [2, 0],
     [-2, 0],
     [0, -2],
     [-2, 1],
@@ -1000,7 +1007,11 @@ export function resolveDoorwayDropTile(
     [1, -2],
     [-1, -2],
   ];
-  for (const [dx, dy] of offsets) {
+  const outsideFootprint = (dx: number, dy: number): boolean =>
+    Math.max(Math.abs(dx), Math.abs(dy)) > footprintRadius;
+
+  for (const [dx, dy] of frontOffsets) {
+    if (!outsideFootprint(dx, dy)) continue;
     const nx = bx + dx;
     const ny = by + dy;
     if (Pathfinder.isPassable(map, nx, ny)) {
@@ -1008,7 +1019,26 @@ export function resolveDoorwayDropTile(
     }
   }
   if (allowMountain) {
-    for (const [dx, dy] of offsets) {
+    for (const [dx, dy] of frontOffsets) {
+      if (!outsideFootprint(dx, dy)) continue;
+      const nx = bx + dx;
+      const ny = by + dy;
+      if (Pathfinder.isPassableFor(map, nx, ny, null, true)) {
+        return { x: nx, y: ny };
+      }
+    }
+  }
+  for (const [dx, dy] of fallbackOffsets) {
+    if (!outsideFootprint(dx, dy)) continue;
+    const nx = bx + dx;
+    const ny = by + dy;
+    if (Pathfinder.isPassable(map, nx, ny)) {
+      return { x: nx, y: ny };
+    }
+  }
+  if (allowMountain) {
+    for (const [dx, dy] of fallbackOffsets) {
+      if (!outsideFootprint(dx, dy)) continue;
       const nx = bx + dx;
       const ny = by + dy;
       if (Pathfinder.isPassableFor(map, nx, ny, null, true)) {
@@ -1017,6 +1047,19 @@ export function resolveDoorwayDropTile(
     }
   }
   return { x: bx, y: by };
+}
+
+/** Resolve the canonical front player-flag tile where both input and output wares are placed for a building. */
+export function resolveBuildingFlagTile(
+  map: GameMap,
+  building: Pick<BuildingData, 'kind' | 'x' | 'y'>,
+): { x: number; y: number } {
+  const allowMountain =
+    isFoodMine(building.kind) ||
+    isMineBuilding(building.kind) ||
+    Pathfinder.isMountainTile(map, building.x, building.y);
+  const footprintRadius = getBuildingFootprintRadius(building.kind);
+  return resolveDoorwayDropTile(map, building.x, building.y, allowMountain, footprintRadius);
 }
 
 function stepTowardLocal(unit: Unit, targetX: number, targetY: number, step = LOCAL_WALK_STEP): boolean {
@@ -1144,8 +1187,7 @@ function consumeWorkshopPlan(building: BuildingData, economy: Economy, plan: Wor
 
 function refundWorkshopInputs(unit: Unit, building: BuildingData, economy: Economy, map: GameMap): void {
   if (!unit.pendingWorkshopInputs) return;
-  const allowMountain = isFoodMine(building.kind) || Pathfinder.isMountainTile(map, building.x, building.y);
-  const drop = resolveDoorwayDropTile(map, building.x, building.y, allowMountain);
+  const drop = resolveBuildingFlagTile(map, building);
   for (const inp of unit.pendingWorkshopInputs) {
     const accepted = economy.depositBuildingInput(building, inp.resource, inp.amount);
     const overflow = inp.amount - accepted;
@@ -1169,8 +1211,7 @@ function depositProductionLoot(
   map: GameMap,
   events: WorkerVisualEvent[],
 ): boolean {
-  const allowMountain = isFoodMine(building.kind) || Pathfinder.isMountainTile(map, building.x, building.y);
-  const drop = resolveDoorwayDropTile(map, building.x, building.y, allowMountain);
+  const drop = resolveBuildingFlagTile(map, building);
   let deposited = false;
   let remainingRoom = Math.max(
     0,
@@ -1266,9 +1307,9 @@ export function tickWorkerActivity(
   const doorThresholdY = building.y + layout.doorThreshold.dy;
   const doorFrontX = building.x + layout.doorFront.dx;
   const doorFrontY = building.y + layout.doorFront.dy;
-  const inputX = building.x + layout.inputPile.dx + slotOffX;
-  const inputY = building.y + layout.inputPile.dy + slotOffY;
-  const dropTile = resolveDoorwayDropTile(map, building.x, building.y, allowMountain);
+  const dropTile = resolveBuildingFlagTile(map, building);
+  const inputX = dropTile.x + FLAG_INPUT_WARE_TILE_OFFSET.dx + slotOffX;
+  const inputY = dropTile.y + FLAG_INPUT_WARE_TILE_OFFSET.dy + slotOffY;
 
   const outputs = economy.getBuildingOutputs(building.kind);
   if (outputs.length > 0) {
@@ -2208,8 +2249,7 @@ export function computeBuildingProductionInfo(
     }
   }
 
-  const allowMountain = isFoodMine(building.kind) || Pathfinder.isMountainTile(map, building.x, building.y);
-  const dropTile = resolveDoorwayDropTile(map, building.x, building.y, allowMountain);
+  const dropTile = resolveBuildingFlagTile(map, building);
 
   // Build output storage slots using unified Economy helper (matches simulation cap 100%)
   const outputs: ProductionSlotInfo[] = reqOutputs.map((out) => ({
@@ -2269,8 +2309,8 @@ export function computeBuildingProductionInfo(
   const doorThresholdY = building.y + layout.doorThreshold.dy;
   const doorFrontX = building.x + layout.doorFront.dx;
   const doorFrontY = building.y + layout.doorFront.dy;
-  const inputX = building.x + layout.inputPile.dx + slotOffX;
-  const inputY = building.y + layout.inputPile.dy + slotOffY;
+  const inputX = dropTile.x + FLAG_INPUT_WARE_TILE_OFFSET.dx + slotOffX;
+  const inputY = dropTile.y + FLAG_INPUT_WARE_TILE_OFFSET.dy + slotOffY;
 
   const safeSecPerTick = Math.max(0.05, secondsPerTick);
   const toSeconds = (ticks: number): number | null =>

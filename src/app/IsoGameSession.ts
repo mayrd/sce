@@ -41,7 +41,7 @@ import {
 } from '../game/BuildCapabilities';
 import { Pathfinder } from '../game/Pathfinder';
 import { computeCameraBiomeWeights } from '../game/AudioEcology';
-import { computeBuildingProductionInfo, resolveDoorwayDropTile } from '../game/WorkerActivity';
+import { computeBuildingProductionInfo, resolveBuildingFlagTile, resolveDoorwayDropTile } from '../game/WorkerActivity';
 import { type FoleySoundId } from '../audio/FoleySynth';
 import { SoundManager } from '../audio/SoundManager';
 import { BackgroundSimClock, formatCatchUpDuration } from '../core/BackgroundSimClock';
@@ -573,9 +573,10 @@ export class IsoGameSession {
         if (b.hp <= 0 || b.constructionProgress < 1.0) continue;
         const prev = this.prevBuildingProdCounter.get(b.index) ?? 0;
         if (prev > 1 && b.productionCounter < prev && b.productionCounter <= 1) {
+          const flag = resolveBuildingFlagTile(this.loop.map, b);
           this.workBursts.push({
-            x: b.x,
-            y: b.y + 0.55,
+            x: flag.x,
+            y: flag.y,
             age: 0,
             duration: 0.75,
             kind: 'produce',
@@ -2452,14 +2453,7 @@ export class IsoGameSession {
     if (this.selectedBuildingIndex !== null) {
       const b = this.loop.economy.getBuilding(this.selectedBuildingIndex);
       if (b && b.hp > 0) {
-        const allowMountain =
-          b.kind === BuildingType.Mine ||
-          b.kind === BuildingType.CoalMine ||
-          b.kind === BuildingType.IronOreMine ||
-          b.kind === BuildingType.GoldMine ||
-          b.kind === BuildingType.SulfurMine ||
-          Pathfinder.isMountainTile(this.loop.map, b.x, b.y);
-        const drop = resolveDoorwayDropTile(this.loop.map, b.x, b.y, allowMountain);
+        const drop = resolveBuildingFlagTile(this.loop.map, b);
         const outputPileCount = this.loop.economy.getBuildingOutputTotal(b, drop.x, drop.y);
         const status = evaluateBuildingStatus(
           b,

@@ -40,6 +40,7 @@ import {
   registerTowerMedicineDemands,
   tickTowerMedicineHealing,
 } from './TowerMedicine';
+import { resolveBuildingFlagTile } from './WorkerActivity';
 import {
   type CampaignRuntimeState,
   type PortalGate,
@@ -221,6 +222,7 @@ export class GameLoop {
       }
       return count;
     };
+    this.economy.buildingFlagResolver = (b) => resolveBuildingFlagTile(this.map, b);
   }
 
   update(dt: number): void {
@@ -1177,6 +1179,7 @@ export class GameLoop {
       this.roadNetwork.deserialize(data.roads);
     }
     this.map.roadSpeedResolver = (x, y) => this.roadNetwork.getPathPreferenceMultiplier(x, y);
+    this.economy.buildingFlagResolver = (b) => resolveBuildingFlagTile(this.map, b);
 
     this.matchStats = new MatchStatsTracker();
     if (data.matchStats) {

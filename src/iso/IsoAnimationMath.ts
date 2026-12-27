@@ -78,6 +78,38 @@ export function getGroundWareSlotOffset(stackIdx: number): { ox: number; oy: num
   };
 }
 
+const FLAG_INPUT_WARE_SLOTS: ReadonlyArray<{ ox: number; oy: number }> = [
+  { ox: -11, oy: 3 },
+  { ox: -19, oy: 5 },
+  { ox: -11, oy: -2.5 },
+  { ox: -19, oy: -0.5 },
+  { ox: -15, oy: 7.5 },
+  { ox: -15, oy: 2 },
+];
+
+const FLAG_OUTPUT_WARE_SLOTS: ReadonlyArray<{ ox: number; oy: number }> = [
+  { ox: 11, oy: 3 },
+  { ox: 19, oy: 5 },
+  { ox: 11, oy: -2.5 },
+  { ox: 19, oy: -0.5 },
+  { ox: 15, oy: 7.5 },
+  { ox: 15, oy: 2 },
+  { ox: 7, oy: 6.5 },
+  { ox: 7, oy: 1 },
+];
+
+/** Deterministic pixel offset of the `stackIdx`-th waiting input ware on the left side of a building flag. */
+export function getFlagInputWareSlotOffset(stackIdx: number): { ox: number; oy: number } {
+  const clamped = Math.max(0, Math.min(FLAG_INPUT_WARE_SLOTS.length - 1, Math.floor(stackIdx)));
+  return FLAG_INPUT_WARE_SLOTS[clamped];
+}
+
+/** Deterministic pixel offset of the `stackIdx`-th output/ground ware on the right side of a building flag. */
+export function getFlagOutputWareSlotOffset(stackIdx: number): { ox: number; oy: number } {
+  const clamped = Math.max(0, Math.min(FLAG_OUTPUT_WARE_SLOTS.length - 1, Math.floor(stackIdx)));
+  return FLAG_OUTPUT_WARE_SLOTS[clamped];
+}
+
 export type SettlerIdleFx =
   | 'none'
   | 'sigh'

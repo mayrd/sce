@@ -16,6 +16,7 @@ import { BuildingType, RESOURCE_COUNT, ResourceType, maxHp, maxSettlers } from '
 import { Terrain, UnitKind, UnitStance } from './types';
 import { EnemyAI, EnemyAIBehaviorOptions } from './EnemyAI';
 import { spawnHQSpecialists } from './HQSpecialists';
+import { resolveBuildingFlagTile } from './WorkerActivity';
 
 export type CampaignMissionId = 'c1_beginning' | 'c2_neighbor_gate';
 
@@ -498,9 +499,10 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   garrisonSoldier(loop, p1Castle, UnitKind.Bowman, 1, UnitStance.Defensive);
   garrisonSoldier(loop, p1Castle, UnitKind.Bowman, 1, UnitStance.Defensive);
 
-  for (let i = 0; i < 3; i++) {
-    eco.logistics.spawnItem(ResourceType.Planks, p1X - 2, p1Y - 1);
-    eco.logistics.spawnItem(ResourceType.Stone, p1X - 1, p1Y - 2);
+  const p1CastleFlag = resolveBuildingFlagTile(map, p1Castle);
+  for (let i = 0; i < 2; i++) {
+    eco.logistics.spawnItem(ResourceType.Planks, p1CastleFlag.x, p1CastleFlag.y);
+    eco.logistics.spawnItem(ResourceType.Stone, p1CastleFlag.x, p1CastleFlag.y);
   }
 
   if (isCh1) {

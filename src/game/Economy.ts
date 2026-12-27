@@ -189,6 +189,19 @@ export class Economy {
    */
   carriedCountResolver: ((resource: ResourceType, ownerId: number) => number) | null = null;
 
+  /**
+   * Optional resolver returning the canonical front player-flag tile where wares are
+   * spawned and collected for a building. Wired by GameLoop; falls back to `(b.x, b.y)`.
+   */
+  buildingFlagResolver: ((building: BuildingData) => { x: number; y: number }) | null = null;
+
+  /** Return the physical drop/flag coordinates for a building's input and output wares. */
+  getBuildingDropPoint(building: BuildingData): { x: number; y: number } {
+    return this.buildingFlagResolver
+      ? this.buildingFlagResolver(building)
+      : { x: building.x, y: building.y };
+  }
+
   // ── Resource Management ──────────────────────────────────────────
 
   private playerStockpiles: Map<number, number[]> = new Map();
@@ -420,6 +433,7 @@ export class Economy {
     const cost = this.getBuildingCost(building.kind);
     const isComplete = building.constructionProgress >= 1.0;
 
+    const drop = this.getBuildingDropPoint(building);
     for (const c of cost) {
       const refundAmt = isComplete
         ? Math.floor(c.amount * 0.5)
@@ -428,7 +442,7 @@ export class Economy {
         refunded.push({ resource: c.resource, amount: refundAmt });
         this.addResource(c.resource, refundAmt, building.ownerId);
         for (let i = 0; i < refundAmt; i++) {
-          this.logistics.spawnItem(c.resource, building.x, building.y);
+          this.logistics.spawnItem(c.resource, drop.x, drop.y);
         }
       }
     }
@@ -490,7 +504,8 @@ export class Economy {
 
     if (this.isStorageBuilding(hub.kind) && (hub.inputBuffer[disc] ?? 0) > 0) {
       hub.inputBuffer[disc]--;
-      this.logistics.spawnItem(resource, hub.x, hub.y);
+      const drop = this.getBuildingDropPoint(hub);
+      this.logistics.spawnItem(resource, drop.x, drop.y);
       return true;
     }
 
@@ -506,7 +521,8 @@ export class Economy {
       this.getResource(resource, ownerId) - groundOwnedCount - storedInBuildings - inTransit;
 
     if ((allowVirtualStockpile && virtualAvailable > 0) || forcePaidDispatch) {
-      this.logistics.spawnItem(resource, hub.x, hub.y);
+      const drop = this.getBuildingDropPoint(hub);
+      this.logistics.spawnItem(resource, drop.x, drop.y);
       return true;
     }
 
@@ -914,8 +930,9 @@ export class Economy {
       }
 
       // Flush any previously buffered outputs for non-workerDriven buildings when global storage frees up
+      const drop = this.getBuildingDropPoint(building);
       if (buildingOutputs.length > 0) {
-        this.flushBuildingOutputBuffer(building, building.x, building.y);
+        this.flushBuildingOutputBuffer(building, drop.x, drop.y);
       }
 
       // Foresters plant saplings rather than passively spawning Wood crates
@@ -933,7 +950,7 @@ export class Economy {
       // Settlers IV rule: every production building has an output cap of 8 items (ground pile + outputBuffer).
       if (
         buildingOutputs.length > 0 &&
-        this.getBuildingOutputTotal(building, building.x, building.y) >= Economy.BUILDING_OUTPUT_LIMIT
+        this.getBuildingOutputTotal(building, drop.x, drop.y) >= Economy.BUILDING_OUTPUT_LIMIT
       ) {
         continue;
       }
@@ -966,7 +983,7 @@ export class Economy {
           const outputs = this.getBuildingOutputs(building.kind);
           let remainingOutputRoom = Math.max(
             0,
-            Economy.BUILDING_OUTPUT_LIMIT - this.getBuildingOutputTotal(building, building.x, building.y),
+            Economy.BUILDING_OUTPUT_LIMIT - this.getBuildingOutputTotal(building, drop.x, drop.y),
           );
           for (const out of outputs) {
             const disc = out.resource as number;
@@ -976,7 +993,7 @@ export class Economy {
           }
 
           // Transfer outputs to global storage AND spawn physical world items
-          this.flushBuildingOutputBuffer(building, building.x, building.y);
+          this.flushBuildingOutputBuffer(building, drop.x, drop.y);
         }
       }
     }

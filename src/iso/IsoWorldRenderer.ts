@@ -19,6 +19,7 @@ import { BuildingType, ResourceType } from '../economy/types';
 import { Terrain, UnitKind, UnitState } from '../game/types';
 import {
   getForestTreeInfo,
+  resolveBuildingFlagTile,
   type BuildingSpriteNation,
   type ForestTreeKind,
 } from '../game/WorkerActivity';
@@ -41,6 +42,7 @@ import {
   WILDLIFE_BUTTERFLY_SCALE,
   WILDLIFE_GRAZER_SCALE,
   type FoliageWindKind,
+  computeBannerWaveFrame,
   computeBuildingAnimationState,
   computeDeathMistPuffs,
   computeFallingTreePose,
@@ -48,6 +50,8 @@ import {
   computeSproutSaplingScale,
   createBuildingIdleTrack,
   createUnitMotionTrack,
+  getFlagInputWareSlotOffset,
+  getFlagOutputWareSlotOffset,
   getGroundWareSlotOffset,
   getSettlerRoleSpec,
   mixRgbHex,
@@ -889,6 +893,7 @@ export class IsoWorldRenderer {
 
     // ── 3. Animated Painterly Buildings + Wuselfaktor Mechanisms & FX ─
     const seenBuildings = new Set<number>();
+    const buildingFlagTiles = new Set<string>();
     for (const b of loop.economy.buildings) {
       if (b.hp <= 0) continue;
       if (b.x < bounds.minX - 2 || b.x > bounds.maxX + 2 || b.y < bounds.minY - 2 || b.y > bounds.maxY + 2) continue;
@@ -900,6 +905,8 @@ export class IsoWorldRenderer {
       seenBuildings.add(b.index);
       const elev = hf.getTileElevation(b.x, b.y);
       const pos = tileToIso(b.x, b.y, elev);
+      const flagTile = resolveBuildingFlagTile(map, b);
+      buildingFlagTiles.add(`${flagTile.x},${flagTile.y}`);
       const seatNation = spriteNationKey(loop.seatNations[b.ownerId] ?? 'romans');
 
       const isSelected = overlay.selectedBuildingIndex === b.index;
@@ -974,6 +981,7 @@ export class IsoWorldRenderer {
           isSelected,
           doorP,
           seatNation,
+          flagTile,
         );
 
         // Compact tower garrison pips (steel sword pips + amber bow pips)
@@ -1032,7 +1040,29 @@ export class IsoWorldRenderer {
           }
         }
       } else {
-        this.renderBuildingUnderConstruction(b, pos, loop, seatNation, animState, true);
+        this.renderBuildingUnderConstruction(b, pos, loop, seatNation, animState, true, flagTile);
+      }
+
+      // Grounded front player flag (input wares sit left, output wares sit right)
+      if (b.ownerId > 0) {
+        const flagElev = hf.getElevationAt(flagTile.x, flagTile.y);
+        const flagPos = tileToIso(flagTile.x, flagTile.y, flagElev);
+        this.overlayGfx
+          .ellipse(flagPos.x, flagPos.y - 0.5, 5.2, 2.5)
+          .fill({ color: 0x6c573c, alpha: visible ? 0.24 : 0.14 });
+        this.overlayGfx
+          .ellipse(flagPos.x + 1.5, flagPos.y - 0.5, 5.5, 2.5)
+          .fill({ color: 0x14100a, alpha: visible ? 0.26 : 0.15 });
+        const bv = computeBannerWaveFrame(this.wallElapsed, b.index);
+        const bnTex = this.sprites.get(bv.spriteKey);
+        const bnSp = this.worldPool.acquire(bnTex !== Texture.EMPTY ? bnTex : this.sprites.get('anim_banner_0'));
+        bnSp.anchor.set(0.22, 0.92);
+        bnSp.position.set(flagPos.x, flagPos.y - 1);
+        bnSp.skew.set(0, bv.skewY);
+        bnSp.scale.set(0.88 * bv.scaleX, 0.88);
+        bnSp.tint = getPlayerColor(b.ownerId).num;
+        bnSp.alpha = visible ? 1 : 0.72;
+        bnSp.zIndex = isoDepth(flagTile.x, flagTile.y, 14.5);
       }
 
       if (b.hp < b.maxHp) {
@@ -1118,24 +1148,25 @@ export class IsoWorldRenderer {
       }
     }
 
-    // ── 5. Stacked Ground Resource Crates ────────────────────────────
+    // ── 5. Stacked Ground Resource Crates (right side of building flags) ─
     const pileCounts = new Map<string, number>();
     for (const item of loop.economy.logistics.getItems()) {
       if (item.x < bounds.minX || item.x > bounds.maxX || item.y < bounds.minY || item.y > bounds.maxY) continue;
       if (!loop.state.showFullMap && !map.isExplored(Math.round(item.x), Math.round(item.y))) continue;
       const key = `${Math.round(item.x)},${Math.round(item.y)}`;
+      const isFlagTile = buildingFlagTiles.has(key);
       const stackIdx = pileCounts.get(key) ?? 0;
       pileCounts.set(key, stackIdx + 1);
-      if (stackIdx >= 6) continue;
+      if (stackIdx >= (isFlagTile ? 8 : 6)) continue;
 
       const elev = hf.getElevationAt(item.x, item.y);
       const pos = tileToIso(item.x, item.y, elev);
-      const slot = getGroundWareSlotOffset(stackIdx);
+      const slot = isFlagTile ? getFlagOutputWareSlotOffset(stackIdx) : getGroundWareSlotOffset(stackIdx);
       const sp = this.worldPool.acquire(this.sprites.get(this.sprites.wareKey(item.type)));
       sp.anchor.set(0.5, 0.7);
       sp.position.set(pos.x + slot.ox, pos.y + slot.oy);
       sp.scale.set(GROUND_WARE_SCALE);
-      sp.zIndex = isoDepth(item.x, item.y, 14 + stackIdx * 0.1);
+      sp.zIndex = isoDepth(item.x, item.y, (isFlagTile ? 14.8 : 14) + stackIdx * 0.08);
     }
 
     // ── 6. Animated Wildlife (Deer, Sheep, Birds, Butterflies) ───────
@@ -1656,14 +1687,20 @@ export class IsoWorldRenderer {
           (activeCue === 'put_down' || activeCue === 'pick_up') &&
           u.actionCueX !== null &&
           u.actionCueY !== null &&
-          Math.hypot(u.actionCueX - u.x, u.actionCueY - u.y) <= 0.85
+          Math.hypot(u.actionCueX - u.x, u.actionCueY - u.y) <= 1.35
         ) {
           const gx = Math.round(u.actionCueX);
           const gy = Math.round(u.actionCueY);
           const targetElev = hf.getElevationAt(u.actionCueX, u.actionCueY);
           const targetPos = tileToIso(u.actionCueX, u.actionCueY, targetElev);
-          const slotIdx = Math.min(5, pileCounts.get(`${gx},${gy}`) ?? 0);
-          const slot = getGroundWareSlotOffset(slotIdx);
+          const isFractionalCue =
+            Math.abs(u.actionCueX - gx) > 0.01 || Math.abs(u.actionCueY - gy) > 0.01;
+          const isFlagCue = buildingFlagTiles.has(`${gx},${gy}`);
+          const slot = isFractionalCue
+            ? { ox: 0, oy: 0 }
+            : isFlagCue
+              ? getFlagOutputWareSlotOffset(Math.min(7, pileCounts.get(`${gx},${gy}`) ?? 0))
+              : getGroundWareSlotOffset(Math.min(5, pileCounts.get(`${gx},${gy}`) ?? 0));
           const destX = targetPos.x + slot.ox;
           const destY = targetPos.y + slot.oy + GROUND_WARE_VISUAL_CENTER_DY;
           if (activeCue === 'put_down') {
@@ -2574,6 +2611,7 @@ export class IsoWorldRenderer {
     seatNation: BuildingSpriteNation,
     animState: BuildingAnimState,
     visible: boolean,
+    flagTile: { x: number; y: number },
   ): void {
     this.doorVisualOpen.set(b.index, 0);
 
@@ -2621,30 +2659,31 @@ export class IsoWorldRenderer {
       }
     }
 
-    // 4. Delivered construction materials (planks / stone crates) stacked around the perimeter
+    // 4. Delivered construction materials (planks / stone crates) stacked on left side of front flag
     if (site) {
-      let colIdx = 0;
+      const hf = getTerrainHeightfield(loop.map);
+      const flagPos = tileToIso(flagTile.x, flagTile.y, hf.getElevationAt(flagTile.x, flagTile.y));
       const consumeFactor =
         site.phase === 'materials' || site.phase === 'digging'
           ? 1
           : Math.max(0, 1 - b.constructionProgress / 0.85);
+      const queued: ResourceType[] = [];
       for (const req of site.requiredMaterials) {
         const delivered = site.deliveredMaterials[req.resource] ?? 0;
         const shown = Math.min(4, Math.ceil(delivered * consumeFactor));
-        if (shown <= 0) continue;
-        const sideX =
-          req.resource === ResourceType.Planks ? vis.baseLeftX * 0.58 : vis.baseRightX * 0.58;
-        const stackX = pos.x + sideX + (colIdx % 2 === 0 ? -4 : 4);
-        const stackY = pos.y + vis.baseRelY * 0.22 + 4;
-        for (let i = 0; i < shown; i++) {
-          const wSp = this.worldPool.acquire(this.sprites.get(this.sprites.wareKey(req.resource)));
-          wSp.anchor.set(0.5, 0.7);
-          wSp.position.set(stackX + (i % 2) * 3.5, stackY - Math.floor(i / 2) * 3.5);
-          wSp.scale.set(GROUND_WARE_SCALE);
-          wSp.tint = visible ? 0xffffff : 0x9aa8b8;
-          wSp.zIndex = isoDepth(b.x, b.y, 21.3);
+        for (let i = 0; i < shown && queued.length < 6; i++) {
+          queued.push(req.resource);
         }
-        colIdx++;
+        if (queued.length >= 6) break;
+      }
+      for (let idx = 0; idx < queued.length; idx++) {
+        const slot = getFlagInputWareSlotOffset(idx);
+        const wSp = this.worldPool.acquire(this.sprites.get(this.sprites.wareKey(queued[idx])));
+        wSp.anchor.set(0.5, 0.7);
+        wSp.position.set(flagPos.x + slot.ox, flagPos.y + slot.oy);
+        wSp.scale.set(GROUND_WARE_SCALE);
+        wSp.tint = visible ? 0xffffff : 0x9aa8b8;
+        wSp.zIndex = isoDepth(flagTile.x, flagTile.y, 14.8 + idx * 0.08);
       }
     }
 
