@@ -291,8 +291,8 @@ def _render_braided_rope(
         shifted_ss = [(x * ss, y * ss) for (x, y) in shifted]
         td.line(
             shifted_ss,
-            fill=(*_darken_rgb((236, 210, 152), shade_factor), 26),
-            width=max(2, int(round(radius_px * 2.1 * ss))),
+            fill=(*_darken_rgb((236, 210, 152), shade_factor), 24),
+            width=max(2, int(round(radius_px * 2.0 * ss))),
             joint="curve",
         )
         trail = trail.filter(ImageFilter.GaussianBlur(radius=1.5 * ss))
@@ -390,13 +390,13 @@ def _rope_curve_points(k: int) -> Tuple[List[Tuple[float, float]], float, Tuple[
     # Hand-tuned 3D-foreshortened circular swing parameters per phase
     apex_table = {
         0: (8.0, 26.0, 0.87, None, False),
-        1: (23.0, 31.0, 1.00, (0.0, -2.5), False),
-        2: (51.0, 33.0, 1.02, (0.0, -3.5), False),
-        3: (78.0, 30.0, 1.00, (0.0, -3.2), False),
-        4: (94.0, 25.5, 0.98, (0.0, -2.0), True),
+        1: (18.0, 30.5, 1.00, None, False),
+        2: (54.0, 33.5, 1.02, (0.0, -1.8), False),
+        3: (80.0, 30.0, 1.00, (0.0, -1.6), False),
+        4: (94.0, 25.5, 0.98, (0.0, -1.0), True),
         5: (76.0, 28.0, 0.86, None, False),
         6: (48.0, 29.0, 0.85, None, False),
-        7: (21.0, 27.0, 0.86, None, False),
+        7: (16.0, 27.0, 0.86, None, False),
     }
     apex_y, half_spread, shade, trail, shadow = apex_table[k]
     mid_y = (hand_l[1] + apex_y) * 0.52
