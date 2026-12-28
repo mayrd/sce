@@ -1,0 +1,38 @@
+{
+  "id": "residence_m",
+  "faction": "romans",
+  "buildingType": "MediumResidence",
+  "sizeClass": "medium",
+  "footprintTiles": 2,
+  "archetype": "residence_m",
+  "customMesh": null,
+  "constructionStages": [
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseWidth": 1.04,
+    "baseDepth": 0.92,
+    "wallHeight": 0.78,
+    "roofHeight": 0.38,
+    "roofOverhang": 0.11,
+    "roofStyle": "hip",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": true
+  },
+  "props": [
+    "balcony_loggia",
+    "flower_boxes"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {
+    "chimneys": true,
+    "windows": true,
+    "door": true
+  }
+}

@@ -13,7 +13,7 @@ SCE uses **100% original assets** in standard web formats under `assets/` (serve
 - **Zero original *Settlers IV* assets** (sprites, textures, sounds, music) may ever be extracted, referenced, or committed.
 - All runtime media must be generated from scratch under `assets/`.
 - Standard web formats only: `.webp`, `.png`, `.ico`, `.json`, `.ogg` — never proprietary containers.
-- Bump `ASSET_VERSION` (currently `'iso-v30'`) in [AssetManifest.ts](../src/app/AssetManifest.ts) whenever regenerating runtime sprites or audio so browsers and PWAs invalidate cached assets cleanly.
+- Bump `ASSET_VERSION` (currently `'iso-v32'`) in [AssetManifest.ts](../src/app/AssetManifest.ts) whenever regenerating runtime sprites or audio so browsers and PWAs invalidate cached assets cleanly.
 
 ---
 
@@ -88,10 +88,10 @@ Studio Pipeline v4 is a deterministic headless **Blender 4.0 Cycles CPU** pipeli
 
 [IsoSpriteBank.ts](../src/iso/IsoSpriteBank.ts) loads each faction's `@2x` painted atlases first, then seamlessly overlays any `@3x` v4 shards registered in the auto-generated [V4AssetRegistry.ts](../src/iso/V4AssetRegistry.ts) (written by `pipeline/sync_ts_specs.py` from `assets/sprites/v4_manifest.json`). Legacy `@2x` textures stay accessible in memory for Before/After Workbench comparisons.
 
-### Current Vertical Slice — Romans
+### Full Roman Faction Set (100%)
 
-- **10 buildings** (`buildings_romans_v4_{0,1}_atlas`): `bakery`, `castle`, `farm`, `forester`, `mill`, `residence_s`, `sawmill`, `stonecutter`, `tower`, `woodcutter` (with 3D construction stages & animated mechanisms such as windmill sails/shadows, circular saw, and bakery oven fire).
-- **5 units** (`units_romans_v4_{0,1,2}{,_tunic}_atlas`): `builder`, `settler`, `settler_carry`, `swordsman`, `woodcutter` (12-frame walk, 8-frame work where applicable, 4-frame idle, 4-frame crouch, 6-frame death, plus `PlayerMask` tunic AOV sheets for all 10 player colors).
+- **26 buildings + 3 decorations + 4 mechanisms** (`buildings_romans_v4_{0..2}_atlas`): `bakery`, `barracks`, `brewery`, `butcher`, `castle`, `farm`, `fisherman`, `forester`, `fortress`, `healer`, `mill`, `mine`, `ranch`, `residence_m`, `residence_s`, `sawmill`, `smelter`, `stonecutter`, `storage`, `toolsmith`, `tower`, `vineyard`, `waterworks`, `weaponsmith`, `winery`, `woodcutter` (each with 3D `build_1..3` construction stages), plus `decor_small`, `decor_medium`, `decor_grand` and animated 3D mechanisms (`mill` sails/shadows, `sawmill` blade, `bakery_oven` fire, `mine` fire/minecart).
+- **9 units** (`units_romans_v4_{0..4}{,_tunic}_atlas`): `archer`, `builder`, `farmer`, `geologist`, `miner`, `settler`, `settler_carry`, `swordsman`, `woodcutter` (12-frame 5-dir walk, 8-frame 2-dir work on the 7 non-carrier roles, 4-frame idle, 4-frame crouch, 6-frame death, plus `PlayerMask` tunic AOV sheets for all 10 player colors).
 
 ### Directory Layout (`pipeline/`)
 

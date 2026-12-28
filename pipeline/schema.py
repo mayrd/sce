@@ -16,8 +16,8 @@ from typing import Any, Dict, List, Tuple
 ROOT = Path(__file__).resolve().parents[1]
 SPECS_DIR = ROOT / "pipeline" / "specs"
 
-ALLOWED_BUILDING_CLASSES = {"small", "medium", "large"}
-ALLOWED_MECHANISMS = {"none", "mill", "sawmill", "bakery_oven"}
+ALLOWED_BUILDING_CLASSES = {"small", "medium", "large", "decor_small", "decor_medium", "decor_grand"}
+ALLOWED_MECHANISMS = {"none", "mill", "sawmill", "bakery_oven", "mine"}
 ALLOWED_UNIT_ACTIONS = {"walk", "carry", "work", "idle", "crouch", "death"}
 ALLOWED_ROOF_STYLES = {"gable", "hip", "cone", "flat_crenel", "lean_to"}
 ALLOWED_PROPS = {
@@ -42,7 +42,62 @@ ALLOWED_PROPS = {
     "courtyard_well",
     "torch_sconce",
     "banner_pole",
+    "mine_rails",
+    "ore_pile",
+    "mine_lantern",
+    "blast_furnace",
+    "anvil",
+    "quench_tub",
+    "weapon_rack",
+    "archery_target",
+    "training_dummy",
+    "cargo_crates",
+    "amphora_rack",
+    "aqueduct_arch",
+    "stone_basin",
+    "fish_nets",
+    "rowboat",
+    "butcher_stall",
+    "sheep_paddock",
+    "hay_trough",
+    "brew_kettle",
+    "oak_casks",
+    "vine_trellis",
+    "wine_press",
+    "herb_garden",
+    "balcony_loggia",
+    "flower_urn",
+    "ionic_column",
+    "triumph_arch",
 }
+
+# Kept here rather than pipeline_config.json so existing cached asset digests stay valid.
+EXTRA_SIZES: Dict[str, Dict[str, int]] = {
+    "decor_small": {"w": 56, "h": 62},
+    "decor_medium": {"w": 66, "h": 72},
+    "decor_grand": {"w": 78, "h": 84},
+    "mineFire": {"w": 42, "h": 40},
+    "mineCart": {"w": 28, "h": 26},
+}
+EXTRA_ANCHORS: Dict[str, Dict[str, float]] = {
+    "decor": {"x": 0.5, "y": 0.80},
+    "mineCart": {"x": 0.5, "y": 0.85},
+}
+
+
+def get_size_cfg(cfg: Dict[str, Any], size_key: str) -> Dict[str, int]:
+    sizes = cfg.get("sizes", {})
+    if size_key in sizes:
+        return sizes[size_key]
+    if size_key in EXTRA_SIZES:
+        return EXTRA_SIZES[size_key]
+    raise KeyError(f"Unknown sizeClass/mechanism size '{size_key}'")
+
+
+def get_building_anchor(cfg: Dict[str, Any], size_class: str) -> Dict[str, float]:
+    if size_class.startswith("decor_"):
+        return EXTRA_ANCHORS["decor"]
+    return cfg["anchors"]["building"]
 
 
 def load_json(path: Path) -> Dict[str, Any]:
