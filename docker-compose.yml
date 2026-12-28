@@ -10,7 +10,7 @@ services:
       - "${SCE_PORT:-${S4WN_PORT:-8766}}:80"
       - "${MCP_PORT:-8768}:${MCP_PORT:-8768}"
     environment:
-      - MCP_ENABLED=${MCP_ENABLED:-true}
+      - MCP_ENABLED=${MCP_ENABLED:-false}
       - MCP_HOST=${MCP_HOST:-0.0.0.0}
       - MCP_PORT=${MCP_PORT:-8768}
       - MCP_TOKEN=${MCP_TOKEN:-}

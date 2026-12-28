@@ -69,7 +69,7 @@ The container also runs a zero-dependency **Model Context Protocol (MCP)** serve
 
 | Environment Variable | Default | Description |
 |---|---|---|
-| `MCP_ENABLED` | `true` | Set to `false` (or `0`/`no`/`off`) to skip launching `sce-mcp.mjs` in Docker |
+| `MCP_ENABLED` | `false` | Set to `true` (or `1`/`yes`/`on`) to start `sce-mcp.mjs` in Docker |
 | `MCP_HOST` | `0.0.0.0` | Bind address for the MCP HTTP server |
 | `MCP_PORT` | `8768` | Listen port, Compose host mapping, and Caddy `/mcp` upstream port |
 | `MCP_TOKEN` | _(empty)_ | Optional bearer token requiring `Authorization: Bearer <token>` on `/mcp` |
