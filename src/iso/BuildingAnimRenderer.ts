@@ -246,28 +246,38 @@ export class BuildingAnimRenderer {
     // ── Layer 4a: Multi-Frame Painterly Chimney Smoke (ONLY where chimneys exist!) ─
     if (spec.chimneys && spec.chimneys.length > 0) {
       const isIdleResidence = animState.mechanismKind === 'residence';
-      const emitProducing = animState.isProducing || isIdleResidence;
-      const emitIdleWisp =
-        !emitProducing &&
-        idlePose.variant === 'chimney_wisp';
-      if (emitProducing || emitIdleWisp) {
-        const idleFade = emitIdleWisp ? Math.sin(idlePose.progress * Math.PI) : 1;
-        for (let ci = 0; ci < spec.chimneys.length; ci++) {
-          const ch = spec.chimneys[ci];
-          const puffs = computeSmokePuffs(wt, b.index + ci * 7, ch.style, emitProducing, idleFade);
-          for (let pi = 0; pi < puffs.length; pi++) {
-            const pf = puffs[pi];
-            const smTex = ctx.sprites.get(pf.spriteKey);
-            if (smTex === Texture.EMPTY) continue;
-            const smSp = ctx.worldPool.acquire(smTex);
-            resetPooledSprite(smSp);
-            smSp.anchor.set(0.5, 0.72);
-            smSp.position.set(pos.x + ch.x + pf.offsetX, pos.y + ch.y + pf.offsetY);
-            smSp.scale.set(ch.scale * pf.scale);
-            smSp.rotation = pf.rotationRad;
-            smSp.alpha = pf.alpha;
-            smSp.zIndex = isoDepth(b.x, b.y, 25.4 + pi * 0.08);
-          }
+      const isOccupiedActive =
+        b.isActive &&
+        !b.targetPaused &&
+        (b.assignedSettlers.length > 0 || (b.garrisonUnitIds?.length ?? 0) > 0);
+      for (let ci = 0; ci < spec.chimneys.length; ci++) {
+        const ch = spec.chimneys[ci];
+        const useActivePlume =
+          animState.isProducing ||
+          isIdleResidence ||
+          (isOccupiedActive && ch.style === 'light');
+        const useIdleWisp =
+          !useActivePlume && (isOccupiedActive || idlePose.variant === 'chimney_wisp');
+        if (!useActivePlume && !useIdleWisp) continue;
+        const idleFade = !useIdleWisp
+          ? 1
+          : isOccupiedActive
+            ? (idlePose.variant === 'chimney_wisp' ? 1.0 : 0.88)
+            : Math.sin(idlePose.progress * Math.PI) * 0.72;
+        const effScale = Math.max(0.58, ch.scale);
+        const puffs = computeSmokePuffs(wt, b.index + ci * 7, ch.style, useActivePlume, idleFade);
+        for (let pi = 0; pi < puffs.length; pi++) {
+          const pf = puffs[pi];
+          const smTex = ctx.sprites.get(pf.spriteKey);
+          if (smTex === Texture.EMPTY) continue;
+          const smSp = ctx.worldPool.acquire(smTex);
+          resetPooledSprite(smSp);
+          smSp.anchor.set(0.5, 0.72);
+          smSp.position.set(pos.x + ch.x + pf.offsetX, pos.y + ch.y + pf.offsetY);
+          smSp.scale.set(effScale * pf.scale);
+          smSp.rotation = pf.rotationRad;
+          smSp.alpha = pf.alpha;
+          smSp.zIndex = isoDepth(b.x, b.y, 25.4 + pi * 0.04);
         }
       }
     }
