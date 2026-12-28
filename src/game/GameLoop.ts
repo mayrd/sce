@@ -17,6 +17,11 @@ import { WorkerAI } from './WorkerAI';
 import { CombatAI } from './CombatAI';
 import { Pathfinder } from './Pathfinder';
 import { TerritoryManager } from './TerritoryManager';
+import {
+  computeCastleConnectedBuildings,
+  syncTerritoryTakeover,
+  type TerritoryTakeoverResult,
+} from './TerritoryTakeover';
 import { SaveData, SaveExtras, SaveManager } from '../core/SaveManager';
 import { ViewCuller } from '../core/ViewCuller';
 import { ConstructionManager, type PauseConstructionResult } from './ConstructionManager';
@@ -133,6 +138,38 @@ export class GameLoop {
   private autoGarrisonPausedUntil = new Map<number, number>();
   private spawnedHousingBuildingIds = new Set<number>();
   private spottedRaidKeys = new Set<string>();
+  private castleConnectedIds: Set<number> | null = null;
+  private lastConnectedBuildingCount = -1;
+
+  /** Check whether `building` has a walkable friendly/allied land path to its owner's Castle. */
+  public isBuildingConnectedToCastle(building: BuildingData): boolean {
+    const count = this.economy?.buildings?.length ?? 0;
+    if (this.castleConnectedIds === null || count !== this.lastConnectedBuildingCount) {
+      this.castleConnectedIds = computeCastleConnectedBuildings(this.economy, this.map, this.diplomacy);
+      this.lastConnectedBuildingCount = count;
+    }
+    return this.castleConnectedIds.has(building.index);
+  }
+
+  /** Sync hostile territory takeovers for non-military buildings, workers, and ground wares. */
+  public syncTerritoryOwnership(): TerritoryTakeoverResult {
+    const res = syncTerritoryTakeover({
+      map: this.map,
+      economy: this.economy,
+      unitManager: this.unitManager,
+      diplomacy: this.diplomacy,
+      constructionManager: this.constructionManager,
+      seatNations: this.seatNations,
+      onBuildingTakenOver: (b) => {
+        this.completedBuildingIds.add(b.index);
+        this.prevBuildingHp.set(b.index, b.hp);
+        this.spawnedHousingBuildingIds.delete(b.index);
+      },
+    });
+    this.castleConnectedIds = computeCastleConnectedBuildings(this.economy, this.map, this.diplomacy);
+    this.lastConnectedBuildingCount = this.economy?.buildings?.length ?? 0;
+    return res;
+  }
 
   /** Temporarily suppress auto-garrison for a building (e.g. after manually deploying soldiers). */
   pauseAutoGarrisonForBuilding(buildingIndex: number, ticks = 75): void {
@@ -239,6 +276,7 @@ export class GameLoop {
       return count;
     };
     this.economy.buildingFlagResolver = (b) => resolveBuildingFlagTile(this.map, b);
+    this.economy.buildingConnectedResolver = (b) => this.isBuildingConnectedToCastle(b);
   }
 
   /** Sync impassable building footprints (and optional Ancient Portal Gate) into the map obstacle sets. */
@@ -480,9 +518,12 @@ export class GameLoop {
     this.syncHousingPopulation();
     this.tickSettlementAlerts();
 
-    // Update territory (only on full ticks for performance)
+    // Update territory on full ticks/showFullMap; always seed ownership/connectivity on tick 1
     if (isFullTick || this.state.showFullMap) {
       this.territoryManager.updateTerritory();
+    }
+    if (this.state.ticks === 1 || isFullTick || this.state.showFullMap) {
+      this.syncTerritoryOwnership();
     }
     if (this.portalGate) {
       this.portalGate.ownerId = this.map.get(this.portalGate.x, this.portalGate.y)?.territory ?? 0;
@@ -871,9 +912,13 @@ export class GameLoop {
     }
   }
 
-  /** Total settlement housing capacity (Castle 28 + completed Residences). */
+  /** Total settlement housing capacity (Castle 28 + completed Castle-connected Residences). */
   getHousingCap(ownerId = 1): number {
-    return computeOwnerHousingCap(this.economy?.buildings, ownerId);
+    return computeOwnerHousingCap(
+      this.economy?.buildings,
+      ownerId,
+      (b) => this.isBuildingConnectedToCastle(b),
+    );
   }
 
   /** Count unassigned civilian settlers (available for hauling, construction, or staffing buildings). */
@@ -1011,6 +1056,7 @@ export class GameLoop {
 
     if (territoryChanged) {
       this.territoryManager.updateTerritory();
+      this.syncTerritoryOwnership();
       this.refreshVisibility();
     }
   }
@@ -1079,11 +1125,12 @@ export class GameLoop {
 
     if (staffingChanged || duelChanged) {
       this.territoryManager.updateTerritory();
+      this.syncTerritoryOwnership();
       this.refreshVisibility();
     }
   }
 
-  /** Synchronize every non-AI owner with active housing so population converges 1:1 to housingCap. */
+  /** Synchronize every non-AI owner with active Castle-connected housing so population converges 1:1 to housingCap. */
   public syncHousingPopulation(mode: HousingSyncMode = 'gradual'): HousingSyncResult {
     const aiOwners = new Set<number>(this.aiControllers.map((ai) => ai.ownerId));
     return syncSettlementHousing(
@@ -1096,6 +1143,7 @@ export class GameLoop {
       {
         mode,
         nationResolver: (ownerId) => this.seatNations[ownerId] ?? 'romans',
+        isConnected: (b) => this.isBuildingConnectedToCastle(b),
       },
     );
   }

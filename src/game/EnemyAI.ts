@@ -10,10 +10,10 @@
 import { Map as GameMap } from './Map';
 import { Economy } from './Economy';
 import { UnitManager } from './UnitManager';
-import { BuildingType, RESOURCE_COUNT, maxHp, maxSettlers } from '../economy/types';
+import { BuildingType, RESOURCE_COUNT, maxHp, maxSettlers, requiresSettler } from '../economy/types';
 import { Terrain, UnitKind, UnitStance, UnitState } from './types';
-import { findBestPlacement, pickNextAIBuilding } from './AIPlacementScorer';
 import { getBuildingFootprintRadius } from './BuildCapabilities';
+import { findBestPlacement, pickNextAIBuilding } from './AIPlacementScorer';
 import { findBuildingPerimeterTiles } from './BuildingSiege';
 import {
   DUEL_ENGAGE_DIST,
@@ -244,6 +244,50 @@ export class EnemyAI {
       (this.tickCount - firstRaidTick) % tuning.raidInterval === 0
     ) {
       this.launchCounterRaid(enemyFighters, tuning.raidMinSquad);
+    }
+
+    // 6. Spawn AI Settlers to staff & operate Castle-connected production sites (including captured ones)
+    if (this.tickCount % 20 === 0) {
+      const castle = enemyBuildings.find((b) => b.kind === BuildingType.Castle && b.destructionTimer == null);
+      if (castle) {
+        const needsWorker = enemyBuildings.some(
+          (b) =>
+            b.isActive &&
+            b.destructionTimer == null &&
+            requiresSettler(b.kind) &&
+            b.assignedSettlers.length < b.maxSettlers &&
+            this.economy.isBuildingConnectedToCastle(b),
+        );
+        if (needsWorker) {
+          const aiCivilians = this.unitManager
+            .getAliveUnits()
+            .filter(
+              (u) =>
+                u.ownerId === this.ownerId &&
+                (u.kind === UnitKind.Settler || u.kind === UnitKind.Worker),
+            );
+          const hasIdleSettler = aiCivilians.some(
+            (u) =>
+              u.kind === UnitKind.Settler &&
+              u.assignedBuilding === null &&
+              u.constructionRole === null &&
+              u.recruitBarracksIndex === null &&
+              !u.isRetreatingHome,
+          );
+          if (!hasIdleSettler && aiCivilians.length < 12) {
+            const door = resolveDoorwayDropTile(
+              this.map,
+              castle.x,
+              castle.y,
+              false,
+              getBuildingFootprintRadius(castle.kind),
+            );
+            const s = this.unitManager.spawnUnit(UnitKind.Settler, door.x, door.y);
+            s.ownerId = this.ownerId;
+            s.stance = UnitStance.Passive;
+          }
+        }
+      }
     }
   }
 

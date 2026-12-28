@@ -1241,9 +1241,7 @@ function consumeWorkshopPlan(building: BuildingData, economy: Economy, plan: Wor
   for (const inp of plan.inputs) {
     const disc = inp.resource as number;
     building.inputBuffer[disc] = Math.max(0, (building.inputBuffer[disc] ?? 0) - inp.amount);
-    if (building.ownerId === 1) {
-      economy.resources[disc] = Math.max(0, (economy.resources[disc] ?? 0) - inp.amount);
-    }
+    economy.consumeStockpile(inp.resource, inp.amount, building.ownerId);
   }
 }
 
@@ -1253,12 +1251,10 @@ function refundWorkshopInputs(unit: Unit, building: BuildingData, economy: Econo
   for (const inp of unit.pendingWorkshopInputs) {
     const accepted = economy.depositBuildingInput(building, inp.resource, inp.amount);
     const overflow = inp.amount - accepted;
-    if (building.ownerId === 1) {
-      economy.addResource(inp.resource, inp.amount);
-    }
+    economy.addResource(inp.resource, inp.amount, building.ownerId);
     for (let i = 0; i < overflow; i++) {
-      if (!economy.logistics.spawnItem(inp.resource, drop.x, drop.y)) {
-        economy.logistics.spawnItem(inp.resource, drop.x, drop.y, true);
+      if (!economy.logistics.spawnItem(inp.resource, drop.x, drop.y, false, building.ownerId)) {
+        economy.logistics.spawnItem(inp.resource, drop.x, drop.y, true, building.ownerId);
       }
     }
   }
