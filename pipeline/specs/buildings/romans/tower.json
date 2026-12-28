@@ -1,0 +1,29 @@
+{
+  "id": "tower",
+  "faction": "romans",
+  "buildingType": "GuardTower",
+  "sizeClass": "medium",
+  "footprintTiles": 2,
+  "archetype": "tower",
+  "customMesh": null,
+  "constructionStages": [1, 2, 3],
+  "params": {
+    "baseWidth": 0.86,
+    "baseDepth": 0.86,
+    "wallHeight": 1.32,
+    "roofHeight": 0.22,
+    "roofOverhang": 0.08,
+    "roofStyle": "flat_crenel",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw"
+  },
+  "props": ["banner_pole", "torch_sconce"],
+  "mechanism": { "kind": "none" },
+  "sockets": {
+    "banner": true,
+    "fires": true,
+    "door": true,
+    "windows": true
+  }
+}

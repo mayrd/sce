@@ -1,0 +1,225 @@
+.wb-shell {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 248px 1fr 312px;
+  grid-template-rows: 48px 1fr 94px;
+  background: #171915;
+  color: #efe9dc;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  z-index: 9000;
+}
+
+.wb-header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  background: linear-gradient(180deg, #27231b, #1d1a14);
+  border-bottom: 1px solid #3c3426;
+}
+
+.wb-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #f4d28b;
+}
+
+.wb-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #2d4c2c;
+  color: #a9e5a0;
+  border: 1px solid #487846;
+}
+
+.wb-modes {
+  display: flex;
+  gap: 6px;
+}
+
+.wb-btn {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid #4a4030;
+  background: #2a251d;
+  color: #efe9dc;
+  font-size: 12px;
+  cursor: pointer;
+}
+.wb-btn:hover { background: #383125; }
+.wb-btn.active {
+  background: #4e6d36;
+  border-color: #7ea85a;
+  color: #ffffff;
+}
+.wb-btn.primary {
+  background: #c58829;
+  border-color: #e8b353;
+  color: #1a1409;
+  font-weight: 700;
+}
+.wb-btn.primary:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.wb-sidebar {
+  grid-row: 2 / 4;
+  overflow-y: auto;
+  background: #1d1e19;
+  border-right: 1px solid #34332a;
+  padding: 10px;
+}
+
+.wb-section-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #a89f8b;
+  margin: 10px 0 6px;
+}
+
+.wb-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  margin-bottom: 3px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e6dfd0;
+  text-align: left;
+  cursor: pointer;
+}
+.wb-item:hover { background: #292b23; }
+.wb-item.selected {
+  background: #35412b;
+  border-color: #6b8e4e;
+  color: #fff;
+}
+
+.wb-stage-wrap {
+  position: relative;
+  overflow: hidden;
+  background: #2b3822;
+}
+
+.wb-stage-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.wb-stage-canvas:active { cursor: grabbing; }
+
+.wb-stage-hud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.wb-inspector {
+  grid-row: 2 / 4;
+  overflow-y: auto;
+  background: #1d1e19;
+  border-left: 1px solid #34332a;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wb-timeline {
+  grid-column: 2 / 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  background: #201e18;
+  border-top: 1px solid #383328;
+}
+
+.wb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+.wb-field label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #c2b8a3;
+}
+.wb-field input[type="range"] { width: 100%; accent-color: #d69d3b; }
+.wb-field input[type="text"],
+.wb-field select,
+.wb-json-area {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 5px;
+  border: 1px solid #444034;
+  background: #141511;
+  color: #efe9dc;
+  padding: 5px 7px;
+  font-size: 12px;
+}
+
+.wb-json-area {
+  min-height: 240px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  resize: vertical;
+}
+
+.wb-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.wb-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.wb-swatch.active { border-color: #fff; transform: scale(1.08); }
+
+.wb-qa-card {
+  background: #161813;
+  border: 1px solid #32362a;
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.wb-qa-ok { color: #8ce582; }
+.wb-qa-warn { color: #f2c464; }
+.wb-qa-err { color: #ff7c7c; }
+.wb-status-log {
+  white-space: pre-wrap;
+  max-height: 110px;
+  overflow-y: auto;
+  background: #11120f;
+  padding: 6px;
+  border-radius: 5px;
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  color: #b7c2b0;
+}

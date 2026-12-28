@@ -1,0 +1,32 @@
+{
+  "id": "castle",
+  "faction": "romans",
+  "buildingType": "Castle",
+  "sizeClass": "large",
+  "footprintTiles": 3,
+  "archetype": "castle",
+  "customMesh": null,
+  "constructionStages": [1, 2, 3],
+  "params": {
+    "baseWidth": 1.65,
+    "baseDepth": 1.65,
+    "wallHeight": 0.92,
+    "roofHeight": 0.42,
+    "roofOverhang": 0.10,
+    "roofStyle": "hip",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "keepHeight": 1.48,
+    "turretRadius": 0.24,
+    "turretHeight": 1.25
+  },
+  "props": ["banner_pole", "torch_sconce", "flower_boxes"],
+  "mechanism": { "kind": "none" },
+  "sockets": {
+    "banner": true,
+    "door": true,
+    "windows": true,
+    "fires": true
+  }
+}

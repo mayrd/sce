@@ -41,6 +41,12 @@ import {
   getSettlerRoleSpec,
   resolveSettlerRole,
 } from './SettlerAnimationSpecs';
+import {
+  V4_CARRY_HAND_OFFSETS,
+  V4_DEATH_FRAME_COUNT,
+  V4_IDLE_FRAME_COUNT,
+  V4_WORK_FRAME_COUNT,
+} from './V4AssetRegistry';
 
 export {
   CARRY_HAND_OFFSETS_8,
@@ -52,6 +58,9 @@ export {
   IDLE_FRAME_COUNT,
   CROUCH_FRAME_COUNT,
   WORK_FRAME_COUNT,
+  V4_WORK_FRAME_COUNT,
+  V4_IDLE_FRAME_COUNT,
+  V4_DEATH_FRAME_COUNT,
 };
 export type {
   CanonicalWalkDir,
@@ -1132,6 +1141,33 @@ export function resolveUnitSpriteKey(
     return state === UnitState.Moving ? `${role}_walk_${wd}_${wf}` : `${role}_idle_${dir}_${af}`;
   }
   return state === UnitState.Moving ? `${role}_walk_${wd}_${wf}` : `${role}_idle_${dir}_${af}`;
+}
+
+export function resolveUnitV4Dir4(isBackFacing: boolean): 'se' | 'ne' {
+  return isBackFacing ? 'ne' : 'se';
+}
+
+export function resolveUnitDeathFrame(dyingTimer: number): number {
+  const dp = 1 - Math.max(0, Math.min(1, dyingTimer));
+  return Math.max(0, Math.min(V4_DEATH_FRAME_COUNT - 1, Math.floor(dp * V4_DEATH_FRAME_COUNT)));
+}
+
+export function resolveV4WorkFrame(workPhaseAcc: number): number {
+  const scaled = (workPhaseAcc / WORK_FRAME_COUNT) * V4_WORK_FRAME_COUNT;
+  return ((Math.floor(scaled) % V4_WORK_FRAME_COUNT) + V4_WORK_FRAME_COUNT) % V4_WORK_FRAME_COUNT;
+}
+
+export function resolveV4IdleFrame(elapsedSec: number, unitId: number): number {
+  const phase = elapsedSec * 1.15 + (unitId % 19) * 0.41;
+  return ((Math.floor(phase) % V4_IDLE_FRAME_COUNT) + V4_IDLE_FRAME_COUNT) % V4_IDLE_FRAME_COUNT;
+}
+
+export function resolveCarryHandOffset(
+  nation: string,
+  dir: CanonicalWalkDir,
+): { x: number; y: number; inFront: boolean } {
+  const override = V4_CARRY_HAND_OFFSETS[nation]?.[dir];
+  return override ?? CARRY_HAND_OFFSETS_8[dir];
 }
 
 export function pickAllowedBuildingIdleVariants(

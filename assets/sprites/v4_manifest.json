@@ -1,0 +1,641 @@
+{
+  "version": "4.0.0",
+  "scale": 3,
+  "factions": {
+    "romans": {
+      "buildingShards": [
+        {
+          "name": "buildings_romans_v4_0_atlas",
+          "json": "/sprites/buildings_romans_v4_0_atlas.json",
+          "image": "/sprites/buildings_romans_v4_0_atlas.webp",
+          "bytes": 842508,
+          "quality": 88,
+          "width": 1932,
+          "height": 1988,
+          "frameCount": 53
+        },
+        {
+          "name": "buildings_romans_v4_1_atlas",
+          "json": "/sprites/buildings_romans_v4_1_atlas.json",
+          "image": "/sprites/buildings_romans_v4_1_atlas.webp",
+          "bytes": 124496,
+          "quality": 88,
+          "width": 1832,
+          "height": 340,
+          "frameCount": 11
+        }
+      ],
+      "unitShards": [
+        {
+          "name": "units_romans_v4_0_atlas",
+          "json": "/sprites/units_romans_v4_0_atlas.json",
+          "image": "/sprites/units_romans_v4_0_atlas.webp",
+          "bytes": 1298756,
+          "quality": 88,
+          "width": 2024,
+          "height": 2008,
+          "frameCount": 208,
+          "tunicJson": "/sprites/units_romans_v4_0_tunic_atlas.json",
+          "tunicImage": "/sprites/units_romans_v4_0_tunic_atlas.webp",
+          "tunicBytes": 492042,
+          "tunicQuality": 88
+        },
+        {
+          "name": "units_romans_v4_1_atlas",
+          "json": "/sprites/units_romans_v4_1_atlas.json",
+          "image": "/sprites/units_romans_v4_1_atlas.webp",
+          "bytes": 1237252,
+          "quality": 88,
+          "width": 2008,
+          "height": 2004,
+          "frameCount": 224,
+          "tunicJson": "/sprites/units_romans_v4_1_tunic_atlas.json",
+          "tunicImage": "/sprites/units_romans_v4_1_tunic_atlas.webp",
+          "tunicBytes": 368214,
+          "tunicQuality": 88
+        },
+        {
+          "name": "units_romans_v4_2_atlas",
+          "json": "/sprites/units_romans_v4_2_atlas.json",
+          "image": "/sprites/units_romans_v4_2_atlas.webp",
+          "bytes": 282824,
+          "quality": 88,
+          "width": 2008,
+          "height": 500,
+          "frameCount": 56,
+          "tunicJson": "/sprites/units_romans_v4_2_tunic_atlas.json",
+          "tunicImage": "/sprites/units_romans_v4_2_tunic_atlas.webp",
+          "tunicBytes": 98972,
+          "tunicQuality": 88
+        }
+      ]
+    }
+  },
+  "buildings": {
+    "romans_bakery": {
+      "faction": "romans",
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
+      "sockets": {
+        "roofRidgeY": -49.7,
+        "chimneys": [
+          {
+            "x": 14.08,
+            "y": -54.32,
+            "style": "warm",
+            "scale": 0.56
+          }
+        ],
+        "fires": [
+          {
+            "x": 1.92,
+            "y": -1.24,
+            "kind": "oven",
+            "scale": 0.54,
+            "idleEmbers": true
+          }
+        ],
+        "windows": [
+          {
+            "x": -18.71,
+            "y": -19.85,
+            "scale": 0.44
+          }
+        ],
+        "door": {
+          "x": -9.75,
+          "y": -2.46,
+          "side": "sw"
+        }
+      }
+    },
+    "romans_castle": {
+      "faction": "romans",
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
+      "sockets": {
+        "roofRidgeY": -82.3,
+        "fires": [
+          {
+            "x": -45.5,
+            "y": -10.35,
+            "kind": "brazier",
+            "scale": 0.42,
+            "idleEmbers": true
+          },
+          {
+            "x": -26.3,
+            "y": -0.76,
+            "kind": "brazier",
+            "scale": 0.42,
+            "idleEmbers": true
+          }
+        ],
+        "windows": [
+          {
+            "x": -20.66,
+            "y": -41.09,
+            "scale": 0.45
+          },
+          {
+            "x": -5.94,
+            "y": -33.73,
+            "scale": 0.45
+          },
+          {
+            "x": 15.42,
+            "y": -37.31,
+            "scale": 0.45
+          }
+        ],
+        "banner": {
+          "x": 1.28,
+          "y": -96.23,
+          "scale": 1.0
+        },
+        "door": {
+          "x": -34.85,
+          "y": 8.01,
+          "side": "sw"
+        }
+      }
+    },
+    "romans_farm": {
+      "faction": "romans",
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
+      "sockets": {
+        "roofRidgeY": -50.9,
+        "chimneys": [
+          {
+            "x": -3.84,
+            "y": -62.7,
+            "style": "light",
+            "scale": 0.46
+          }
+        ],
+        "windows": [
+          {
+            "x": -23.62,
+            "y": -20.37,
+            "scale": 0.42
+          }
+        ],
+        "door": {
+          "x": -18.5,
+          "y": -6.41,
+          "side": "sw"
+        }
+      }
+    },
+    "romans_forester": {
+      "faction": "romans",
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
+      "sockets": {
+        "roofRidgeY": -45.0,
+        "chimneys": [
+          {
+            "x": -1.92,
+            "y": -55.25,
+            "style": "light",
+            "scale": 0.45
+          }
+        ],
+        "windows": [
+          {
+            "x": 11.19,
+            "y": -14.76,
+            "scale": 0.42
+          }
+        ],
+        "door": {
+          "x": -11.66,
+          "y": -6.24,
+          "side": "sw"
+        }
+      }
+    },
+    "romans_mill": {
+      "faction": "romans",
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
+      "sockets": {
+        "roofRidgeY": -76.0,
+        "windows": [
+          {
+            "x": 9.68,
+            "y": -33.11,
+            "scale": 0.38
+          }
+        ],
+        "door": {
+          "x": 12.36,
+          "y": -2.44,
+          "side": "se"
+        },
+        "millHub": {
+          "x": -13.44,
+          "y": -48.12,
+          "facing": "sw",
+          "shadowX": -4.4,
+          "shadowY": -36.1
+        }
+      }
+    },
+    "romans_residence_s": {
+      "faction": "romans",
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
+      "sockets": {
+        "roofRidgeY": -49.0,
+        "chimneys": [
+          {
+            "x": -3.71,
+            "y": -60.97,
+            "style": "light",
+            "scale": 0.46
+          }
+        ],
+        "windows": [
+          {
+            "x": -21.12,
+            "y": -15.96,
+            "scale": 0.44
+          },
+          {
+            "x": 16.96,
+            "y": -12.28,
+            "scale": 0.44
+          }
+        ],
+        "door": {
+          "x": -9.6,
+          "y": 0.66,
+          "side": "sw"
+        }
+      }
+    },
+    "romans_sawmill": {
+      "faction": "romans",
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
+      "sockets": {
+        "roofRidgeY": -51.7,
+        "chimneys": [
+          {
+            "x": -5.58,
+            "y": -65.61,
+            "style": "warm",
+            "scale": 0.52
+          }
+        ],
+        "windows": [
+          {
+            "x": -26.24,
+            "y": -21.17,
+            "scale": 0.45
+          }
+        ],
+        "door": {
+          "x": -21.04,
+          "y": -6.26,
+          "side": "sw"
+        },
+        "saw": {
+          "x": 9.11,
+          "y": -8.41,
+          "kind": "circular",
+          "scale": 1.0
+        }
+      }
+    },
+    "romans_stonecutter": {
+      "faction": "romans",
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
+      "sockets": {
+        "roofRidgeY": -38.6,
+        "windows": [
+          {
+            "x": 9.35,
+            "y": -16.53,
+            "scale": 0.42
+          }
+        ],
+        "door": {
+          "x": -15.01,
+          "y": -6.48,
+          "side": "sw"
+        }
+      }
+    },
+    "romans_tower": {
+      "faction": "romans",
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
+      "sockets": {
+        "roofRidgeY": -72.8,
+        "fires": [
+          {
+            "x": -2.62,
+            "y": -13.73,
+            "kind": "torch",
+            "scale": 0.36,
+            "idleEmbers": true
+          }
+        ],
+        "windows": [
+          {
+            "x": -9.91,
+            "y": -25.6,
+            "scale": 0.36
+          },
+          {
+            "x": 9.91,
+            "y": -25.6,
+            "scale": 0.36
+          }
+        ],
+        "banner": {
+          "x": 0.0,
+          "y": -85.66,
+          "scale": 0.92
+        },
+        "door": {
+          "x": -9.91,
+          "y": -3.67,
+          "side": "sw"
+        }
+      }
+    },
+    "romans_woodcutter": {
+      "faction": "romans",
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
+      "sockets": {
+        "roofRidgeY": -47.0,
+        "chimneys": [
+          {
+            "x": -3.84,
+            "y": -57.66,
+            "style": "light",
+            "scale": 0.48
+          }
+        ],
+        "windows": [
+          {
+            "x": -19.49,
+            "y": -18.06,
+            "scale": 0.42
+          }
+        ],
+        "door": {
+          "x": -12.45,
+          "y": -4.56,
+          "side": "sw"
+        }
+      }
+    }
+  },
+  "units": {
+    "romans_builder": {
+      "faction": "romans",
+      "role": "builder",
+      "actionCounts": {
+        "walk": 12,
+        "work": 8,
+        "idle": 4,
+        "crouch": 4,
+        "death": 6
+      },
+      "carryOffsets": {
+        "s": {
+          "x": 0.0,
+          "y": -19.13,
+          "inFront": true
+        },
+        "se": {
+          "x": 8.49,
+          "y": -20.89,
+          "inFront": true
+        },
+        "e": {
+          "x": 12.01,
+          "y": -25.14,
+          "inFront": true
+        },
+        "ne": {
+          "x": 8.49,
+          "y": -29.38,
+          "inFront": false
+        },
+        "n": {
+          "x": 0.0,
+          "y": -31.14,
+          "inFront": false
+        }
+      },
+      "mouthOffset": {
+        "x": 0.0,
+        "y": -33.42
+      }
+    },
+    "romans_settler": {
+      "faction": "romans",
+      "role": "settler",
+      "actionCounts": {
+        "walk": 12,
+        "idle": 4,
+        "crouch": 4,
+        "death": 6
+      },
+      "carryOffsets": {
+        "s": {
+          "x": 0.0,
+          "y": -19.13,
+          "inFront": true
+        },
+        "se": {
+          "x": 8.49,
+          "y": -20.89,
+          "inFront": true
+        },
+        "e": {
+          "x": 12.01,
+          "y": -25.14,
+          "inFront": true
+        },
+        "ne": {
+          "x": 8.49,
+          "y": -29.38,
+          "inFront": false
+        },
+        "n": {
+          "x": 0.0,
+          "y": -31.14,
+          "inFront": false
+        }
+      },
+      "mouthOffset": {
+        "x": 0.0,
+        "y": -33.42
+      }
+    },
+    "romans_settler_carry": {
+      "faction": "romans",
+      "role": "settler_carry",
+      "actionCounts": {
+        "walk": 12,
+        "idle": 4,
+        "crouch": 4,
+        "death": 6
+      },
+      "carryOffsets": {
+        "s": {
+          "x": 0.0,
+          "y": -17.65,
+          "inFront": true
+        },
+        "se": {
+          "x": 9.18,
+          "y": -19.55,
+          "inFront": true
+        },
+        "e": {
+          "x": 12.99,
+          "y": -24.15,
+          "inFront": true
+        },
+        "ne": {
+          "x": 9.18,
+          "y": -28.74,
+          "inFront": false
+        },
+        "n": {
+          "x": 0.0,
+          "y": -30.65,
+          "inFront": false
+        }
+      },
+      "mouthOffset": {
+        "x": 0.0,
+        "y": -31.99
+      }
+    },
+    "romans_swordsman": {
+      "faction": "romans",
+      "role": "swordsman",
+      "actionCounts": {
+        "walk": 12,
+        "work": 8,
+        "idle": 4,
+        "crouch": 4,
+        "death": 6
+      },
+      "carryOffsets": {
+        "s": {
+          "x": 0.0,
+          "y": -20.14,
+          "inFront": true
+        },
+        "se": {
+          "x": 8.54,
+          "y": -21.91,
+          "inFront": true
+        },
+        "e": {
+          "x": 12.08,
+          "y": -26.18,
+          "inFront": true
+        },
+        "ne": {
+          "x": 8.54,
+          "y": -30.46,
+          "inFront": false
+        },
+        "n": {
+          "x": 0.0,
+          "y": -32.23,
+          "inFront": false
+        }
+      },
+      "mouthOffset": {
+        "x": 0.0,
+        "y": -34.77
+      }
+    },
+    "romans_woodcutter": {
+      "faction": "romans",
+      "role": "woodcutter",
+      "actionCounts": {
+        "walk": 12,
+        "work": 8,
+        "idle": 4,
+        "crouch": 4,
+        "death": 6
+      },
+      "carryOffsets": {
+        "s": {
+          "x": 0.0,
+          "y": -19.63,
+          "inFront": true
+        },
+        "se": {
+          "x": 8.52,
+          "y": -21.4,
+          "inFront": true
+        },
+        "e": {
+          "x": 12.04,
+          "y": -25.66,
+          "inFront": true
+        },
+        "ne": {
+          "x": 8.52,
+          "y": -29.92,
+          "inFront": false
+        },
+        "n": {
+          "x": 0.0,
+          "y": -31.69,
+          "inFront": false
+        }
+      },
+      "mouthOffset": {
+        "x": 0.0,
+        "y": -34.09
+      }
+    }
+  }
+}

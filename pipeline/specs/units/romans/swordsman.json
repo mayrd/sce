@@ -1,0 +1,32 @@
+{
+  "id": "swordsman",
+  "faction": "romans",
+  "role": "swordsman",
+  "customMesh": null,
+  "proportions": {
+    "heightScale": 1.04,
+    "headScale": 1.02,
+    "shoulderWidth": 1.16,
+    "strideScale": 1.05,
+    "bobScale": 0.95,
+    "swingScale": 1.18
+  },
+  "outfit": {
+    "bodyStyle": "tunic",
+    "headgear": "galea_helmet",
+    "hairColor": "hairDark",
+    "beard": false,
+    "apron": false,
+    "armor": "lorica",
+    "tool": "gladius",
+    "shield": "scutum",
+    "pouch": false
+  },
+  "actions": {
+    "walk": { "frames": 12, "dirs": ["s", "se", "e", "ne", "n"] },
+    "work": { "frames": 8, "dirs": ["se", "ne"], "anim": "slash" },
+    "idle": { "frames": 4, "dirs": ["se", "ne"] },
+    "crouch": { "frames": 4, "dirs": ["se", "ne"] },
+    "death": { "frames": 6, "dirs": ["se", "ne"] }
+  }
+}

@@ -646,5 +646,12 @@ store.commands = {
 };
 
 if (uiRoot) {
-  render(h(AppErrorBoundary, { store, children: h(App, { store }) }), uiRoot);
+  const isWorkbench = new URLSearchParams(window.location.search).get('workbench') === '1';
+  if (isWorkbench) {
+    void import('./workbench/AssetWorkbench').then(({ AssetWorkbench }) => {
+      render(h(AssetWorkbench, null), uiRoot);
+    });
+  } else {
+    render(h(AppErrorBoundary, { store, children: h(App, { store }) }), uiRoot);
+  }
 }

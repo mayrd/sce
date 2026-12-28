@@ -17,6 +17,7 @@ const ASSETS_DIR = path.join(ROOT, 'assets');
 
 const FILES_TO_SCAN = [
   'src/app/AssetManifest.ts',
+  'src/iso/V4AssetRegistry.ts',
   'src/ui/styles.css',
   'index.html',
 ];

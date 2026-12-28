@@ -63,10 +63,15 @@ import {
   getSettlerRoleSpec,
   mixRgbHex,
   resolveSettlerRole,
+  resolveUnitDeathFrame,
+  resolveUnitV4Dir4,
+  resolveV4IdleFrame,
+  resolveV4WorkFrame,
   stepBuildingIdleTrack,
   stepUnitMotionTrack,
   usesCarryPostureForIdleQuirk,
 } from './IsoAnimationMath';
+import { hasV4Unit } from './V4AssetRegistry';
 import { IsoCamera } from './IsoCamera';
 import { getRoundedTerritoryBorders } from './IsoBorderStones';
 import { ISO_CIRCLE_RX_PER_TILE, ISO_CIRCLE_RY_PER_TILE } from './IsoFogMath';
@@ -1130,7 +1135,7 @@ export class IsoWorldRenderer {
         bnSp.position.set(flagPos.x, flagPos.y - 1);
         bnSp.skew.set(0, bv.skewY);
         bnSp.scale.set(0.88 * bv.scaleX, 0.88);
-        bnSp.tint = getPlayerColor(b.ownerId).num;
+        bnSp.tint = getPlayerColor(b.ownerId, loop.seatColors).num;
         bnSp.alpha = visible ? 1 : 0.72;
         bnSp.zIndex = isoDepth(flagTile.x, flagTile.y, 14.5);
       }
@@ -1472,6 +1477,20 @@ export class IsoWorldRenderer {
           ? pose.wareVisibleDuringAction
           : Boolean(u.carrying) || idleUsesCarryPosture;
       const unitNation = spriteNationKey(loop.seatNations[u.ownerId] ?? 'romans');
+      const v4Role = resolveSettlerRole(u.kind, visualCarrying, effectiveTool);
+      const isV4UnitRole = hasV4Unit(unitNation, v4Role);
+      const v4Dir4 = resolveUnitV4Dir4(pose.backFacing);
+      const deathFrameV4 = isDying && u.dyingTimer !== null ? resolveUnitDeathFrame(u.dyingTimer) : undefined;
+      const effectiveWorkFrame = isV4UnitRole && !visualWalkActive && (u.state === UnitState.Working || u.state === UnitState.Fighting)
+        ? resolveV4WorkFrame(pose.workFrame + pose.workFrameBlend)
+        : pose.workFrame;
+      const effectiveIdleFrame = isV4UnitRole && !visualWalkActive && u.state === UnitState.Idle
+        ? resolveV4IdleFrame(this.wallElapsed, u.id)
+        : pose.idleFrame;
+      const hasV4DeathSprite =
+        isDying &&
+        deathFrameV4 !== undefined &&
+        this.sprites.has(`${unitNation}_${v4Role}_death_${v4Dir4}_${deathFrameV4}`);
 
       const uTex = this.sprites.unitTexture(
         u.kind,
@@ -1480,11 +1499,14 @@ export class IsoWorldRenderer {
         effectiveTool,
         pose.backFacing,
         pose.walkFrame,
-        pose.idleFrame,
-        pose.workFrame,
+        effectiveIdleFrame,
+        effectiveWorkFrame,
         pose.crouchFrame,
         visualWalkActive ? pose.walkDir : null,
         unitNation,
+        v4Dir4,
+        isDying,
+        deathFrameV4,
       );
       const isRankedSoldier = u.kind === UnitKind.Swordsman || u.kind === UnitKind.Bowman;
       const rankSpec = isRankedSoldier ? getSoldierRankSpec(u.rank) : null;
@@ -1535,14 +1557,12 @@ export class IsoWorldRenderer {
         const crestY = pos.y - 25 * rankScale + pose.bobY * unitScale;
         const pulse = 0.5 + 0.5 * Math.sin(this.wallElapsed * 4.5 + u.id);
         if (u.rank === 1) {
-          // Stufe 2 (Bronze): bronze shoulder trim + small chevron
           this.fxGfx
             .moveTo(pos.x - 3.2, crestY + 1.5)
             .lineTo(pos.x, crestY - 1.2)
             .lineTo(pos.x + 3.2, crestY + 1.5)
             .stroke({ color: 0xcd8f4d, width: 1.7, alpha: 0.95 });
         } else if (u.rank === 2) {
-          // Stufe 3 (Silver): crisp silver plume + 2 twin stars
           this.fxGfx.ellipse(pos.x, crestY + 1.2, 4.5, 2).fill({ color: 0x16202b, alpha: 0.55 });
           this.fxGfx.circle(pos.x - 2.3, crestY, 1.3).fill({ color: 0xe3ecf5 });
           this.fxGfx.circle(pos.x + 2.3, crestY, 1.3).fill({ color: 0xe3ecf5 });
@@ -1551,7 +1571,6 @@ export class IsoWorldRenderer {
             .lineTo(pos.x + 1.2, crestY + 1.8)
             .stroke({ color: 0xf4f7fb, width: 1.8, alpha: 0.9 });
         } else if (u.rank === 3) {
-          // Stufe 4 (Gold Captain): soft golden aura + gold-crimson plume + 3 stars
           this.overlayGfx
             .ellipse(pos.x, pos.y + 1, 9.5, 4.8)
             .fill({ color: 0xffcf48, alpha: 0.14 + pulse * 0.08 });
@@ -1564,14 +1583,12 @@ export class IsoWorldRenderer {
             .lineTo(pos.x + 2.8, crestY + 2)
             .stroke({ color: 0xd93838, width: 2.0, alpha: 0.92 });
         } else if (u.rank >= 4) {
-          // Stufe 5 (Royal General): pulsing royal gold aura ring + laurel crown crest
           this.overlayGfx
             .ellipse(pos.x, pos.y + 1, 11.5 + pulse * 1.4, 5.8 + pulse * 0.7)
             .stroke({ color: 0xffe072, width: 2.0, alpha: 0.55 + pulse * 0.35 });
           this.overlayGfx
             .ellipse(pos.x, pos.y + 1, 9.5, 4.8)
             .fill({ color: 0xffd24c, alpha: 0.22 + pulse * 0.1 });
-          // Royal gold crown silhouette above helmet
           const cw = 5.4;
           this.fxGfx
             .moveTo(pos.x - cw, crestY + 2.2)
@@ -1589,9 +1606,11 @@ export class IsoWorldRenderer {
       }
       if (isDying && u.dyingTimer !== null) {
         const dp = 1 - Math.max(0, Math.min(1, u.dyingTimer));
-        uSp.alpha = Math.max(0, 1 - dp);
-        uSp.rotation = (spriteMirrorX ? -1 : 1) * dp * 1.15;
-        uSp.position.y += dp * 3.5;
+        uSp.alpha = hasV4DeathSprite ? Math.max(0, 1 - Math.max(0, dp - 0.45) / 0.55) : Math.max(0, 1 - dp);
+        if (!hasV4DeathSprite) {
+          uSp.rotation = (spriteMirrorX ? -1 : 1) * dp * 1.15;
+          uSp.position.y += dp * 3.5;
+        }
       }
       let unitZ = isoDepth(pose.renderX, pose.renderY, 19);
       if (
@@ -1608,8 +1627,6 @@ export class IsoWorldRenderer {
       }
       uSp.zIndex = unitZ;
 
-      // Pixel-aligned player-colored upper tunic overlay so every settler, worker,
-      // geologist & soldier clearly displays their owning player's color
       const tTex = this.sprites.unitTunicTexture(
         u.kind,
         effectiveState,
@@ -1617,11 +1634,14 @@ export class IsoWorldRenderer {
         effectiveTool,
         pose.backFacing,
         pose.walkFrame,
-        pose.idleFrame,
-        pose.workFrame,
+        effectiveIdleFrame,
+        effectiveWorkFrame,
         pose.crouchFrame,
         visualWalkActive ? pose.walkDir : null,
         unitNation,
+        v4Dir4,
+        isDying,
+        deathFrameV4,
       );
       if (tTex !== Texture.EMPTY) {
         const tSp = this.worldPool.acquire(tTex);
@@ -1638,8 +1658,8 @@ export class IsoWorldRenderer {
       // Smooth 60 FPS sub-frame crossfade overlay across walk/work/crouch/idle atlas frames
       if (!isDying) {
         let nextWalk = pose.walkFrame;
-        let nextIdle = pose.idleFrame;
-        let nextWork = pose.workFrame;
+        let nextIdle = effectiveIdleFrame;
+        let nextWork = effectiveWorkFrame;
         let nextCrouch: number | null = pose.crouchFrame;
         let subBlend = 0;
 
@@ -1650,17 +1670,17 @@ export class IsoWorldRenderer {
           nextWalk = pose.walkFrameNext;
           subBlend = pose.walkFrameBlend;
         } else if (u.state === UnitState.Working || u.state === UnitState.Fighting) {
-          nextWork = pose.workFrameNext;
+          nextWork = isV4UnitRole ? (effectiveWorkFrame + 1) % 8 : pose.workFrameNext;
           subBlend = pose.workFrameBlend;
         } else {
-          nextIdle = pose.idleFrameNext;
-          subBlend = pose.idleFrameBlend;
+          nextIdle = isV4UnitRole ? effectiveIdleFrame : pose.idleFrameNext;
+          subBlend = isV4UnitRole ? 0 : pose.idleFrameBlend;
         }
 
         const changedFrame =
           nextWalk !== pose.walkFrame ||
-          nextIdle !== pose.idleFrame ||
-          nextWork !== pose.workFrame ||
+          nextIdle !== effectiveIdleFrame ||
+          nextWork !== effectiveWorkFrame ||
           nextCrouch !== pose.crouchFrame;
 
         if (changedFrame && subBlend > 0.04) {
@@ -1677,6 +1697,7 @@ export class IsoWorldRenderer {
             nextCrouch,
             visualWalkActive ? pose.walkDir : null,
             unitNation,
+            v4Dir4,
           );
           if (uNextTex !== uTex && uNextTex !== Texture.EMPTY) {
             const uNextSp = this.worldPool.acquire(uNextTex);
@@ -1700,6 +1721,7 @@ export class IsoWorldRenderer {
               nextCrouch,
               visualWalkActive ? pose.walkDir : null,
               unitNation,
+              v4Dir4,
             );
             if (tNextTex !== Texture.EMPTY) {
               const tNextSp = this.worldPool.acquire(tNextTex);
@@ -2880,6 +2902,21 @@ export class IsoWorldRenderer {
     const bKey = this.sprites.buildingKey(b.kind, seatNation);
     const sil = getBuildingSilhouette(bKey);
     const site = loop.constructionManager.sites.get(b.index);
+    const v4StageTex = this.sprites.buildingConstructionStageTexture(
+      b.kind,
+      seatNation,
+      b.constructionProgress,
+      site?.phase,
+    );
+    if (v4StageTex && v4StageTex !== Texture.EMPTY) {
+      const bSp = this.worldPool.acquire(v4StageTex);
+      bSp.anchor.set(0.5, 0.78);
+      bSp.position.set(pos.x, pos.y);
+      bSp.tint = visible ? 0xffffff : 0x9aa8b8;
+      bSp.zIndex = isoDepth(b.x, b.y, 21);
+      return;
+    }
+
     const vis = computeConstructionVisuals(
       sil,
       b.constructionProgress,

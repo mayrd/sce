@@ -5,7 +5,7 @@
  * and PWA UI asset. Validated at build time by `scripts/validate_assets.mjs`.
  */
 
-export const ASSET_VERSION = 'iso-v28';
+export const ASSET_VERSION = 'iso-v29';
 
 export function versionedAssetUrl(url: string): string {
   return `${url}?v=${ASSET_VERSION}`;
@@ -427,6 +427,11 @@ export const FACTION_UNIT_ATLASES: Readonly<Record<SpriteBuildingNation, Faction
     walkTunicImage: SPRITE_ATLASES.unitsGreeksWalkTunicImage,
   },
 };
+
+export {
+  V4_FACTION_BUILDING_SHARDS,
+  V4_FACTION_UNIT_SHARDS,
+} from '../iso/V4AssetRegistry';
 
 export const UI_ASSETS = {
   favicon: '/ui/favicon.ico',

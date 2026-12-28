@@ -1,0 +1,33 @@
+{
+  "id": "woodcutter",
+  "faction": "romans",
+  "role": "woodcutter",
+  "customMesh": null,
+  "proportions": {
+    "heightScale": 1.02,
+    "headScale": 1.04,
+    "shoulderWidth": 1.12,
+    "strideScale": 1.0,
+    "bobScale": 1.0,
+    "swingScale": 1.15
+  },
+  "outfit": {
+    "bodyStyle": "tunic",
+    "headgear": "wool_cap",
+    "capColor": [0.46, 0.30, 0.16],
+    "hairColor": "hairAuburn",
+    "beard": true,
+    "apron": true,
+    "armor": "none",
+    "tool": "axe",
+    "shield": "none",
+    "pouch": true
+  },
+  "actions": {
+    "walk": { "frames": 12, "dirs": ["s", "se", "e", "ne", "n"] },
+    "work": { "frames": 8, "dirs": ["se", "ne"], "anim": "chop" },
+    "idle": { "frames": 4, "dirs": ["se", "ne"] },
+    "crouch": { "frames": 4, "dirs": ["se", "ne"] },
+    "death": { "frames": 6, "dirs": ["se", "ne"] }
+  }
+}
