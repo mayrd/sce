@@ -40,19 +40,21 @@ class MaterialProfile:
     desaturate: float = 0.0
     brightness_bias: float = 1.0
     contrast: float = 1.0
+    saturation: float = 1.0
+    blur_sigma: float = 0.0
 
 
 PROFILES: Tuple[MaterialProfile, ...] = (
-    MaterialProfile("roman_terracotta_roof", 2.8, 0.78, 0.14, 0.55, 42.0, 0.12, 0.0, 1.03, 1.04),
-    MaterialProfile("roman_plaster_warm", 1.2, 0.86, 0.08, 0.65, 52.0, 0.14, 0.0, 1.02, 0.96),
-    MaterialProfile("roman_stone_ashlar", 2.6, 0.82, 0.12, 0.60, 48.0, 0.12, 0.0, 1.02, 1.02),
-    MaterialProfile("roman_cobble_yard", 2.9, 0.84, 0.14, 0.58, 44.0, 0.12, 0.0, 1.00, 1.02),
-    MaterialProfile("timber_dark_oak", 2.2, 0.78, 0.12, 0.55, 42.0, 0.12, 0.0, 1.04, 1.03),
-    MaterialProfile("timber_planks_warm", 2.1, 0.76, 0.12, 0.55, 42.0, 0.12, 0.0, 1.02, 1.02),
-    MaterialProfile("thatch_golden", 2.5, 0.90, 0.10, 0.55, 44.0, 0.12, 0.0, 1.02, 1.02),
-    MaterialProfile("iron_forged", 1.6, 0.38, 0.18, 0.50, 46.0, 0.14, 0.1, 1.06, 1.06),
-    MaterialProfile("cloth_canvas_sail", 1.1, 0.88, 0.06, 0.65, 50.0, 0.14, 0.0, 1.03, 0.98),
-    MaterialProfile("cloth_player_tunic", 0.9, 0.88, 0.06, 0.72, 48.0, 0.14, 1.0, 1.06, 0.78),
+    MaterialProfile("roman_terracotta_roof", 3.2, 0.80, 0.14, 0.22, 48.0, 0.0, 0.0, 0.95, 1.15, 1.18),
+    MaterialProfile("roman_plaster_warm", 1.5, 0.88, 0.08, 0.25, 56.0, 0.05, 0.0, 0.96, 1.12, 1.08),
+    MaterialProfile("roman_stone_ashlar", 3.0, 0.84, 0.12, 0.25, 52.0, 0.0, 0.0, 0.98, 1.12, 1.08),
+    MaterialProfile("roman_cobble_yard", 3.0, 0.86, 0.14, 0.28, 48.0, 0.04, 0.0, 0.96, 1.12, 1.10),
+    MaterialProfile("timber_dark_oak", 2.6, 0.80, 0.12, 0.25, 48.0, 0.0, 0.0, 0.98, 1.14, 1.14),
+    MaterialProfile("timber_planks_warm", 2.6, 0.78, 0.12, 0.25, 48.0, 0.0, 0.0, 0.98, 1.14, 1.16),
+    MaterialProfile("thatch_golden", 2.8, 0.92, 0.10, 0.25, 48.0, 0.03, 0.0, 0.98, 1.12, 1.12),
+    MaterialProfile("iron_forged", 1.8, 0.36, 0.18, 0.35, 46.0, 0.04, 0.15, 1.04, 1.08, 1.0),
+    MaterialProfile("cloth_canvas_sail", 1.1, 0.88, 0.06, 0.35, 50.0, 0.04, 0.0, 1.00, 1.02, 1.0),
+    MaterialProfile("cloth_player_tunic", 0.20, 0.90, 0.04, 0.70, 48.0, 0.06, 1.0, 1.04, 0.65, 1.0, 1.8),
 )
 
 
@@ -70,7 +72,7 @@ def make_seamless_rgb(
     flatten_illum: float,
     flatten_sigma: float,
 ) -> np.ndarray:
-    """Flatten macro lighting blotches and apply periodic cosine edge crossfade."""
+    """Flatten macro lighting blotches and optionally apply gentle periodic cosine crossfade."""
     h, w, _ = arr.shape
     out = arr.astype(np.float32)
 
@@ -79,8 +81,13 @@ def make_seamless_rgb(
         mean = out.mean(axis=(0, 1), keepdims=True)
         out = np.clip(out - flatten_illum * (low - mean), 0.0, 255.0)
 
-    # Periodic border crossfade
-    m = max(12, int(round(w * blend_frac)))
+    # Skip stretch+crossfade for already-periodic structured grids (bricks, roof tiles, planks)
+    # so edge columns/rows are never doubled or ghosted.
+    if blend_frac <= 0.0:
+        return np.clip(out, 0.0, 255.0)
+
+    # Gentle periodic border crossfade for organic textures
+    m = max(8, int(round(w * blend_frac)))
     ext_img = Image.fromarray(out.astype(np.uint8), "RGB").resize((w + m, h + m), Image.Resampling.LANCZOS)
     ext = np.asarray(ext_img, dtype=np.float32)
 
@@ -125,6 +132,9 @@ def apply_tone(rgb: np.ndarray, profile: MaterialProfile) -> np.ndarray:
     if profile.desaturate > 0.0:
         lum = (0.299 * out[..., 0] + 0.587 * out[..., 1] + 0.114 * out[..., 2])[..., None]
         out = out * (1.0 - profile.desaturate) + lum * profile.desaturate
+    elif abs(profile.saturation - 1.0) > 0.005:
+        lum = (0.299 * out[..., 0] + 0.587 * out[..., 1] + 0.114 * out[..., 2])[..., None]
+        out = lum + (out - lum) * profile.saturation
     mean = out.mean(axis=(0, 1), keepdims=True)
     out = (out - mean) * profile.contrast + mean
     out = out * profile.brightness_bias
@@ -146,13 +156,19 @@ def process_material(profile: MaterialProfile) -> bool:
         flatten_sigma=profile.flatten_sigma,
     )
     toned = apply_tone(seamless, profile)
+    if profile.blur_sigma > 0.0:
+        toned = ndimage.gaussian_filter(
+            toned,
+            sigma=(profile.blur_sigma, profile.blur_sigma, 0.0),
+            mode="wrap",
+        )
 
-    # Keep player tunic bright & neutral so runtime tint multiplier stays vivid
+    # Keep player tunic soft, bright, neutral & moiré-free so all 10 runtime colors stay vivid without shimmer
     if profile.name == "cloth_player_tunic":
         lum = toned[..., 0]
         lum_norm = np.clip((lum - lum.min()) / max(1.0, lum.max() - lum.min()), 0.0, 1.0)
-        # Map cloth micro-weave softly into [205..252] so 10 player colors stay crisp
-        v = 205.0 + lum_norm * 47.0
+        # Soft matte painterly weave mapped gently into [212..246]
+        v = 212.0 + lum_norm * 34.0
         toned = np.stack([v, v, v], axis=-1)
 
     luma = 0.299 * toned[..., 0] + 0.587 * toned[..., 1] + 0.114 * toned[..., 2]

@@ -8,21 +8,21 @@
           "name": "buildings_romans_v4_0_atlas",
           "json": "/sprites/buildings_romans_v4_0_atlas.json",
           "image": "/sprites/buildings_romans_v4_0_atlas.webp",
-          "bytes": 842508,
+          "bytes": 848486,
           "quality": 88,
-          "width": 1932,
-          "height": 1988,
-          "frameCount": 53
+          "width": 2016,
+          "height": 2004,
+          "frameCount": 55
         },
         {
           "name": "buildings_romans_v4_1_atlas",
           "json": "/sprites/buildings_romans_v4_1_atlas.json",
           "image": "/sprites/buildings_romans_v4_1_atlas.webp",
-          "bytes": 124496,
+          "bytes": 92786,
           "quality": 88,
-          "width": 1832,
-          "height": 340,
-          "frameCount": 11
+          "width": 1972,
+          "height": 324,
+          "frameCount": 9
         }
       ],
       "unitShards": [
@@ -30,42 +30,42 @@
           "name": "units_romans_v4_0_atlas",
           "json": "/sprites/units_romans_v4_0_atlas.json",
           "image": "/sprites/units_romans_v4_0_atlas.webp",
-          "bytes": 1298756,
+          "bytes": 1244032,
           "quality": 88,
-          "width": 2024,
-          "height": 2008,
-          "frameCount": 208,
+          "width": 2048,
+          "height": 2024,
+          "frameCount": 186,
           "tunicJson": "/sprites/units_romans_v4_0_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_0_tunic_atlas.webp",
-          "tunicBytes": 492042,
+          "tunicBytes": 465680,
           "tunicQuality": 88
         },
         {
           "name": "units_romans_v4_1_atlas",
           "json": "/sprites/units_romans_v4_1_atlas.json",
           "image": "/sprites/units_romans_v4_1_atlas.webp",
-          "bytes": 1237252,
+          "bytes": 1183286,
           "quality": 88,
-          "width": 2008,
-          "height": 2004,
-          "frameCount": 224,
+          "width": 2048,
+          "height": 1980,
+          "frameCount": 201,
           "tunicJson": "/sprites/units_romans_v4_1_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_1_tunic_atlas.webp",
-          "tunicBytes": 368214,
+          "tunicBytes": 349832,
           "tunicQuality": 88
         },
         {
           "name": "units_romans_v4_2_atlas",
           "json": "/sprites/units_romans_v4_2_atlas.json",
           "image": "/sprites/units_romans_v4_2_atlas.webp",
-          "bytes": 282824,
+          "bytes": 552022,
           "quality": 88,
-          "width": 2008,
-          "height": 500,
-          "frameCount": 56,
+          "width": 2048,
+          "height": 988,
+          "frameCount": 101,
           "tunicJson": "/sprites/units_romans_v4_2_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_2_tunic_atlas.webp",
-          "tunicBytes": 98972,
+          "tunicBytes": 186326,
           "tunicQuality": 88
         }
       ]
@@ -84,7 +84,7 @@
         "chimneys": [
           {
             "x": 14.08,
-            "y": -54.32,
+            "y": -54.51,
             "style": "warm",
             "scale": 0.56
           }
@@ -92,7 +92,7 @@
         "fires": [
           {
             "x": 1.92,
-            "y": -1.24,
+            "y": -1.08,
             "kind": "oven",
             "scale": 0.54,
             "idleEmbers": true
@@ -178,7 +178,7 @@
         "chimneys": [
           {
             "x": -3.84,
-            "y": -62.7,
+            "y": -62.9,
             "style": "light",
             "scale": 0.46
           }
@@ -205,25 +205,25 @@
         "build_3"
       ],
       "sockets": {
-        "roofRidgeY": -45.0,
+        "roofRidgeY": -47.8,
         "chimneys": [
           {
             "x": -1.92,
-            "y": -55.25,
+            "y": -60.01,
             "style": "light",
             "scale": 0.45
           }
         ],
         "windows": [
           {
-            "x": 11.19,
-            "y": -14.76,
+            "x": 9.91,
+            "y": -15.77,
             "scale": 0.42
           }
         ],
         "door": {
-          "x": -11.66,
-          "y": -6.24,
+          "x": -9.74,
+          "y": -5.92,
           "side": "sw"
         }
       }
@@ -270,7 +270,7 @@
         "chimneys": [
           {
             "x": -3.71,
-            "y": -60.97,
+            "y": -61.17,
             "style": "light",
             "scale": 0.46
           }
@@ -302,19 +302,19 @@
         "build_3"
       ],
       "sockets": {
-        "roofRidgeY": -51.7,
+        "roofRidgeY": -52.5,
         "chimneys": [
           {
             "x": -5.58,
-            "y": -65.61,
+            "y": -66.2,
             "style": "warm",
             "scale": 0.52
           }
         ],
         "windows": [
           {
-            "x": -26.24,
-            "y": -21.17,
+            "x": -26.16,
+            "y": -21.53,
             "scale": 0.45
           }
         ],
@@ -324,8 +324,8 @@
           "side": "sw"
         },
         "saw": {
-          "x": 9.11,
-          "y": -8.41,
+          "x": 10.07,
+          "y": -9.28,
           "kind": "circular",
           "scale": 1.0
         }
@@ -404,25 +404,25 @@
         "build_3"
       ],
       "sockets": {
-        "roofRidgeY": -47.0,
+        "roofRidgeY": -47.8,
         "chimneys": [
           {
-            "x": -3.84,
-            "y": -57.66,
+            "x": -4.16,
+            "y": -60.15,
             "style": "light",
             "scale": 0.48
           }
         ],
         "windows": [
           {
-            "x": -19.49,
-            "y": -18.06,
+            "x": -20.83,
+            "y": -20.14,
             "scale": 0.42
           }
         ],
         "door": {
-          "x": -12.45,
-          "y": -4.56,
+          "x": -11.23,
+          "y": -4.53,
           "side": "sw"
         }
       }
@@ -468,7 +468,7 @@
       },
       "mouthOffset": {
         "x": 0.0,
-        "y": -33.42
+        "y": -33.41
       }
     },
     "romans_settler": {
@@ -509,7 +509,7 @@
       },
       "mouthOffset": {
         "x": 0.0,
-        "y": -33.42
+        "y": -33.41
       }
     },
     "romans_settler_carry": {
@@ -550,7 +550,7 @@
       },
       "mouthOffset": {
         "x": 0.0,
-        "y": -31.99
+        "y": -31.98
       }
     },
     "romans_swordsman": {
@@ -592,7 +592,7 @@
       },
       "mouthOffset": {
         "x": 0.0,
-        "y": -34.77
+        "y": -34.76
       }
     },
     "romans_woodcutter": {
@@ -634,7 +634,7 @@
       },
       "mouthOffset": {
         "x": 0.0,
-        "y": -34.09
+        "y": -34.08
       }
     }
   }

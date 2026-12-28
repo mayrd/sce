@@ -41,61 +41,61 @@
     }
   },
   "romans_woodcutter": {
-    "roofRidgeY": -47.0,
+    "roofRidgeY": -47.8,
     "chimneys": [
       {
-        "x": -3.84,
-        "y": -57.66,
+        "x": -4.16,
+        "y": -60.15,
         "style": "light",
         "scale": 0.48
       }
     ],
     "windows": [
       {
-        "x": -19.49,
-        "y": -18.06,
+        "x": -20.83,
+        "y": -20.14,
         "scale": 0.42
       }
     ]
   },
   "romans_forester": {
-    "roofRidgeY": -45.0,
+    "roofRidgeY": -47.8,
     "chimneys": [
       {
         "x": -1.92,
-        "y": -55.25,
+        "y": -60.01,
         "style": "light",
         "scale": 0.45
       }
     ],
     "windows": [
       {
-        "x": 11.19,
-        "y": -14.76,
+        "x": 9.91,
+        "y": -15.77,
         "scale": 0.42
       }
     ]
   },
   "romans_sawmill": {
-    "roofRidgeY": -51.7,
+    "roofRidgeY": -52.5,
     "chimneys": [
       {
         "x": -5.58,
-        "y": -65.61,
+        "y": -66.2,
         "style": "warm",
         "scale": 0.52
       }
     ],
     "windows": [
       {
-        "x": -26.24,
-        "y": -21.17,
+        "x": -26.16,
+        "y": -21.53,
         "scale": 0.45
       }
     ],
     "saw": {
-      "x": 9.11,
-      "y": -8.41,
+      "x": 10.07,
+      "y": -9.28,
       "kind": "circular",
       "scale": 1.0
     }
@@ -171,7 +171,7 @@
     "chimneys": [
       {
         "x": -3.84,
-        "y": -62.7,
+        "y": -62.9,
         "style": "light",
         "scale": 0.46
       }
@@ -207,7 +207,7 @@
     "chimneys": [
       {
         "x": 14.08,
-        "y": -54.32,
+        "y": -54.51,
         "style": "warm",
         "scale": 0.56
       }
@@ -215,7 +215,7 @@
     "fires": [
       {
         "x": 1.92,
-        "y": -1.24,
+        "y": -1.08,
         "kind": "oven",
         "scale": 0.54,
         "idleEmbers": true
@@ -433,7 +433,7 @@
     "chimneys": [
       {
         "x": -3.71,
-        "y": -60.97,
+        "y": -61.17,
         "style": "light",
         "scale": 0.46
       }

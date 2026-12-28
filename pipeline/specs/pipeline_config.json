@@ -22,11 +22,11 @@
     "aoDistance": 0.52
   },
   "render": {
-    "buildingSamples": 32,
-    "unitSamples": 18,
+    "buildingSamples": 40,
+    "unitSamples": 28,
     "mechanismSamples": 20,
     "supersample": 1.35,
-    "adaptiveThreshold": 0.030,
+    "adaptiveThreshold": 0.022,
     "maxBounces": 3,
     "diffuseBounces": 2,
     "glossyBounces": 1,
@@ -34,7 +34,7 @@
     "contourColor": [44, 29, 19],
     "silhouetteInkAlpha": 0.56,
     "creaseInkAlpha": 0.24,
-    "warmSaturation": 1.07,
+    "warmSaturation": 1.09,
     "warmContrast": 1.04
   },
   "sizes": {
@@ -55,7 +55,7 @@
     "maxSheetWidth": 2048,
     "maxSheetHeight": 2048,
     "maxSheetBytes": 1454080,
-    "padding": 4,
+    "padding": 8,
     "webpQualities": [88, 84, 80, 76, 72, 68]
   }
 }
