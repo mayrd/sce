@@ -42,7 +42,11 @@ import {
 } from '../game/BuildCapabilities';
 import { Pathfinder } from '../game/Pathfinder';
 import { computeCameraBiomeWeights } from '../game/AudioEcology';
-import { countBuildingsByKind } from '../game/OverviewFilter';
+import {
+  countBuildingsByKind,
+  countBuildingStatusByKind,
+  countDecorationsByTier,
+} from '../game/OverviewFilter';
 import { computeBuildingProductionInfo, resolveBuildingFlagTile, resolveDoorwayDropTile } from '../game/WorkerActivity';
 import { type FoleySoundId } from '../audio/FoleySynth';
 import { SoundManager } from '../audio/SoundManager';
@@ -2796,6 +2800,9 @@ export class IsoGameSession {
       curLatestPing && Date.now() <= curLatestPing.expiresAt ? curLatestPing : null;
     const seatRoster =
       this.seatIds.length > 0 ? this.seatIds : [localId];
+    const localAliveBuildings = this.loop.economy.buildings.filter(
+      (b) => b.ownerId === localId && b.hp > 0,
+    );
 
     this.store.update({
       localPlayerId: localId,
@@ -2809,8 +2816,10 @@ export class IsoGameSession {
       latestPing,
       musicTrackLabel: this.sound.getCurrentTrackLabel(),
       resources: this.loop.economy.getResourceCounts(localId),
-      buildingCounts: countBuildingsByKind(
-        this.loop.economy.buildings.filter((b) => b.ownerId === localId && b.hp > 0),
+      buildingCounts: countBuildingsByKind(localAliveBuildings),
+      buildingStatusCounts: countBuildingStatusByKind(localAliveBuildings),
+      decorationCounts: countDecorationsByTier(
+        this.loop.decorations.getDecorations().filter((d) => d.ownerId === localId),
       ),
       selectedBuilding,
       selectedUnits,
