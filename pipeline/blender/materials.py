@@ -75,8 +75,15 @@ class MaterialLibrary:
         bump_strength: float = 0.65,
         is_player_color: bool = False,
         tint_rgb: Optional[Tuple[float, float, float]] = None,
+        use_uv: bool = True,
+        uv_rot_deg: float = 0.0,
+        weather_z: float = 0.0,
+        macro_var: float = 0.0,
     ) -> bpy.types.Material:
-        key = f"tex:{slot}:{uv_scale:.2f}:{metallic:.2f}:{is_player_color}:{tint_rgb}"
+        key = (
+            f"tex:{slot}:{uv_scale:.2f}:{metallic:.2f}:{bump_strength:.2f}:{is_player_color}:"
+            f"{tint_rgb}:{use_uv}:{uv_rot_deg:.1f}:{weather_z:.2f}:{macro_var:.2f}"
+        )
         if key in self._cache:
             return self._cache[key]
 
@@ -90,24 +97,34 @@ class MaterialLibrary:
         out = nt.nodes.new("ShaderNodeOutputMaterial")
         bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
         bsdf.inputs["Metallic"].default_value = metallic
-        bsdf.inputs["Specular IOR Level"].default_value = 0.35 if metallic < 0.5 else 0.65
+        bsdf.inputs["Specular IOR Level"].default_value = 0.32 if metallic < 0.5 else 0.65
         nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
         tex_coord = nt.nodes.new("ShaderNodeTexCoord")
         mapping = nt.nodes.new("ShaderNodeMapping")
         mapping.inputs["Scale"].default_value = (uv_scale, uv_scale, uv_scale)
-        # Box-projected object coords guarantee clean consistent tiling without manual unwraps!
-        nt.links.new(tex_coord.outputs["Object"], mapping.inputs["Vector"])
+        if abs(uv_rot_deg) > 0.01:
+            import math
+            mapping.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(uv_rot_deg))
+        if use_uv:
+            nt.links.new(tex_coord.outputs["UV"], mapping.inputs["Vector"])
+            proj_mode = "FLAT"
+        else:
+            nt.links.new(tex_coord.outputs["Object"], mapping.inputs["Vector"])
+            proj_mode = "BOX"
 
+        albedo_tex = None
         albedo_path = mdir / "albedo.png"
         if albedo_path.exists():
             img = bpy.data.images.load(str(albedo_path), check_existing=True)
             img.colorspace_settings.name = "sRGB"
             tex = nt.nodes.new("ShaderNodeTexImage")
             tex.image = img
-            tex.projection = "BOX"
-            tex.projection_blend = 0.20
+            tex.projection = proj_mode
+            if proj_mode == "BOX":
+                tex.projection_blend = 0.25
             nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+            albedo_tex = tex
             base_sock = tex.outputs["Color"]
 
             if tint_rgb is not None:
@@ -119,9 +136,57 @@ class MaterialLibrary:
                 tmix.inputs["B"].default_value = (*tint_rgb, 1.0)
                 base_sock = tmix.outputs["Result"]
 
+            if macro_var > 0.005:
+                noise = nt.nodes.new("ShaderNodeTexNoise")
+                noise.inputs["Scale"].default_value = 2.1
+                noise.inputs["Detail"].default_value = 2.5
+                noise.inputs["Roughness"].default_value = 0.55
+                nt.links.new(tex_coord.outputs["Object"], noise.inputs["Vector"])
+                mr = nt.nodes.new("ShaderNodeMapRange")
+                mr.clamp = True
+                mr.inputs["From Min"].default_value = 0.25
+                mr.inputs["From Max"].default_value = 0.75
+                mr.inputs["To Min"].default_value = 1.0 - macro_var
+                mr.inputs["To Max"].default_value = 1.0 + macro_var
+                nt.links.new(noise.outputs["Fac"], mr.inputs["Value"])
+                vmix = nt.nodes.new("ShaderNodeMix")
+                vmix.data_type = "RGBA"
+                vmix.blend_type = "MULTIPLY"
+                vmix.inputs["Factor"].default_value = 1.0
+                nt.links.new(base_sock, vmix.inputs["A"])
+                nt.links.new(mr.outputs["Result"], vmix.inputs["B"])
+                base_sock = vmix.outputs["Result"]
+
+            if weather_z > 0.01:
+                geom = nt.nodes.new("ShaderNodeNewGeometry")
+                sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+                nt.links.new(geom.outputs["Position"], sep.inputs["Vector"])
+                zmr = nt.nodes.new("ShaderNodeMapRange")
+                zmr.clamp = True
+                zmr.inputs["From Min"].default_value = 0.05
+                zmr.inputs["From Max"].default_value = weather_z
+                zmr.inputs["To Min"].default_value = 0.0
+                zmr.inputs["To Max"].default_value = 1.0
+                nt.links.new(sep.outputs["Z"], zmr.inputs["Value"])
+                inv = nt.nodes.new("ShaderNodeMath")
+                inv.operation = "SUBTRACT"
+                inv.inputs[0].default_value = 1.0
+                nt.links.new(zmr.outputs["Result"], inv.inputs[1])
+                wfac = nt.nodes.new("ShaderNodeMath")
+                wfac.operation = "MULTIPLY"
+                wfac.inputs[1].default_value = 0.38
+                nt.links.new(inv.outputs["Value"], wfac.inputs[0])
+                wmix = nt.nodes.new("ShaderNodeMix")
+                wmix.data_type = "RGBA"
+                wmix.blend_type = "MIX"
+                nt.links.new(wfac.outputs["Value"], wmix.inputs["Factor"])
+                nt.links.new(base_sock, wmix.inputs["A"])
+                wmix.inputs["B"].default_value = (0.14, 0.09, 0.045, 1.0)
+                base_sock = wmix.outputs["Result"]
+
             self._wire_ao_multiply(nt, bsdf, base_sock, tint_strength=0.28 if is_player_color else None)
         else:
-            fallback = (0.78, 0.78, 0.78) if is_player_color else (0.72, 0.62, 0.50)
+            fallback = (0.82, 0.82, 0.82) if is_player_color else (0.72, 0.62, 0.50)
             self._wire_ao_multiply(nt, bsdf, fallback)
 
         rough_path = mdir / "roughness.png"
@@ -130,8 +195,9 @@ class MaterialLibrary:
             rimg.colorspace_settings.name = "Non-Color"
             rtex = nt.nodes.new("ShaderNodeTexImage")
             rtex.image = rimg
-            rtex.projection = "BOX"
-            rtex.projection_blend = 0.20
+            rtex.projection = proj_mode
+            if proj_mode == "BOX":
+                rtex.projection_blend = 0.25
             nt.links.new(mapping.outputs["Vector"], rtex.inputs["Vector"])
             if abs(roughness_mul - 1.0) > 0.01:
                 rm = nt.nodes.new("ShaderNodeMath")
@@ -143,24 +209,166 @@ class MaterialLibrary:
             else:
                 nt.links.new(rtex.outputs["Color"], bsdf.inputs["Roughness"])
         else:
-            bsdf.inputs["Roughness"].default_value = 0.78
+            bsdf.inputs["Roughness"].default_value = 0.80
+
+        if bump_strength > 0.05:
+            if use_uv:
+                norm_path = mdir / "normal.png"
+                if norm_path.exists():
+                    nimg = bpy.data.images.load(str(norm_path), check_existing=True)
+                    nimg.colorspace_settings.name = "Non-Color"
+                    ntex = nt.nodes.new("ShaderNodeTexImage")
+                    ntex.image = nimg
+                    ntex.projection = "FLAT"
+                    nt.links.new(mapping.outputs["Vector"], ntex.inputs["Vector"])
+                    nmap = nt.nodes.new("ShaderNodeNormalMap")
+                    nmap.inputs["Strength"].default_value = bump_strength
+                    nt.links.new(ntex.outputs["Color"], nmap.inputs["Color"])
+                    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+            elif albedo_tex is not None:
+                # Safe height bump for box-projected surfaces (avoids tangent-space normal corruption)
+                bw = nt.nodes.new("ShaderNodeRGBToBW")
+                nt.links.new(albedo_tex.outputs["Color"], bw.inputs["Color"])
+                bump = nt.nodes.new("ShaderNodeBump")
+                bump.inputs["Strength"].default_value = bump_strength * 0.25
+                bump.inputs["Distance"].default_value = 0.015
+                nt.links.new(bw.outputs["Val"], bump.inputs["Height"])
+                nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+        if is_player_color:
+            self._attach_aov(nt, 1.0)
+
+        self._cache[key] = mat
+        return mat
+
+    def yard_organic(self, slot: str = "cobble", style: str = "rural") -> bpy.types.Material:
+        """Organic ground apron blending cobble center into warm earth and mossy grass rim."""
+        key = f"yard:{slot}:{style}"
+        if key in self._cache:
+            return self._cache[key]
+
+        lib_name = self.mat_map.get(slot, slot)
+        mdir = MAT_DIR / lib_name
+        mat = bpy.data.materials.new(f"Mat_yard_{style}")
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        bsdf.inputs["Specular IOR Level"].default_value = 0.22
+        bsdf.inputs["Roughness"].default_value = 0.90
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+        tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+        mapping = nt.nodes.new("ShaderNodeMapping")
+        mapping.inputs["Scale"].default_value = (1.15, 1.15, 1.15)
+        nt.links.new(tex_coord.outputs["UV"], mapping.inputs["Vector"])
+
+        albedo_path = mdir / "albedo.png"
+        cobble_sock = None
+        if albedo_path.exists():
+            img = bpy.data.images.load(str(albedo_path), check_existing=True)
+            img.colorspace_settings.name = "sRGB"
+            tex = nt.nodes.new("ShaderNodeTexImage")
+            tex.image = img
+            tex.projection = "FLAT"
+            nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+            cobble_sock = tex.outputs["Color"]
+
+        geom = nt.nodes.new("ShaderNodeNewGeometry")
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(geom.outputs["Position"], sep.inputs["Vector"])
+        # Radial distance in XY plane from building center (slightly biased toward -Y front door)
+        dy = nt.nodes.new("ShaderNodeMath")
+        dy.operation = "ADD"
+        dy.inputs[1].default_value = 0.16
+        nt.links.new(sep.outputs["Y"], dy.inputs[0])
+        dx2 = nt.nodes.new("ShaderNodeMath")
+        dx2.operation = "MULTIPLY"
+        nt.links.new(sep.outputs["X"], dx2.inputs[0])
+        nt.links.new(sep.outputs["X"], dx2.inputs[1])
+        dy2 = nt.nodes.new("ShaderNodeMath")
+        dy2.operation = "MULTIPLY"
+        nt.links.new(dy.outputs["Value"], dy2.inputs[0])
+        nt.links.new(dy.outputs["Value"], dy2.inputs[1])
+        rsum = nt.nodes.new("ShaderNodeMath")
+        rsum.operation = "ADD"
+        nt.links.new(dx2.outputs["Value"], rsum.inputs[0])
+        nt.links.new(dy2.outputs["Value"], rsum.inputs[1])
+        dist = nt.nodes.new("ShaderNodeMath")
+        dist.operation = "SQRT"
+        nt.links.new(rsum.outputs["Value"], dist.inputs[0])
+
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 3.2
+        noise.inputs["Detail"].default_value = 3.0
+        noise.inputs["Roughness"].default_value = 0.62
+        nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+        n_off = nt.nodes.new("ShaderNodeMapRange")
+        n_off.clamp = False
+        n_off.inputs["From Min"].default_value = 0.0
+        n_off.inputs["From Max"].default_value = 1.0
+        n_off.inputs["To Min"].default_value = -0.24
+        n_off.inputs["To Max"].default_value = 0.24
+        nt.links.new(noise.outputs["Fac"], n_off.inputs["Value"])
+        noisy_d = nt.nodes.new("ShaderNodeMath")
+        noisy_d.operation = "ADD"
+        nt.links.new(dist.outputs["Value"], noisy_d.inputs[0])
+        nt.links.new(n_off.outputs["Result"], noisy_d.inputs[1])
+
+        earth_col = (0.28, 0.165, 0.085, 1.0) if style == "rural" else (0.31, 0.20, 0.11, 1.0)
+        moss_col = (0.12, 0.20, 0.055, 1.0)
+        cobble_end = 0.56 if style == "rural" else 0.78
+        earth_end = 0.86 if style == "rural" else 0.98
+
+        f_earth = nt.nodes.new("ShaderNodeMapRange")
+        f_earth.clamp = True
+        f_earth.inputs["From Min"].default_value = 0.30 if style == "rural" else 0.52
+        f_earth.inputs["From Max"].default_value = cobble_end
+        f_earth.inputs["To Min"].default_value = 0.12 if style == "rural" else 0.0
+        f_earth.inputs["To Max"].default_value = 0.88 if style == "rural" else 0.62
+        nt.links.new(noisy_d.outputs["Value"], f_earth.inputs["Value"])
+
+        mix1 = nt.nodes.new("ShaderNodeMix")
+        mix1.data_type = "RGBA"
+        mix1.blend_type = "MIX"
+        nt.links.new(f_earth.outputs["Result"], mix1.inputs["Factor"])
+        if cobble_sock is not None:
+            nt.links.new(cobble_sock, mix1.inputs["A"])
+        else:
+            mix1.inputs["A"].default_value = (0.42, 0.34, 0.24, 1.0)
+        mix1.inputs["B"].default_value = earth_col
+
+        f_moss = nt.nodes.new("ShaderNodeMapRange")
+        f_moss.clamp = True
+        f_moss.inputs["From Min"].default_value = cobble_end + 0.02
+        f_moss.inputs["From Max"].default_value = earth_end
+        f_moss.inputs["To Min"].default_value = 0.0
+        f_moss.inputs["To Max"].default_value = 0.72 if style == "rural" else 0.42
+        nt.links.new(noisy_d.outputs["Value"], f_moss.inputs["Value"])
+
+        mix2 = nt.nodes.new("ShaderNodeMix")
+        mix2.data_type = "RGBA"
+        mix2.blend_type = "MIX"
+        nt.links.new(f_moss.outputs["Result"], mix2.inputs["Factor"])
+        nt.links.new(mix1.outputs["Result"], mix2.inputs["A"])
+        mix2.inputs["B"].default_value = moss_col
+
+        self._wire_ao_multiply(nt, bsdf, mix2.outputs["Result"], tint_strength=0.58)
 
         norm_path = mdir / "normal.png"
-        if norm_path.exists() and bump_strength > 0.01:
+        if norm_path.exists():
             nimg = bpy.data.images.load(str(norm_path), check_existing=True)
             nimg.colorspace_settings.name = "Non-Color"
             ntex = nt.nodes.new("ShaderNodeTexImage")
             ntex.image = nimg
-            ntex.projection = "BOX"
-            ntex.projection_blend = 0.20
+            ntex.projection = "FLAT"
             nt.links.new(mapping.outputs["Vector"], ntex.inputs["Vector"])
             nmap = nt.nodes.new("ShaderNodeNormalMap")
-            nmap.inputs["Strength"].default_value = bump_strength
+            nmap.inputs["Strength"].default_value = 0.42 if style == "rural" else 0.56
             nt.links.new(ntex.outputs["Color"], nmap.inputs["Color"])
             nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
-
-        if is_player_color:
-            self._attach_aov(nt, 1.0)
 
         self._cache[key] = mat
         return mat
@@ -174,8 +382,9 @@ class MaterialLibrary:
         emission: float = 0.0,
         is_player_color: bool = False,
         ao_strength: Optional[float] = None,
+        noise_var: float = 0.0,
     ) -> bpy.types.Material:
-        key = f"solid:{name}:{rgb}:{roughness}:{metallic}:{emission}:{is_player_color}"
+        key = f"solid:{name}:{rgb}:{roughness}:{metallic}:{emission}:{is_player_color}:{noise_var:.2f}"
         if key in self._cache:
             return self._cache[key]
 
@@ -187,12 +396,34 @@ class MaterialLibrary:
         bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
         bsdf.inputs["Roughness"].default_value = roughness
         bsdf.inputs["Metallic"].default_value = metallic
-        bsdf.inputs["Specular IOR Level"].default_value = 0.35 if metallic < 0.4 else 0.72
+        bsdf.inputs["Specular IOR Level"].default_value = 0.32 if metallic < 0.4 else 0.72
         if emission > 0.0:
             bsdf.inputs["Emission Color"].default_value = (*rgb, 1.0)
             bsdf.inputs["Emission Strength"].default_value = emission
-        lin = (0.78, 0.78, 0.78) if is_player_color else (rgb[0] ** 1.6, rgb[1] ** 1.6, rgb[2] ** 1.6)
-        self._wire_ao_multiply(nt, bsdf, lin, tint_strength=(0.25 if is_player_color else ao_strength))
+        lin = (0.82, 0.82, 0.82) if is_player_color else (rgb[0] ** 1.6, rgb[1] ** 1.6, rgb[2] ** 1.6)
+        base_sock = lin
+        if noise_var > 0.005 and not is_player_color and emission <= 0.0:
+            tc = nt.nodes.new("ShaderNodeTexCoord")
+            ns = nt.nodes.new("ShaderNodeTexNoise")
+            ns.inputs["Scale"].default_value = 6.5
+            ns.inputs["Detail"].default_value = 2.0
+            ns.inputs["Roughness"].default_value = 0.55
+            nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
+            mr = nt.nodes.new("ShaderNodeMapRange")
+            mr.clamp = True
+            mr.inputs["From Min"].default_value = 0.25
+            mr.inputs["From Max"].default_value = 0.75
+            mr.inputs["To Min"].default_value = 1.0 - noise_var
+            mr.inputs["To Max"].default_value = 1.0 + noise_var
+            nt.links.new(ns.outputs["Fac"], mr.inputs["Value"])
+            mx = nt.nodes.new("ShaderNodeMix")
+            mx.data_type = "RGBA"
+            mx.blend_type = "MULTIPLY"
+            mx.inputs["Factor"].default_value = 1.0
+            mx.inputs["A"].default_value = (*lin, 1.0)
+            nt.links.new(mr.outputs["Result"], mx.inputs["B"])
+            base_sock = mx.outputs["Result"]
+        self._wire_ao_multiply(nt, bsdf, base_sock, tint_strength=(0.25 if is_player_color else ao_strength))
         nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
         if is_player_color:

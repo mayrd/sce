@@ -6,7 +6,7 @@
   "proportions": {
     "heightScale": 1.0,
     "headScale": 1.05,
-    "shoulderWidth": 1.02,
+    "shoulderWidth": 1.04,
     "strideScale": 0.92,
     "bobScale": 0.85,
     "swingScale": 0.4
@@ -15,6 +15,9 @@
     "bodyStyle": "tunic",
     "headgear": "hair_short",
     "hairColor": "hairAuburn",
+    "headband": true,
+    "yoke": true,
+    "bracers": true,
     "beard": false,
     "apron": false,
     "armor": "none",

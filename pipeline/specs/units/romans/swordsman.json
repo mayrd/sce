@@ -18,6 +18,8 @@
     "beard": false,
     "apron": false,
     "armor": "lorica",
+    "cape": true,
+    "pteruges": true,
     "tool": "gladius",
     "shield": "scutum",
     "pouch": false

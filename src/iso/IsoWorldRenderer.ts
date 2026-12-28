@@ -1654,8 +1654,10 @@ export class IsoWorldRenderer {
         tSp.zIndex = unitZ + 0.01;
       }
 
-      // Smooth 60 FPS sub-frame crossfade overlay across walk/work/crouch/idle atlas frames
-      if (!isDying) {
+      // Smooth 60 FPS sub-frame crossfade overlay for legacy @2x units only.
+      // V4 units already carry full 12-frame walks / 8-frame work cycles / 4-frame idles,
+      // and stacking a white-base next frame above tSp caused ~10-15 Hz white strobe flicker.
+      if (!isDying && !isV4UnitRole) {
         let nextWalk = pose.walkFrame;
         let nextIdle = effectiveIdleFrame;
         let nextWork = effectiveWorkFrame;
@@ -1669,11 +1671,11 @@ export class IsoWorldRenderer {
           nextWalk = pose.walkFrameNext;
           subBlend = pose.walkFrameBlend;
         } else if (u.state === UnitState.Working || u.state === UnitState.Fighting) {
-          nextWork = isV4UnitRole ? (effectiveWorkFrame + 1) % 8 : pose.workFrameNext;
+          nextWork = pose.workFrameNext;
           subBlend = pose.workFrameBlend;
         } else {
-          nextIdle = isV4UnitRole ? effectiveIdleFrame : pose.idleFrameNext;
-          subBlend = isV4UnitRole ? 0 : pose.idleFrameBlend;
+          nextIdle = pose.idleFrameNext;
+          subBlend = pose.idleFrameBlend;
         }
 
         const changedFrame =
@@ -1706,7 +1708,7 @@ export class IsoWorldRenderer {
             uNextSp.rotation = uSp.rotation;
             uNextSp.skew.set(pose.skewX, 0);
             uNextSp.alpha = blendAlpha;
-            uNextSp.zIndex = unitZ + 0.02;
+            uNextSp.zIndex = unitZ + 0.005;
 
             const tNextTex = this.sprites.unitTunicTexture(
               u.kind,
@@ -1731,7 +1733,7 @@ export class IsoWorldRenderer {
               tNextSp.skew.set(pose.skewX, 0);
               tNextSp.alpha = blendAlpha;
               tNextSp.tint = pCol;
-              tNextSp.zIndex = unitZ + 0.03;
+              tNextSp.zIndex = unitZ + 0.02;
             }
           }
         }
