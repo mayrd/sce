@@ -270,7 +270,7 @@ describe('Economy — production tick', () => {
   test('production with inputs is gated on available inputBuffer', () => {
     const economy = new Economy();
     const map = makeBuildableMap(10, 10, 1);
-    // Sawmill requires 2 Wood input -> produces 1 Planks; needs settler
+    // Sawmill requires 1 Wood input -> produces 2 Planks; needs settler
     const sawmill = economy.tryPlaceBuilding(BuildingType.Sawmill, 5, 5, map, 1)!;
     for (let i = 0; i < 32; i++) economy.tick(1.0); // buildTime for Sawmill = 30
     expect(sawmill.constructionProgress).toBeCloseTo(1.0);
@@ -282,9 +282,13 @@ describe('Economy — production tick', () => {
     expect(economy.getResource(ResourceType.Planks)).toBe(planksBefore); // unchanged
 
     // Stock the input buffer directly (simulating delivered wood) and tick again
-    sawmill.inputBuffer[ResourceType.Wood] = 10;
+    economy.resources[ResourceType.Wood] = 5;
+    sawmill.inputBuffer[ResourceType.Wood] = 1;
     for (let i = 0; i < 20; i++) economy.tick(1.0);
-    expect(economy.getResource(ResourceType.Planks)).toBeGreaterThan(planksBefore);
+    expect(sawmill.inputBuffer[ResourceType.Wood]).toBe(0);
+    expect(economy.getResource(ResourceType.Wood)).toBe(4);
+    expect(economy.getResource(ResourceType.Planks)).toBe(planksBefore + 2);
+    expect(economy.logistics.getItems().filter(i => i.type === ResourceType.Planks)).toHaveLength(2);
   });
 });
 
@@ -516,17 +520,29 @@ describe('Economy — StorageYard capacity', () => {
       economy.logistics.getDemands().some(d => d.buildingIndex === sawmill.index && d.type === ResourceType.Wood),
     ).toBe(true);
 
-    // Partial input (1/2 Wood) must also keep production at 0
+    // Once required Wood (1/1) arrives, production advances normally
     sawmill.inputBuffer[ResourceType.Wood] = 1;
-    economy.tick(1.0);
-    expect(sawmill.productionCounter).toBe(0);
-    expect(sawmill.productionProgress).toBe(0);
-
-    // Once all required Wood (2/2) arrives, production advances normally
-    sawmill.inputBuffer[ResourceType.Wood] = 2;
     economy.tick(1.0);
     expect(sawmill.productionCounter).toBe(1);
     expect(sawmill.productionProgress).toBeGreaterThan(0);
+
+    // Partial input (1/3 and 2/3 Grain on Mill) must keep production at 0
+    const mill = economy.tryPlaceBuilding(BuildingType.Mill, 7, 4, map, 1)!;
+    mill.constructionProgress = 1.0;
+    mill.isActive = true;
+    mill.assignedSettlers = [2];
+    mill.inputBuffer[ResourceType.Grain] = 1;
+    economy.tick(1.0);
+    expect(mill.productionCounter).toBe(0);
+    expect(mill.productionProgress).toBe(0);
+    mill.inputBuffer[ResourceType.Grain] = 2;
+    economy.tick(1.0);
+    expect(mill.productionCounter).toBe(0);
+    expect(mill.productionProgress).toBe(0);
+    mill.inputBuffer[ResourceType.Grain] = 3;
+    economy.tick(1.0);
+    expect(mill.productionCounter).toBe(1);
+    expect(mill.productionProgress).toBeGreaterThan(0);
   });
 });
 
