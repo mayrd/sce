@@ -4,6 +4,7 @@ import { GameLoop } from '../GameLoop';
 import { Map as GameMap } from '../Map';
 import { evaluateCouchMatchOutcome } from '../CouchMatchSetup';
 import { BuildingType, RESOURCE_COUNT } from '../../economy/types';
+import { TOWER_ASSAULT_RANGE } from '../TowerWarfare';
 import { Terrain, UnitKind, UnitStance, UnitState } from '../types';
 
 describe('EnemyAI', () => {
@@ -252,7 +253,8 @@ describe('EnemyAI', () => {
       soldiers.push(s);
     }
     // Add 2 extra Swordsmen in Castle so raidMinSquad is met even without pulling from aiTower
-    const aiCastle = mkB(BuildingType.Castle, 36, 36, ENEMY_ID);
+    // Place AI Castle within TOWER_ASSAULT_RANGE (21.63 <= 25) of p1Tower (10,20), outside intruder contest radius & water block
+    const aiCastle = mkB(BuildingType.Castle, 28, 32, ENEMY_ID);
     const castleSws = [];
     for (let i = 0; i < 3; i++) {
       const s = loop.unitManager.spawnUnit(UnitKind.Swordsman, aiCastle.x, aiCastle.y);
@@ -321,5 +323,145 @@ describe('EnemyAI', () => {
     expect(activeRaider.assaultTargetBuildingIndex).toBe(p1Tower.index);
     expect(activeRaider.targetX).toBe(savedTargetX);
     expect(activeRaider.targetY).toBe(savedTargetY);
+  });
+
+  function makeFlatLoop(size = 64) {
+    const map = new GameMap(size, size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const t = map.get(x, y)!;
+        t.terrain = Terrain.Grass;
+        t.elevation = 0;
+        t.territory = 0;
+      }
+    }
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const mkB = (kind: number, x: number, y: number, ownerId: number) => {
+      const b = {
+        index: loop.economy.nextBuildingIndex++,
+        kind,
+        x,
+        y,
+        hp: 300,
+        maxHp: 300,
+        constructionProgress: 1.0,
+        isActive: true,
+        productionProgress: 0,
+        productionCounter: 0,
+        inputBuffer: new Array(RESOURCE_COUNT).fill(0),
+        outputBuffer: new Array(RESOURCE_COUNT).fill(0),
+        assignedSettlers: [] as number[],
+        maxSettlers: 0,
+        destructionTimer: null,
+        destructionProgress: null,
+        ownerId,
+        garrisonUnitIds: [] as number[],
+      };
+      loop.economy.buildings.push(b);
+      return b;
+    };
+
+    const garrison = (b: ReturnType<typeof mkB>, count: number, ownerId: number) => {
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        const s = loop.unitManager.spawnUnit(UnitKind.Swordsman, b.x, b.y);
+        s.ownerId = ownerId;
+        s.stance = UnitStance.StandGround;
+        loop.economy.garrisonUnit(b.index, s.id);
+        s.garrison(b.index);
+        list.push(s);
+      }
+      return list;
+    };
+
+    return { loop, mkB, garrison };
+  }
+
+  test('blocks AI raids when all hostile military buildings are beyond TOWER_ASSAULT_RANGE (26 tiles)', () => {
+    const { loop, mkB, garrison } = makeFlatLoop(64);
+    mkB(BuildingType.Castle, 10, 10, PLAYER_ID);
+    const aiCastle = mkB(BuildingType.Castle, 10 + TOWER_ASSAULT_RANGE + 1, 10, ENEMY_ID);
+    const aiSws = garrison(aiCastle, 6, ENEMY_ID);
+
+    const ai = new EnemyAI(
+      loop.map,
+      loop.economy,
+      loop.unitManager,
+      'hard',
+      (a, b) => loop.diplomacy.isHostile(a, b),
+      ENEMY_ID,
+      { allowExpand: false, allowInterceptorDispatch: false, firstRaidTickOverride: 1 },
+    );
+
+    ai.tick();
+    expect(ai.consumeRaidEvents()).toHaveLength(0);
+    expect(aiCastle.garrisonUnitIds).toHaveLength(6);
+    expect(aiSws.every((s) => s.isGarrisoned() && s.assaultTargetBuildingIndex === null)).toBe(true);
+  });
+
+  test('launches AI raid at exactly TOWER_ASSAULT_RANGE (25 tiles) pulling raiders ONLY from in-range buildings', () => {
+    const { loop, mkB, garrison } = makeFlatLoop(64);
+    const p1Tower = mkB(BuildingType.GuardTower, 10, 10, PLAYER_ID);
+    garrison(p1Tower, 1, PLAYER_ID);
+
+    const forwardTower = mkB(BuildingType.GuardTower, 10 + TOWER_ASSAULT_RANGE, 10, ENEMY_ID);
+    const forwardSws = garrison(forwardTower, 3, ENEMY_ID);
+
+    const homeCastle = mkB(BuildingType.Castle, 10 + TOWER_ASSAULT_RANGE + 7, 10, ENEMY_ID);
+    const castleSws = garrison(homeCastle, 5, ENEMY_ID);
+
+    const ai = new EnemyAI(
+      loop.map,
+      loop.economy,
+      loop.unitManager,
+      'hard',
+      (a, b) => loop.diplomacy.isHostile(a, b),
+      ENEMY_ID,
+      { allowExpand: false, allowInterceptorDispatch: false, firstRaidTickOverride: 1 },
+    );
+
+    ai.tick();
+    const raids = ai.consumeRaidEvents();
+    expect(raids).toHaveLength(1);
+    const launched = forwardSws.filter((s) => !s.isGarrisoned());
+    expect(launched).toHaveLength(2);
+    expect(launched.every((s) => s.homeBuildingIndex === forwardTower.index)).toBe(true);
+    expect(launched.every((s) => s.assaultTargetBuildingIndex === p1Tower.index)).toBe(true);
+    // Home Castle is 32 tiles away (> 25) -> zero soldiers pulled from Castle
+    expect(homeCastle.garrisonUnitIds).toHaveLength(5);
+    expect(castleSws.every((s) => s.isGarrisoned())).toBe(true);
+  });
+
+  test('aborts AI raid when in-range tower has only 1 spare Swordsman and extra soldiers sit outside TOWER_ASSAULT_RANGE', () => {
+    const { loop, mkB, garrison } = makeFlatLoop(64);
+    const p1Tower = mkB(BuildingType.GuardTower, 10, 10, PLAYER_ID);
+    garrison(p1Tower, 1, PLAYER_ID);
+
+    const forwardTower = mkB(BuildingType.GuardTower, 10 + TOWER_ASSAULT_RANGE, 10, ENEMY_ID);
+    const forwardSws = garrison(forwardTower, 2, ENEMY_ID);
+
+    const homeCastle = mkB(BuildingType.Castle, 10 + TOWER_ASSAULT_RANGE + 7, 10, ENEMY_ID);
+    const castleSws = garrison(homeCastle, 5, ENEMY_ID);
+
+    const ai = new EnemyAI(
+      loop.map,
+      loop.economy,
+      loop.unitManager,
+      'hard',
+      (a, b) => loop.diplomacy.isHostile(a, b),
+      ENEMY_ID,
+      { allowExpand: false, allowInterceptorDispatch: false, firstRaidTickOverride: 1 },
+    );
+
+    ai.tick();
+    expect(ai.consumeRaidEvents()).toHaveLength(0);
+    expect(forwardTower.garrisonUnitIds).toHaveLength(2);
+    expect(forwardSws.every((s) => s.isGarrisoned())).toBe(true);
+    expect(homeCastle.garrisonUnitIds).toHaveLength(5);
+    expect(castleSws.every((s) => s.isGarrisoned())).toBe(true);
   });
 });
