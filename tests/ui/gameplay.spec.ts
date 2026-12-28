@@ -431,10 +431,13 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.mouse.click(195, 422);
     await expect(page.getByTestId('selection-sheet')).toBeVisible();
     await expect(page.getByTestId('selection-sheet')).toContainText('5/40');
-    await expect(page.getByTestId('castle-promotion-card')).toBeVisible();
+    await expect(page.getByTestId('castle-tabs')).toBeVisible();
+    await expect(page.getByTestId('btn-castle-tab-storage')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('btn-castle-tab-military')).toHaveAttribute('aria-selected', 'false');
     await expect(page.getByTestId('storage-inventory-card')).toBeVisible();
+    await expect(page.getByTestId('storage-stocked-chips')).toHaveCount(0);
+    await expect(page.getByTestId('castle-promotion-card')).toHaveCount(0);
     await expect(page.getByTestId('storage-summary')).toContainText('110/200');
-    await expect(page.getByTestId('storage-stocked-chips')).toBeVisible();
     const woodStorageBtn = page.getByTestId('storage-row-0');
     await expect(woodStorageBtn).toHaveAttribute('data-stored', '30');
     await expect(page.getByTestId('storage-row-11')).toHaveAttribute('data-stored', '22');
@@ -444,12 +447,54 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(woodStorageBtn).toHaveAttribute('data-allowed', 'false');
     await woodStorageBtn.click();
     await expect(woodStorageBtn).toHaveAttribute('data-allowed', 'true');
+    const castleSheet = await page.evaluate(() => {
+      const sheet = document.querySelector('[data-testid="selection-sheet"]') as HTMLElement | null;
+      const topbar = document.querySelector('.m-topbar') as HTMLElement | null;
+      const dock = document.querySelector('.m-bottom-dock') as HTMLElement | null;
+      if (!sheet || !topbar || !dock) throw new Error('Missing Castle sheet, topbar, or dock');
+      const sr = sheet.getBoundingClientRect();
+      const tr = topbar.getBoundingClientRect();
+      const dr = dock.getBoundingClientRect();
+      return {
+        scrollHeight: sheet.scrollHeight,
+        clientHeight: sheet.clientHeight,
+        top: sr.top,
+        bottom: sr.bottom,
+        topbarBottom: tr.bottom,
+        dockTop: dr.top,
+        maxHeightPx: parseFloat(getComputedStyle(sheet).maxHeight),
+      };
+    });
+    // With #250 Castle hosts the full 22-resource warehouse inventory grid on the Storage tab,
+    // so verify it uses the raised height budget cleanly between TopBar and BottomDock.
+    expect(castleSheet.clientHeight).toBeGreaterThanOrEqual(550);
+    expect(castleSheet.top).toBeGreaterThanOrEqual(castleSheet.topbarBottom);
+    expect(castleSheet.bottom).toBeLessThanOrEqual(castleSheet.dockTop + 1);
+    expect(castleSheet.maxHeightPx).toBeGreaterThanOrEqual(550);
+
+    // Switch to Military tab -> lists all 5 numbered tiers for Swordsmen and Bowmen
+    await page.getByTestId('btn-castle-tab-military').click();
+    await expect(page.getByTestId('btn-castle-tab-military')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('storage-inventory-card')).toHaveCount(0);
+    await expect(page.getByTestId('castle-promotion-card')).toBeVisible();
+    await expect(page.getByTestId('castle-military-swordsman')).toBeVisible();
+    await expect(page.getByTestId('castle-military-bowman')).toBeVisible();
+    const expectedRanks = ['Recruit (1)', 'Private (2)', 'Sergeant (3)', 'Captain (4)', 'General (5)'];
+    for (let r = 0; r <= 4; r++) {
+      await expect(page.getByTestId(`castle-promo-row-swordsman-${r}`)).toContainText(expectedRanks[r]);
+      await expect(page.getByTestId(`castle-promo-row-bowman-${r}`)).toContainText(expectedRanks[r]);
+    }
     await expect(page.getByTestId('castle-promo-gold')).toHaveText('4');
+    await expect(page.getByTestId('btn-promote-swordsman-0')).toBeEnabled();
     await expect(page.getByTestId('btn-promote-swordsman-0')).toHaveText(/↑\s*1$/);
+    await expect(page.getByTestId('castle-promo-row-swordsman-0')).toHaveAttribute('data-count', '3');
+    await expect(page.getByTestId('castle-promo-row-bowman-0')).toHaveAttribute('data-count', '2');
+    await expect(page.getByTestId('btn-promote-swordsman-1')).toBeDisabled();
+    await expect(page.getByTestId('btn-promote-bowman-0')).toBeEnabled();
     await page.getByTestId('btn-promote-swordsman-0').click();
-    await expect(page.getByTestId('btn-promote-swordsman-1')).toBeVisible();
-    await expect(page.getByTestId('storage-row-3')).toHaveAttribute('data-stored', '3');
-    await expect(page.getByTestId('storage-summary')).toContainText('109/200');
+    await expect(page.getByTestId('castle-promo-row-swordsman-0')).toHaveAttribute('data-count', '2');
+    await expect(page.getByTestId('castle-promo-row-swordsman-1')).toHaveAttribute('data-count', '1');
+    await expect(page.getByTestId('btn-promote-swordsman-1')).toBeEnabled();
     await expect(page.getByTestId('castle-promo-gold')).toHaveText('3');
 
     // Empty Castle warehouse Gold (global stock remains > 0): button disables & warehouse hint shows
@@ -481,30 +526,11 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     });
     await expect(page.getByTestId('castle-promo-gold')).toHaveText('3');
     await expect(page.getByTestId('btn-promote-swordsman-1')).toBeEnabled();
-    const castleSheet = await page.evaluate(() => {
-      const sheet = document.querySelector('[data-testid="selection-sheet"]') as HTMLElement | null;
-      const topbar = document.querySelector('.m-topbar') as HTMLElement | null;
-      const dock = document.querySelector('.m-bottom-dock') as HTMLElement | null;
-      if (!sheet || !topbar || !dock) throw new Error('Missing Castle sheet, topbar, or dock');
-      const sr = sheet.getBoundingClientRect();
-      const tr = topbar.getBoundingClientRect();
-      const dr = dock.getBoundingClientRect();
-      return {
-        scrollHeight: sheet.scrollHeight,
-        clientHeight: sheet.clientHeight,
-        top: sr.top,
-        bottom: sr.bottom,
-        topbarBottom: tr.bottom,
-        dockTop: dr.top,
-        maxHeightPx: parseFloat(getComputedStyle(sheet).maxHeight),
-      };
-    });
-    // With #250 Castle now also hosts the full 22-resource warehouse inventory grid,
-    // so verify it uses the raised height budget cleanly between TopBar and BottomDock.
-    expect(castleSheet.clientHeight).toBeGreaterThanOrEqual(550);
-    expect(castleSheet.top).toBeGreaterThanOrEqual(castleSheet.topbarBottom);
-    expect(castleSheet.bottom).toBeLessThanOrEqual(castleSheet.dockTop + 1);
-    expect(castleSheet.maxHeightPx).toBeGreaterThanOrEqual(550);
+
+    // Switch back to Storage tab -> verify Gold deduction reflected in warehouse grid & summary
+    await page.getByTestId('btn-castle-tab-storage').click();
+    await expect(page.getByTestId('storage-row-3')).toHaveAttribute('data-stored', '3');
+    await expect(page.getByTestId('storage-summary')).toContainText('109/200');
 
     // 5c. Add friendly GuardTower near enemy GuardTower -> test 3/2 role staffing UI & S2 Attack Planner
     await page.evaluate(() => {

@@ -10,6 +10,7 @@ import { Map as GameMap } from '../Map';
 import {
   MAX_SOLDIER_RANK,
   SOLDIER_RANK_SPECS,
+  buildCastlePromotionGroups,
   computeSoldierHitDamage,
   getNextRankPromotionCost,
   promoteCastleSoldier,
@@ -196,6 +197,75 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Bowman, 0, 'romans').ok).toBe(true);
     expect(loop.economy.getWarehouseStored(castle, ResourceType.Gold)).toBe(4);
     expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(4);
+  });
+
+  test('buildCastlePromotionGroups always emits all 5 numbered tiers for Swordsmen and Bowmen with affordability', () => {
+    const groups = buildCastlePromotionGroups(
+      [
+        { kind: 'swordsman', rank: 0, count: 3 },
+        { kind: 'bowman', rank: 3, count: 1 },
+      ],
+      4,
+      1,
+      'romans',
+    );
+    expect(groups).toHaveLength(10);
+    expect(groups.slice(0, 5).map((g) => [g.kind, g.rank, g.level])).toEqual([
+      ['swordsman', 0, 1],
+      ['swordsman', 1, 2],
+      ['swordsman', 2, 3],
+      ['swordsman', 3, 4],
+      ['swordsman', 4, 5],
+    ]);
+    expect(groups.slice(5).map((g) => [g.kind, g.rank, g.level])).toEqual([
+      ['bowman', 0, 1],
+      ['bowman', 1, 2],
+      ['bowman', 2, 3],
+      ['bowman', 3, 4],
+      ['bowman', 4, 5],
+    ]);
+
+    expect(groups[0]).toMatchObject({
+      kind: 'swordsman',
+      rank: 0,
+      level: 1,
+      count: 3,
+      nextRank: 1,
+      goldCost: 1,
+      specialResource: null,
+      specialCost: 0,
+      canAfford: true,
+    });
+    expect(groups[1]).toMatchObject({
+      kind: 'swordsman',
+      rank: 1,
+      level: 2,
+      count: 0,
+      nextRank: 2,
+      goldCost: 2,
+      canAfford: false,
+    });
+    expect(groups[8]).toMatchObject({
+      kind: 'bowman',
+      rank: 3,
+      level: 4,
+      count: 1,
+      nextRank: 4,
+      goldCost: 4,
+      specialResource: ResourceType.Wine,
+      specialCost: 2,
+      canAfford: false,
+    });
+    expect(groups[4]).toMatchObject({ kind: 'swordsman', rank: 4, level: 5, nextRank: null, canAfford: false });
+    expect(groups[9]).toMatchObject({ kind: 'bowman', rank: 4, level: 5, nextRank: null, canAfford: false });
+
+    const withWine = buildCastlePromotionGroups(
+      [{ kind: 'bowman', rank: 3, count: 1 }],
+      4,
+      2,
+      'romans',
+    );
+    expect(withWine[8]).toMatchObject({ canAfford: true });
   });
 
   test('starts with zero loose soldiers on the meadow in Skirmish, Couch, and Campaign modes', () => {

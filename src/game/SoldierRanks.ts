@@ -330,3 +330,59 @@ export function promoteCastleSoldier(
   target.hp = target.getMaxHp();
   return { ok: true, unitId: target.id, newRank: target.rank };
 }
+
+export interface CastlePromotionTierGroup {
+  kind: 'swordsman' | 'bowman';
+  rank: number;
+  level: number;
+  count: number;
+  nextRank: number | null;
+  goldCost: number;
+  specialResource: ResourceType | null;
+  specialCost: number;
+  canAfford: boolean;
+}
+
+/**
+ * Always emits all 5 tiers (1..5) for Swordsmen and all 5 tiers (1..5) for Bowmen
+ * so the Castle Military tab displays a stable, scannable roster with promotion state.
+ */
+export function buildCastlePromotionGroups(
+  garrisonRoster: readonly { kind: 'swordsman' | 'bowman'; rank: number; count: number }[],
+  castleGoldStored: number,
+  castleDrinkStored: number,
+  nation?: PlayableNation,
+): CastlePromotionTierGroup[] {
+  const counts = new Map<string, number>();
+  for (const entry of garrisonRoster) {
+    const key = `${entry.kind}:${entry.rank}`;
+    counts.set(key, (counts.get(key) ?? 0) + entry.count);
+  }
+  const result: CastlePromotionTierGroup[] = [];
+  const roles: readonly ('swordsman' | 'bowman')[] = ['swordsman', 'bowman'];
+  for (const kind of roles) {
+    for (let rank = 0; rank <= MAX_SOLDIER_RANK; rank++) {
+      const count = counts.get(`${kind}:${rank}`) ?? 0;
+      const cost = getNextRankPromotionCost(rank, nation);
+      const canAfford = Boolean(
+        count > 0 &&
+          cost &&
+          castleGoldStored >= cost.gold &&
+          (cost.specialResource === null || castleDrinkStored >= cost.specialAmount),
+      );
+      result.push({
+        kind,
+        rank,
+        level: rank + 1,
+        count,
+        nextRank: rank < MAX_SOLDIER_RANK ? rank + 1 : null,
+        goldCost: cost?.gold ?? 0,
+        specialResource: cost?.specialResource ?? null,
+        specialCost: cost?.specialAmount ?? 0,
+        canAfford,
+      });
+    }
+  }
+  return result;
+}
+
