@@ -368,8 +368,8 @@ export class BuildingAnimRenderer {
       }
     }
 
-    // Selected active workshop progress bar
-    if (isSelected && animState.isProducing && animState.productionProgress > 0.02 && animState.mechanismKind !== 'residence') {
+    // Selected active workshop / residence progress bar
+    if (isSelected && animState.isProducing && animState.productionProgress > 0.02) {
       const bw = 34;
       const bx = pos.x - bw / 2;
       const by = pos.y + Math.min(-54, spec.roofRidgeY - 4);

@@ -283,6 +283,31 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                 <b>{t('sel.housingBonus', { cap: housingBonus })}</b>
               </span>
             </div>
+            {b.housingProduction && b.housingProduction.activityState !== 'idle' && (
+              <>
+                <div class="m-prod-top">
+                  <span
+                    class={`m-prod-state is-${b.housingProduction.activityState}`}
+                    data-testid="housing-prod-state"
+                  >
+                    {b.housingProduction.activityState === 'paused'
+                      ? t('sel.housingPaused', { count: b.housingProduction.remainingSettlers })
+                      : t('sel.housingSpawning', { count: b.housingProduction.remainingSettlers })}
+                  </span>
+                  <span class="m-prod-eta" data-testid="housing-prod-eta">
+                    {b.housingProduction.nextReadySeconds !== null
+                      ? t('m.sel.nextReady', { sec: b.housingProduction.nextReadySeconds })
+                      : '—'}
+                  </span>
+                </div>
+                <div class="m-prod-track" data-testid="housing-prod-bar">
+                  <div
+                    class={`m-prod-fill is-${b.housingProduction.activityState}`}
+                    style={{ width: `${Math.round(b.housingProduction.progress * 100)}%` }}
+                  />
+                </div>
+              </>
+            )}
             <div class="m-vein-hint">
               {isResidenceBuilding(b.kind)
                 ? t('sel.housingNote', {

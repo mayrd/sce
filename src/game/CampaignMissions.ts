@@ -622,7 +622,7 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   loop.territoryManager.updateTerritory();
   gate.ownerId = loop.map.get(gate.x, gate.y)?.territory ?? 0;
   gate.captured = gate.ownerId === loop.localPlayerId;
-  loop.syncHousingPopulation();
+  loop.syncHousingPopulation('immediate');
   loop.update(GameLoop.BASE_TICK_INTERVAL + 0.01);
 
   return loop;

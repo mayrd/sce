@@ -518,10 +518,12 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
       BuildingType.Smelter,
       BuildingType.Toolsmith,
       BuildingType.Weaponsmith,
+      BuildingType.SmallResidence,
+      BuildingType.MediumResidence,
     ];
 
     for (const n of nations) {
-      expect(Object.keys(BUILDING_DOOR_ANCHORS[n])).toHaveLength(16);
+      expect(Object.keys(BUILDING_DOOR_ANCHORS[n])).toHaveLength(18);
     }
 
     for (const nation of nations) {

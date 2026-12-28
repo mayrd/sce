@@ -1318,23 +1318,83 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
         ownerId: 1,
         garrisonUnitIds: [],
       });
-      s.loop.update(0.45);
+      const prevState = {
+        isPaused: (s.loop as unknown as { state: { isPaused: boolean; gameSpeed: number } }).state.isPaused,
+        gameSpeed: (s.loop as unknown as { state: { isPaused: boolean; gameSpeed: number } }).state.gameSpeed,
+      };
+      (window as unknown as { __prevHouseSimState?: typeof prevState }).__prevHouseSimState = prevState;
+      const st = (s.loop as unknown as { state: { isPaused: boolean; gameSpeed: number } }).state;
+      st.isPaused = false;
+      st.gameSpeed = 1;
+      s.loop.update(0.401);
+      st.isPaused = true;
       s.selectedUnitIds.clear();
       s.selectedBuildingIndex = idx;
       s.syncStore();
     });
-    await expect(page.getByTestId('settlers-housing-summary')).toHaveText('38/38');
+    await expect(page.getByTestId('settlers-housing-summary')).toHaveText('28/38');
 
-    // Close settlers drawer so SelectionPanel shows the SmallResidence housing card & demolish button
+    // Close settlers drawer so SelectionPanel shows the SmallResidence housing card & live spawning bar
     await page.getByTestId('dock-settlers').click();
     await expect(page.getByTestId('housing-info')).toBeVisible();
     await expect(page.getByTestId('housing-info')).toContainText('+10');
+    await expect(page.getByTestId('housing-prod-state')).toBeVisible();
+    await expect(page.getByTestId('housing-prod-bar')).toBeVisible();
+
+    // Advance 6 ticks (stepped individually at 1x) -> 1 settler emerges (29/38)
+    await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          syncStore: () => void;
+          loop: { state: { isPaused: boolean; gameSpeed: number }; update: (dt: number) => void };
+        };
+      }).s4wnSession!;
+      s.loop.state.isPaused = false;
+      s.loop.state.gameSpeed = 1;
+      for (let i = 0; i < 6; i++) s.loop.update(0.401);
+      s.loop.state.isPaused = true;
+      s.syncStore();
+    });
+    await page.getByTestId('dock-settlers').click();
+    await expect(page.getByTestId('settlers-housing-summary')).toHaveText('29/38');
+    await page.getByTestId('dock-settlers').click();
+
+    // Advance 60 more ticks -> all 10 settlers moved in (38/38), spawning bar hides
+    await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          syncStore: () => void;
+          loop: { state: { isPaused: boolean; gameSpeed: number }; update: (dt: number) => void };
+        };
+      }).s4wnSession!;
+      s.loop.state.isPaused = false;
+      s.loop.state.gameSpeed = 1;
+      for (let i = 0; i < 60; i++) s.loop.update(0.401);
+      s.loop.state.isPaused = true;
+      s.syncStore();
+    });
+    await expect(page.getByTestId('housing-prod-bar')).toBeHidden();
+    await page.getByTestId('dock-settlers').click();
+    await expect(page.getByTestId('settlers-housing-summary')).toHaveText('38/38');
+    await page.getByTestId('dock-settlers').click();
+
     await page.locator('.m-action-btn.danger').click();
     await page.locator('.m-action-btn.danger').click();
     await expect(page.getByTestId('selection-sheet')).toBeHidden();
 
     await page.getByTestId('dock-settlers').click();
     await expect(page.getByTestId('settlers-housing-summary')).toHaveText('28/28');
+    await page.evaluate(() => {
+      const w = window as unknown as {
+        __prevHouseSimState?: { isPaused: boolean; gameSpeed: number };
+        s4wnSession?: { loop: { state: { isPaused: boolean; gameSpeed: number } } };
+      };
+      if (w.s4wnSession && w.__prevHouseSimState) {
+        w.s4wnSession.loop.state.isPaused = w.__prevHouseSimState.isPaused;
+        w.s4wnSession.loop.state.gameSpeed = w.__prevHouseSimState.gameSpeed;
+        delete w.__prevHouseSimState;
+      }
+    });
 
     await page.getByTestId('dock-economy').click();
     await expect(page.getByTestId('economy-drawer')).toBeVisible();

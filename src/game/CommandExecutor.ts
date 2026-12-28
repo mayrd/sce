@@ -440,7 +440,7 @@ export function executeGameCommand(
           unit.state = UnitState.Idle;
         }
       }
-      loop.syncHousingPopulation();
+      loop.syncHousingPopulation('trim_only');
       loop.territoryManager.updateTerritory();
       loop.refreshVisibility();
       return {

@@ -1076,7 +1076,9 @@ export function computeBuildingAnimationState(
 
   let isProducing = false;
   if (mechanismKind === 'residence') {
-    isProducing = true;
+    isProducing = Boolean(
+      building.isActive && (building.activelyProducing || building.productionProgress > 0.01),
+    );
   } else if (building.workerDriven) {
     isProducing = canOperate && Boolean(building.activelyProducing);
   } else if (INDOOR_WORKSHOP_KINDS.has(mechanismKind)) {

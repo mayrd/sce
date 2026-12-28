@@ -221,7 +221,7 @@ export function createRomanSkirmish(config: SkirmishConfig = DEFAULT_CONFIG): Ga
 
   // Compute initial territory, housing sync & fog of war immediately
   loop.territoryManager.updateTerritory();
-  loop.syncHousingPopulation();
+  loop.syncHousingPopulation('immediate');
   loop.update(GameLoop.BASE_TICK_INTERVAL + 0.01); // Advance 1 tick so visibility & territory are populated
 
   return loop;

@@ -306,6 +306,9 @@ describe('requiresSettler', () => {
     expect(requiresSettler(BuildingType.GuardTower)).toBe(false);
     expect(requiresSettler(BuildingType.Fortress)).toBe(false);
     expect(requiresSettler(BuildingType.DarkFortress)).toBe(false);
+    expect(requiresSettler(BuildingType.SmallResidence)).toBe(false);
+    expect(requiresSettler(BuildingType.MediumResidence)).toBe(false);
+    expect(requiresSettler(BuildingType.LargeResidence)).toBe(false);
   });
 
   test('production buildings require a settler', () => {
@@ -408,6 +411,9 @@ describe('maxSettlers', () => {
     expect(maxSettlers(BuildingType.GuardTower)).toBe(0);
     expect(maxSettlers(BuildingType.Fortress)).toBe(0);
     expect(maxSettlers(BuildingType.DarkFortress)).toBe(0);
+    expect(maxSettlers(BuildingType.SmallResidence)).toBe(0);
+    expect(maxSettlers(BuildingType.MediumResidence)).toBe(0);
+    expect(maxSettlers(BuildingType.LargeResidence)).toBe(0);
   });
 });
 

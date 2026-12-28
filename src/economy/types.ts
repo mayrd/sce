@@ -582,7 +582,10 @@ export function requiresSettler(kind: BuildingType): boolean {
     kind !== BuildingType.Barracks &&
     kind !== BuildingType.GuardTower &&
     kind !== BuildingType.Fortress &&
-    kind !== BuildingType.DarkFortress
+    kind !== BuildingType.DarkFortress &&
+    kind !== BuildingType.SmallResidence &&
+    kind !== BuildingType.MediumResidence &&
+    kind !== BuildingType.LargeResidence
   );
 }
 
@@ -793,6 +796,9 @@ export function maxSettlers(kind: BuildingType): number {
     case BuildingType.GuardTower:
     case BuildingType.Fortress:
     case BuildingType.DarkFortress:
+    case BuildingType.SmallResidence:
+    case BuildingType.MediumResidence:
+    case BuildingType.LargeResidence:
       return 0;
     default: return 1;
   }

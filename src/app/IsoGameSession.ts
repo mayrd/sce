@@ -42,6 +42,7 @@ import {
 import { executeGameCommand } from '../game/CommandExecutor';
 import { computeCameraBiomeWeights } from '../game/AudioEcology';
 import { countBuildingsByKind } from '../game/OverviewFilter';
+import { computeHousingProductionInfo } from '../game/HousingSystem';
 import { computeBuildingProductionInfo, resolveBuildingFlagTile } from '../game/WorkerActivity';
 import { type FoleySoundId } from '../audio/FoleySynth';
 import { SoundManager } from '../audio/SoundManager';
@@ -2284,6 +2285,16 @@ export class IsoGameSession {
             b.kind === BuildingType.StorageYard || b.kind === BuildingType.Storehouse
               ? Economy.STORAGE_PER_YARD
               : 0,
+          housingProduction:
+            b.ownerId === localId
+              ? computeHousingProductionInfo(
+                  b,
+                  alive.length,
+                  this.loop.getHousingCap(localId),
+                  secondsPerTick,
+                  this.loop.state.isPaused,
+                )
+              : null,
         };
       } else {
         this.selectedBuildingIndex = null;
