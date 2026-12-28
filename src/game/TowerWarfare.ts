@@ -22,6 +22,8 @@ import {
 import type { Unit } from './Unit';
 import type { UnitManager } from './UnitManager';
 import { UnitKind, UnitStance, UnitState } from './types';
+import { getBuildingFootprintRadius } from './BuildCapabilities';
+import { Pathfinder } from './Pathfinder';
 import { resolveDoorwayDropTile } from './WorkerActivity';
 import { findBuildingPerimeterTiles } from './BuildingSiege';
 
@@ -336,7 +338,7 @@ export function sendTowerSoldierToCastle(
   if (isGarrisonedInTower) {
     economy.ungarrisonUnit(b.index, soldier.id);
     soldier.ungarrison();
-    const drop = resolveDoorwayDropTile(map, b.x, b.y);
+    const drop = resolveDoorwayDropTile(map, b.x, b.y, false, getBuildingFootprintRadius(b.kind));
     soldier.x = drop.x;
     soldier.y = drop.y;
     territoryChanged = true;
@@ -422,7 +424,7 @@ export function callCastleSoldierToTower(
 
   economy.ungarrisonUnit(castle.index, soldier.id);
   soldier.ungarrison();
-  const drop = resolveDoorwayDropTile(map, castle.x, castle.y);
+  const drop = resolveDoorwayDropTile(map, castle.x, castle.y, false, getBuildingFootprintRadius(castle.kind));
   soldier.x = drop.x;
   soldier.y = drop.y;
   soldier.homeBuildingIndex = b.index;
@@ -479,7 +481,7 @@ export function ungarrisonMilitaryBuilding(
   const soldier = unitManager.getUnit(unitId);
   if (soldier && soldier.isAlive()) {
     soldier.ungarrison();
-    const drop = resolveDoorwayDropTile(map, b.x, b.y);
+    const drop = resolveDoorwayDropTile(map, b.x, b.y, false, getBuildingFootprintRadius(b.kind));
     soldier.x = drop.x;
     soldier.y = drop.y;
     soldier.state = UnitState.Idle;
@@ -553,7 +555,14 @@ export function launchTowerAssault(
     return { ok: false, dispatchedCount: 0, sourceTowerCount: plan.sourceTowerCount };
   }
 
-  const approachTiles = findBuildingPerimeterTiles(map, target.x, target.y, toSend);
+  const approachTiles = findBuildingPerimeterTiles(
+    map,
+    target.x,
+    target.y,
+    toSend,
+    plan.sources[0]?.x,
+    plan.sources[0]?.y,
+  );
   let dispatched = 0;
   const usedSources = new Set<number>();
 
@@ -573,7 +582,7 @@ export function launchTowerAssault(
       if (!soldier) break;
       economy.ungarrisonUnit(src.index, soldier.id);
       soldier.ungarrison();
-      const drop = resolveDoorwayDropTile(map, src.x, src.y);
+      const drop = resolveDoorwayDropTile(map, src.x, src.y, false, getBuildingFootprintRadius(src.kind));
       soldier.x = drop.x;
       soldier.y = drop.y;
       soldier.homeBuildingIndex = src.index;
@@ -600,9 +609,208 @@ export function launchTowerAssault(
 function findOwnerCastle(economy: Economy, ownerId: number): BuildingData | null {
   return (
     economy.buildings.find(
-      (b) => b.ownerId === ownerId && b.kind === BuildingType.Castle && b.hp > 0 && b.constructionProgress >= 1.0,
+      (b) =>
+        b.ownerId === ownerId &&
+        b.kind === BuildingType.Castle &&
+        b.hp > 0 &&
+        b.destructionTimer === null &&
+        b.constructionProgress >= 1.0,
     ) ?? null
   );
+}
+
+function getEffectiveEnRouteCounts(
+  building: BuildingData,
+  unitManager: UnitManager,
+  excludeUnitId?: number,
+): { br: BuildingGarrisonBreakdown; enRouteSw: number; enRouteBw: number } {
+  const br = getBuildingGarrisonBreakdown(building, unitManager);
+  let enRouteSw = br.enRouteSwordsmen;
+  let enRouteBw = br.enRouteBowmen;
+  if (excludeUnitId !== undefined) {
+    const excluded = unitManager.getUnit(excludeUnitId);
+    if (
+      excluded &&
+      excluded.isAlive() &&
+      !excluded.isGarrisoned() &&
+      excluded.ownerId === building.ownerId &&
+      excluded.garrisonTargetBuildingIndex === building.index
+    ) {
+      if (excluded.kind === UnitKind.Swordsman) enRouteSw = Math.max(0, enRouteSw - 1);
+      else if (excluded.kind === UnitKind.Bowman) enRouteBw = Math.max(0, enRouteBw - 1);
+    }
+  }
+  return { br, enRouteSw, enRouteBw };
+}
+
+function canAcceptGarrisonWithEnRoute(
+  building: BuildingData,
+  unitKind: UnitKind,
+  unitManager: UnitManager,
+  excludeUnitId?: number,
+): boolean {
+  const { br, enRouteSw, enRouteBw } = getEffectiveEnRouteCounts(building, unitManager, excludeUnitId);
+  if (br.total + enRouteSw + enRouteBw >= br.limits.total) return false;
+  if (unitKind === UnitKind.Swordsman) return br.swordsmen.length + enRouteSw < br.limits.maxSwordsmen;
+  if (unitKind === UnitKind.Bowman) return br.bowmen.length + enRouteBw < br.limits.maxBowmen;
+  return true;
+}
+
+function isValidFriendlyMilitaryBuilding(
+  b: BuildingData | undefined | null,
+  ownerId: number,
+  excludeBuildingIndex?: number,
+): b is BuildingData {
+  return Boolean(
+    b &&
+      b.ownerId === ownerId &&
+      b.hp > 0 &&
+      b.destructionTimer === null &&
+      b.constructionProgress >= 1.0 &&
+      isMilitaryGarrisonBuilding(b.kind) &&
+      b.index !== excludeBuildingIndex,
+  );
+}
+
+function towerWantsUnitKind(
+  tower: BuildingData,
+  unitKind: UnitKind,
+  unitManager: UnitManager,
+  excludeUnitId?: number,
+): boolean {
+  if (tower.kind === BuildingType.Castle) return true;
+  const { br, enRouteSw, enRouteBw } = getEffectiveEnRouteCounts(tower, unitManager, excludeUnitId);
+  if (unitKind === UnitKind.Swordsman) return br.swordsmen.length + enRouteSw < br.desiredSwordsmen;
+  if (unitKind === UnitKind.Bowman) return br.bowmen.length + enRouteBw < br.desiredBowmen;
+  return true;
+}
+
+function collectReturnGarrisonCandidates(
+  unit: Unit,
+  economy: Economy,
+  unitManager: UnitManager,
+  excludeBuildingIndex?: number,
+  excludedIndices?: ReadonlySet<number>,
+): BuildingData[] {
+  const candidates: BuildingData[] = [];
+  const seen = new Set<number>();
+  const isExcluded = (b: BuildingData | undefined | null): boolean =>
+    Boolean(b && (b.index === excludeBuildingIndex || excludedIndices?.has(b.index)));
+  const pushUnique = (b: BuildingData | undefined | null): void => {
+    if (!b || seen.has(b.index) || isExcluded(b)) return;
+    seen.add(b.index);
+    candidates.push(b);
+  };
+
+  const home =
+    unit.homeBuildingIndex !== null ? economy.getBuilding(unit.homeBuildingIndex) : undefined;
+  const homeValid =
+    isValidFriendlyMilitaryBuilding(home, unit.ownerId, excludeBuildingIndex) &&
+    !excludedIndices?.has(home.index) &&
+    canAcceptGarrisonWithEnRoute(home, unit.kind, unitManager, unit.id);
+  const castle = findOwnerCastle(economy, unit.ownerId);
+  const castleValid =
+    isValidFriendlyMilitaryBuilding(castle, unit.ownerId, excludeBuildingIndex) &&
+    !excludedIndices?.has(castle.index) &&
+    canAcceptGarrisonWithEnRoute(castle, unit.kind, unitManager, unit.id);
+
+  // Priority 1: source home tower (when it still desires this role) or Castle
+  if (homeValid && towerWantsUnitKind(home, unit.kind, unitManager, unit.id)) {
+    pushUnique(home);
+  }
+  // Priority 2: owner Castle HQ
+  if (castleValid) {
+    pushUnique(castle);
+  }
+  // Priority 3: home tower even above desired cap if Castle is full/missing, then closest friendly military building
+  if (homeValid) {
+    pushUnique(home);
+  }
+  const others = economy.buildings
+    .filter(
+      (b) =>
+        !seen.has(b.index) &&
+        !isExcluded(b) &&
+        isValidFriendlyMilitaryBuilding(b, unit.ownerId, excludeBuildingIndex) &&
+        canAcceptGarrisonWithEnRoute(b, unit.kind, unitManager, unit.id),
+    )
+    .sort((a, c) => Math.hypot(a.x - unit.x, a.y - unit.y) - Math.hypot(c.x - unit.x, c.y - unit.y));
+  for (const b of others) {
+    pushUnique(b);
+  }
+
+  return candidates;
+}
+
+function findReturnGarrisonBuilding(
+  unit: Unit,
+  economy: Economy,
+  unitManager: UnitManager,
+  excludeBuildingIndex?: number,
+  excludedIndices?: ReadonlySet<number>,
+): BuildingData | null {
+  return (
+    collectReturnGarrisonCandidates(unit, economy, unitManager, excludeBuildingIndex, excludedIndices)[0] ??
+    null
+  );
+}
+
+function routeSoldierToReturnGarrison(
+  unit: Unit,
+  economy: Economy,
+  unitManager: UnitManager,
+  map: GameMap,
+  excludeBuildingIndex?: number,
+): { garrisoned: boolean; moved: boolean } {
+  unit.assaultTargetBuildingIndex = null;
+  unit.duelPartnerId = null;
+  unit.duelBuildingIndex = null;
+  unit.attackTargetId = null;
+  unit.attackBuildingIndex = null;
+  unit.attackMoveTarget = null;
+  unit.patrolRoute = null;
+  unit.garrisonCooldownTicks = 0;
+  unit.stance = UnitStance.Defensive;
+
+  const candidates = collectReturnGarrisonCandidates(unit, economy, unitManager, excludeBuildingIndex);
+  for (const dest of candidates) {
+    const dist = Math.hypot(unit.x - dest.x, unit.y - dest.y);
+    if (dist <= 2.95) {
+      if (economy.garrisonUnit(dest.index, unit.id)) {
+        unit.garrison(dest.index);
+        unit.x = dest.x;
+        unit.y = dest.y;
+        return { garrisoned: true, moved: false };
+      }
+      continue;
+    }
+    if (unitManager.moveUnitTo(unit.id, dest.x, dest.y, map)) {
+      unit.garrisonTargetBuildingIndex = dest.index;
+      unit.isReturningToGarrison = true;
+      return { garrisoned: false, moved: true };
+    }
+  }
+
+  unit.garrisonTargetBuildingIndex = null;
+  unit.isReturningToGarrison = false;
+  unit.garrisonCooldownTicks = 20;
+  unit.state = UnitState.Idle;
+  return { garrisoned: false, moved: false };
+}
+
+function canUnitsEngage(map: GameMap, a: Unit, b: Unit): boolean {
+  if (Math.hypot(a.x - b.x, a.y - b.y) <= Math.max(a.getAttackRange(), b.getAttackRange())) {
+    return true;
+  }
+  const ax = Math.floor(a.x);
+  const ay = Math.floor(a.y);
+  const bx = Math.floor(b.x);
+  const by = Math.floor(b.y);
+  const aTileOk = Pathfinder.isPassableFor(map, ax, ay, a.kind) || map.isBlockedByBuilding(ax, ay);
+  const bTileOk = Pathfinder.isPassableFor(map, bx, by, b.kind) || map.isBlockedByBuilding(bx, by);
+  if (!aTileOk || !bTileOk) return false;
+  if (ax === bx && ay === by) return true;
+  return Pathfinder.findPathForUnit(map, { x: ax, y: ay }, { x: bx, y: by }, a.kind) !== undefined;
 }
 
 function dispatchFromCastle(
@@ -619,7 +827,7 @@ function dispatchFromCastle(
   if (!soldier) return false;
   economy.ungarrisonUnit(castle.index, soldier.id);
   soldier.ungarrison();
-  const drop = resolveDoorwayDropTile(map, castle.x, castle.y);
+  const drop = resolveDoorwayDropTile(map, castle.x, castle.y, false, getBuildingFootprintRadius(castle.kind));
   soldier.x = drop.x;
   soldier.y = drop.y;
   soldier.homeBuildingIndex = target.index;
@@ -732,7 +940,7 @@ export function tickTowerStaffing(
       const excess = br.swordsmen[br.swordsmen.length - 1]; // lowest rank returns
       economy.ungarrisonUnit(b.index, excess.id);
       excess.ungarrison();
-      const drop = resolveDoorwayDropTile(map, b.x, b.y);
+      const drop = resolveDoorwayDropTile(map, b.x, b.y, false, getBuildingFootprintRadius(b.kind));
       excess.x = drop.x;
       excess.y = drop.y;
       excess.homeBuildingIndex = castle.index;
@@ -752,7 +960,7 @@ export function tickTowerStaffing(
       const excess = br.bowmen[br.bowmen.length - 1];
       economy.ungarrisonUnit(b.index, excess.id);
       excess.ungarrison();
-      const drop = resolveDoorwayDropTile(map, b.x, b.y);
+      const drop = resolveDoorwayDropTile(map, b.x, b.y, false, getBuildingFootprintRadius(b.kind));
       excess.x = drop.x;
       excess.y = drop.y;
       excess.homeBuildingIndex = castle.index;
@@ -761,6 +969,13 @@ export function tickTowerStaffing(
       unitManager.moveUnitTo(excess.id, castle.x, castle.y, map);
       stationedTotal--;
       territoryChanged = true;
+    }
+  }
+
+  const pausedIndices = new Set<number>();
+  if (autoGarrisonPausedUntil) {
+    for (const [bIdx, untilTick] of autoGarrisonPausedUntil) {
+      if (untilTick > currentTick) pausedIndices.add(bIdx);
     }
   }
 
@@ -776,14 +991,20 @@ export function tickTowerStaffing(
       tb.constructionProgress < 1.0 ||
       !canAcceptGarrisonSoldier(tb, u.kind, unitManager)
     ) {
-      const castle = findOwnerCastle(economy, u.ownerId);
-      if (castle && castle.index !== u.garrisonTargetBuildingIndex && canAcceptGarrisonSoldier(castle, u.kind, unitManager)) {
-        u.garrisonTargetBuildingIndex = castle.index;
+      const fallback = findReturnGarrisonBuilding(
+        u,
+        economy,
+        unitManager,
+        u.garrisonTargetBuildingIndex,
+        pausedIndices,
+      );
+      if (fallback && unitManager.moveUnitTo(u.id, fallback.x, fallback.y, map)) {
+        u.garrisonTargetBuildingIndex = fallback.index;
         u.isReturningToGarrison = true;
-        unitManager.moveUnitTo(u.id, castle.x, castle.y, map);
       } else {
         u.garrisonTargetBuildingIndex = null;
         u.isReturningToGarrison = false;
+        u.garrisonCooldownTicks = 20;
       }
       continue;
     }
@@ -823,14 +1044,7 @@ export function tickTowerStaffing(
     ) {
       continue;
     }
-    const home = u.homeBuildingIndex !== null ? economy.getBuilding(u.homeBuildingIndex) : undefined;
-    const castle = findOwnerCastle(economy, u.ownerId);
-    const dest =
-      home && home.hp > 0 && home.ownerId === u.ownerId && home.constructionProgress >= 1.0 && canAcceptGarrisonSoldier(home, u.kind, unitManager)
-        ? home
-        : castle && canAcceptGarrisonSoldier(castle, u.kind, unitManager)
-          ? castle
-          : null;
+    const dest = findReturnGarrisonBuilding(u, economy, unitManager, undefined, pausedIndices);
     if (!dest) continue;
     const dist = Math.hypot(u.x - dest.x, u.y - dest.y);
     if (dist <= 2.95) {
@@ -843,6 +1057,8 @@ export function tickTowerStaffing(
     } else if (unitManager.moveUnitTo(u.id, dest.x, dest.y, map)) {
       u.garrisonTargetBuildingIndex = dest.index;
       u.isReturningToGarrison = true;
+    } else {
+      u.garrisonCooldownTicks = 20;
     }
   }
 
@@ -907,13 +1123,24 @@ export function tickTowerDuelsAndCapture(
     if (u.assaultTargetBuildingIndex !== null) {
       const tb = economy.getBuilding(u.assaultTargetBuildingIndex);
       if (!tb || tb.hp <= 0 || tb.destructionTimer !== null || !diplomacy.isHostile(u.ownerId, tb.ownerId)) {
-        u.assaultTargetBuildingIndex = null;
-        u.duelPartnerId = null;
-        const castle = findOwnerCastle(economy, u.ownerId);
-        if (castle) {
-          u.garrisonTargetBuildingIndex = castle.index;
-          u.isReturningToGarrison = true;
-          unitManager.moveUnitTo(u.id, castle.x, castle.y, map);
+        const ret = routeSoldierToReturnGarrison(u, economy, unitManager, map);
+        if (ret.garrisoned) {
+          territoryChanged = true;
+        }
+      } else if (
+        !u.isGarrisoned() &&
+        u.attackTargetId === null &&
+        u.duelPartnerId === null &&
+        u.duelBuildingIndex === null &&
+        (!u.path || u.path.isEmpty()) &&
+        Math.hypot(u.x - tb.x, u.y - tb.y) > DUEL_ENGAGE_DIST
+      ) {
+        const slot = findBuildingPerimeterTiles(map, tb.x, tb.y, 1, u.x, u.y)[0];
+        if (!unitManager.moveUnitTo(u.id, slot.x, slot.y, map)) {
+          const ret = routeSoldierToReturnGarrison(u, economy, unitManager, map);
+          if (ret.garrisoned) {
+            territoryChanged = true;
+          }
         }
       }
     }
@@ -965,6 +1192,12 @@ export function tickTowerDuelsAndCapture(
 
     // Step 1: Adopt an existing outside friendly Swordsman before deploying another from garrison
     let defender = activeDefender ?? null;
+    if (defender && !nearAttackers.some((a) => canUnitsEngage(map, a, defender!))) {
+      defender.duelBuildingIndex = null;
+      defender.duelPartnerId = null;
+      defender.attackTargetId = null;
+      defender = null;
+    }
     if (!defender) {
       const outsideDefenders = alive
         .filter((u) => {
@@ -978,12 +1211,13 @@ export function tickTowerDuelsAndCapture(
             return false;
           }
           const dist = Math.hypot(u.x - b.x, u.y - b.y);
-          return (
+          const eligible =
             dist <= DUEL_ENGAGE_DIST ||
             (dist <= TOWER_CONTEST_RADIUS &&
               (u.garrisonTargetBuildingIndex === b.index ||
-                (u.attackTargetId !== null && nearAttackers.some((a) => a.id === u.attackTargetId))))
-          );
+                (u.attackTargetId !== null && nearAttackers.some((a) => a.id === u.attackTargetId))));
+          if (!eligible) return false;
+          return nearAttackers.some((a) => canUnitsEngage(map, a, u));
         })
         .sort(
           (a, c) =>
@@ -1001,7 +1235,7 @@ export function tickTowerDuelsAndCapture(
         const nextDef = br.swordsmen[0];
         economy.ungarrisonUnit(b.index, nextDef.id);
         nextDef.ungarrison();
-        const drop = resolveDoorwayDropTile(map, b.x, b.y);
+        const drop = resolveDoorwayDropTile(map, b.x, b.y, false, getBuildingFootprintRadius(b.kind));
         nextDef.x = drop.x;
         nextDef.y = drop.y;
         nextDef.duelBuildingIndex = b.index;
@@ -1017,17 +1251,16 @@ export function tickTowerDuelsAndCapture(
       const sortedAttackers = [...nearAttackers].sort(
         (a, c) => Math.hypot(a.x - defender!.x, a.y - defender!.y) - Math.hypot(c.x - defender!.x, c.y - defender!.y),
       );
-      if (
-        defender.duelPartnerId !== null &&
-        !sortedAttackers.some((a) => a.id === defender!.duelPartnerId)
-      ) {
+      if (defender.duelPartnerId !== null) {
         const oldPartner = unitManager.getUnit(defender.duelPartnerId);
         const keepPartner = Boolean(
           oldPartner &&
             oldPartner.isAlive() &&
             !oldPartner.isGarrisoned() &&
             diplomacy.isHostile(b.ownerId, oldPartner.ownerId) &&
-            Math.hypot(oldPartner.x - b.x, oldPartner.y - b.y) <= TOWER_CONTEST_RADIUS,
+            (sortedAttackers.some((a) => a.id === oldPartner.id) ||
+              Math.hypot(oldPartner.x - b.x, oldPartner.y - b.y) <= TOWER_CONTEST_RADIUS) &&
+            canUnitsEngage(map, defender, oldPartner),
         );
         if (!keepPartner) {
           if (oldPartner && oldPartner.duelPartnerId === defender.id) {
@@ -1038,7 +1271,12 @@ export function tickTowerDuelsAndCapture(
         }
       }
       if (defender.duelPartnerId === null) {
-        const challenger = sortedAttackers.find((a) => a.duelPartnerId === null) ?? sortedAttackers[0];
+        const reachableAttackers = sortedAttackers.filter((a) => canUnitsEngage(map, defender!, a));
+        const challenger =
+          reachableAttackers.find((a) => a.duelPartnerId === null) ??
+          reachableAttackers[0] ??
+          sortedAttackers.find((a) => a.duelPartnerId === null) ??
+          sortedAttackers[0];
         if (challenger) {
           defender.duelPartnerId = challenger.id;
           challenger.duelPartnerId = defender.id;
@@ -1085,13 +1323,14 @@ export function tickTowerDuelsAndCapture(
         if (diplomacy.isHostile(b.ownerId, u.ownerId)) return false;
         if (u.ownerId !== b.ownerId && !diplomacy.areAllies(b.ownerId, u.ownerId)) return false;
         const dist = Math.hypot(u.x - b.x, u.y - b.y);
-        return (
+        const eligible =
           dist <= DUEL_ENGAGE_DIST ||
           (dist <= TOWER_CONTEST_RADIUS &&
             (u.duelBuildingIndex === b.index ||
               u.garrisonTargetBuildingIndex === b.index ||
-              (u.attackTargetId !== null && sortedNearAttackers.some((a) => a.id === u.attackTargetId))))
-        );
+              (u.attackTargetId !== null && sortedNearAttackers.some((a) => a.id === u.attackTargetId))));
+        if (!eligible) return false;
+        return sortedNearAttackers.some((a) => canUnitsEngage(map, a, u));
       })
       .sort((a, c) => {
         const aEngaged = a.duelPartnerId !== null || a.attackTargetId !== null ? 0 : 1;
@@ -1105,12 +1344,19 @@ export function tickTowerDuelsAndCapture(
       let activeChallenger =
         outDef.duelPartnerId !== null
           ? sortedNearAttackers.find(
-              (a) => a.id === outDef.duelPartnerId && diplomacy.isHostile(outDef.ownerId, a.ownerId),
+              (a) =>
+                a.id === outDef.duelPartnerId &&
+                diplomacy.isHostile(outDef.ownerId, a.ownerId) &&
+                canUnitsEngage(map, outDef, a),
             )
           : undefined;
       if (!activeChallenger) {
+        const reachableChallengers = sortedNearAttackers.filter((a) => canUnitsEngage(map, outDef, a));
         activeChallenger =
-          sortedNearAttackers.find((a) => a.duelPartnerId === null) ?? sortedNearAttackers[0];
+          reachableChallengers.find((a) => a.duelPartnerId === null) ??
+          reachableChallengers[0] ??
+          sortedNearAttackers.find((a) => a.duelPartnerId === null) ??
+          sortedNearAttackers[0];
         if (activeChallenger) {
           activeChallenger.duelPartnerId = outDef.id;
           outDef.duelPartnerId = activeChallenger.id;
@@ -1162,7 +1408,9 @@ export function tickTowerDuelsAndCapture(
       );
 
     const hasMutuallyHostileAttackers = contestingAttackers.some((a, i) =>
-      contestingAttackers.slice(i + 1).some((c) => diplomacy.isHostile(a.ownerId, c.ownerId)),
+      contestingAttackers
+        .slice(i + 1)
+        .some((c) => diplomacy.isHostile(a.ownerId, c.ownerId) && canUnitsEngage(map, a, c)),
     );
     if (hasMutuallyHostileAttackers) {
       let pairA: Unit | null = null;
@@ -1170,7 +1418,12 @@ export function tickTowerDuelsAndCapture(
       for (const u of contestingAttackers) {
         if (u.duelPartnerId === null) continue;
         const partner = contestingAttackers.find((c) => c.id === u.duelPartnerId);
-        if (partner && partner.duelPartnerId === u.id && diplomacy.isHostile(u.ownerId, partner.ownerId)) {
+        if (
+          partner &&
+          partner.duelPartnerId === u.id &&
+          diplomacy.isHostile(u.ownerId, partner.ownerId) &&
+          canUnitsEngage(map, u, partner)
+        ) {
           pairA = u;
           pairB = partner;
           break;
@@ -1179,7 +1432,7 @@ export function tickTowerDuelsAndCapture(
       if (!pairA || !pairB) {
         for (const a of contestingAttackers) {
           const hostiles = contestingAttackers
-            .filter((c) => diplomacy.isHostile(a.ownerId, c.ownerId))
+            .filter((c) => diplomacy.isHostile(a.ownerId, c.ownerId) && canUnitsEngage(map, a, c))
             .sort(
               (x, y) =>
                 Math.hypot(x.x - a.x, x.y - a.y) - Math.hypot(y.x - a.x, y.y - a.y) || x.id - y.id,
@@ -1230,7 +1483,8 @@ export function tickTowerDuelsAndCapture(
           target.isAlive() &&
           !target.isGarrisoned() &&
           diplomacy.isHostile(a.ownerId, target.ownerId) &&
-          Math.hypot(target.x - b.x, target.y - b.y) <= TOWER_CONTEST_RADIUS + 2.0
+          Math.hypot(target.x - b.x, target.y - b.y) <= TOWER_CONTEST_RADIUS + 2.0 &&
+          canUnitsEngage(map, a, target)
         ) {
           return true;
         }
@@ -1259,6 +1513,8 @@ export function tickTowerDuelsAndCapture(
         bw.ungarrison();
         bw.takeDamage(9999);
       }
+      // Clear any stale/dead unit IDs so they can never block capturing winners from entering
+      b.garrisonUnitIds = [];
       for (const sid of b.assignedSettlers) {
         const s = unitManager.getUnit(sid);
         if (s && s.assignedBuilding === b.index) {
@@ -1306,12 +1562,18 @@ export function tickTowerDuelsAndCapture(
           w.y = b.y;
           entered++;
         } else {
-          const home = findOwnerCastle(economy, newOwner);
-          if (home) {
-            w.garrisonTargetBuildingIndex = home.index;
-            w.isReturningToGarrison = true;
-            unitManager.moveUnitTo(w.id, home.x, home.y, map);
-          }
+          routeSoldierToReturnGarrison(w, economy, unitManager, map, b.index);
+        }
+      }
+      // Immediately redirect any remaining attackers still marching toward the captured tower
+      for (const u of alive) {
+        if (
+          u.ownerId === newOwner &&
+          u.isAlive() &&
+          !u.isGarrisoned() &&
+          u.assaultTargetBuildingIndex === b.index
+        ) {
+          routeSoldierToReturnGarrison(u, economy, unitManager, map, b.index);
         }
       }
       b.desiredSwordsmen = Math.max(1, entered);

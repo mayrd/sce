@@ -22,6 +22,7 @@ export class CombatAI {
       if (unit.isGarrisoned()) continue;
       if (unit.duelPartnerId !== null || unit.duelBuildingIndex !== null) continue;
       if (unit.assaultTargetBuildingIndex !== null && unit.attackTargetId === null) continue;
+      if (unit.isReturningToGarrison && unit.attackTargetId === null) continue;
 
       // Clear target immediately if diplomacy turned non-hostile (e.g. Ceasefire / Peace)
       if (unit.attackTargetId !== null) {
