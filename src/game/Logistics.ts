@@ -253,19 +253,24 @@ export class LogisticsManager {
       }
     }
 
-    // Tier 3: StorageYard & Castle warehouse demands (closest warehouse sweeps surplus goods)
+    // Tier 3: StorageYard & Castle warehouse demands (higher priority first, then closest warehouse)
     const storageYardDemands = this.demands.filter(
       d => d.isStorageYard && !d.isConstruction && (!predicate || predicate(d)),
     );
-    let bestStorageMatch: { demand: ResourceDemand; item: ResourceItem; distSq: number } | null = null;
+    let bestStorageMatch: { demand: ResourceDemand; item: ResourceItem; priority: number; distSq: number } | null = null;
     for (const demand of storageYardDemands) {
       const item = findItemFor(demand);
       if (!item) continue;
+      const priority = demand.priority ?? 3;
       const dx = item.x - demand.x;
       const dy = item.y - demand.y;
       const distSq = dx * dx + dy * dy;
-      if (!bestStorageMatch || distSq < bestStorageMatch.distSq) {
-        bestStorageMatch = { demand, item, distSq };
+      if (
+        !bestStorageMatch ||
+        priority > bestStorageMatch.priority ||
+        (priority === bestStorageMatch.priority && distSq < bestStorageMatch.distSq)
+      ) {
+        bestStorageMatch = { demand, item, priority, distSq };
       }
     }
     if (bestStorageMatch) {

@@ -444,11 +444,43 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(woodStorageBtn).toHaveAttribute('data-allowed', 'false');
     await woodStorageBtn.click();
     await expect(woodStorageBtn).toHaveAttribute('data-allowed', 'true');
+    await expect(page.getByTestId('castle-promo-gold')).toHaveText('4');
     await expect(page.getByTestId('btn-promote-swordsman-0')).toHaveText(/↑\s*1$/);
     await page.getByTestId('btn-promote-swordsman-0').click();
     await expect(page.getByTestId('btn-promote-swordsman-1')).toBeVisible();
     await expect(page.getByTestId('storage-row-3')).toHaveAttribute('data-stored', '3');
     await expect(page.getByTestId('storage-summary')).toContainText('109/200');
+    await expect(page.getByTestId('castle-promo-gold')).toHaveText('3');
+
+    // Empty Castle warehouse Gold (global stock remains > 0): button disables & warehouse hint shows
+    await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          syncStore: () => void;
+          loop: { economy: { buildings: Array<{ ownerId: number; kind: number; hp: number; inputBuffer: number[] }> } };
+        };
+      }).s4wnSession;
+      const castle = s?.loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && b.hp > 0);
+      if (castle) castle.inputBuffer[3] = 0; // ResourceType.Gold = 3
+      s?.syncStore();
+    });
+    await expect(page.getByTestId('castle-promo-gold')).toHaveText('0');
+    await expect(page.getByTestId('btn-promote-swordsman-1')).toBeDisabled();
+    await expect(page.getByTestId('castle-promo-warehouse-hint')).toBeVisible();
+
+    await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          syncStore: () => void;
+          loop: { economy: { buildings: Array<{ ownerId: number; kind: number; hp: number; inputBuffer: number[] }> } };
+        };
+      }).s4wnSession;
+      const castle = s?.loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && b.hp > 0);
+      if (castle) castle.inputBuffer[3] = 3;
+      s?.syncStore();
+    });
+    await expect(page.getByTestId('castle-promo-gold')).toHaveText('3');
+    await expect(page.getByTestId('btn-promote-swordsman-1')).toBeEnabled();
     const castleSheet = await page.evaluate(() => {
       const sheet = document.querySelector('[data-testid="selection-sheet"]') as HTMLElement | null;
       const topbar = document.querySelector('.m-topbar') as HTMLElement | null;

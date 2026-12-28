@@ -131,7 +131,7 @@ import {
   isTowerBuilding,
   planTowerAssault,
 } from '../game/TowerWarfare';
-import { getTowerMedicineStatus } from '../game/TowerMedicine';
+import { getMedicineResourceForNation, getTowerMedicineStatus } from '../game/TowerMedicine';
 import {
   getBarracksStatus,
 } from '../game/BarracksRecruitment';
@@ -2196,14 +2196,20 @@ export class IsoGameSession {
         );
         const isHostileB = this.loop.diplomacy.isHostile(localId, b.ownerId);
         const castlePromotionGroups: CastlePromotionGroup[] = [];
+        let castleGoldStored = 0;
+        let castleDrinkStored = 0;
         if (b.ownerId === localId && b.kind === BuildingType.Castle && b.constructionProgress >= 1.0) {
-          const goldStock = this.loop.economy.getResource(ResourceType.Gold, localId);
           const seatNation = this.loop.seatNations[localId] ?? 'romans';
+          castleGoldStored = this.loop.economy.getWarehouseStored(b, ResourceType.Gold);
+          castleDrinkStored = this.loop.economy.getWarehouseStored(
+            b,
+            getMedicineResourceForNation(seatNation),
+          );
           for (const entry of garrisonRoster) {
             const cost = getNextRankPromotionCost(entry.rank, seatNation);
             const specialStock =
               cost?.specialResource != null
-                ? this.loop.economy.getResource(cost.specialResource, localId)
+                ? this.loop.economy.getWarehouseStored(b, cost.specialResource)
                 : 0;
             castlePromotionGroups.push({
               kind: entry.kind,
@@ -2215,7 +2221,7 @@ export class IsoGameSession {
               specialCost: cost?.specialAmount ?? 0,
               canAfford: Boolean(
                 cost &&
-                  goldStock >= cost.gold &&
+                  castleGoldStored >= cost.gold &&
                   (cost.specialResource === null || specialStock >= cost.specialAmount),
               ),
             });
@@ -2268,6 +2274,8 @@ export class IsoGameSession {
                 )
               : null,
           castlePromotionGroups,
+          castleGoldStored,
+          castleDrinkStored,
           assaultPlan: rawPlan
             ? { sourceTowerCount: rawPlan.sourceTowerCount, maxAttackers: rawPlan.maxAttackers }
             : null,
