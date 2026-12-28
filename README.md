@@ -56,8 +56,17 @@ docker compose up --build -d
 
 ```bash
 docker build -t sce:local .
-docker run -d --name sce -p 8766:80 --restart unless-stopped sce:local
+docker run -d --name sce -p 8766:80 -p 8768:8768 --restart unless-stopped sce:local
 ```
+
+### MCP Server (AI Gameplay)
+
+The container also runs a zero-dependency **Model Context Protocol (MCP)** server (bundled at `/opt/sce/sce-mcp.mjs`) so AI agents can play solo headless matches or join live 2–4 player Couch Multiplayer rooms via the built-in relay (`mp-relay.mjs`):
+
+- **Streamable HTTP endpoint:** `http://localhost:8768/mcp` (or `http://localhost:8766/mcp` through Caddy; override with `SCE_MCP_PORT`)
+- **Optional bearer auth:** set `SCE_MCP_TOKEN=<secret>` to require `Authorization: Bearer <secret>`
+- **Health check:** `GET http://localhost:8768/healthz`
+- **Local stdio mode:** `npm run build:mcp && npm run mcp:stdio`
 
 ---
 

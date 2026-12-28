@@ -9,6 +9,11 @@
 		reverse_proxy 127.0.0.1:8767
 	}
 
+	# MCP Streamable HTTP Server (AI gameplay interface)
+	handle /mcp {
+		reverse_proxy 127.0.0.1:8768
+	}
+
 	root * /usr/share/caddy
 	encode zstd gzip
 
