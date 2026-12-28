@@ -31,8 +31,12 @@ export interface McpToolDefinition {
   };
 }
 
+export type McpContentBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image'; data: string; mimeType: string };
+
 export interface McpToolResult {
-  content: Array<{ type: 'text'; text: string }>;
+  content: Array<McpContentBlock>;
   isError?: boolean;
 }
 

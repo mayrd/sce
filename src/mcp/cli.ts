@@ -13,9 +13,10 @@
 import readline from 'node:readline';
 import { startMcpHttpServer } from './HttpServer';
 import { SceMcpServer } from './McpProtocol';
+import { isTruthyEnv, resolveWorkbenchUrl } from './workbenchTools';
 
-function runStdioMode(): void {
-  const mcpServer = new SceMcpServer();
+function runStdioMode(workbenchEnabled: boolean, workbenchUrl: string): void {
+  const mcpServer = new SceMcpServer(undefined, { workbenchEnabled, workbenchUrl });
   const rl = readline.createInterface({
     input: process.stdin,
     crlfDelay: Infinity,
@@ -60,8 +61,11 @@ function runStdioMode(): void {
 
 async function main(): Promise<void> {
   const args = new Set(process.argv.slice(2));
+  const workbenchEnabled = isTruthyEnv(process.env.WORKBENCH_ENABLED);
+  const workbenchUrl = resolveWorkbenchUrl();
+
   if (args.has('--stdio')) {
-    runStdioMode();
+    runStdioMode(workbenchEnabled, workbenchUrl);
     return;
   }
 
@@ -71,9 +75,17 @@ async function main(): Promise<void> {
   const relayUrl = process.env.RELAY_URL ?? 'ws://127.0.0.1:8767';
   const maxSessions = process.env.MCP_MAX_SESSIONS ? Number(process.env.MCP_MAX_SESSIONS) : undefined;
 
-  const running = await startMcpHttpServer({ host, port, authToken, relayUrl, maxSessions });
+  const running = await startMcpHttpServer({
+    host,
+    port,
+    authToken,
+    relayUrl,
+    maxSessions,
+    workbenchEnabled,
+    workbenchUrl,
+  });
   console.log(
-    `SCE MCP server listening on http://${host}:${running.port}/mcp (relay: ${relayUrl}, auth: ${authToken ? 'enabled' : 'disabled'})`,
+    `SCE MCP server listening on http://${host}:${running.port}/mcp (relay: ${relayUrl}, auth: ${authToken ? 'enabled' : 'disabled'}, workbench: ${workbenchEnabled ? `enabled (${workbenchUrl})` : 'disabled'})`,
   );
 
   const shutdown = (): void => {

@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { GameSessionManager } from './GameSessionManager';
 import { SceMcpServer } from './McpProtocol';
+import { isTruthyEnv, resolveWorkbenchUrl } from './workbenchTools';
 
 const MAX_BODY_BYTES = 1024 * 1024; // 1 MB
 
@@ -19,6 +20,8 @@ export interface McpHttpServerOptions {
   authToken?: string;
   relayUrl?: string;
   maxSessions?: number;
+  workbenchEnabled?: boolean;
+  workbenchUrl?: string;
 }
 
 export interface RunningMcpHttpServer {
@@ -91,11 +94,13 @@ export function startMcpHttpServer(options: McpHttpServerOptions = {}): Promise<
   const host = options.host ?? process.env.MCP_HOST ?? '0.0.0.0';
   const port = options.port ?? Number(process.env.MCP_PORT || 8768);
   const authToken = (options.authToken ?? process.env.MCP_TOKEN ?? '').trim() || undefined;
+  const workbenchEnabled = options.workbenchEnabled ?? isTruthyEnv(process.env.WORKBENCH_ENABLED);
+  const workbenchUrl = resolveWorkbenchUrl(options);
   const manager = new GameSessionManager({
     relayUrl: options.relayUrl,
     maxSessions: options.maxSessions,
   });
-  const mcpServer = new SceMcpServer(manager);
+  const mcpServer = new SceMcpServer(manager, { workbenchEnabled, workbenchUrl });
   const activeSessions = new Set<string>();
 
   const server = http.createServer(async (req, res) => {
@@ -118,6 +123,7 @@ export function startMcpHttpServer(options: McpHttpServerOptions = {}): Promise<
           transport: 'streamable-http',
           endpoint: '/mcp',
           authRequired: Boolean(authToken),
+          workbenchEnabled,
           activeMatches: manager.getActiveCount(),
           activeSessions: activeSessions.size,
         }),
@@ -213,6 +219,8 @@ export function startMcpHttpServer(options: McpHttpServerOptions = {}): Promise<
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(serialized);
   });
+
+  server.requestTimeout = 15 * 60 * 1000;
 
   return new Promise((resolve, reject) => {
     server.once('error', reject);
