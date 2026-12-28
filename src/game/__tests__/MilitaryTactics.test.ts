@@ -325,8 +325,11 @@ describe('Military Tactics & Siege Polish', () => {
     expect(loop.alertInbox.getAlerts().filter((a) => a.code === 'enemy_raid')).toHaveLength(1);
     expect(loop.drainCombatVisualEvents().filter((v) => v.type === 'raid_warning')).toHaveLength(1);
 
-    // Clear and test specifically on a culled tick with a fresh raider after cooldown
+    // Clear and test specifically on a culled tick with a fresh raider after cooldown.
+    // Hold raider1 at (55, 48) so PR #286's assault auto-march does not capture the undefended tower.
     for (let t = 0; t < 200; t++) {
+      raider1.x = 55;
+      raider1.y = 48;
       loop.update(GameLoop.BASE_TICK_INTERVAL);
     }
     // Same already-spotted raider staying alive past the 180-tick cooldown must NOT re-spam
