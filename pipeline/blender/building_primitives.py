@@ -873,12 +873,13 @@ def _add_grass_tuft(col, name, loc, grass_mat, scale=1.0, seed=0):
         ang = seed * 1.1 + b * (math.pi * 0.5) + 0.3
         ox = math.cos(ang) * 0.025 * scale
         oy = math.sin(ang) * 0.025 * scale
-        tilt = math.radians(22.0 + (b % 2) * 14.0)
-        add_box(
-            col, f"{name}_{b}", (0.018 * scale, 0.008 * scale, 0.085 * scale),
-            (x + ox, y + oy, z + 0.032 * scale), grass_mat,
+        tilt = math.radians(24.0 + (b % 2) * 14.0)
+        blade = add_box(
+            col, f"{name}_{b}", (0.016 * scale, 0.007 * scale, 0.072 * scale),
+            (x + ox, y + oy, z + 0.026 * scale), grass_mat,
             rot=(math.sin(ang) * tilt, -math.cos(ang) * tilt, ang), bevel=0.002,
         )
+        blade.visible_shadow = False
 
 
 def add_organic_yard(
@@ -892,66 +893,107 @@ def add_organic_yard(
     seed: int = 0,
 ) -> None:
     """
-    Create an irregular beveled earth/cobble apron that tapers softly into meadow grass,
-    with inlaid stepping stones, corner pebbles, and subtle grass tufts (zero Lego slab!).
+    Create a smooth 5-ring tapered earth/cobble apron with vertex attribute `YardRadial`
+    so Cycles feathers outer alpha seamlessly to 0 with zero hard curb or slab shadow.
     """
-    rx = w * 0.52
-    ry = d * 0.52
-    n_pts = 20
-    top_h = 0.038
+    rx = w * 0.55
+    ry = d * 0.55
+    n_pts = 28
+    # (geometric radius fraction, height z, normalized YardRadial attribute)
+    ring_specs = (
+        (0.42, 0.034, 0.36),
+        (0.62, 0.028, 0.58),
+        (0.82, 0.012, 0.80),
+        (1.00, 0.002, 1.00),
+    )
+
     bm = bmesh.new()
-    top_vs = []
-    bot_vs = []
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    radial_layer = bm.verts.layers.float.new("YardRadial")
+
+    center_v = bm.verts.new((0.0, 0.0, 0.034))
+    center_v[radial_layer] = 0.0
+
+    # Precompute organic rounded-squircle perimeter directions (exponent 2.25)
+    ring_dirs = []
+    style_scale = 0.96 if style == "rural" else 0.99
     for i in range(n_pts):
         ang = (i / n_pts) * math.pi * 2.0
-        # Rounded squircle silhouette with gentle deterministic organic waviness
         ca, sa = math.cos(ang), math.sin(ang)
-        sq = (abs(ca) ** 2.6 + abs(sa) ** 2.6) ** (-1.0 / 2.6)
-        wobble = 1.0 + 0.065 * math.sin(ang * 3.0 + seed * 1.3) + 0.035 * math.cos(ang * 5.0 - seed * 0.7)
-        px = ca * rx * sq * wobble * (0.94 if style == "rural" else 0.98)
-        py = sa * ry * sq * wobble * (0.94 if style == "rural" else 0.98)
-        # Bevel rim softly inward/downward so outer boundary melts naturally
-        top_vs.append(bm.verts.new((px * 0.92, py * 0.92, top_h)))
-        bot_vs.append(bm.verts.new((px, py, 0.002)))
-    bm.faces.new(top_vs)
+        sq = (abs(ca) ** 2.25 + abs(sa) ** 2.25) ** (-1.0 / 2.25)
+        wobble = 1.0 + 0.075 * math.sin(ang * 3.0 + seed * 1.3) + 0.042 * math.cos(ang * 5.0 - seed * 0.7)
+        px = ca * rx * sq * wobble * style_scale
+        py = sa * ry * sq * wobble * style_scale
+        ring_dirs.append((px, py))
+
+    rings_verts = []
+    for r_frac, rz, r_attr in ring_specs:
+        vs = []
+        for px, py in ring_dirs:
+            v = bm.verts.new((px * r_frac, py * r_frac, rz))
+            v[radial_layer] = r_attr
+            vs.append(v)
+        rings_verts.append(vs)
+
+    # Center triangle fan -> inner plateau
+    inner = rings_verts[0]
     for i in range(n_pts):
         ni = (i + 1) % n_pts
-        bm.faces.new((bot_vs[i], bot_vs[ni], top_vs[ni], top_vs[i]))
-    bm.faces.new(list(reversed(bot_vs)))
+        bm.faces.new((center_v, inner[i], inner[ni]))
+
+    # Quad strips across tapering skirt rings
+    for ri in range(len(rings_verts) - 1):
+        r0 = rings_verts[ri]
+        r1 = rings_verts[ri + 1]
+        for i in range(n_pts):
+            ni = (i + 1) % n_pts
+            bm.faces.new((r0[i], r1[i], r1[ni], r0[ni]))
+
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.normal_update()
-    _apply_box_uvs(bm, 1.0, 1.0)
+    # Clean planar top-down UVs avoiding box projection seams across flat skirt
+    for f in bm.faces:
+        for loop in f.loops:
+            co = loop.vert.co
+            loop[uv_layer].uv = (co.x * 0.55, co.y * 0.55)
+
     mesh = bpy.data.meshes.new("OrganicYard")
     bm.to_mesh(mesh)
     bm.free()
     for p in mesh.polygons:
         p.use_smooth = True
     obj = bpy.data.objects.new("OrganicYard", mesh)
+    obj.visible_shadow = False
     link_obj(obj, col)
     set_mat(obj, yard_mat)
 
-    # Stepping stones leading forward (-Y) from doorway
-    step_offsets = [(-0.04, -ry * 0.48), (0.05, -ry * 0.62), (-0.06, -ry * 0.76), (0.08, -ry * 0.86)]
+    # Tucked doorway stepping stones inside the solid inner apron
+    step_offsets = [(-0.04, -ry * 0.38), (0.04, -ry * 0.48), (-0.05, -ry * 0.58), (0.06, -ry * 0.66)]
     for i, (sx, sy) in enumerate(step_offsets):
-        sz_x = 0.13 + (i % 2) * 0.04
-        sz_y = 0.10 + ((i + 1) % 2) * 0.03
+        sz_x = 0.12 + (i % 2) * 0.03
+        sz_y = 0.09 + ((i + 1) % 2) * 0.025
         add_box(
-            col, f"StepStone_{i}", (sz_x, sz_y, 0.022),
-            (sx + math.sin(seed + i) * 0.03, sy, 0.036), stone_mat,
-            rot=(0.0, 0.0, math.sin(seed * 0.5 + i * 1.4) * 0.35), bevel=0.008, grain_along_longest=False,
+            col, f"StepStone_{i}", (sz_x, sz_y, 0.016),
+            (sx + math.sin(seed + i) * 0.025, sy, 0.030), stone_mat,
+            rot=(0.0, 0.0, math.sin(seed * 0.5 + i * 1.4) * 0.35), bevel=0.006, grain_along_longest=False,
         )
 
-    # Small mossy perimeter cobbles & sculpted grass tuft clusters
+    # Low-profile mossy perimeter pebbles & soft grass tufts tucked inside feathered band
     tuft_angles = [0.6, 1.5, 2.4, 3.6, 4.9, 5.7]
     for i, ta in enumerate(tuft_angles):
-        tx = math.cos(ta + seed * 0.2) * (rx * 0.88)
-        ty = math.sin(ta + seed * 0.2) * (ry * 0.88)
+        ang = ta + seed * 0.2
         if i % 2 == 0:
-            _add_grass_tuft(col, f"YardTuft_{i}", (tx, ty, 0.015), grass_mat, scale=0.85 + (i % 3) * 0.15, seed=seed + i)
+            rf = 0.64 + (i % 3) * 0.055
+            tx = math.cos(ang) * (rx * rf)
+            ty = math.sin(ang) * (ry * rf)
+            _add_grass_tuft(col, f"YardTuft_{i}", (tx, ty, 0.012), grass_mat, scale=0.65 + (i % 3) * 0.10, seed=seed + i)
         else:
+            rf = 0.62 + (i % 2) * 0.08
+            tx = math.cos(ang) * (rx * rf)
+            ty = math.sin(ang) * (ry * rf)
             add_sphere(
-                col, f"RimPeb_{i}", 0.042 + (i % 2) * 0.015, (tx * 0.94, ty * 0.94, 0.022),
-                stone_mat, scale=(1.2, 0.9, 0.55), u=8, v=6,
+                col, f"RimPeb_{i}", 0.034 + (i % 2) * 0.010, (tx, ty, 0.018),
+                stone_mat, scale=(1.2, 0.9, 0.45), u=8, v=6,
             )
 
 

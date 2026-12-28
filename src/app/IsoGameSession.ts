@@ -120,10 +120,7 @@ import {
   SelectedUnitsSnapshot,
   SelectedVeinSnapshot,
 } from './GameStore';
-import {
-  MAX_SOLDIER_RANK,
-  getNextRankPromotionCost,
-} from '../game/SoldierRanks';
+import { buildCastlePromotionGroups } from '../game/SoldierRanks';
 import {
   getBuildingGarrisonBreakdown,
   getTowerSoldierTransferLists,
@@ -2195,7 +2192,7 @@ export class IsoGameSession {
           a.kind === c.kind ? c.rank - a.rank : a.kind === 'swordsman' ? -1 : 1,
         );
         const isHostileB = this.loop.diplomacy.isHostile(localId, b.ownerId);
-        const castlePromotionGroups: CastlePromotionGroup[] = [];
+        let castlePromotionGroups: CastlePromotionGroup[] = [];
         let castleGoldStored = 0;
         let castleDrinkStored = 0;
         if (b.ownerId === localId && b.kind === BuildingType.Castle && b.constructionProgress >= 1.0) {
@@ -2205,27 +2202,12 @@ export class IsoGameSession {
             b,
             getMedicineResourceForNation(seatNation),
           );
-          for (const entry of garrisonRoster) {
-            const cost = getNextRankPromotionCost(entry.rank, seatNation);
-            const specialStock =
-              cost?.specialResource != null
-                ? this.loop.economy.getWarehouseStored(b, cost.specialResource)
-                : 0;
-            castlePromotionGroups.push({
-              kind: entry.kind,
-              rank: entry.rank,
-              count: entry.count,
-              nextRank: entry.rank < MAX_SOLDIER_RANK ? entry.rank + 1 : null,
-              goldCost: cost?.gold ?? 0,
-              specialResource: cost?.specialResource ?? null,
-              specialCost: cost?.specialAmount ?? 0,
-              canAfford: Boolean(
-                cost &&
-                  castleGoldStored >= cost.gold &&
-                  (cost.specialResource === null || specialStock >= cost.specialAmount),
-              ),
-            });
-          }
+          castlePromotionGroups = buildCastlePromotionGroups(
+            garrisonRoster,
+            castleGoldStored,
+            castleDrinkStored,
+            seatNation,
+          );
         }
         const rawPlan =
           isHostileB && isMilitaryGarrisonBuilding(b.kind)

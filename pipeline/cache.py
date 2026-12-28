@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE_DIR = ROOT / "art_cache" / "v4_renders"
 MAT_DIR = ROOT / "art_src" / "materials"
 
-CACHE_SCHEMA_VERSION = "v4.1.0"
+CACHE_SCHEMA_VERSION = "v4.2.0"
 
 
 def _hash_file(h: "hashlib._Hash", path: Path) -> None:

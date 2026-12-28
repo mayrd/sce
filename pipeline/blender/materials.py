@@ -277,58 +277,62 @@ class MaterialLibrary:
             cobble_sock = tex.outputs["Color"]
 
         geom = nt.nodes.new("ShaderNodeNewGeometry")
-        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-        nt.links.new(geom.outputs["Position"], sep.inputs["Vector"])
-        # Radial distance in XY plane from building center (slightly biased toward -Y front door)
-        dy = nt.nodes.new("ShaderNodeMath")
-        dy.operation = "ADD"
-        dy.inputs[1].default_value = 0.16
-        nt.links.new(sep.outputs["Y"], dy.inputs[0])
-        dx2 = nt.nodes.new("ShaderNodeMath")
-        dx2.operation = "MULTIPLY"
-        nt.links.new(sep.outputs["X"], dx2.inputs[0])
-        nt.links.new(sep.outputs["X"], dx2.inputs[1])
-        dy2 = nt.nodes.new("ShaderNodeMath")
-        dy2.operation = "MULTIPLY"
-        nt.links.new(dy.outputs["Value"], dy2.inputs[0])
-        nt.links.new(dy.outputs["Value"], dy2.inputs[1])
-        rsum = nt.nodes.new("ShaderNodeMath")
-        rsum.operation = "ADD"
-        nt.links.new(dx2.outputs["Value"], rsum.inputs[0])
-        nt.links.new(dy2.outputs["Value"], rsum.inputs[1])
-        dist = nt.nodes.new("ShaderNodeMath")
-        dist.operation = "SQRT"
-        nt.links.new(rsum.outputs["Value"], dist.inputs[0])
+        attr = nt.nodes.new("ShaderNodeAttribute")
+        attr.attribute_name = "YardRadial"
+        r_raw = attr.outputs["Fac"]
 
-        noise = nt.nodes.new("ShaderNodeTexNoise")
-        noise.inputs["Scale"].default_value = 3.2
-        noise.inputs["Detail"].default_value = 3.0
-        noise.inputs["Roughness"].default_value = 0.62
-        nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
-        n_off = nt.nodes.new("ShaderNodeMapRange")
-        n_off.clamp = False
-        n_off.inputs["From Min"].default_value = 0.0
-        n_off.inputs["From Max"].default_value = 1.0
-        n_off.inputs["To Min"].default_value = -0.24
-        n_off.inputs["To Max"].default_value = 0.24
-        nt.links.new(noise.outputs["Fac"], n_off.inputs["Value"])
-        noisy_d = nt.nodes.new("ShaderNodeMath")
-        noisy_d.operation = "ADD"
-        nt.links.new(dist.outputs["Value"], noisy_d.inputs[0])
-        nt.links.new(n_off.outputs["Result"], noisy_d.inputs[1])
+        # Two-octave world-space organic noise breaking up radial rings
+        noise1 = nt.nodes.new("ShaderNodeTexNoise")
+        noise1.inputs["Scale"].default_value = 3.6
+        noise1.inputs["Detail"].default_value = 3.0
+        noise1.inputs["Roughness"].default_value = 0.60
+        nt.links.new(geom.outputs["Position"], noise1.inputs["Vector"])
+        n_off1 = nt.nodes.new("ShaderNodeMapRange")
+        n_off1.clamp = False
+        n_off1.inputs["From Min"].default_value = 0.0
+        n_off1.inputs["From Max"].default_value = 1.0
+        n_off1.inputs["To Min"].default_value = -0.15
+        n_off1.inputs["To Max"].default_value = 0.15
+        nt.links.new(noise1.outputs["Fac"], n_off1.inputs["Value"])
 
-        earth_col = (0.28, 0.165, 0.085, 1.0) if style == "rural" else (0.31, 0.20, 0.11, 1.0)
-        moss_col = (0.12, 0.20, 0.055, 1.0)
-        cobble_end = 0.56 if style == "rural" else 0.78
-        earth_end = 0.86 if style == "rural" else 0.98
+        noise2 = nt.nodes.new("ShaderNodeTexNoise")
+        noise2.inputs["Scale"].default_value = 10.5
+        noise2.inputs["Detail"].default_value = 4.0
+        noise2.inputs["Roughness"].default_value = 0.66
+        nt.links.new(geom.outputs["Position"], noise2.inputs["Vector"])
+        n_off2 = nt.nodes.new("ShaderNodeMapRange")
+        n_off2.clamp = False
+        n_off2.inputs["From Min"].default_value = 0.0
+        n_off2.inputs["From Max"].default_value = 1.0
+        n_off2.inputs["To Min"].default_value = -0.065
+        n_off2.inputs["To Max"].default_value = 0.065
+        nt.links.new(noise2.outputs["Fac"], n_off2.inputs["Value"])
+
+        n_sum = nt.nodes.new("ShaderNodeMath")
+        n_sum.operation = "ADD"
+        nt.links.new(n_off1.outputs["Result"], n_sum.inputs[0])
+        nt.links.new(n_off2.outputs["Result"], n_sum.inputs[1])
+
+        noisy_r = nt.nodes.new("ShaderNodeMath")
+        noisy_r.operation = "ADD"
+        nt.links.new(r_raw, noisy_r.inputs[0])
+        nt.links.new(n_sum.outputs["Value"], noisy_r.inputs[1])
+
+        earth_col = (0.26, 0.17, 0.082, 1.0)
+        moss_col = (0.145, 0.215, 0.048, 1.0)
+        cobble_min = 0.28 if style == "rural" else 0.44
+        cobble_end = 0.66 if style == "rural" else 0.76
+        moss_min = 0.58 if style == "rural" else 0.62
+        moss_end = 0.90
 
         f_earth = nt.nodes.new("ShaderNodeMapRange")
+        f_earth.interpolation_type = "SMOOTHSTEP"
         f_earth.clamp = True
-        f_earth.inputs["From Min"].default_value = 0.30 if style == "rural" else 0.52
+        f_earth.inputs["From Min"].default_value = cobble_min
         f_earth.inputs["From Max"].default_value = cobble_end
-        f_earth.inputs["To Min"].default_value = 0.12 if style == "rural" else 0.0
-        f_earth.inputs["To Max"].default_value = 0.88 if style == "rural" else 0.62
-        nt.links.new(noisy_d.outputs["Value"], f_earth.inputs["Value"])
+        f_earth.inputs["To Min"].default_value = 0.10 if style == "rural" else 0.0
+        f_earth.inputs["To Max"].default_value = 0.90 if style == "rural" else 0.72
+        nt.links.new(noisy_r.outputs["Value"], f_earth.inputs["Value"])
 
         mix1 = nt.nodes.new("ShaderNodeMix")
         mix1.data_type = "RGBA"
@@ -341,12 +345,13 @@ class MaterialLibrary:
         mix1.inputs["B"].default_value = earth_col
 
         f_moss = nt.nodes.new("ShaderNodeMapRange")
+        f_moss.interpolation_type = "SMOOTHSTEP"
         f_moss.clamp = True
-        f_moss.inputs["From Min"].default_value = cobble_end + 0.02
-        f_moss.inputs["From Max"].default_value = earth_end
+        f_moss.inputs["From Min"].default_value = moss_min
+        f_moss.inputs["From Max"].default_value = moss_end
         f_moss.inputs["To Min"].default_value = 0.0
-        f_moss.inputs["To Max"].default_value = 0.72 if style == "rural" else 0.42
-        nt.links.new(noisy_d.outputs["Value"], f_moss.inputs["Value"])
+        f_moss.inputs["To Max"].default_value = 0.85 if style == "rural" else 0.65
+        nt.links.new(noisy_r.outputs["Value"], f_moss.inputs["Value"])
 
         mix2 = nt.nodes.new("ShaderNodeMix")
         mix2.data_type = "RGBA"
@@ -355,7 +360,36 @@ class MaterialLibrary:
         nt.links.new(mix1.outputs["Result"], mix2.inputs["A"])
         mix2.inputs["B"].default_value = moss_col
 
-        self._wire_ao_multiply(nt, bsdf, mix2.outputs["Result"], tint_strength=0.58)
+        self._wire_ao_multiply(nt, bsdf, mix2.outputs["Result"], tint_strength=0.48)
+
+        # True feathered alpha dissolution into game terrain + hard safety clamp at polygon rim
+        a_noise = nt.nodes.new("ShaderNodeMapRange")
+        a_noise.interpolation_type = "SMOOTHSTEP"
+        a_noise.clamp = True
+        a_noise.inputs["From Min"].default_value = 0.54 if style == "rural" else 0.60
+        a_noise.inputs["From Max"].default_value = 0.92
+        a_noise.inputs["To Min"].default_value = 1.0
+        a_noise.inputs["To Max"].default_value = 0.0
+        nt.links.new(noisy_r.outputs["Value"], a_noise.inputs["Value"])
+
+        a_guard = nt.nodes.new("ShaderNodeMapRange")
+        a_guard.interpolation_type = "SMOOTHSTEP"
+        a_guard.clamp = True
+        a_guard.inputs["From Min"].default_value = 0.88
+        a_guard.inputs["From Max"].default_value = 0.99
+        a_guard.inputs["To Min"].default_value = 1.0
+        a_guard.inputs["To Max"].default_value = 0.0
+        nt.links.new(r_raw, a_guard.inputs["Value"])
+
+        a_mul = nt.nodes.new("ShaderNodeMath")
+        a_mul.operation = "MULTIPLY"
+        nt.links.new(a_noise.outputs["Result"], a_mul.inputs[0])
+        nt.links.new(a_guard.outputs["Result"], a_mul.inputs[1])
+        nt.links.new(a_mul.outputs["Value"], bsdf.inputs["Alpha"])
+
+        g_aov = nt.nodes.new("ShaderNodeOutputAOV")
+        g_aov.name = "GroundMask"
+        nt.links.new(a_mul.outputs["Value"], g_aov.inputs["Value"])
 
         norm_path = mdir / "normal.png"
         if norm_path.exists():
@@ -366,7 +400,7 @@ class MaterialLibrary:
             ntex.projection = "FLAT"
             nt.links.new(mapping.outputs["Vector"], ntex.inputs["Vector"])
             nmap = nt.nodes.new("ShaderNodeNormalMap")
-            nmap.inputs["Strength"].default_value = 0.42 if style == "rural" else 0.56
+            nmap.inputs["Strength"].default_value = 0.36 if style == "rural" else 0.50
             nt.links.new(ntex.outputs["Color"], nmap.inputs["Color"])
             nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
 

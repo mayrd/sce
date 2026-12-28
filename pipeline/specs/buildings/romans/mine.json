@@ -1,0 +1,39 @@
+{
+  "id": "mine",
+  "faction": "romans",
+  "buildingType": "Mine",
+  "sizeClass": "small",
+  "footprintTiles": 2,
+  "archetype": "mine",
+  "customMesh": null,
+  "constructionStages": [
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseWidth": 1.0,
+    "baseDepth": 0.9,
+    "wallHeight": 0.56,
+    "roofHeight": 0.34,
+    "roofOverhang": 0.08,
+    "roofStyle": "gable",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": false
+  },
+  "props": [
+    "mine_rails",
+    "ore_pile",
+    "mine_lantern"
+  ],
+  "mechanism": {
+    "kind": "mine",
+    "frames": 4
+  },
+  "sockets": {
+    "door": true,
+    "mineRail": true
+  }
+}

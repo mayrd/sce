@@ -1,0 +1,67 @@
+{
+  "id": "farmer",
+  "faction": "romans",
+  "role": "farmer",
+  "customMesh": null,
+  "proportions": {
+    "heightScale": 1.0,
+    "headScale": 1.05,
+    "shoulderWidth": 1.06,
+    "strideScale": 1.0,
+    "bobScale": 1.02,
+    "swingScale": 1.12
+  },
+  "outfit": {
+    "bodyStyle": "tunic",
+    "headgear": "farmer_straw",
+    "hairColor": "hairAuburn",
+    "beard": false,
+    "apron": false,
+    "armor": "none",
+    "suspenders": true,
+    "tool": "scythe",
+    "shield": "none",
+    "pouch": true
+  },
+  "actions": {
+    "walk": {
+      "frames": 12,
+      "dirs": [
+        "s",
+        "se",
+        "e",
+        "ne",
+        "n"
+      ]
+    },
+    "work": {
+      "frames": 8,
+      "dirs": [
+        "se",
+        "ne"
+      ],
+      "anim": "scythe"
+    },
+    "idle": {
+      "frames": 4,
+      "dirs": [
+        "se",
+        "ne"
+      ]
+    },
+    "crouch": {
+      "frames": 4,
+      "dirs": [
+        "se",
+        "ne"
+      ]
+    },
+    "death": {
+      "frames": 6,
+      "dirs": [
+        "se",
+        "ne"
+      ]
+    }
+  }
+}

@@ -17,6 +17,7 @@ import { findBestPlacement, pickNextAIBuilding } from './AIPlacementScorer';
 import { findBuildingPerimeterTiles } from './BuildingSiege';
 import {
   DUEL_ENGAGE_DIST,
+  TOWER_ASSAULT_RANGE,
   TOWER_CONTEST_RADIUS,
   isMilitaryGarrisonBuilding,
 } from './TowerWarfare';
@@ -359,8 +360,9 @@ export class EnemyAI {
       (b) =>
         b.ownerId !== this.ownerId &&
         b.hp > 0 &&
+        b.destructionTimer == null &&
         this.isHostile(this.ownerId, b.ownerId) &&
-        (b.kind === BuildingType.GuardTower || b.kind === BuildingType.Fortress || b.kind === BuildingType.Castle),
+        isMilitaryGarrisonBuilding(b.kind),
     );
     if (hostileTargets.length === 0) return;
 
@@ -368,36 +370,25 @@ export class EnemyAI {
       (b) =>
         b.ownerId === this.ownerId &&
         b.hp > 0 &&
+        b.destructionTimer == null &&
         b.constructionProgress >= 1.0 &&
         isMilitaryGarrisonBuilding(b.kind),
     );
-    const castle = this.economy.buildings.find(
-      (b) => b.ownerId === this.ownerId && b.kind === BuildingType.Castle && b.hp > 0,
+    if (ownMilitary.length === 0) return;
+
+    // Enforce the exact same TOWER_ASSAULT_RANGE (25 tiles = 2.5× GuardTower radius) used by player/MCP assaults
+    const inRangeTargets = hostileTargets.filter((t) =>
+      ownMilitary.some((m) => Math.hypot(t.x - m.x, t.y - m.y) <= TOWER_ASSAULT_RANGE),
     );
-    const origin = castle ?? hostileTargets[0];
+    if (inRangeTargets.length === 0) return;
 
     const scoreTarget = (b: typeof hostileTargets[number]): number => {
-      const dist =
-        ownMilitary.length > 0
-          ? Math.min(...ownMilitary.map((m) => Math.hypot(b.x - m.x, b.y - m.y)))
-          : Math.hypot(b.x - origin.x, b.y - origin.y);
+      const dist = Math.min(...ownMilitary.map((m) => Math.hypot(b.x - m.x, b.y - m.y)));
       const emptyCastleBonus =
         b.kind === BuildingType.Castle && (b.garrisonUnitIds?.length ?? 0) === 0 ? -8 : 0;
       return dist + emptyCastleBonus;
     };
-    hostileTargets.sort((a, b) => scoreTarget(a) - scoreTarget(b));
-    const targetB = hostileTargets[0];
-    const isEmptyCastle =
-      targetB.kind === BuildingType.Castle && (targetB.garrisonUnitIds?.length ?? 0) === 0;
-
-    // Sort garrison Swordsmen by proximity of their source tower/castle to the target
-    const sortedGarrisonSwords = [...garrisonSwords].sort((a, b) => {
-      const srcA = a.garrisonBuildingIndex !== null ? this.economy.getBuilding(a.garrisonBuildingIndex) : undefined;
-      const srcB = b.garrisonBuildingIndex !== null ? this.economy.getBuilding(b.garrisonBuildingIndex) : undefined;
-      const dA = srcA ? Math.hypot(srcA.x - targetB.x, srcA.y - targetB.y) : Infinity;
-      const dB = srcB ? Math.hypot(srcB.x - targetB.x, srcB.y - targetB.y) : Infinity;
-      return dA - dB;
-    });
+    inRangeTargets.sort((a, b) => scoreTarget(a) - scoreTarget(b));
 
     // Skip pulling raiders from towers/castles that are currently under active assault
     const aliveUnits = this.unitManager.getAliveUnits();
@@ -418,23 +409,60 @@ export class EnemyAI {
       }
     }
 
-    // Check available raiders BEFORE ungarrisoning so we never pop out a lone soldier and abort
-    const selectedLoose = looseIdle.slice(0, 3);
-    const neededFromGarrison = Math.max(0, 3 - selectedLoose.length);
-    const simulatedRemainingBySrc = new Map<number, number>();
-    const eligibleFromGarrison: import('./Unit').Unit[] = [];
-    for (const gs of sortedGarrisonSwords) {
-      if (eligibleFromGarrison.length >= neededFromGarrison) break;
-      const src = gs.garrisonBuildingIndex !== null ? this.economy.getBuilding(gs.garrisonBuildingIndex) : undefined;
-      if (!src || underAttackBuildingIndices.has(src.index)) continue;
-      const rem = simulatedRemainingBySrc.get(src.index) ?? (src.garrisonUnitIds?.length ?? 0);
-      if (rem <= 1) continue;
-      simulatedRemainingBySrc.set(src.index, rem - 1);
-      eligibleFromGarrison.push(gs);
-    }
+    // Pick the highest-priority in-range target that can muster enough raiders strictly within TOWER_ASSAULT_RANGE
+    let targetB: typeof hostileTargets[number] | null = null;
+    let selectedLoose: import('./Unit').Unit[] = [];
+    let eligibleFromGarrison: import('./Unit').Unit[] = [];
+    for (const candidate of inRangeTargets) {
+      const isEmptyCastle =
+        candidate.kind === BuildingType.Castle && (candidate.garrisonUnitIds?.length ?? 0) === 0;
+      const minLaunchCount = isEmptyCastle ? 1 : 2;
 
-    const minLaunchCount = isEmptyCastle ? 1 : 2;
-    if (selectedLoose.length + eligibleFromGarrison.length < minLaunchCount) return;
+      const candidateLoose = looseIdle
+        .filter((u) => Math.hypot(u.x - candidate.x, u.y - candidate.y) <= TOWER_ASSAULT_RANGE)
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - candidate.x, a.y - candidate.y) -
+            Math.hypot(b.x - candidate.x, b.y - candidate.y),
+        )
+        .slice(0, 3);
+      const neededFromGarrison = Math.max(0, 3 - candidateLoose.length);
+
+      const candidateGarrisonSwords = garrisonSwords
+        .filter((gs) => {
+          const src = gs.garrisonBuildingIndex !== null ? this.economy.getBuilding(gs.garrisonBuildingIndex) : undefined;
+          if (!src || src.hp <= 0 || src.destructionTimer != null || src.constructionProgress < 1.0) return false;
+          if (underAttackBuildingIndices.has(src.index)) return false;
+          return Math.hypot(src.x - candidate.x, src.y - candidate.y) <= TOWER_ASSAULT_RANGE;
+        })
+        .sort((a, b) => {
+          const srcA = this.economy.getBuilding(a.garrisonBuildingIndex!)!;
+          const srcB = this.economy.getBuilding(b.garrisonBuildingIndex!)!;
+          return (
+            Math.hypot(srcA.x - candidate.x, srcA.y - candidate.y) -
+            Math.hypot(srcB.x - candidate.x, srcB.y - candidate.y)
+          );
+        });
+
+      const simulatedRemainingBySrc = new Map<number, number>();
+      const candidateFromGarrison: import('./Unit').Unit[] = [];
+      for (const gs of candidateGarrisonSwords) {
+        if (candidateFromGarrison.length >= neededFromGarrison) break;
+        const src = this.economy.getBuilding(gs.garrisonBuildingIndex!)!;
+        const rem = simulatedRemainingBySrc.get(src.index) ?? (src.garrisonUnitIds?.length ?? 0);
+        if (rem <= 1) continue;
+        simulatedRemainingBySrc.set(src.index, rem - 1);
+        candidateFromGarrison.push(gs);
+      }
+
+      if (candidateLoose.length + candidateFromGarrison.length >= minLaunchCount) {
+        targetB = candidate;
+        selectedLoose = candidateLoose;
+        eligibleFromGarrison = candidateFromGarrison;
+        break;
+      }
+    }
+    if (!targetB) return;
 
     const raiders: import('./Unit').Unit[] = [...selectedLoose];
     for (const gs of eligibleFromGarrison) {
@@ -513,6 +541,7 @@ export class EnemyAI {
     for (const defender of enemyFighters) {
       if (defender.attackTargetId !== null) continue;
       if (defender.state === UnitState.Moving) continue;
+      if (Math.hypot(defender.x - intruder.x, defender.y - intruder.y) > TOWER_ASSAULT_RANGE) continue;
       defender.stance = UnitStance.Aggressive;
       this.unitManager.moveUnitTo(
         defender.id,

@@ -70,6 +70,7 @@ export interface GarrisonRosterEntry {
 export interface CastlePromotionGroup {
   kind: 'swordsman' | 'bowman';
   rank: number;
+  level: number;
   count: number;
   nextRank: number | null;
   goldCost: number;

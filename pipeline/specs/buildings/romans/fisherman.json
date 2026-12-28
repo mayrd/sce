@@ -1,0 +1,38 @@
+{
+  "id": "fisherman",
+  "faction": "romans",
+  "buildingType": "Fisherman",
+  "sizeClass": "small",
+  "footprintTiles": 2,
+  "archetype": "fisherman",
+  "customMesh": null,
+  "constructionStages": [
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseWidth": 0.94,
+    "baseDepth": 0.86,
+    "wallHeight": 0.54,
+    "roofHeight": 0.36,
+    "roofOverhang": 0.1,
+    "roofStyle": "gable",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": true
+  },
+  "props": [
+    "fish_nets",
+    "rowboat"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {
+    "chimneys": true,
+    "windows": true,
+    "door": true
+  }
+}

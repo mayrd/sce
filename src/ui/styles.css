@@ -1627,25 +1627,6 @@ button:disabled {
   border-color: var(--panel-border);
 }
 
-.m-storage-stocked {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.m-storage-stocked-chip {
-  gap: 4px;
-  padding: 2px 7px;
-  font-size: 11px;
-  border-color: rgba(114, 212, 134, 0.45);
-  background: rgba(38, 92, 52, 0.34);
-  color: #e8f8ec;
-}
-
-.m-storage-stocked-chip b {
-  color: #9be8a8;
-}
-
 .m-storage-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3178,6 +3159,14 @@ button:disabled {
   flex-shrink: 0;
 }
 
+.m-promo-btn:disabled {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+  border-color: rgba(220, 184, 108, 0.22);
+  box-shadow: none;
+  opacity: 0.9;
+}
+
 .m-promo-max {
   font-size: 11px;
   font-weight: 700;
@@ -3187,6 +3176,77 @@ button:disabled {
   background: rgba(255, 208, 66, 0.14);
   border: 1px solid rgba(255, 208, 66, 0.35);
   white-space: nowrap;
+}
+
+.m-castle-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.m-castle-tab-btn {
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.m-castle-tab-btn:hover {
+  background: var(--card-bg-hover);
+  color: var(--text-main);
+}
+
+.m-castle-tab-btn.active {
+  border-color: rgba(242, 184, 75, 0.65);
+  background: linear-gradient(180deg, rgba(112, 78, 32, 0.68), rgba(68, 46, 18, 0.8));
+  color: #fff3d1;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 178, 0.24);
+}
+
+.m-castle-tab-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.86;
+}
+
+.m-castle-mil-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.m-castle-mil-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 0;
+}
+
+.m-castle-mil-count {
+  min-width: 24px;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.m-castle-mil-count.has-units {
+  color: #f6d57a;
+}
+
+.m-promo-row.is-empty {
+  opacity: 0.62;
 }
 
 .m-tower-stepper-row {

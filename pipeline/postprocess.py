@@ -32,10 +32,11 @@ def _guided_bilateral_denoise(
     depth: np.ndarray | None,
     normal: np.ndarray | None,
     passes: int = 2,
+    denoise_mask: np.ndarray | None = None,
 ) -> np.ndarray:
-    """2-pass fast vectorized depth+normal-guided bilateral filter over solid pixels."""
+    """2-pass fast vectorized depth+normal-guided bilateral filter over solid & yard pixels."""
     out = rgb.copy()
-    solid = alpha > 0.35
+    solid = denoise_mask if denoise_mask is not None else (alpha > 0.35)
     if not solid.any():
         return out
 
@@ -143,6 +144,7 @@ def process_rendered_frame(
     mask_path = raw_dir / f"{frame_key}_mask.png"
     depth_path = raw_dir / f"{frame_key}_depth.png"
     normal_path = raw_dir / f"{frame_key}_normal.png"
+    ground_path = raw_dir / f"{frame_key}_ground.png"
 
     b_img = Image.open(beauty_path).convert("RGBA")
     b_arr = np.asarray(b_img, dtype=np.float32)
@@ -168,12 +170,24 @@ def process_rendered_frame(
 
     depth_arr = np.asarray(Image.open(depth_path).convert("L"), dtype=np.float32) if depth_path.exists() else None
     norm_arr = np.asarray(Image.open(normal_path).convert("RGB"), dtype=np.float32) if normal_path.exists() else None
+    if not is_unit and not is_mechanism and ground_path.exists():
+        ground_arr = np.asarray(Image.open(ground_path).convert("L"), dtype=np.float32) / 255.0
+    else:
+        ground_arr = np.zeros_like(alpha)
 
-    # Clean separated shadow-catcher halo outside a 2px-dilated solid body
-    body_core = ndimage.binary_dilation(alpha >= 0.90, iterations=2)
-    is_ground_shadow = (~body_core) & (alpha < 0.88)
-    sh_alpha_raw = np.where(is_ground_shadow & (alpha >= 0.08), alpha, 0.0)
-    sh_alpha_smooth = ndimage.gaussian_filter(sh_alpha_raw, sigma=2.6) * 0.48
+    has_ground = bool(ground_arr.max() > 0.02)
+    # Defense-in-depth: pure black shadow-catcher pixels behind transparent yard rim are never yard rgb
+    eff_ground = np.where(rgb.max(axis=-1) < 8.0, 0.0, ground_arr) if has_ground else np.zeros_like(alpha)
+    arch_alpha = np.where(eff_ground > 0.35, 0.0, alpha) if has_ground else alpha
+
+    # Clean separated shadow-catcher halo outside a 2px-dilated solid architectural/unit body
+    arch_core = ndimage.binary_dilation(arch_alpha >= 0.90, iterations=2)
+    if has_ground:
+        shadow_contrib = np.where(~arch_core, np.maximum(0.0, alpha - eff_ground), 0.0)
+    else:
+        shadow_contrib = np.where((~arch_core) & (alpha < 0.88), alpha, 0.0)
+    sh_alpha_raw = np.where(shadow_contrib >= 0.06, shadow_contrib, 0.0)
+    sh_alpha_smooth = ndimage.gaussian_filter(sh_alpha_raw, sigma=3.0) * 0.42
     # Smoothly feather ground shadow to 0 near frame borders so zero hard square edges ever appear
     sh_h, sh_w = sh_alpha_smooth.shape
     margin_x = max(12.0, sh_w * 0.085)
@@ -185,16 +199,28 @@ def process_rendered_frame(
     edge_fade = (fy[:, None] * fx[None, :])
     edge_fade = edge_fade * edge_fade * (3.0 - 2.0 * edge_fade)
     sh_alpha_smooth *= edge_fade
-    sh_alpha_smooth = np.where(sh_alpha_smooth < 0.03, 0.0, sh_alpha_smooth)
+    sh_alpha_smooth = np.where(sh_alpha_smooth < 0.025, 0.0, sh_alpha_smooth)
 
-    # 2-pass depth+normal-guided bilateral denoise on solid body pixels
-    rgb = _guided_bilateral_denoise(rgb, alpha, depth_arr, norm_arr, passes=2)
+    # 2-pass depth+normal-guided bilateral denoise on solid body + feathered yard pixels
+    denoise_mask = (alpha > 0.35) | ((alpha > 0.06) & (eff_ground > 0.02))
+    rgb = _guided_bilateral_denoise(rgb, alpha, depth_arr, norm_arr, passes=2, denoise_mask=denoise_mask)
 
-    # Warm-sepia painterly contours on solid body only
-    body_alpha = np.where(is_ground_shadow, 0.0, alpha)
+    # Warm-sepia painterly contours on architectural body only (suppress ink ring on ground skirt)
+    is_pure_shadow = (~arch_core) & (alpha < 0.88)
+    body_alpha = np.where(is_pure_shadow, 0.0, alpha)
+
     sil_edge, crease_edge = _compute_contours(
-        body_alpha, depth_arr, norm_arr, is_mechanism=is_mechanism, is_unit=is_unit,
+        arch_alpha if has_ground else body_alpha,
+        depth_arr,
+        norm_arr,
+        is_mechanism=is_mechanism,
+        is_unit=is_unit,
     )
+    if has_ground:
+        ground_suppress = ndimage.gaussian_filter(np.clip(eff_ground * 2.4, 0.0, 1.0), sigma=2.2)
+        arch_ink_keep = np.clip(1.0 - ground_suppress * 1.35, 0.0, 1.0)
+        sil_edge *= arch_ink_keep
+        crease_edge *= arch_ink_keep
 
     ink_col = np.array(ren_cfg.get("contourColor", [44, 29, 19]), dtype=np.float32)
     sil_a = float(ren_cfg.get("silhouetteInkAlpha", 0.56)) * (0.85 if is_unit else 0.72)
@@ -202,9 +228,17 @@ def process_rendered_frame(
     ink_w = np.clip(sil_edge * sil_a + crease_edge * cr_a, 0.0, 0.85)[..., None]
     rgb = rgb * (1.0 - ink_w) + ink_col * ink_w
 
-    # Recombine solid body with soft warm-umber ground shadow
-    out_rgb = np.where(is_ground_shadow[..., None], np.array([28.0, 20.0, 14.0], dtype=np.float32), rgb)
-    out_a = np.where(is_ground_shadow, sh_alpha_smooth, body_alpha)
+    # Recombine with Porter-Duff source-over: solid arch / feathered yard over soft warm-umber shadow
+    sh_col = np.array([28.0, 20.0, 14.0], dtype=np.float32)
+    if has_ground:
+        yard_a = np.where(arch_core, 0.0, np.minimum(alpha, ndimage.gaussian_filter(eff_ground, sigma=0.7)))
+        yard_a = np.where(yard_a < 0.02, 0.0, yard_a)
+        out_a = np.where(arch_core, alpha, yard_a + sh_alpha_smooth * (1.0 - yard_a))
+        yard_rgb_mix = np.where(arch_core, 1.0, np.clip(yard_a / np.maximum(out_a, 1e-4), 0.0, 1.0))
+        out_rgb = sh_col * (1.0 - yard_rgb_mix[..., None]) + rgb * yard_rgb_mix[..., None]
+    else:
+        out_rgb = np.where(is_pure_shadow[..., None], sh_col, rgb)
+        out_a = np.where(is_pure_shadow, sh_alpha_smooth, body_alpha)
 
     out_rgba = np.dstack([np.clip(out_rgb, 0.0, 255.0), np.clip(out_a * 255.0, 0.0, 255.0)]).astype(np.uint8)
     full_img = Image.fromarray(out_rgba, "RGBA").resize((target_w, target_h), Image.Resampling.LANCZOS)

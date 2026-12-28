@@ -1,7 +1,7 @@
 import { detectLocale } from '../detectLocale';
 import { TRANSLATIONS, EN_TRANSLATIONS, TranslationKey } from '../translations';
 import { SUPPORTED_LOCALES } from '../types';
-import { tResourceName, tUnitName, tUnitRole, tUnitState } from '../gameNames';
+import { tResourceName, tSoldierRank, tUnitName, tUnitRole, tUnitState } from '../gameNames';
 import { UnitKind, UnitState } from '../../game/types';
 
 describe('Internationalization (EN / DE / FR / ES)', () => {
@@ -30,6 +30,18 @@ describe('Internationalization (EN / DE / FR / ES)', () => {
     expect(tUnitName(UnitKind.Settler, 'de')).toBe('Siedler');
     expect(tUnitRole('Carrier', 'de')).toBe('Träger');
     expect(tUnitState(UnitState.Working, 'de')).toBe('Arbeitet');
+  });
+
+  test('soldier ranks include tier numbers (1..5) across all 4 locales', () => {
+    for (const loc of SUPPORTED_LOCALES) {
+      for (let rank = 0; rank <= 4; rank++) {
+        expect(tSoldierRank(rank, loc)).toMatch(new RegExp(`\\(${rank + 1}\\)$`));
+      }
+    }
+    expect(tSoldierRank(0, 'de')).toBe('Rekrut (1)');
+    expect(tSoldierRank(4, 'de')).toBe('General (5)');
+    expect(tSoldierRank(0, 'en')).toBe('Recruit (1)');
+    expect(tSoldierRank(4, 'en')).toBe('General (5)');
   });
 
   test('detectLocale respects saved override, browser languages, and falls back to en', () => {

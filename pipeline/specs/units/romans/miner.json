@@ -1,0 +1,68 @@
+{
+  "id": "miner",
+  "faction": "romans",
+  "role": "miner",
+  "customMesh": null,
+  "proportions": {
+    "heightScale": 0.99,
+    "headScale": 1.05,
+    "shoulderWidth": 1.16,
+    "strideScale": 0.98,
+    "bobScale": 0.98,
+    "swingScale": 1.16
+  },
+  "outfit": {
+    "bodyStyle": "tunic",
+    "headgear": "miner_helm",
+    "hairColor": "hairDark",
+    "beard": true,
+    "apron": false,
+    "armor": "none",
+    "miner_harness": true,
+    "bracers": true,
+    "tool": "pickaxe",
+    "shield": "none",
+    "pouch": false
+  },
+  "actions": {
+    "walk": {
+      "frames": 12,
+      "dirs": [
+        "s",
+        "se",
+        "e",
+        "ne",
+        "n"
+      ]
+    },
+    "work": {
+      "frames": 8,
+      "dirs": [
+        "se",
+        "ne"
+      ],
+      "anim": "mine_pick"
+    },
+    "idle": {
+      "frames": 4,
+      "dirs": [
+        "se",
+        "ne"
+      ]
+    },
+    "crouch": {
+      "frames": 4,
+      "dirs": [
+        "se",
+        "ne"
+      ]
+    },
+    "death": {
+      "frames": 6,
+      "dirs": [
+        "se",
+        "ne"
+      ]
+    }
+  }
+}

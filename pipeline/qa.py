@@ -142,12 +142,14 @@ def run_qa(strict: bool = False) -> Dict[str, Any]:
         solid_border = int((a[0, :] > 40).sum() + (a[-1, :] > 40).sum() + (a[:, 0] > 40).sum() + (a[:, -1] > 40).sum())
         if solid_border > 0:
             warnings.append(f"Building {bk} has {solid_border} solid border pixels")
-        if bk not in b_anim_specs:
-            errors.append(f"Missing socket entry in building_anim_specs.json for {bk}")
-        for st in (1, 2, 3):
-            sk = f"{bk}_build_{st}"
-            if sk not in v4_b_tex:
-                errors.append(f"Missing construction stage {sk}")
+        is_decor = len(manifest.get("buildings", {}).get(bk, {}).get("stages", [])) == 0
+        if not is_decor:
+            if bk not in b_anim_specs:
+                errors.append(f"Missing socket entry in building_anim_specs.json for {bk}")
+            for st in (1, 2, 3):
+                sk = f"{bk}_build_{st}"
+                if sk not in v4_b_tex:
+                    errors.append(f"Missing construction stage {sk}")
 
     # 3. Check unit foot contact, tunic coverage, border clipping & height CV
     unit_metrics: Dict[str, Any] = {}
@@ -249,39 +251,53 @@ def _gen_before_after_buildings(manifest, v4_b_tex) -> None:
     if not leg_json.exists():
         return
     l_frames, l_img, l_scale = _load_atlas_frames(leg_json)
+    common_json = SPRITES_DIR / "buildings_common_atlas.json"
+    c_frames, c_img, c_scale = ({}, None, 2.0)
+    if common_json.exists():
+        c_frames, c_img, c_scale = _load_atlas_frames(common_json)
     bkeys = sorted(manifest.get("buildings", {}).keys())
     if not bkeys:
         return
-    cell_w, cell_h = 300, 175
-    cols = 2
-    rows = len(bkeys)
-    sheet = Image.new("RGBA", (cols * cell_w + 20, rows * cell_h + 40), (34, 42, 30, 255))
+    cell_w, cell_h = 240, 162
+    pairs_per_row = 2
+    rows = math.ceil(len(bkeys) / pairs_per_row)
+    sheet = Image.new("RGBA", (pairs_per_row * 2 * cell_w + 28, rows * cell_h + 40), (34, 42, 30, 255))
     draw = ImageDraw.Draw(sheet)
-    draw.text((20, 12), "LEGACY PAINTED (2D)", fill=(235, 220, 190, 255))
-    draw.text((cell_w + 20, 12), "NEW 3D PIPELINE v4 (@3x -> @1x preview)", fill=(150, 235, 165, 255))
+    for pair_idx in range(pairs_per_row):
+        ox = 10 + pair_idx * (2 * cell_w + 8)
+        draw.text((ox + 10, 12), "LEGACY 2D", fill=(235, 220, 190, 255))
+        draw.text((ox + cell_w + 10, 12), "NEW 3D v4 (@3x -> @1x)", fill=(150, 235, 165, 255))
 
     for idx, bk in enumerate(bkeys):
-        y0 = 36 + idx * cell_h
-        # Legacy
+        row = idx // pairs_per_row
+        pair_idx = idx % pairs_per_row
+        ox = 10 + pair_idx * (2 * cell_w + 8)
+        y0 = 36 + row * cell_h
+        # Legacy (fallback to buildings_common_atlas for vineyard/winery)
         if bk in l_frames:
             lf = _reconstruct_full(l_frames[bk], l_img)
             tw, th = int(lf.width / l_scale), int(lf.height / l_scale)
             ld = lf.resize((tw, th), Image.Resampling.LANCZOS)
-            sheet.alpha_composite(ld, (10 + (cell_w - tw) // 2, y0 + (cell_h - th) // 2))
+            sheet.alpha_composite(ld, (ox + (cell_w - tw) // 2, y0 + (cell_h - th) // 2))
+        elif bk in c_frames and c_img is not None:
+            lf = _reconstruct_full(c_frames[bk], c_img)
+            tw, th = int(lf.width / c_scale), int(lf.height / c_scale)
+            ld = lf.resize((tw, th), Image.Resampling.LANCZOS)
+            sheet.alpha_composite(ld, (ox + (cell_w - tw) // 2, y0 + (cell_h - th) // 2))
         # V4 finished + mini stages strip
         if bk in v4_b_tex:
             m, img, sc = v4_b_tex[bk]
             vf = _reconstruct_full(m, img)
             tw, th = int(vf.width / sc), int(vf.height / sc)
             vd = vf.resize((tw, th), Image.Resampling.LANCZOS)
-            sheet.alpha_composite(vd, (cell_w + 10 + (cell_w - tw) // 2, y0 + (cell_h - th) // 2))
+            sheet.alpha_composite(vd, (ox + cell_w + (cell_w - tw) // 2, y0 + (cell_h - th) // 2))
             for si in (1, 2, 3):
                 sk = f"{bk}_build_{si}"
                 if sk in v4_b_tex:
-                    sm, simg, ssc = v4_b_tex[sk]
-                    sf = _reconstruct_full(sm, simg).resize((38, 36), Image.Resampling.LANCZOS)
-                    sheet.alpha_composite(sf, (cell_w + 18 + (si - 1) * 40, y0 + cell_h - 42))
-        draw.text((14, y0 + 4), bk, fill=(240, 232, 210, 255))
+                    sm, simg, _ = v4_b_tex[sk]
+                    sf = _reconstruct_full(sm, simg).resize((34, 32), Image.Resampling.LANCZOS)
+                    sheet.alpha_composite(sf, (ox + cell_w + 6 + (si - 1) * 36, y0 + cell_h - 36))
+        draw.text((ox + 6, y0 + 4), bk, fill=(240, 232, 210, 255))
     sheet.save(QA_DIR / "before_after_buildings.png")
 
 
@@ -375,33 +391,43 @@ def _gen_turntables_and_colors(manifest, v4_u_tex, v4_t_tex) -> None:
 
 
 def _gen_scale_diorama(manifest, v4_b_tex, v4_u_tex, v4_t_tex) -> None:
-    W, H = 960, 560
+    W, H = 1120, 680
     canvas = Image.new("RGBA", (W, H), (88, 128, 62, 255))
     draw = ImageDraw.Draw(canvas)
     # Soft isometric grass diamond grid
-    for ty in range(-2, 16):
-        for tx in range(-2, 16):
+    for ty in range(-3, 21):
+        for tx in range(-3, 21):
             cx = W // 2 + (tx - ty) * 32
-            cy = 40 + (tx + ty) * 16
+            cy = 48 + (tx + ty) * 16
             shade = ((tx * 7 + ty * 13) % 5 - 2) * 4
             col = (94 + shade, 134 + shade, 64 + shade, 255)
             draw.polygon([(cx, cy - 16), (cx + 32, cy), (cx, cy + 16), (cx - 32, cy)], fill=col, outline=(80, 114, 54, 180))
 
-    # Place key Roman starter village buildings at natural tile spacing
+    # Showcase starter village plus new Roman civic, industry, military & decor assets
     placements = [
-        ("romans_castle", 3, 3),
-        ("romans_mill", 7, 3),
+        ("romans_castle", 3, 2),
+        ("romans_fortress", 10, 2),
+        ("romans_mill", 6, 4),
         ("romans_bakery", 8, 6),
-        ("romans_residence_s", 5, 7),
-        ("romans_sawmill", 2, 7),
-        ("romans_woodcutter", 1, 10),
-        ("romans_tower", 9, 9),
-        ("romans_farm", 6, 11),
-        ("romans_forester", 4, 12),
-        ("romans_stonecutter", 10, 4),
+        ("romans_residence_m", 4, 6),
+        ("romans_sawmill", 1, 6),
+        ("romans_woodcutter", 0, 9),
+        ("romans_barracks", 12, 6),
+        ("romans_tower", 13, 10),
+        ("romans_smelter", 9, 9),
+        ("romans_ranch", 6, 9),
+        ("romans_vineyard", 3, 10),
+        ("romans_winery", 5, 12),
+        ("romans_waterworks", 8, 12),
+        ("romans_mine", 11, 12),
+        ("romans_decor_grand", 6, 6),
+        ("romans_farm", 2, 13),
+        ("romans_forester", 1, 15),
+        ("romans_stonecutter", 13, 4),
     ]
     crimson = _hex_rgb("#e5534b")
     items: List[Tuple[float, Image.Image, int, int]] = []
+    b_anim = json.loads((ROOT / "scripts" / "iso_sprites" / "building_anim_specs.json").read_text(encoding="utf-8"))
     for bk, tx, ty in placements:
         if bk not in v4_b_tex:
             continue
@@ -410,29 +436,31 @@ def _gen_scale_diorama(manifest, v4_b_tex, v4_u_tex, v4_t_tex) -> None:
         tw, th = int(bf.width / sc), int(bf.height / sc)
         bd = bf.resize((tw, th), Image.Resampling.LANCZOS)
         px = W // 2 + (tx - ty) * 32 - int(tw * m["anchor"]["x"])
-        py = 40 + (tx + ty) * 16 - int(th * m["anchor"]["y"])
+        py = 48 + (tx + ty) * 16 - int(th * m["anchor"]["y"])
         items.append((tx + ty + 0.2, bd, px, py))
 
         # Overlay windmill blades on mill
         if bk == "romans_mill" and "romans_mill_blades_1" in v4_b_tex:
-            b_anim = json.loads((ROOT / "scripts" / "iso_sprites" / "building_anim_specs.json").read_text(encoding="utf-8"))
             hub = b_anim.get("romans_mill", {}).get("millHub", {"x": -12, "y": -50})
             bm, bimg, bsc = v4_b_tex["romans_mill_blades_1"]
             bl = _reconstruct_full(bm, bimg)
             bw, bh = int(bl.width / bsc), int(bl.height / bsc)
             bld = bl.resize((bw, bh), Image.Resampling.LANCZOS)
             hx = W // 2 + (tx - ty) * 32 + int(hub["x"]) - bw // 2
-            hy = 40 + (tx + ty) * 16 + int(hub["y"]) - bh // 2
+            hy = 48 + (tx + ty) * 16 + int(hub["y"]) - bh // 2
             items.append((tx + ty + 0.4, bld, hx, hy))
 
-    # Place animated Roman settlers at true gameplay scale (UNIT_WORLD_SCALE = 0.56!)
+    # Place all Roman settlers & specialists at true gameplay scale (UNIT_WORLD_SCALE = 0.56!)
     unit_spots = [
-        ("romans_swordsman_idle_se_0", 4.5, 5.2),
-        ("romans_swordsman_work_se_3", 8.0, 9.8),
-        ("romans_settler_walk_se_2", 5.8, 5.8),
-        ("romans_settler_carry_walk_sw_2", 6.8, 8.2),
-        ("romans_woodcutter_work_se_3", 2.2, 10.6),
-        ("romans_builder_work_se_2", 6.2, 8.6),
+        ("romans_swordsman_idle_se_0", 4.5, 4.4),
+        ("romans_archer_work_se_3", 12.6, 8.2),
+        ("romans_settler_walk_se_2", 5.8, 5.2),
+        ("romans_settler_carry_walk_sw_2", 6.8, 7.6),
+        ("romans_woodcutter_work_se_3", 1.2, 10.2),
+        ("romans_builder_work_se_2", 5.2, 7.8),
+        ("romans_farmer_work_se_3", 3.4, 13.6),
+        ("romans_geologist_work_se_3", 10.2, 12.8),
+        ("romans_miner_work_se_3", 12.2, 13.0),
     ]
     for fk_raw, tx, ty in unit_spots:
         mir = "_sw_" in fk_raw
@@ -448,11 +476,11 @@ def _gen_scale_diorama(manifest, v4_b_tex, v4_u_tex, v4_t_tex) -> None:
         th = max(4, int(comb.height / sc * 0.56))
         ud = comb.resize((tw, th), Image.Resampling.LANCZOS)
         px = W // 2 + int((tx - ty) * 32) - int(tw * m["anchor"]["x"])
-        py = 40 + int((tx + ty) * 16) - int(th * m["anchor"]["y"])
+        py = 48 + int((tx + ty) * 16) - int(th * m["anchor"]["y"])
         items.append((tx + ty + 0.25, ud, px, py))
 
     for _, im, x, y in sorted(items, key=lambda it: it[0]):
         canvas.alpha_composite(im, (x, y))
 
-    draw.text((16, 12), "ROMAN STARTER VILLAGE — 3D PIPELINE v4 SCALE & STYLE DIORAMA (1:1 IN-GAME RATIO)", fill=(248, 240, 212, 255))
+    draw.text((16, 12), "ROMAN FULL SET - 3D PIPELINE v4 SCALE & STYLE DIORAMA (1:1 IN-GAME RATIO)", fill=(248, 240, 212, 255))
     canvas.save(QA_DIR / "scale_diorama_romans.png")
