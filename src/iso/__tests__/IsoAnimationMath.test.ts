@@ -779,15 +779,45 @@ describe('IsoAnimationMath', () => {
     const { computeSmokePuffs, computeFireFlicker, computeBannerWaveFrame } =
       await import('../IsoAnimationMath');
 
-    // Smoke puffs cycle across >1 distinct sprite key and respect idleFade
+    // Smoke puffs cycle across >1 distinct sprite key, emit rich plumes, and respect idleFade
     const warmKeys = new Set<string>();
     const sootKeys = new Set<string>();
     const wispKeys = new Set<string>();
+    let maxSootRise = 0;
+    let maxWarmRise = 0;
+    let maxLightRise = 0;
+    let maxSootAlpha = 0;
+    let maxIdleAlpha = 0;
+    let maxSootScale = 0;
+    let maxIdleScale = 0;
     for (let i = 0; i < 20; i++) {
       const t = i * 0.18;
-      for (const p of computeSmokePuffs(t, 2, 'warm', true)) warmKeys.add(p.spriteKey);
-      for (const p of computeSmokePuffs(t, 3, 'soot', true)) sootKeys.add(p.spriteKey);
-      for (const p of computeSmokePuffs(t, 4, 'warm', false, 0.5)) wispKeys.add(p.spriteKey);
+      const warm = computeSmokePuffs(t, 2, 'warm', true);
+      const soot = computeSmokePuffs(t, 3, 'soot', true);
+      const light = computeSmokePuffs(t, 5, 'light', true);
+      const idle = computeSmokePuffs(t, 4, 'warm', false, 1.0);
+      expect(soot).toHaveLength(10);
+      expect(warm).toHaveLength(9);
+      expect(light).toHaveLength(8);
+      expect(idle).toHaveLength(5);
+      for (const p of warm) {
+        warmKeys.add(p.spriteKey);
+        maxWarmRise = Math.max(maxWarmRise, -p.offsetY);
+      }
+      for (const p of soot) {
+        sootKeys.add(p.spriteKey);
+        maxSootRise = Math.max(maxSootRise, -p.offsetY);
+        maxSootAlpha = Math.max(maxSootAlpha, p.alpha);
+        maxSootScale = Math.max(maxSootScale, p.scale);
+      }
+      for (const p of light) {
+        maxLightRise = Math.max(maxLightRise, -p.offsetY);
+      }
+      for (const p of idle) {
+        wispKeys.add(p.spriteKey);
+        maxIdleAlpha = Math.max(maxIdleAlpha, p.alpha);
+        maxIdleScale = Math.max(maxIdleScale, p.scale);
+      }
     }
     expect(warmKeys.size).toBeGreaterThan(1);
     expect(sootKeys.size).toBeGreaterThan(1);
@@ -795,8 +825,13 @@ describe('IsoAnimationMath', () => {
     expect([...warmKeys].every((k) => k.startsWith('smoke_warm_'))).toBe(true);
     expect([...sootKeys].every((k) => k.startsWith('smoke_soot_'))).toBe(true);
     expect([...wispKeys].every((k) => k.startsWith('smoke_wisp_'))).toBe(true);
+    expect(maxSootRise).toBeGreaterThan(40);
+    expect(maxWarmRise).toBeGreaterThan(35);
+    expect(maxLightRise).toBeGreaterThan(30);
+    expect(maxSootAlpha).toBeGreaterThan(maxIdleAlpha);
+    expect(maxSootScale).toBeGreaterThan(maxIdleScale);
     const dimWisp = computeSmokePuffs(1.2, 1, 'warm', false, 0.0);
-    expect(dimWisp[0].alpha).toBe(0);
+    expect(dimWisp.every((p) => p.alpha === 0)).toBe(true);
 
     // Fire flicker distinguishes active vs banked idle embers across multiple frames
     const ovenKeys = new Set<string>();

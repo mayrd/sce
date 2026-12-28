@@ -1490,25 +1490,34 @@ export function computeSmokePuffs(
 ): SmokePuffVisual[] {
   const t = Number.isFinite(elapsedSec) ? elapsedSec : 0;
   const useWisp = !isProducing || style === 'light';
-  const count = isProducing ? (style === 'light' ? 2 : 3) : 1;
-  const speed = isProducing ? (style === 'soot' ? 0.46 : 0.40) : 0.28;
+  const count = isProducing ? (style === 'soot' ? 10 : style === 'warm' ? 9 : 8) : 5;
+  const speed = isProducing ? (style === 'soot' ? 0.34 : style === 'warm' ? 0.30 : 0.27) : 0.22;
   const frameTotal = useWisp ? 4 : 6;
   const prefix = isProducing ? (style === 'soot' ? 'smoke_soot_' : style === 'warm' ? 'smoke_warm_' : 'smoke_wisp_') : 'smoke_wisp_';
-  const baseMaxAlpha = isProducing ? (style === 'soot' ? 0.72 : style === 'warm' ? 0.66 : 0.48) : 0.34 * Math.max(0, Math.min(1, idleFade));
-  const riseH = isProducing ? (style === 'soot' ? 29 : 25) : 16;
+  const clampedIdleFade = Math.max(0, Math.min(1, idleFade));
+  const baseMaxAlpha = isProducing
+    ? (style === 'soot' ? 0.95 : style === 'warm' ? 0.92 : 1.0)
+    : 0.86 * clampedIdleFade;
+  const riseH = isProducing ? (style === 'soot' ? 56 : style === 'warm' ? 50 : 42) : 30;
+  const driftX = isProducing ? (style === 'soot' ? 25 : style === 'warm' ? 22 : 18) : 13;
+  const baseScale = isProducing ? (style === 'soot' ? 1.32 : style === 'warm' ? 1.24 : 1.62) : 1.24;
+  const growth = isProducing ? (style === 'soot' ? 1.22 : style === 'warm' ? 1.16 : 1.18) : 1.05;
+  const startScale = isProducing ? (style === 'light' ? 0.60 : 0.58) : 0.56;
   const spinDir = seed % 2 === 0 ? 1 : -1;
 
   const out: SmokePuffVisual[] = [];
   for (let i = 0; i < count; i++) {
     const p = ((t * speed + i / count + seed * 0.17) % 1 + 1) % 1;
     const fIdx = Math.min(frameTotal - 1, Math.floor(p * frameTotal));
+    const fadeIn = Math.min(1, p / 0.12);
+    const fadeOut = Math.pow(Math.max(0, 1 - p), 0.58);
     out.push({
       spriteKey: `${prefix}${fIdx}`,
-      offsetX: p * 11.5 + Math.sin(t * 1.85 + i * 1.7 + seed) * 2.6,
-      offsetY: -p * riseH,
-      scale: (isProducing ? 0.56 : 0.44) * (0.58 + p * 0.88),
-      rotationRad: spinDir * (p * 0.95 + (seed % 5) * 0.12),
-      alpha: baseMaxAlpha * Math.sin(p * Math.PI),
+      offsetX: Math.pow(p, 1.22) * driftX + Math.sin(t * 1.8 + i * 1.15 + seed) * (1.2 + p * 2.6),
+      offsetY: -Math.pow(p, 0.92) * riseH,
+      scale: baseScale * (startScale + p * growth),
+      rotationRad: spinDir * (p * 1.05 + (seed % 5) * 0.12),
+      alpha: Math.min(1, baseMaxAlpha * fadeIn * fadeOut),
     });
   }
   return out;
