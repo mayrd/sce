@@ -474,11 +474,16 @@ export function tGameAlert(
         title: tLocale(locale, 'alert.mineDepleted.title'),
         detail: tLocale(locale, 'alert.mineDepleted.detail', { x, y }),
       };
-    case 'enemy_raid':
+    case 'enemy_raid': {
+      const count = p.count ?? 0;
       return {
         title: tLocale(locale, 'alert.enemyRaid.title'),
-        detail: tLocale(locale, 'alert.enemyRaid.detail', { count: p.count ?? 0 }),
+        detail:
+          count === 1
+            ? tLocale(locale, 'alert.enemyRaid.detailSingle')
+            : tLocale(locale, 'alert.enemyRaid.detail', { count }),
       };
+    }
     case 'ceasefire_expired':
       return {
         title: tLocale(locale, 'alert.ceasefireExpired.title'),

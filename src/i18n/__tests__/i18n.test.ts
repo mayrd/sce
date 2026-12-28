@@ -249,6 +249,28 @@ describe('Game notifications and error toast localization', () => {
     expect(tGameAlert(alertSamples.find((a) => a.code === 'enemy_raid')!, 'de').title).toBe('Feindlicher Überfall!');
     expect(tGameAlert(alertSamples.find((a) => a.code === 'tower_captured')!, 'de').title).toBe('Turm erobert!');
 
+    const singleRaidAlert: GameAlert = {
+      id: 11,
+      category: 'warfare',
+      code: 'enemy_raid',
+      params: { count: 1, buildingKind: BuildingType.GuardTower },
+      title: 'Incoming Enemy Raid!',
+      detail: 'Fallback detail',
+      x: 18,
+      y: 12,
+      tick: 120,
+      dedupeKey: 'enemy-raid-2-1',
+      read: false,
+    };
+    for (const loc of SUPPORTED_LOCALES) {
+      const out = tGameAlert(singleRaidAlert, loc);
+      expect(out.title.trim().length).toBeGreaterThan(0);
+      expect(out.detail.trim().length).toBeGreaterThan(0);
+      expect(out.detail).not.toMatch(/\{[a-zA-Z0-9_]+\}/);
+    }
+    expect(tGameAlert(singleRaidAlert, 'en').detail).toBe('1 enemy raider spotted marching toward your settlement.');
+    expect(tGameAlert(singleRaidAlert, 'de').detail).toBe('1 feindlicher Plünderer rückt auf deine Siedlung vor.');
+
     const destroyedTowerAlert: GameAlert = {
       id: 10,
       category: 'warfare',
