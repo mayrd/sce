@@ -43,6 +43,7 @@ import {
 import { Pathfinder } from '../game/Pathfinder';
 import { computeCameraBiomeWeights } from '../game/AudioEcology';
 import { countBuildingsByKind } from '../game/OverviewFilter';
+import { computeHousingProductionInfo } from '../game/HousingSystem';
 import { computeBuildingProductionInfo, resolveBuildingFlagTile, resolveDoorwayDropTile } from '../game/WorkerActivity';
 import { type FoleySoundId } from '../audio/FoleySynth';
 import { SoundManager } from '../audio/SoundManager';
@@ -1152,7 +1153,7 @@ export class IsoGameSession {
               unit.state = UnitState.Idle;
             }
           }
-          this.loop.syncHousingPopulation();
+          this.loop.syncHousingPopulation('trim_only');
           this.loop.territoryManager.updateTerritory();
           this.loop.refreshVisibility();
           if (ownerId === this.loop.localPlayerId) {
@@ -2657,6 +2658,16 @@ export class IsoGameSession {
             b.kind === BuildingType.StorageYard || b.kind === BuildingType.Storehouse
               ? Economy.STORAGE_PER_YARD
               : 0,
+          housingProduction:
+            b.ownerId === localId
+              ? computeHousingProductionInfo(
+                  b,
+                  alive.length,
+                  this.loop.getHousingCap(localId),
+                  secondsPerTick,
+                  this.loop.state.isPaused,
+                )
+              : null,
         };
       } else {
         this.selectedBuildingIndex = null;

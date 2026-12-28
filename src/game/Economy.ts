@@ -70,6 +70,10 @@ export interface BuildingData {
   mineCartProgress?: number;
   /** Resource type currently heaped in the mine cart (null when empty). */
   mineCartOre?: ResourceType | null;
+  /** Remaining settlers queued to emerge gradually from a completed Residence. */
+  housingPendingSettlers?: number;
+  /** Courtyard scatter cursor for emerging settlers from a housing building. */
+  housingSpawnCursor?: number;
 }
 
 /** All food types accepted by mines (Settlers IV flexible mine food rule). */
@@ -849,6 +853,14 @@ export class Economy {
       // Get productionInterval from nation.json or fallback to hardcoded
       const interval = this.getProductionInterval(building.kind);
       if (interval <= 0) continue;
+      // Residences are driven exclusively by HousingSystem gradual settler production.
+      if (
+        building.kind === BuildingType.SmallResidence ||
+        building.kind === BuildingType.MediumResidence ||
+        building.kind === BuildingType.LargeResidence
+      ) {
+        continue;
+      }
       const needsSettler = this.getRequiresSettler(building.kind);
       const hasSettler = !needsSettler || building.assignedSettlers.length > 0;
 
@@ -1175,6 +1187,7 @@ export class Economy {
         constructionPaused: Boolean(b.constructionPaused),
         workCenterX: b.workCenterX,
         workCenterY: b.workCenterY,
+        housingPendingSettlers: b.housingPendingSettlers,
       })),
       logistics: this.logistics.getItems().map((it) => ({
         resource: it.type,
@@ -1286,6 +1299,10 @@ export class Economy {
             ? b.constructionDeferredPayment
             : undefined,
           constructionPaused: Boolean(b.constructionPaused),
+          housingPendingSettlers:
+            typeof b.housingPendingSettlers === 'number' && Number.isFinite(b.housingPendingSettlers)
+              ? Math.max(0, Math.floor(b.housingPendingSettlers))
+              : undefined,
         };
       });
 

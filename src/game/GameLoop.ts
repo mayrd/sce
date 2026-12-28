@@ -55,6 +55,7 @@ import {
   computeOwnerHousingCap,
   isActiveHousingBuilding,
   syncSettlementHousing,
+  type HousingSyncMode,
   type HousingSyncResult,
 } from './HousingSystem';
 
@@ -940,8 +941,8 @@ export class GameLoop {
     }
   }
 
-  /** Immediately synchronize every non-AI owner with active housing so population === housingCap 1:1. */
-  public syncHousingPopulation(): HousingSyncResult {
+  /** Synchronize every non-AI owner with active housing so population converges 1:1 to housingCap. */
+  public syncHousingPopulation(mode: HousingSyncMode = 'gradual'): HousingSyncResult {
     const aiOwners = new Set<number>(this.aiControllers.map((ai) => ai.ownerId));
     return syncSettlementHousing(
       this.economy,
@@ -950,6 +951,10 @@ export class GameLoop {
       this.constructionManager,
       aiOwners,
       this.spawnedHousingBuildingIds,
+      {
+        mode,
+        nationResolver: (ownerId) => this.seatNations[ownerId] ?? 'romans',
+      },
     );
   }
 
@@ -1319,7 +1324,7 @@ export class GameLoop {
         this.spawnedHousingBuildingIds.add(b.index);
       }
     }
-    this.syncHousingPopulation();
+    this.syncHousingPopulation('trim_only');
     this.tickAccumulator = 0;
 
     // Ensure building blockers, territory & visibility are immediately coherent on frame 1 after load

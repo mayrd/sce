@@ -5,10 +5,11 @@
  *   "Man hat so viele Siedler wie man Wohnraum hat."
  *
  * - Castle provides 28 housing, Small Residence +10, Medium Residence +30, Large Residence +100.
- * - Completing a Residence immediately spawns free Settlers around its doorway up to housingCap.
+ * - Completing a Residence raises housingCap immediately and spawns free Settlers gradually
+ *   one by one through its faction-calibrated doorway (like a production building).
  * - Losing a Residence (demolition or destruction) lowers housingCap and immediately trims excess
  *   non-combat civilians (lowest disruption first, dropping carried wares safely).
- * - Combat deaths free up a housing slot that is immediately refilled on the next sync tick.
+ * - Combat deaths free up a housing slot that is gradually refilled by active Residences (or Castle).
  * - Owners with zero active housing buildings and AI controller owners are left untouched.
  */
 
@@ -20,16 +21,41 @@ import { Pathfinder } from './Pathfinder';
 import { Unit } from './Unit';
 import { UnitManager } from './UnitManager';
 import { UnitKind, UnitStance, UnitState } from './types';
-import { resolveDoorwayDropTile } from './WorkerActivity';
+import {
+  type BuildingSpriteNation,
+  getBuildingDoorAnchor,
+  resolveDoorwayDropTile,
+} from './WorkerActivity';
 
 export const CASTLE_HOUSING_CAPACITY = 28;
 export const SMALL_RESIDENCE_HOUSING = 10;
 export const MEDIUM_RESIDENCE_HOUSING = 30;
 export const LARGE_RESIDENCE_HOUSING = 100;
 
+/** Gradual settler spawn intervals (in simulation ticks @ 2.5 Hz normal pace). */
+export const SMALL_RESIDENCE_SPAWN_TICKS = 6;
+export const MEDIUM_RESIDENCE_SPAWN_TICKS = 5;
+export const LARGE_RESIDENCE_SPAWN_TICKS = 4;
+export const CASTLE_RESPAWN_TICKS = 8;
+export const RESIDENCE_DOOR_OPEN_TICKS = 6;
+
+export type HousingSyncMode = 'gradual' | 'immediate' | 'trim_only';
+
+export interface HousingSyncOptions {
+  mode?: HousingSyncMode;
+  nationResolver?: (ownerId: number) => BuildingSpriteNation;
+}
+
 export interface HousingSyncResult {
   spawned: number;
   removed: number;
+}
+
+export interface HousingProductionInfo {
+  activityState: 'producing' | 'paused' | 'idle';
+  progress: number;
+  nextReadySeconds: number | null;
+  remainingSettlers: number;
 }
 
 /** Housing capacity contributed by a single completed building of `kind`. */
@@ -43,6 +69,22 @@ export function buildingHousingCapacity(kind: BuildingType): number {
       return MEDIUM_RESIDENCE_HOUSING;
     case BuildingType.LargeResidence:
       return LARGE_RESIDENCE_HOUSING;
+    default:
+      return 0;
+  }
+}
+
+/** Spawn interval (ticks per settler) for gradual housing production. */
+export function residenceSpawnIntervalTicks(kind: BuildingType): number {
+  switch (kind) {
+    case BuildingType.SmallResidence:
+      return SMALL_RESIDENCE_SPAWN_TICKS;
+    case BuildingType.MediumResidence:
+      return MEDIUM_RESIDENCE_SPAWN_TICKS;
+    case BuildingType.LargeResidence:
+      return LARGE_RESIDENCE_SPAWN_TICKS;
+    case BuildingType.Castle:
+      return CASTLE_RESPAWN_TICKS;
     default:
       return 0;
   }
@@ -85,6 +127,59 @@ export function computeOwnerHousingCap(
     }
   }
   return total;
+}
+
+/**
+ * Compute live gradual settler production telemetry for a selected housing building's UI card.
+ * Returns null for non-housing buildings or buildings still under construction.
+ */
+export function computeHousingProductionInfo(
+  building: BuildingData,
+  currentPop: number,
+  housingCap: number,
+  secondsPerTick: number,
+  gamePaused = false,
+): HousingProductionInfo | null {
+  if (!isActiveHousingBuilding(building)) return null;
+  const interval = residenceSpawnIntervalTicks(building.kind);
+  if (interval <= 0) return null;
+
+  const shortfall = Math.max(0, housingCap - currentPop);
+  if (shortfall <= 0) {
+    return { activityState: 'idle', progress: 0, nextReadySeconds: null, remainingSettlers: 0 };
+  }
+
+  const pending = Math.max(0, building.housingPendingSettlers ?? 0);
+  const remainingSettlers = pending > 0 ? Math.min(pending, shortfall) : shortfall;
+  const isProducing = Boolean(building.activelyProducing || building.productionProgress > 0);
+
+  if (!building.isActive) {
+    if (pending <= 0 && !isProducing) {
+      return { activityState: 'idle', progress: 0, nextReadySeconds: null, remainingSettlers: 0 };
+    }
+    return {
+      activityState: 'paused',
+      progress: Math.max(0, Math.min(1, building.productionProgress)),
+      nextReadySeconds: null,
+      remainingSettlers,
+    };
+  }
+
+  if (!isProducing) {
+    return { activityState: 'idle', progress: 0, nextReadySeconds: null, remainingSettlers: 0 };
+  }
+
+  const ticksLeft = Math.max(1, interval - building.productionCounter);
+  const nextReadySeconds = gamePaused
+    ? null
+    : Math.max(0.1, Math.round(ticksLeft * secondsPerTick * 10) / 10);
+
+  return {
+    activityState: 'producing',
+    progress: Math.max(0, Math.min(1, building.productionProgress)),
+    nextReadySeconds,
+    remainingSettlers,
+  };
 }
 
 /**
@@ -143,6 +238,50 @@ export function collectHousingSpawnTiles(
   }
 
   return tiles.length > 0 ? tiles : [doorTile];
+}
+
+/** Resolve the passable tile immediately outside a Residence's faction-calibrated doorway (or Castle). */
+export function resolveResidenceDoorSpawnTile(
+  map: GameMap,
+  home: BuildingData,
+  nation: BuildingSpriteNation = 'romans',
+): { x: number; y: number } {
+  if (!isResidenceBuilding(home.kind)) {
+    return resolveDoorwayDropTile(map, home.x, home.y, false, 1);
+  }
+  if (typeof map?.get !== 'function') {
+    return { x: Math.floor(home.x), y: Math.floor(home.y) };
+  }
+
+  const bx = Math.floor(home.x);
+  const by = Math.floor(home.y);
+  const doorPx = getBuildingDoorAnchor(home.kind, nation);
+  const preferred: Array<[number, number]> =
+    doorPx.side === 'right'
+      ? [
+          [1, 0],
+          [1, 1],
+          [0, 1],
+          [-1, 1],
+          [2, 0],
+          [0, 2],
+        ]
+      : [
+          [0, 1],
+          [1, 1],
+          [1, 0],
+          [-1, 1],
+          [0, 2],
+          [2, 0],
+        ];
+  for (const [dx, dy] of preferred) {
+    const nx = bx + dx;
+    const ny = by + dy;
+    if (Pathfinder.isPassable(map, nx, ny)) {
+      return { x: nx, y: ny };
+    }
+  }
+  return resolveDoorwayDropTile(map, home.x, home.y, false, 0);
 }
 
 function getRemovalTier(u: Unit): number {
@@ -208,8 +347,48 @@ function spawnAtHome(
     u.stance = UnitStance.Passive;
     spawned++;
   }
-  home.doorOpenTimer = Math.max(home.doorOpenTimer ?? 0, 12);
+  home.doorOpenTimer = Math.max(home.doorOpenTimer ?? 0, RESIDENCE_DOOR_OPEN_TICKS);
+  home.doorOpenProgress = 1.0;
   return spawned;
+}
+
+function spawnSingleSettlerFromHome(
+  unitManager: UnitManager,
+  map: GameMap,
+  home: BuildingData,
+  ownerId: number,
+  nation: BuildingSpriteNation,
+): number {
+  const doorTile = resolveResidenceDoorSpawnTile(map, home, nation);
+  const courtyard = collectHousingSpawnTiles(map, home.x, home.y, 16);
+  const cursor = Math.max(0, home.housingSpawnCursor ?? 0);
+  home.housingSpawnCursor = cursor + 1;
+  const dest = courtyard[cursor % courtyard.length] ?? doorTile;
+
+  const u = unitManager.spawnUnit(UnitKind.Settler, doorTile.x, doorTile.y);
+  u.ownerId = ownerId;
+  u.stance = UnitStance.Passive;
+
+  if (
+    typeof unitManager.moveUnitTo === 'function' &&
+    (dest.x !== doorTile.x || dest.y !== doorTile.y)
+  ) {
+    unitManager.moveUnitTo(u.id, dest.x, dest.y, map);
+  }
+
+  home.doorOpenTimer = RESIDENCE_DOOR_OPEN_TICKS;
+  home.doorOpenProgress = 1.0;
+  return 1;
+}
+
+function clearHousingProductionState(b: BuildingData, clearPending = true): void {
+  b.productionCounter = 0;
+  b.productionProgress = 0;
+  b.activelyProducing = false;
+  b.workerInside = false;
+  if (clearPending) {
+    b.housingPendingSettlers = 0;
+  }
 }
 
 function releaseAndRemoveCivilian(
@@ -268,7 +447,8 @@ function releaseAndRemoveCivilian(
 
 /**
  * Synchronize every non-AI owner that has at least one active housing building so that
- * alive population equals total housing capacity 1:1.
+ * alive population converges 1:1 to housing capacity (gradually in normal ticks,
+ * immediately during match setup, or trim-only on save restore / demolition).
  */
 export function syncSettlementHousing(
   economy: Economy,
@@ -277,6 +457,7 @@ export function syncSettlementHousing(
   constructionManager: ConstructionManager | null | undefined,
   aiOwnerIds: ReadonlySet<number>,
   spawnedHousingBuildingIds: Set<number>,
+  options: HousingSyncOptions = {},
 ): HousingSyncResult {
   if (
     !Array.isArray(economy?.buildings) ||
@@ -285,6 +466,9 @@ export function syncSettlementHousing(
   ) {
     return { spawned: 0, removed: 0 };
   }
+
+  const mode: HousingSyncMode = options.mode ?? 'gradual';
+  const nationResolver = options.nationResolver ?? (() => 'romans' as BuildingSpriteNation);
 
   // Prune destroyed/demolished buildings from tracking set
   const activeIndices = new Set<number>();
@@ -314,42 +498,31 @@ export function syncSettlementHousing(
 
   for (const ownerId of owners) {
     const housingBuildings = housingByOwner.get(ownerId)!;
+    const nation = nationResolver(ownerId);
     let housingCap = 0;
     for (const b of housingBuildings) {
       housingCap += buildingHousingCapacity(b.kind);
+      if (mode === 'gradual' && (b.doorOpenTimer ?? 0) > 0) {
+        const nextTimer = Math.max(0, (b.doorOpenTimer ?? 0) - 1);
+        b.doorOpenTimer = nextTimer;
+        b.doorOpenProgress = nextTimer > 0 ? Math.min(1, nextTimer / 4) : 0;
+      }
+    }
+
+    // Register newly completed residences with their per-building pending quota
+    for (const b of housingBuildings) {
+      if (isResidenceBuilding(b.kind) && !spawnedHousingBuildingIds.has(b.index)) {
+        b.housingPendingSettlers = buildingHousingCapacity(b.kind);
+        spawnedHousingBuildingIds.add(b.index);
+      } else if (!spawnedHousingBuildingIds.has(b.index)) {
+        spawnedHousingBuildingIds.add(b.index);
+      }
     }
 
     const aliveOwned = unitManager.getAliveUnits().filter((u) => u.ownerId === ownerId);
     const currentPop = aliveOwned.length;
 
-    if (currentPop < housingCap) {
-      let remaining = housingCap - currentPop;
-
-      // 1. Spawn at newly completed residences first
-      const newResidences = housingBuildings.filter(
-        (b) => isResidenceBuilding(b.kind) && !spawnedHousingBuildingIds.has(b.index),
-      );
-      for (const home of newResidences) {
-        if (remaining <= 0) break;
-        const toSpawn = Math.min(remaining, buildingHousingCapacity(home.kind));
-        totalSpawned += spawnAtHome(unitManager, map, home, ownerId, toSpawn);
-        spawnedHousingBuildingIds.add(home.index);
-        remaining -= toSpawn;
-      }
-
-      // 2. Distribute any remaining shortfall across completed residences, or castles if none exist
-      if (remaining > 0) {
-        const residences = housingBuildings.filter((b) => isResidenceBuilding(b.kind));
-        const homes = residences.length > 0 ? residences : housingBuildings;
-        const baseCount = Math.floor(remaining / homes.length);
-        const extra = remaining % homes.length;
-        for (let i = 0; i < homes.length; i++) {
-          const share = baseCount + (i < extra ? 1 : 0);
-          if (share <= 0) continue;
-          totalSpawned += spawnAtHome(unitManager, map, homes[i], ownerId, share);
-        }
-      }
-    } else if (currentPop > housingCap) {
+    if (currentPop > housingCap) {
       const excess = currentPop - housingCap;
       const candidates = aliveOwned
         .filter((u) => !u.canFight() && !u.isGarrisoned())
@@ -365,10 +538,129 @@ export function syncSettlementHousing(
         releaseAndRemoveCivilian(candidates[i], economy, unitManager, constructionManager);
         totalRemoved++;
       }
+      for (const b of housingBuildings) {
+        clearHousingProductionState(b, true);
+      }
+      continue;
+    }
+
+    if (currentPop === housingCap) {
+      for (const b of housingBuildings) {
+        clearHousingProductionState(b, true);
+      }
+      continue;
+    }
+
+    // currentPop < housingCap
+    let remaining = housingCap - currentPop;
+
+    if (mode === 'trim_only') {
+      continue;
+    }
+
+    if (mode === 'immediate') {
+      const pendingResidences = housingBuildings.filter(
+        (b) => isResidenceBuilding(b.kind) && (b.housingPendingSettlers ?? 0) > 0,
+      );
+      for (const home of pendingResidences) {
+        if (remaining <= 0) break;
+        const toSpawn = Math.min(remaining, home.housingPendingSettlers ?? buildingHousingCapacity(home.kind));
+        totalSpawned += spawnAtHome(unitManager, map, home, ownerId, toSpawn);
+        remaining -= toSpawn;
+      }
+      if (remaining > 0) {
+        const residences = housingBuildings.filter((b) => isResidenceBuilding(b.kind));
+        const homes = residences.length > 0 ? residences : housingBuildings;
+        const baseCount = Math.floor(remaining / homes.length);
+        const extra = remaining % homes.length;
+        for (let i = 0; i < homes.length; i++) {
+          const share = baseCount + (i < extra ? 1 : 0);
+          if (share <= 0) continue;
+          totalSpawned += spawnAtHome(unitManager, map, homes[i], ownerId, share);
+        }
+      }
+      for (const b of housingBuildings) {
+        clearHousingProductionState(b, true);
+      }
+      continue;
+    }
+
+    // Gradual mode: spawn 1 settler per completed interval like a production building
+    const totalPendingAll = housingBuildings.reduce(
+      (sum, b) => sum + (isResidenceBuilding(b.kind) ? Math.max(0, b.housingPendingSettlers ?? 0) : 0),
+      0,
+    );
+    const activePendingIds = new Set<number>();
+    const activeExtraIds = new Set<number>();
+
+    for (const b of housingBuildings) {
+      if (b.isActive && isResidenceBuilding(b.kind) && (b.housingPendingSettlers ?? 0) > 0) {
+        activePendingIds.add(b.index);
+      }
+    }
+
+    let generalShortfall = Math.max(0, remaining - totalPendingAll);
+    if (generalShortfall > 0) {
+      const activeNonPendingResidences = housingBuildings.filter(
+        (b) => b.isActive && isResidenceBuilding(b.kind) && !activePendingIds.has(b.index),
+      );
+      const fallbackPool =
+        activeNonPendingResidences.length > 0
+          ? activeNonPendingResidences
+          : housingBuildings.filter((b) => b.isActive && !activePendingIds.has(b.index));
+      for (const b of fallbackPool) {
+        if (generalShortfall <= 0) break;
+        activeExtraIds.add(b.index);
+        generalShortfall--;
+      }
     }
 
     for (const b of housingBuildings) {
-      spawnedHousingBuildingIds.add(b.index);
+      const isPendingProducer = activePendingIds.has(b.index);
+      const isExtraProducer = activeExtraIds.has(b.index);
+
+      if (!b.isActive) {
+        b.activelyProducing = false;
+        b.workerInside = false;
+        continue;
+      }
+
+      if (!isPendingProducer && !isExtraProducer) {
+        clearHousingProductionState(b, false);
+        continue;
+      }
+
+      const interval = residenceSpawnIntervalTicks(b.kind);
+      if (interval <= 0 || remaining <= 0) {
+        clearHousingProductionState(b, remaining <= 0);
+        continue;
+      }
+
+      b.activelyProducing = true;
+      b.workerInside = isResidenceBuilding(b.kind);
+      b.productionCounter++;
+
+      if (b.productionCounter >= interval) {
+        totalSpawned += spawnSingleSettlerFromHome(unitManager, map, b, ownerId, nation);
+        remaining--;
+        if (isPendingProducer) {
+          b.housingPendingSettlers = Math.max(0, (b.housingPendingSettlers ?? 0) - 1);
+        }
+        b.productionCounter = 0;
+        b.productionProgress = 0;
+        if (remaining <= 0 || (isPendingProducer && (b.housingPendingSettlers ?? 0) <= 0)) {
+          b.activelyProducing = false;
+          b.workerInside = false;
+        }
+      } else {
+        b.productionProgress = Math.min(1, b.productionCounter / interval);
+      }
+    }
+
+    if (remaining <= 0) {
+      for (const b of housingBuildings) {
+        clearHousingProductionState(b, true);
+      }
     }
   }
 

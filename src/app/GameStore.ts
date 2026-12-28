@@ -9,6 +9,7 @@ import { GameAlert } from '../game/AlertInbox';
 import type { BuildingHealthStatus } from '../game/BuildCapabilities';
 import type { BuildingProductionInfo } from '../game/WorkerActivity';
 import type { BarracksStatusSnapshot } from '../game/BarracksRecruitment';
+import type { HousingProductionInfo } from '../game/HousingSystem';
 import { DecorationTier } from '../game/Decorations';
 import { DifficultyLevel } from '../game/EnemyAI';
 import { Terrain } from '../game/types';
@@ -124,6 +125,7 @@ export interface SelectedBuildingSnapshot {
   storageCapacity: number;
   storageCapacityBonus: number;
   barracksStatus: BarracksStatusSnapshot | null;
+  housingProduction: HousingProductionInfo | null;
 }
 
 export interface SelectedUnitsSnapshot {

@@ -364,6 +364,57 @@ describe('IsoAnimationMath', () => {
     expect(working.doorOpenProgress).toBe(0);
   });
 
+  test('Residences gate isProducing on active settler spawning and reflect doorOpenTimer', () => {
+    const idle = computeBuildingAnimationState({
+      kind: BuildingType.SmallResidence,
+      constructionProgress: 1.0,
+      isActive: true,
+      targetPaused: false,
+      assignedSettlers: [],
+      productionCounter: 0,
+      productionProgress: 0,
+      workerInside: false,
+      doorOpenTimer: 0,
+      activelyProducing: false,
+    });
+    expect(idle.isProducing).toBe(false);
+    expect(idle.doorOpen).toBe(false);
+    expect(idle.doorOpenProgress).toBe(0);
+
+    const spawning = computeBuildingAnimationState({
+      kind: BuildingType.SmallResidence,
+      constructionProgress: 1.0,
+      isActive: true,
+      targetPaused: false,
+      assignedSettlers: [],
+      productionCounter: 3,
+      productionProgress: 0.5,
+      workerInside: true,
+      doorOpenTimer: 4,
+      activelyProducing: true,
+    });
+    expect(spawning.isProducing).toBe(true);
+    expect(spawning.productionProgress).toBeCloseTo(0.5, 5);
+    expect(spawning.windowLit).toBe(true);
+    expect(spawning.doorOpen).toBe(true);
+    expect(spawning.doorOpenProgress).toBeCloseTo(1, 5);
+
+    const paused = computeBuildingAnimationState({
+      kind: BuildingType.SmallResidence,
+      constructionProgress: 1.0,
+      isActive: false,
+      targetPaused: false,
+      assignedSettlers: [],
+      productionCounter: 3,
+      productionProgress: 0.5,
+      workerInside: false,
+      doorOpenTimer: 0,
+      activelyProducing: false,
+    });
+    expect(paused.isProducing).toBe(false);
+    expect(paused.windowLit).toBe(false);
+  });
+
   test('resolveUnitSpriteKey equips assigned Settlers with active tool work, crouch, and 8-direction walk sprites', () => {
     expect(resolveUnitSpriteKey(UnitKind.Settler, UnitState.Working, false, 'axe', false, 0, 0, 4)).toBe('woodcutter_work_4');
     expect(resolveUnitSpriteKey(UnitKind.Settler, UnitState.Working, false, 'pickaxe', false, 0, 0, 5)).toBe('miner_work_5');

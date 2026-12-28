@@ -462,7 +462,7 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
 
   // Initial territory, housing sync & visibility pass
   loop.territoryManager.updateTerritory();
-  loop.syncHousingPopulation();
+  loop.syncHousingPopulation('immediate');
   loop.update(GameLoop.BASE_TICK_INTERVAL + 0.01);
 
   return loop;
