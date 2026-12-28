@@ -195,6 +195,8 @@ const FLAG_INPUT_WARE_SLOTS: ReadonlyArray<{ ox: number; oy: number }> = [
   { ox: -19, oy: -0.5 },
   { ox: -15, oy: 7.5 },
   { ox: -15, oy: 2 },
+  { ox: -7, oy: 6.5 },
+  { ox: -7, oy: 1 },
 ];
 
 const FLAG_OUTPUT_WARE_SLOTS: ReadonlyArray<{ ox: number; oy: number }> = [

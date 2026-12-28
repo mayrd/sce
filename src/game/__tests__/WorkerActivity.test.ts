@@ -425,7 +425,7 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
     expect(stalledInfo!.activityState).toBe('stalled');
     expect(stalledInfo!.status).toBe('no_inputs');
     expect(stalledInfo!.nextReadySeconds).toBeNull();
-    expect(stalledInfo!.inputs[0]).toMatchObject({ resource: ResourceType.Wood, stored: 0, capacity: 2 });
+    expect(stalledInfo!.inputs[0]).toMatchObject({ resource: ResourceType.Wood, stored: 0, capacity: Economy.SAWMILL_WOOD_INPUT_CAP });
 
     // Deliver 2 wood (1 plank cycle requirement) and advance until worker picks it up into working phase (inputBuffer drops to 0 mid-cycle)
     sawmill.inputBuffer[ResourceType.Wood] = 2;
