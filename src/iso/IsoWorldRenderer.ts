@@ -115,7 +115,6 @@ import {
   isMineBuilding,
   isBuildingCompatibleWithTile,
   hasDecorationBuildingClearance,
-  shouldDisplayGarrisonBanner,
 } from '../game/BuildCapabilities';
 import { DecorationTier } from '../game/Decorations';
 import {
@@ -1040,7 +1039,6 @@ export class IsoWorldRenderer {
             drawWorkshopFleck: (x, y, color, seed) => this.drawWorkshopFleck(x, y, color, seed),
             drawFlickerGlow: (bx, by, gx, gy, baseScale, baseAlpha, seed, tint, zBias) =>
               this.drawFlickerGlow(bx, by, gx, gy, baseScale, baseAlpha, seed, tint, zBias),
-            shouldDisplayGarrisonBanner: (bd) => shouldDisplayGarrisonBanner(bd),
           },
           b,
           pos,
@@ -1130,7 +1128,7 @@ export class IsoWorldRenderer {
         bnSp.position.set(flagPos.x, flagPos.y - 1);
         bnSp.skew.set(0, bv.skewY);
         bnSp.scale.set(0.88 * bv.scaleX, 0.88);
-        bnSp.tint = getPlayerColor(b.ownerId).num;
+        bnSp.tint = getPlayerColor(b.ownerId, loop.seatColors).num;
         bnSp.alpha = visible ? 1 : 0.72;
         bnSp.zIndex = isoDepth(flagTile.x, flagTile.y, 14.5);
       }

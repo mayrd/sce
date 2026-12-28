@@ -11,7 +11,6 @@ import {
   ResourceType,
   buildingInputs,
   buildingOutputs,
-  garrisonCapacity,
   requiresSettler,
 } from '../economy/types';
 import { Map as GameMap } from './Map';
@@ -436,22 +435,6 @@ function isFoodMineKind(kind: BuildingType): boolean {
     kind === BuildingType.SulfurMine ||
     kind === BuildingType.Mine
   );
-}
-
-/**
- * Fortification buildings (Castle, GuardTower, Fortress) only fly their waving faction flag
- * while at least 1 soldier is garrisoned inside (Settlers IV garrison flag indicator rule).
- */
-export function shouldDisplayGarrisonBanner(b: {
-  kind: BuildingType;
-  constructionProgress: number;
-  garrisonUnitIds?: ReadonlyArray<number>;
-}): boolean {
-  if (b.constructionProgress < 1.0) return false;
-  if (garrisonCapacity(b.kind) > 0) {
-    return (b.garrisonUnitIds?.length ?? 0) >= 1;
-  }
-  return b.kind === BuildingType.Barracks;
 }
 
 /**
