@@ -21,4 +21,5 @@ case "${MCP_ENABLED:-false}" in
     ;;
 esac
 
+echo "SCE single-port gateway listening on :80 (/, /healthz, /ws, /mcp, /workbench, /api/workbench/*)"
 exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile

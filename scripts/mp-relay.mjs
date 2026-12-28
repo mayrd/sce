@@ -18,7 +18,8 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 
-const PORT = Number(process.env.PORT || 8767);
+const HOST = process.env.RELAY_HOST || process.env.HOST || '0.0.0.0';
+const PORT = Number(process.env.RELAY_PORT || process.env.PORT || 8767);
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const STARTED_ROOM_GRACE_MS = 60_000;
 
@@ -206,7 +207,7 @@ function broadcastRoomState(room) {
   }
 }
 
-export function startRelayServer(port = PORT) {
+export function startRelayServer(port = PORT, host = HOST) {
   const rooms = new Map();
 
   function cancelGraceTimer(room) {
@@ -468,7 +469,8 @@ export function startRelayServer(port = PORT) {
   }
 
   const server = http.createServer((req, res) => {
-    if (req.url === '/healthz') {
+    const urlPath = (req.url || '/').split('?')[0];
+    if (urlPath === '/healthz' || urlPath === '/ws/healthz') {
       res.writeHead(200, { 'Content-Type': 'text/plain' });
       res.end('ok');
       return;
@@ -578,11 +580,11 @@ export function startRelayServer(port = PORT) {
     for (const room of rooms.values()) cancelGraceTimer(room);
   });
 
-  server.listen(port, '0.0.0.0', () => {
+  server.listen(port, host, () => {
     const addr = server.address();
     const actualPort = typeof addr === 'object' && addr ? addr.port : port;
     if (port !== 0) {
-      console.log(`SCE Couch Multiplayer Relay listening on ws://0.0.0.0:${actualPort}`);
+      console.log(`SCE Couch Multiplayer Relay listening on ws://${host}:${actualPort}`);
     }
   });
   return server;

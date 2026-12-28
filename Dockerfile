@@ -60,6 +60,11 @@ RUN chmod +x /opt/sce/docker-entrypoint.sh \
 
 ENV XDG_CONFIG_HOME=/config \
     XDG_DATA_HOME=/data \
+    RELAY_HOST=127.0.0.1 \
+    RELAY_PORT=8767 \
+    MCP_ENABLED=false \
+    MCP_HOST=127.0.0.1 \
+    MCP_PORT=8768 \
     WORKBENCH_ENABLED=false \
     WORKBENCH_HOST=127.0.0.1 \
     WORKBENCH_PORT=8769 \
@@ -68,7 +73,7 @@ ENV XDG_CONFIG_HOME=/config \
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:80/healthz || exit 1
 
-EXPOSE 80 8768
+EXPOSE 80
 
 ENTRYPOINT ["dumb-init", "--"]
 CMD ["/opt/sce/docker-entrypoint.sh"]
