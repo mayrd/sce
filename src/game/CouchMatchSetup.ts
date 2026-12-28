@@ -345,11 +345,11 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
     const a = anchors[seat.playerId];
     const mx = a.x + (a.x < cx ? 10 : -10);
     const my = a.y + (a.y < cy ? -3 : 3);
-    const guaranteed: Array<[number, number, ResourceType.Coal | ResourceType.IronOre | ResourceType.Gold, number]> = [
+    const guaranteed: Array<[number, number, ResourceType.Coal | ResourceType.IronOre | ResourceType.GoldOre, number]> = [
       [mx - 1, my, ResourceType.Coal, 3],
       [mx + 1, my, ResourceType.Coal, 2],
       [mx, my - 1, ResourceType.IronOre, 2],
-      [mx, my + 1, ResourceType.Gold, 2],
+      [mx, my + 1, ResourceType.GoldOre, 2],
     ];
     for (const [vx, vy, res, richness] of guaranteed) {
       const vt = map.get(vx, vy);

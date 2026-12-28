@@ -1593,6 +1593,7 @@ export function resourceToMineOreKey(ore: ResourceType | null | undefined): stri
   switch (ore) {
     case ResourceType.Coal: return 'mine_ore_coal';
     case ResourceType.IronOre: return 'mine_ore_iron';
+    case ResourceType.GoldOre:
     case ResourceType.Gold: return 'mine_ore_gold';
     case ResourceType.Sulfur: return 'mine_ore_sulfur';
     case ResourceType.Stone: return 'mine_ore_stone';

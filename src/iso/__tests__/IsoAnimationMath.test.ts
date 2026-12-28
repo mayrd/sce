@@ -508,7 +508,7 @@ describe('IsoAnimationMath', () => {
     const trimmed = Pathfinder.trimStart(raw, 10.7, 10.8);
     expect(trimmed.start()).toEqual({ x: 11, y: 11 });
 
-    // Verify units_common_atlas.json (23 wares + 6 build-help badges),
+    // Verify units_common_atlas.json (24 wares + 6 build-help badges),
     // settler_plans.json, walk_specs.json, and all 6 per-faction unit atlases.
     const commonPath = path.resolve(__dirname, '../../../assets/sprites/units_common_atlas.json');
     const plansPath = path.resolve(__dirname, '../../../scripts/iso_sprites/settler_plans.json');
@@ -519,7 +519,7 @@ describe('IsoAnimationMath', () => {
     const walkSpecs = JSON.parse(fs.readFileSync(walkSpecsPath, 'utf8'));
 
     const expectedWares = [
-      'wood', 'planks', 'stone', 'coal', 'ironore', 'iron', 'gold',
+      'wood', 'planks', 'stone', 'coal', 'ironore', 'iron', 'goldore', 'gold',
       'grain', 'flour', 'bread', 'fish', 'livestock', 'meat', 'water', 'beer',
       'grapes', 'wine', 'honey', 'mead', 'agave', 'tequila', 'tools', 'weapons',
     ];
@@ -541,7 +541,7 @@ describe('IsoAnimationMath', () => {
     for (const k of expectedIdleProps) {
       expect(commonAtlas.frames[k]).toBeDefined();
     }
-    expect(Object.keys(commonAtlas.frames).length).toBe(48);
+    expect(Object.keys(commonAtlas.frames).length).toBe(49);
 
     expect(WALK_FRAME_COUNT).toBe(12);
     for (const [role] of Object.entries(SETTLER_ROLE_SPECS)) {
@@ -851,6 +851,7 @@ describe('IsoAnimationMath', () => {
     const expectedOres: Array<[number, string]> = [
       [ResourceType.Coal, 'mine_ore_coal'],
       [ResourceType.IronOre, 'mine_ore_iron'],
+      [ResourceType.GoldOre, 'mine_ore_gold'],
       [ResourceType.Gold, 'mine_ore_gold'],
       [ResourceType.Sulfur, 'mine_ore_sulfur'],
     ];
@@ -861,7 +862,7 @@ describe('IsoAnimationMath', () => {
       expect(out.oreKey).toBe(key);
     }
 
-    const loaded = computeMineCartVisual('parked_loaded', 0, ResourceType.Gold, false, 1.0, 1);
+    const loaded = computeMineCartVisual('parked_loaded', 0, ResourceType.GoldOre, false, 1.0, 1);
     expect(loaded.visible).toBe(true);
     expect(loaded.railT).toBe(0);
     expect(loaded.oreKey).toBe('mine_ore_gold');

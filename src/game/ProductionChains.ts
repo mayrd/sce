@@ -171,8 +171,8 @@ export const PRODUCTION_CHAINS: readonly ProductionChainDef[] = [
     icon: '🪙',
     accent: '#ffd54f',
     steps: [
-      { building: BuildingType.GoldMine, inputs: [], outputs: [ResourceType.Gold] },
-      { building: BuildingType.GoldSmelter, inputs: [ResourceType.Gold, ResourceType.Coal], outputs: [ResourceType.Gold] },
+      { building: BuildingType.GoldMine, inputs: [], outputs: [ResourceType.GoldOre] },
+      { building: BuildingType.GoldSmelter, inputs: [ResourceType.GoldOre, ResourceType.Coal], outputs: [ResourceType.Gold] },
     ],
   },
   {
@@ -287,6 +287,7 @@ function resourceColorHex(r: ResourceType): string {
       return '#78b7e6';
     case ResourceType.Coal:
       return '#9e9e9e';
+    case ResourceType.GoldOre:
     case ResourceType.Gold:
       return '#ffd54f';
     case ResourceType.Water:

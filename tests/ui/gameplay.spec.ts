@@ -117,6 +117,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.evaluate(() => {
       const s = (window as unknown as {
         s4wnSession?: {
+          syncStore: () => void;
           loop: {
             state: { ticks: number };
             alertInbox: { push: (input: Record<string, unknown>, cooldownTicks?: number) => unknown };
@@ -137,7 +138,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
         },
         0,
       );
-      s.store.showToast('Test Toast Banner', 5000);
+      s.syncStore();
+      s.store.showToast('Test Toast Banner', 12000);
     });
     await expect(page.getByTestId('alert-pill')).toBeVisible({ timeout: 5000 });
     await expect(page.getByTestId('hud-toast')).toBeVisible();
@@ -176,6 +178,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     expect(layering.hitInsideAlert).toBe(false);
     expect(layering.toastClassBottom).toBe(true);
     expect(layering.toastOverlapsGrid).toBe(false);
+    await expect(page.getByTestId('resource-grid')).toContainText('Gold Ore');
+    await expect(page.getByTestId('resource-grid')).toContainText('Gold Bars');
 
     // Topbar remains clickable above popover to close it cleanly
     await page.getByTestId('topbar-resources').click();
@@ -921,6 +925,67 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('prod-input-6')).toContainText('0/2');  // Fish (GoldMine favorite)
     await expect(page.getByTestId('prod-input-8')).toContainText('0/2');  // Meat
     await expect(page.getByTestId('prod-outputs')).toContainText('0/8');
+    await expect(page.getByTestId('prod-outputs').locator('[title="Gold Ore"]')).toBeVisible();
+    await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          selectedBuildingIndex: number | null;
+          loop: { economy: { buildings: Array<{ index: number }> } };
+        };
+      }).s4wnSession;
+      if (!s) return;
+      const idx = s.loop.economy.buildings.findIndex((b) => b.index === s.selectedBuildingIndex);
+      if (idx >= 0) s.loop.economy.buildings.splice(idx, 1);
+      s.selectedBuildingIndex = null;
+    });
+
+    // Verify GoldSmelter takes Gold Ore (24) + Coal (2) (never Gold Bars 3) and outputs Gold Bars
+    await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          selectedBuildingIndex: number | null;
+          selectedUnitIds: Set<number>;
+          syncStore: () => void;
+          loop: {
+            economy: {
+              nextBuildingIndex: number;
+              buildings: Array<Record<string, unknown>>;
+            };
+          };
+        };
+      }).s4wnSession;
+      if (!s) throw new Error('Missing window.s4wnSession');
+      const econ = s.loop.economy;
+      const castle = econ.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && (b.hp as number) > 0);
+      const gs = {
+        index: econ.nextBuildingIndex++,
+        kind: 65, // BuildingType.GoldSmelter
+        x: ((castle?.x as number) ?? 20) + 5,
+        y: ((castle?.y as number) ?? 20) + 4,
+        hp: 40,
+        maxHp: 40,
+        constructionProgress: 1.0,
+        isActive: true,
+        productionProgress: 0,
+        productionCounter: 0,
+        inputBuffer: new Array(29).fill(0),
+        outputBuffer: new Array(29).fill(0),
+        assignedSettlers: [],
+        maxSettlers: 1,
+        destructionTimer: null,
+        destructionProgress: null,
+        ownerId: 1,
+        garrisonUnitIds: [],
+      };
+      econ.buildings.push(gs);
+      s.selectedUnitIds.clear();
+      s.selectedBuildingIndex = gs.index;
+      s.syncStore();
+    });
+    await expect(page.getByTestId('prod-input-24')).toHaveAttribute('title', 'Gold Ore');
+    await expect(page.getByTestId('prod-input-2')).toHaveAttribute('title', 'Coal');
+    await expect(page.getByTestId('prod-input-3')).toHaveCount(0);
+    await expect(page.getByTestId('prod-outputs').locator('[title="Gold Bars"]')).toBeVisible();
     await page.evaluate(() => {
       const s = (window as unknown as {
         s4wnSession?: {

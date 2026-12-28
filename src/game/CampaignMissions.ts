@@ -524,7 +524,7 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
     loop.geologist.ensureVein(32, 26, ResourceType.Coal, 3);
     loop.geologist.ensureVein(33, 26, ResourceType.Coal, 2);
     loop.geologist.ensureVein(35, 26, ResourceType.IronOre, 2);
-    loop.geologist.ensureVein(34, 28, ResourceType.Gold, 2);
+    loop.geologist.ensureVein(34, 28, ResourceType.GoldOre, 2);
 
     const crew: Array<[UnitKind, number, number]> = [
       [UnitKind.Settler, 2, 1], [UnitKind.Settler, 3, 1], [UnitKind.Settler, 2, 2],
@@ -549,7 +549,7 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
     loop.geologist.ensureVein(32, 28, ResourceType.Coal, 3);
     loop.geologist.ensureVein(33, 28, ResourceType.Coal, 2);
     loop.geologist.ensureVein(35, 28, ResourceType.IronOre, 2);
-    loop.geologist.ensureVein(34, 30, ResourceType.Gold, 2);
+    loop.geologist.ensureVein(34, 30, ResourceType.GoldOre, 2);
 
     const crew: Array<[UnitKind, number, number]> = [
       [UnitKind.Settler, 2, 1], [UnitKind.Settler, 3, 1], [UnitKind.Settler, 2, 2],

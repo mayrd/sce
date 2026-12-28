@@ -1,7 +1,7 @@
 import { detectLocale } from '../detectLocale';
 import { TRANSLATIONS, EN_TRANSLATIONS, TranslationKey } from '../translations';
 import { SUPPORTED_LOCALES } from '../types';
-import { tUnitName, tUnitRole, tUnitState } from '../gameNames';
+import { tResourceName, tUnitName, tUnitRole, tUnitState } from '../gameNames';
 import { UnitKind, UnitState } from '../../game/types';
 
 describe('Internationalization (EN / DE / FR / ES)', () => {
@@ -248,6 +248,14 @@ describe('Game notifications and error toast localization', () => {
     expect(tGameAlert(veinAlert, 'de').title).toBe('Eisenerz-Ader entdeckt!');
     expect(tGameAlert(alertSamples.find((a) => a.code === 'enemy_raid')!, 'de').title).toBe('Feindlicher Überfall!');
     expect(tGameAlert(alertSamples.find((a) => a.code === 'tower_captured')!, 'de').title).toBe('Turm erobert!');
+    expect(tResourceName(ResourceType.GoldOre, 'en')).toBe('Gold Ore');
+    expect(tResourceName(ResourceType.Gold, 'en')).toBe('Gold Bars');
+    expect(tResourceName(ResourceType.GoldOre, 'de')).toBe('Golderz');
+    expect(tResourceName(ResourceType.Gold, 'de')).toBe('Goldbarren');
+    expect(tResourceName(ResourceType.GoldOre, 'fr')).toBe('Minerai d’or');
+    expect(tResourceName(ResourceType.Gold, 'fr')).toBe('Lingots d’or');
+    expect(tResourceName(ResourceType.GoldOre, 'es')).toBe('Mineral de oro');
+    expect(tResourceName(ResourceType.Gold, 'es')).toBe('Lingotes de oro');
 
     const destroyedTowerAlert: GameAlert = {
       id: 10,
