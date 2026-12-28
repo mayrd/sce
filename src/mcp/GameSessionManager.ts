@@ -154,7 +154,7 @@ export class GameSessionManager {
 
   constructor(options?: { relayUrl?: string; maxSessions?: number }) {
     this.defaultRelayUrl =
-      options?.relayUrl ?? process.env.RELAY_URL ?? 'ws://127.0.0.1:8767';
+      options?.relayUrl ?? process.env.RELAY_URL ?? `ws://127.0.0.1:${process.env.RELAY_PORT || 8767}`;
     const rawMax = options?.maxSessions ?? Number(process.env.MCP_MAX_SESSIONS || MAX_CONCURRENT_SESSIONS);
     this.maxSessions =
       Number.isFinite(rawMax) && rawMax >= 1 ? Math.min(128, Math.floor(rawMax)) : MAX_CONCURRENT_SESSIONS;

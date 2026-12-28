@@ -72,7 +72,7 @@ async function main(): Promise<void> {
   const host = process.env.MCP_HOST ?? '0.0.0.0';
   const port = Number(process.env.MCP_PORT || 8768);
   const authToken = process.env.MCP_TOKEN;
-  const relayUrl = process.env.RELAY_URL ?? 'ws://127.0.0.1:8767';
+  const relayUrl = process.env.RELAY_URL ?? `ws://127.0.0.1:${process.env.RELAY_PORT || 8767}`;
   const maxSessions = process.env.MCP_MAX_SESSIONS ? Number(process.env.MCP_MAX_SESSIONS) : undefined;
 
   const running = await startMcpHttpServer({

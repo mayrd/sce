@@ -23,8 +23,8 @@ npm run asset:qa        # Strict Studio Pipeline v4 QA gate + sheets in art_cach
 
 ## Verification Layers
 
-1. **Jest Unit & Integration Tests (`95` suites under `src/**/__tests__/*.test.ts`)**
-   - Pure Node/Jest tests (no WebGL required) covering simulation (`Economy`, `GameLoop`, `CommandExecutor`, `TowerWarfare`, `SoldierRanks`, `TowerMedicine`, `TerritoryTakeover`, `HQSpecialists`, `CampaignMissions`, `CouchMatchSetup`, `EnemyAI`, `Logistics`, `WorkerAI`, `ConstructionManager`, `HousingSystem`, `SaveManager`, `DebugDump`, `MultiplayerNetcode`), isometric math (`IsoProjection`, `IsoAnimationMath`, `BuildingSilhouettes`, `BuildingAnimationSpecs`, `V4AssetPipeline`), localization (`i18n`), audio (`AudioCatalog`, `SoundManager`), nation completeness (`NationBASECompleteness`), and MCP (`McpServer`, `CouchMpBridge`, `WorkbenchMcp`).
+1. **Jest Unit & Integration Tests (`96` suites under `src/**/__tests__/*.test.ts`)**
+   - Pure Node/Jest tests (no WebGL required) covering simulation (`Economy`, `GameLoop`, `CommandExecutor`, `TowerWarfare`, `SoldierRanks`, `TowerMedicine`, `TerritoryTakeover`, `HQSpecialists`, `CampaignMissions`, `CouchMatchSetup`, `EnemyAI`, `Logistics`, `WorkerAI`, `ConstructionManager`, `HousingSystem`, `SaveManager`, `DebugDump`, `MultiplayerNetcode`), isometric math (`IsoProjection`, `IsoAnimationMath`, `BuildingSilhouettes`, `BuildingAnimationSpecs`, `V4AssetPipeline`), workbench routing (`workbenchRoute`), localization (`i18n`), audio (`AudioCatalog`, `SoundManager`), nation completeness (`NationBASECompleteness`), and MCP (`McpServer`, `CouchMpBridge`, `WorkbenchMcp`).
 2. **Build-Time Asset Validation (`scripts/validate_assets.mjs`)**
    - Scans `src/app/AssetManifest.ts`, `src/iso/V4AssetRegistry.ts`, `src/ui/styles.css`, and `index.html`.
    - Verifies every referenced `/sprites/`, `/ui/`, `/nations/`, and `/audio/` file exists under `assets/`, validates `RIFF/WEBP`, `OggS`, and JSON atlas `frames`/`meta.image` headers, and enforces mobile budgets (`<= 1536 KB` sprite sheets & music, `<= 320 KB` ambience, `<= 128 KB` SFX & UI WebPs).
@@ -34,4 +34,4 @@ npm run asset:qa        # Strict Studio Pipeline v4 QA gate + sheets in art_cach
 4. **Playwright E2E Tests (`tests/ui/gameplay.spec.ts`, `tests/ui/workbench.spec.ts`)**
    - Launches headless Chromium against `vite preview` (`http://127.0.0.1:8766`).
    - `gameplay.spec.ts` covers portrait `390×844` and desktop gameplay flows, Couch Lobby, 6 tribes / 10 player colors, map sizes `128`/`160`/`208`, economy/military/warfare panels, save/load, and EN/DE/FR/ES i18n.
-   - `workbench.spec.ts` verifies `?workbench=1` boots cleanly with zero page errors.
+   - `workbench.spec.ts` verifies both `/workbench` and legacy `/?workbench=1` boot cleanly with zero page errors.

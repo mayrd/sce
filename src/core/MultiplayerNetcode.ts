@@ -353,13 +353,10 @@ export interface MultiplayerClientHandlers {
   onClose?: () => void;
 }
 
-/** Resolve default WebSocket relay URL for both local dev and single-origin Caddy `/ws` deploys. */
+/** Resolve default WebSocket relay URL for single-origin `/ws` deploys (Caddy, Vite dev/preview). */
 export function resolveDefaultRelayUrl(loc?: { protocol: string; hostname: string; host: string; port?: string }): string {
   const l = loc ?? (typeof window !== 'undefined' ? window.location : null);
-  if (!l) return 'ws://localhost:8767';
-  if (l.hostname === 'localhost' || l.hostname === '127.0.0.1') {
-    return `ws://${l.hostname}:8767`;
-  }
+  if (!l || !l.host) return 'ws://localhost:8767';
   const proto = l.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${proto}//${l.host}/ws`;
 }

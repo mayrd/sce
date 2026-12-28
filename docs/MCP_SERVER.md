@@ -38,10 +38,10 @@ npm run build:mcp   # vite build --config vite.mcp.config.ts -> dist-mcp/sce-mcp
 npm run mcp:http    # Listens on http://0.0.0.0:8768/mcp
 ```
 
-- `POST /mcp` — JSON-RPC 2.0 endpoint (returns `application/json`, or `text/event-stream` when `Accept` requests only `text/event-stream`). Notifications return `202`.
+- `POST /mcp` (trailing slash `/mcp/` also accepted) — JSON-RPC 2.0 endpoint (returns `application/json`, or `text/event-stream` when `Accept` requests only `text/event-stream`). Notifications return `202`.
 - `DELETE /mcp` — closes the session identified by `Mcp-Session-Id`.
-- `GET /` — JSON service metadata (`service`, `transport`, `endpoint`, `authRequired`, `workbenchEnabled`, `activeMatches`, `activeSessions`).
-- `GET /healthz` — returns `200 ok`.
+- `GET /` (or `/mcp/info`) — JSON service metadata (`service`, `transport`, `endpoint`, `authRequired`, `workbenchEnabled`, `activeMatches`, `activeSessions`).
+- `GET /healthz` (or `/mcp/healthz`) — returns `200 ok`.
 - `GET /mcp` — returns `405 Method Not Allowed`.
 
 ### Local stdio Mode (CLI / IDE MCP Clients)
@@ -50,9 +50,9 @@ npm run mcp:http    # Listens on http://0.0.0.0:8768/mcp
 npm run mcp:stdio   # Newline-delimited JSON-RPC over stdin/stdout
 ```
 
-### Docker / Docker Compose (Opt-In)
+### Docker / Docker Compose (Single-Port `:80`, Opt-In)
 
-In production containers (`Dockerfile` / `docker-compose.yml` / `scripts/docker-entrypoint.sh`), both `sce-mcp.mjs` and `workbench-server.mjs` are **disabled by default** (`MCP_ENABLED=false`, `WORKBENCH_ENABLED=false`). Enable them with:
+In production containers (`Dockerfile` / `docker-compose.yml` / `scripts/docker-entrypoint.sh`), all services share **one exposed port (`:80`, mapped to `SCE_PORT`, default `8766`)**. Both `sce-mcp.mjs` and `workbench-server.mjs` bind strictly to `127.0.0.1` loopback and are **disabled by default** (`MCP_ENABLED=false`, `WORKBENCH_ENABLED=false`). Enable them with:
 
 ```bash
 # Gameplay MCP only:
@@ -62,7 +62,10 @@ MCP_ENABLED=true MCP_TOKEN=your-secret docker compose up -d
 MCP_ENABLED=true WORKBENCH_ENABLED=true MCP_TOKEN=your-secret docker compose up -d
 ```
 
-When enabled, MCP is reachable directly at `http://localhost:8768/mcp` and reverse-proxied through Caddy at `http://localhost:8766/mcp` (with a `15m` upstream timeout for live Blender rebuilds).
+When enabled in Docker, MCP is reverse-proxied through Caddy on single port `:80` (`flush_interval -1`, `15m` upstream timeout for live Blender rebuilds):
+- **Streamable HTTP endpoint:** `http://localhost:8766/mcp` (trailing slash `/mcp/` also accepted)
+- **Health check:** `GET http://localhost:8766/mcp/healthz`
+- **Service metadata:** `GET http://localhost:8766/mcp/info`
 
 ---
 
@@ -71,13 +74,13 @@ When enabled, MCP is reachable directly at `http://localhost:8768/mcp` and rever
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `MCP_ENABLED` | `false` | Set to `true` (`1`, `yes`, `on`) to start `sce-mcp.mjs` inside Docker. |
-| `MCP_HOST` | `0.0.0.0` | Bind address for the Streamable HTTP server. |
-| `MCP_PORT` | `8768` | Listen port, Compose host mapping, and Caddy `/mcp` upstream port. |
+| `MCP_HOST` | `127.0.0.1` (Docker) / `0.0.0.0` (CLI) | Bind address for the Streamable HTTP server (loopback-only inside Docker behind Caddy `/mcp`). |
+| `MCP_PORT` | `8768` | Internal listen port behind Caddy `/mcp` in Docker (not published directly) and default CLI port. |
 | `MCP_TOKEN` | *(empty)* | Optional bearer token requiring `Authorization: Bearer <token>` on `/mcp` (timing-safe comparison). |
-| `RELAY_URL` | `ws://127.0.0.1:8767` | Couch Multiplayer WebSocket relay URL (`scripts/mp-relay.mjs`). |
+| `RELAY_URL` | `ws://127.0.0.1:${RELAY_PORT \|\| 8767}` | Internal Couch Multiplayer WebSocket relay URL (`scripts/mp-relay.mjs`). |
 | `MCP_MAX_SESSIONS` | `16` | Maximum concurrent matches (`1..128`; oldest session evicted when full). |
 | `WORKBENCH_ENABLED` | `false` | When truthy alongside `MCP_ENABLED`, starts `workbench-server.mjs` in Docker and enables the 8 Workbench MCP tools & 2 resources. |
-| `WORKBENCH_PORT` | `8769` | Internal listen port for `workbench-server.mjs` and Caddy `/api/workbench/*` upstream port. |
+| `WORKBENCH_PORT` | `8769` | Internal listen port for `workbench-server.mjs` behind Caddy `/api/workbench/*` (not published directly). |
 | `WORKBENCH_URL` | `http://127.0.0.1:${WORKBENCH_PORT \|\| 8769}` | Override base URL used by `src/mcp/workbenchTools.ts` to reach the Workbench HTTP API. |
 
 ---
@@ -86,11 +89,13 @@ When enabled, MCP is reachable directly at `http://localhost:8768/mcp` and rever
 
 ### Streamable HTTP Client
 
+Use `http://localhost:8766/mcp` against the single-port Docker container (or `http://localhost:8768/mcp` when running `npm run mcp:http` locally):
+
 ```json
 {
   "mcpServers": {
     "sce": {
-      "url": "http://localhost:8768/mcp",
+      "url": "http://localhost:8766/mcp",
       "headers": {
         "Authorization": "Bearer your-secret"
       }
@@ -115,7 +120,7 @@ When enabled, MCP is reachable directly at `http://localhost:8768/mcp` and rever
 ### Quick HTTP Smoke Check
 
 ```bash
-curl -sS -X POST http://localhost:8768/mcp \
+curl -sS -X POST http://localhost:8766/mcp \
   -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
 ```

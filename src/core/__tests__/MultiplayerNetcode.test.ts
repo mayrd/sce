@@ -4,6 +4,7 @@ import {
   MinimalSocket,
   MultiplayerClient,
   NetMessage,
+  resolveDefaultRelayUrl,
   RoomStatePayload,
 } from '../MultiplayerNetcode';
 
@@ -312,5 +313,21 @@ describe('MultiplayerNetcode (Track 4 — 2P Lockstep & Relay Client)', () => {
       theme: 'spring',
       colorId: 5,
     });
+  });
+
+  test('resolveDefaultRelayUrl always routes same-origin /ws when host is present', () => {
+    expect(resolveDefaultRelayUrl({ protocol: 'http:', hostname: 'localhost', host: 'localhost:8766' })).toBe(
+      'ws://localhost:8766/ws',
+    );
+    expect(resolveDefaultRelayUrl({ protocol: 'http:', hostname: '127.0.0.1', host: '127.0.0.1:8766' })).toBe(
+      'ws://127.0.0.1:8766/ws',
+    );
+    expect(resolveDefaultRelayUrl({ protocol: 'https:', hostname: 'sce.example.com', host: 'sce.example.com' })).toBe(
+      'wss://sce.example.com/ws',
+    );
+    expect(resolveDefaultRelayUrl({ protocol: 'http:', hostname: '192.168.1.42', host: '192.168.1.42:8766' })).toBe(
+      'ws://192.168.1.42:8766/ws',
+    );
+    expect(resolveDefaultRelayUrl({ protocol: 'http:', hostname: '', host: '' })).toBe('ws://localhost:8767');
   });
 });

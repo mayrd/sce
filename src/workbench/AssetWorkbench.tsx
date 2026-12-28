@@ -1,5 +1,5 @@
 /**
- * Studio Asset Pipeline v4 — Interactive Browser Asset Workbench (`?workbench=1`)
+ * Studio Asset Pipeline v4 — Interactive Browser Asset Workbench (`/workbench` or `?workbench=1`)
  *
  * Allows instant visual inspection, Before/After comparison, 10-player-color
  * testing, live construction stage scrubbing, parameter editing, QA metrics,
