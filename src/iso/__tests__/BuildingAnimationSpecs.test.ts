@@ -188,4 +188,17 @@ describe('BuildingAnimationSpecs & atlas animation parity', () => {
       }
     }
   });
+
+  test('military buildings no longer render roof banners while grounded front flags stay tinted by seatColors', () => {
+    const animSrc = fs.readFileSync(path.resolve(__dirname, '../BuildingAnimRenderer.ts'), 'utf8');
+    expect(animSrc).not.toMatch(/shouldDisplayGarrisonBanner/);
+    expect(animSrc).not.toMatch(/computeBannerWaveFrame/);
+    expect(animSrc).not.toMatch(/anim_banner_0/);
+    expect(animSrc).not.toMatch(/banner_cloth_/);
+
+    const worldSrc = fs.readFileSync(path.resolve(__dirname, '../IsoWorldRenderer.ts'), 'utf8');
+    expect(worldSrc).not.toMatch(/shouldDisplayGarrisonBanner/);
+    expect(worldSrc).toMatch(/computeBannerWaveFrame\(this\.wallElapsed,\s*b\.index\)/);
+    expect(worldSrc).toMatch(/bnSp\.tint\s*=\s*getPlayerColor\(b\.ownerId,\s*loop\.seatColors\)\.num/);
+  });
 });

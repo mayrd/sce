@@ -120,7 +120,6 @@ import {
   isMineBuilding,
   isBuildingCompatibleWithTile,
   hasDecorationBuildingClearance,
-  shouldDisplayGarrisonBanner,
 } from '../game/BuildCapabilities';
 import { DecorationTier } from '../game/Decorations';
 import {
@@ -1045,7 +1044,6 @@ export class IsoWorldRenderer {
             drawWorkshopFleck: (x, y, color, seed) => this.drawWorkshopFleck(x, y, color, seed),
             drawFlickerGlow: (bx, by, gx, gy, baseScale, baseAlpha, seed, tint, zBias) =>
               this.drawFlickerGlow(bx, by, gx, gy, baseScale, baseAlpha, seed, tint, zBias),
-            shouldDisplayGarrisonBanner: (bd) => shouldDisplayGarrisonBanner(bd),
           },
           b,
           pos,

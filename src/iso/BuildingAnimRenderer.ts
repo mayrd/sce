@@ -6,12 +6,12 @@
  *   Layer 0 (z 20.5): Windmill dynamic blade cast shadow
  *   Layer 2 (z 22–23): Calibrated doors, lit windows, banked/roaring hearths, mine tunnel fire
  *   Layer 3 (z 23.5–25): 8-frame iso windmill rotors, rolling mine carts + ore, saws/wheels,
- *                        waterworks streams, player-tinted fluttering banners
+ *                        waterworks streams
  *   Layer 4 (z 25.5–27.5): Multi-frame chimney smoke, steam, sparks, bees, roof birds, butterflies
  */
 
 import { Graphics, Sprite, Texture } from 'pixi.js';
-import { getPlayerColor, type SpriteBuildingNation } from '../app/AssetManifest';
+import type { SpriteBuildingNation } from '../app/AssetManifest';
 import { BuildingType, ResourceType, buildingInputs } from '../economy/types';
 import type { BuildingData } from '../game/Economy';
 import { MINE_FOODS, isFoodMine } from '../game/Economy';
@@ -23,7 +23,6 @@ import { isTowerBuilding } from '../game/TowerWarfare';
 import { getBuildingAnimSpec } from './BuildingAnimationSpecs';
 import {
   GROUND_WARE_SCALE,
-  computeBannerWaveFrame,
   computeFireFlicker,
   computeMineCartVisual,
   computeSmokePuffs,
@@ -70,7 +69,6 @@ export interface BuildingAnimContext {
     tint?: number,
     zBias?: number,
   ) => void;
-  shouldDisplayGarrisonBanner: (b: BuildingData) => boolean;
 }
 
 /** Reset every transform/visual property on pooled sprites to eliminate reuse artifacts. */
@@ -243,24 +241,6 @@ export class BuildingAnimRenderer {
 
     if (spec.paddock && animState.mechanismKind === 'ranch') {
       this.renderRanchLivestock(ctx, b, pos, animState, spec.paddock);
-    }
-
-    // Animated player-tinted painterly banners
-    if (ctx.shouldDisplayGarrisonBanner(b)) {
-      const bv = computeBannerWaveFrame(wt, b.index);
-      const bnTex = ctx.sprites.get(bv.spriteKey);
-      const bnSp = ctx.worldPool.acquire(bnTex !== Texture.EMPTY ? bnTex : ctx.sprites.get('anim_banner_0'));
-      resetPooledSprite(bnSp);
-      bnSp.anchor.set(0.22, 0.90);
-      const bx = spec.banner?.x ?? 6;
-      const by =
-        spec.banner?.y ??
-        (b.kind === BuildingType.Castle || b.kind === BuildingType.Fortress ? -68 : -54);
-      bnSp.position.set(pos.x + bx, pos.y + by);
-      bnSp.skew.set(0, bv.skewY);
-      bnSp.scale.set((spec.banner?.scale ?? 0.95) * bv.scaleX, spec.banner?.scale ?? 0.95);
-      bnSp.tint = getPlayerColor(b.ownerId, loop.seatColors).num;
-      bnSp.zIndex = isoDepth(b.x, b.y, 26);
     }
 
     // ── Layer 4a: Multi-Frame Painterly Chimney Smoke (ONLY where chimneys exist!) ─
