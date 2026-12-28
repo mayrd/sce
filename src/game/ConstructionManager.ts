@@ -252,7 +252,7 @@ export class ConstructionManager {
     };
   }
 
-  /** Resume a previously paused incomplete construction site. */
+  /** Resume a previously paused incomplete construction site at the back of the construction queue. */
   resumeSite(buildingIndex: number, economy: Economy): PauseConstructionResult {
     const building = economy.getBuilding(buildingIndex);
     const site = this.sites.get(buildingIndex);
@@ -260,9 +260,15 @@ export class ConstructionManager {
       return { ok: false, paused: false, releasedFromSite: [], releasedInFlight: 0, totalFreed: 0 };
     }
 
+    const wasPaused = Boolean(site?.paused || building.constructionPaused);
     building.constructionPaused = false;
     if (site) {
       site.paused = false;
+      if (wasPaused) {
+        site.highPriority = false;
+        this.sites.delete(buildingIndex);
+        this.sites.set(buildingIndex, site);
+      }
       for (const cost of site.requiredMaterials) {
         const disc = cost.resource as number;
         site.deliveredMaterials[disc] = building.inputBuffer[disc] || 0;

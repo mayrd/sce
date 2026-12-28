@@ -657,6 +657,150 @@ describe('ConstructionManager', () => {
       expect(evaluateBuildingStatus({ ...base, constructionPaused: false }, 0)).toBe('building');
       expect(evaluateBuildingStatus({ ...base, constructionPaused: true }, 0)).toBe('paused');
     });
+
+    it('moves a resumed site to the very back of the queue, resets highPriority, and ignores already-active sites', () => {
+      const gMap = makeFlatGrassMap(28, 1);
+      economy.resources.fill(0);
+      const a = economy.tryPlaceBuilding(BuildingType.Woodcutter, 4, 4, gMap, 1)!;
+      const b = economy.tryPlaceBuilding(BuildingType.Woodcutter, 10, 4, gMap, 1)!;
+      const c = economy.tryPlaceBuilding(BuildingType.Woodcutter, 16, 4, gMap, 1)!;
+      cm.registerSite(a.index, a.kind, a.x, a.y, 1, gMap);
+      cm.registerSite(b.index, b.kind, b.x, b.y, 1, gMap);
+      cm.registerSite(c.index, c.kind, c.x, c.y, 1, gMap);
+
+      expect(cm.toggleSitePriority(a.index)).toBe(true);
+      expect(cm.getActiveSites().map((s) => s.buildingIndex)).toEqual([a.index, b.index, c.index]);
+
+      cm.pauseSite(a.index, economy, unitManager);
+      cm.resumeSite(a.index, economy);
+
+      expect(cm.isSiteHighPriority(a.index)).toBe(false);
+      expect(cm.getActiveSites().map((s) => s.buildingIndex)).toEqual([b.index, c.index, a.index]);
+
+      // Calling resumeSite on an already-active site must NOT demote it
+      cm.resumeSite(b.index, economy);
+      expect(cm.getActiveSites().map((s) => s.buildingIndex)).toEqual([b.index, c.index, a.index]);
+    });
+
+    it('registers logistics demands, assigns builders, and completes sites in [B, C, A] order after pausing and resuming A', () => {
+      const gMap = makeFlatGrassMap(28, 1);
+      const eco = new Economy();
+      eco.resources.fill(0);
+      const um = new UnitManager();
+      const localCm = new ConstructionManager();
+
+      const a = eco.tryPlaceBuilding(BuildingType.Woodcutter, 4, 4, gMap, 1)!;
+      const b = eco.tryPlaceBuilding(BuildingType.Woodcutter, 10, 4, gMap, 1)!;
+      const c = eco.tryPlaceBuilding(BuildingType.Woodcutter, 16, 4, gMap, 1)!;
+      localCm.registerSite(a.index, a.kind, a.x, a.y, 1, gMap);
+      localCm.registerSite(b.index, b.kind, b.x, b.y, 1, gMap);
+      localCm.registerSite(c.index, c.kind, c.x, c.y, 1, gMap);
+
+      localCm.pauseSite(a.index, eco, um);
+      localCm.resumeSite(a.index, eco);
+
+      // 1. Material demand registration order is [B, C, A]
+      eco.logistics.clearDemands();
+      localCm.tick(um, eco, gMap);
+      const demandOrder = Array.from(
+        new Set(eco.logistics.getDemands().filter((d) => d.isConstruction).map((d) => d.buildingIndex)),
+      );
+      expect(demandOrder).toEqual([b.index, c.index, a.index]);
+
+      // 2. Builder assignment picks B first even if a single settler stands closer to A
+      for (const bld of [a, b, c]) {
+        bld.inputBuffer[ResourceType.Planks] = 2;
+        bld.inputBuffer[ResourceType.Stone] = 1;
+        const s = localCm.sites.get(bld.index)!;
+        s.deliveredMaterials[ResourceType.Planks] = 2;
+        s.deliveredMaterials[ResourceType.Stone] = 1;
+        s.phase = 'building';
+      }
+      const soloSettler = um.spawnUnit(UnitKind.Settler, 4, 6);
+      soloSettler.ownerId = 1;
+      localCm.tick(um, eco, gMap);
+      expect(localCm.sites.get(b.index)!.builderAssigned).toBe(soloSettler.id);
+      expect(localCm.sites.get(a.index)!.builderAssigned).toBeNull();
+
+      // 3. End-to-end scarce material completion: B completes first, resumed A waits behind
+      const simMap = makeFlatGrassMap(28, 1);
+      const simEco = new Economy();
+      simEco.resources.fill(0);
+      simEco.resources[ResourceType.Planks] = 2;
+      simEco.resources[ResourceType.Stone] = 1;
+      const castle = simEco.tryPlaceBuilding(BuildingType.Castle, 4, 10, simMap, 1)!;
+      castle.constructionProgress = 1.0;
+      castle.isActive = true;
+
+      const sA = simEco.tryPlaceBuilding(BuildingType.Woodcutter, 10, 10, simMap, 1)!;
+      const sB = simEco.tryPlaceBuilding(BuildingType.Woodcutter, 14, 10, simMap, 1)!;
+      const sC = simEco.tryPlaceBuilding(BuildingType.Woodcutter, 18, 10, simMap, 1)!;
+      const simCm = new ConstructionManager();
+      simCm.registerSite(sA.index, sA.kind, sA.x, sA.y, 1, simMap);
+      simCm.registerSite(sB.index, sB.kind, sB.x, sB.y, 1, simMap);
+      simCm.registerSite(sC.index, sC.kind, sC.x, sC.y, 1, simMap);
+
+      const simUm = new UnitManager();
+      for (let i = 0; i < 4; i++) {
+        const u = simUm.spawnUnit(UnitKind.Settler, 5 + (i % 2), 11 + Math.floor(i / 2));
+        u.ownerId = 1;
+      }
+      const workerAI = new WorkerAI(simEco, simUm, simMap);
+
+      simCm.pauseSite(sA.index, simEco, simUm);
+      simCm.resumeSite(sA.index, simEco);
+
+      for (let i = 0; i < 280; i++) {
+        const skip = new Set(simCm.getActiveSites().map((s) => s.buildingIndex));
+        simEco.tick(1.0, skip);
+        simCm.tick(simUm, simEco, simMap);
+        workerAI.tick();
+        workerAI.logisticsTick();
+        simUm.tick(simMap);
+      }
+
+      expect(sB.constructionProgress).toBe(1.0);
+      expect(sA.constructionProgress).toBe(0);
+    });
+
+    it('preserves reordered [B, C, A] construction queue across serialize/deserialize', () => {
+      const gMap = makeFlatGrassMap(28, 1);
+      economy.resources.fill(0);
+      const a = economy.tryPlaceBuilding(BuildingType.Woodcutter, 4, 4, gMap, 1)!;
+      const b = economy.tryPlaceBuilding(BuildingType.Woodcutter, 10, 4, gMap, 1)!;
+      const c = economy.tryPlaceBuilding(BuildingType.Woodcutter, 16, 4, gMap, 1)!;
+      cm.registerSite(a.index, a.kind, a.x, a.y, 1, gMap);
+      cm.registerSite(b.index, b.kind, b.x, b.y, 1, gMap);
+      cm.registerSite(c.index, c.kind, c.x, c.y, 1, gMap);
+
+      cm.pauseSite(a.index, economy, unitManager);
+      cm.resumeSite(a.index, economy);
+
+      const saved = cm.serialize();
+      const restored = new ConstructionManager();
+      restored.deserialize(saved, gMap);
+      expect(restored.getActiveSites().map((s) => s.buildingIndex)).toEqual([b.index, c.index, a.index]);
+    });
+
+    it('GameLoop.toggleConstructionPause moves resumed site to the end of the queue', () => {
+      const gMap = makeFlatGrassMap(28, 1);
+      const loop = new GameLoop(gMap);
+      loop.economy.resources.fill(0);
+      const a = loop.economy.tryPlaceBuilding(BuildingType.Woodcutter, 4, 4, gMap, 1)!;
+      const b = loop.economy.tryPlaceBuilding(BuildingType.Woodcutter, 10, 4, gMap, 1)!;
+      const c = loop.economy.tryPlaceBuilding(BuildingType.Woodcutter, 16, 4, gMap, 1)!;
+      loop.constructionManager.registerSite(a.index, a.kind, a.x, a.y, 1, gMap);
+      loop.constructionManager.registerSite(b.index, b.kind, b.x, b.y, 1, gMap);
+      loop.constructionManager.registerSite(c.index, c.kind, c.x, c.y, 1, gMap);
+
+      expect(loop.toggleConstructionPause(a.index).paused).toBe(true);
+      expect(loop.toggleConstructionPause(a.index).paused).toBe(false);
+      expect(loop.constructionManager.getActiveSites().map((s) => s.buildingIndex)).toEqual([
+        b.index,
+        c.index,
+        a.index,
+      ]);
+    });
   });
 
   describe('stall & regression fixes', () => {
