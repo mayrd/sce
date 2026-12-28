@@ -13,10 +13,6 @@ services:
       - MCP_TOKEN=${MCP_TOKEN:-}
       - MCP_MAX_SESSIONS=${MCP_MAX_SESSIONS:-16}
       - WORKBENCH_ENABLED=${WORKBENCH_ENABLED:-false}
-      # Optional internal container ports/URLs (bound to 127.0.0.1 and proxied behind Caddy :80):
-      - RELAY_URL=${RELAY_URL:-ws://127.0.0.1:8767}
-      - MCP_PORT=${MCP_PORT:-8768}
-      - WORKBENCH_PORT=${WORKBENCH_PORT:-8769}
     # Optional persistent mounts when using WORKBENCH_ENABLED=true:
     # volumes:
     #   - ./pipeline/specs:/opt/sce/workbench/pipeline/specs
