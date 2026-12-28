@@ -1,0 +1,243 @@
+import { startMcpHttpServer, type RunningMcpHttpServer } from '../HttpServer';
+import { MCP_PROTOCOL_VERSION, SceMcpServer } from '../McpProtocol';
+
+function parseToolJson(res: { jsonrpc: '2.0'; id: unknown; result?: unknown; error?: unknown }): Record<string, unknown> {
+  expect(res.error).toBeUndefined();
+  const r = res.result as { content: Array<{ type: string; text: string }>; isError?: boolean };
+  expect(r.isError).not.toBe(true);
+  return JSON.parse(r.content[0].text) as Record<string, unknown>;
+}
+
+describe('SCE MCP Protocol & Solo Gameplay Loop', () => {
+  let server: SceMcpServer;
+
+  beforeEach(() => {
+    server = new SceMcpServer();
+  });
+
+  afterEach(() => {
+    server.dispose();
+  });
+
+  test('handles initialize, notifications/initialized, ping, tools/list, and resources', async () => {
+    const init = await server.handleSingle({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'jest', version: '1.0' } },
+    });
+    expect(init?.result).toMatchObject({
+      protocolVersion: MCP_PROTOCOL_VERSION,
+      serverInfo: { name: 'sce-mcp' },
+    });
+
+    const notif = await server.handleSingle({ jsonrpc: '2.0', method: 'notifications/initialized' });
+    expect(notif).toBeNull();
+
+    const ping = await server.handleSingle({ jsonrpc: '2.0', id: 2, method: 'ping' });
+    expect(ping?.result).toEqual({});
+
+    const toolsRes = await server.handleSingle({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
+    const tools = (toolsRes?.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
+    expect(tools).toEqual(
+      expect.arrayContaining([
+        'new_match',
+        'advance_ticks',
+        'get_game_summary',
+        'find_build_spots',
+        'place_building',
+        'list_buildings',
+        'list_units',
+        'get_map_overview',
+        'get_production_guide',
+        'create_couch_room',
+        'join_couch_room',
+        'start_couch_match',
+      ]),
+    );
+
+    const resList = await server.handleSingle({ jsonrpc: '2.0', id: 4, method: 'resources/list' });
+    expect((resList?.result as { resources: unknown[] }).resources.length).toBeGreaterThanOrEqual(2);
+
+    const resRead = await server.handleSingle({
+      jsonrpc: '2.0',
+      id: 5,
+      method: 'resources/read',
+      params: { uri: 'sce://guide/production' },
+    });
+    const contents = (resRead?.result as { contents: Array<{ text: string }> }).contents;
+    expect(JSON.parse(contents[0].text).buildings.length).toBeGreaterThan(10);
+  });
+
+  test('plays a full solo loop: new_match -> find_build_spots -> place_building -> advance_ticks -> inspect -> end_match', async () => {
+    const start = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'new_match', arguments: { nation: 'romans', mapSize: 64, seed: 42 } },
+      }))!,
+    );
+    expect(typeof start.gameId).toBe('string');
+
+    const startTick = Number((start.summary as { tick: number }).tick ?? 0);
+
+    const guide = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'get_production_guide', arguments: { category: 'raw' } },
+      }))!,
+    );
+    expect((guide.buildings as Array<{ name: string }>).some((b) => b.name === 'Woodcutter')).toBe(true);
+
+    const spots = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'find_build_spots', arguments: { kind: 'Woodcutter', limit: 3 } },
+      }))!,
+    );
+    const best = (spots.spots as Array<{ x: number; y: number }>)[0];
+    expect(best).toBeDefined();
+
+    const placed = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: { name: 'place_building', arguments: { kind: 'Woodcutter', x: best.x, y: best.y } },
+      }))!,
+    );
+    expect(placed.ok).toBe(true);
+
+    const advanced = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 5,
+        method: 'tools/call',
+        params: { name: 'advance_ticks', arguments: { ticks: 40, stopOnAlert: false } },
+      }))!,
+    );
+    expect(advanced.ticksAdvanced).toBe(40);
+    expect(advanced.currentTick).toBe(startTick + 40);
+
+    const buildings = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 6,
+        method: 'tools/call',
+        params: { name: 'list_buildings', arguments: { owner: 'self', kind: 'Woodcutter' } },
+      }))!,
+    );
+    expect(buildings.total).toBe(1);
+
+    const overview = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 7,
+        method: 'tools/call',
+        params: { name: 'get_map_overview', arguments: {} },
+      }))!,
+    );
+    expect(typeof overview.grid).toBe('string');
+    expect((overview.grid as string)).toContain('C');
+
+    const summary = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 8,
+        method: 'tools/call',
+        params: { name: 'get_game_summary', arguments: {} },
+      }))!,
+    );
+    expect(summary.tick).toBe(startTick + 40);
+
+    const closed = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 9,
+        method: 'tools/call',
+        params: { name: 'end_match', arguments: {} },
+      }))!,
+    );
+    expect(closed.closed).toBe(true);
+  });
+});
+
+describe('SCE MCP Streamable HTTP Server', () => {
+  let running: RunningMcpHttpServer;
+
+  afterEach(async () => {
+    if (running) await running.close();
+  });
+
+  test('serves /healthz, initializes session with Mcp-Session-Id, calls tool, and deletes session', async () => {
+    running = await startMcpHttpServer({ host: '127.0.0.1', port: 0 });
+    const base = `http://127.0.0.1:${running.port}`;
+
+    const health = await fetch(`${base}/healthz`);
+    expect(health.status).toBe(200);
+    expect(await health.text()).toBe('ok');
+
+    const initRes = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
+    });
+    expect(initRes.status).toBe(200);
+    const sid = initRes.headers.get('mcp-session-id');
+    expect(sid).toBeTruthy();
+
+    const notifRes = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Mcp-Session-Id': sid! },
+      body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+    });
+    expect(notifRes.status).toBe(202);
+
+    const callRes = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Mcp-Session-Id': sid! },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'list_matches', arguments: {} },
+      }),
+    });
+    expect(callRes.status).toBe(200);
+    const json = (await callRes.json()) as { result: { content: Array<{ text: string }> } };
+    expect(JSON.parse(json.result.content[0].text)).toEqual({ matches: [] });
+
+    const delRes = await fetch(`${base}/mcp`, {
+      method: 'DELETE',
+      headers: { 'Mcp-Session-Id': sid! },
+    });
+    expect(delRes.status).toBe(200);
+  });
+
+  test('enforces optional bearer token authentication when configured', async () => {
+    running = await startMcpHttpServer({ host: '127.0.0.1', port: 0, authToken: 'secret-123' });
+    const base = `http://127.0.0.1:${running.port}`;
+
+    const unauth = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+    });
+    expect(unauth.status).toBe(401);
+
+    const authed = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer secret-123',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+    });
+    expect(authed.status).toBe(200);
+  });
+});

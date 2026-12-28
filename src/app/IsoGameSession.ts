@@ -10,7 +10,7 @@
  */
 
 import { GameLoop } from '../game/GameLoop';
-import { Economy } from '../game/Economy';
+import { Economy, type DemolishErrorCode } from '../game/Economy';
 import { WildlifeSim } from '../game/WildlifeSim';
 import {
   CouchMatchConfig,
@@ -31,19 +31,18 @@ import {
 } from '../game/CampaignMissions';
 import { BuildingType, ResourceType, buildingName, garrisonCapacity, resourceName } from '../economy/types';
 import { Terrain, UnitKind, UnitState } from '../game/types';
-import { DecorationTier } from '../game/Decorations';
+import { DecorationTier, type DecorationErrorCode } from '../game/Decorations';
 import {
   evaluateBuildingStatus,
   getBuildingFootprintRadius,
   hasDecorationBuildingClearance,
   hasOutdoorWorkArea,
   isBuildingCompatibleWithTile,
-  isMineBuilding,
 } from '../game/BuildCapabilities';
-import { Pathfinder } from '../game/Pathfinder';
+import { executeGameCommand } from '../game/CommandExecutor';
 import { computeCameraBiomeWeights } from '../game/AudioEcology';
 import { countBuildingsByKind } from '../game/OverviewFilter';
-import { computeBuildingProductionInfo, resolveBuildingFlagTile, resolveDoorwayDropTile } from '../game/WorkerActivity';
+import { computeBuildingProductionInfo, resolveBuildingFlagTile } from '../game/WorkerActivity';
 import { type FoleySoundId } from '../audio/FoleySynth';
 import { SoundManager } from '../audio/SoundManager';
 import { BackgroundSimClock, formatCatchUpDuration } from '../core/BackgroundSimClock';
@@ -71,18 +70,13 @@ import {
 import {
   PING_INTENT_META,
   buildMatchStandings,
-  executeAllyResourceGift,
 } from '../game/CouchCoopActions';
 import { ASSET_VERSION, spriteNationKey } from './AssetManifest';
 import { isMountainTerrain } from '../game/GeologistSystem';
 import {
   SCOUT_EXPLORE_RADIUS,
   countUnexploredInRadius,
-  dispatchGeologistToMountain,
-  dispatchScoutToBorderStone,
-  findHQSpecialist,
   getHQSpecialistStatus,
-  recallSpecialistToCastle,
 } from '../game/HQSpecialists';
 import { inspectUnit, isPlayerCommandableUnit } from '../game/UnitInspector';
 import { buildingSpriteKey, getBuildingSilhouette } from '../iso/BuildingSilhouettes';
@@ -124,25 +118,17 @@ import {
 import {
   MAX_SOLDIER_RANK,
   getNextRankPromotionCost,
-  promoteCastleSoldier,
 } from '../game/SoldierRanks';
 import {
-  MIN_MILITARY_GARRISON,
-  callCastleSoldierToTower,
   getBuildingGarrisonBreakdown,
   getTowerSoldierTransferLists,
   isMilitaryGarrisonBuilding,
   isTowerBuilding,
-  launchTowerAssault,
   planTowerAssault,
-  sendTowerSoldierToCastle,
-  setTowerGarrisonTarget,
-  ungarrisonMilitaryBuilding,
 } from '../game/TowerWarfare';
 import { getTowerMedicineStatus } from '../game/TowerMedicine';
 import {
   getBarracksStatus,
-  orderBarracksRecruit,
 } from '../game/BarracksRecruitment';
 
 export interface ActiveMpContext {
@@ -920,252 +906,116 @@ export class IsoGameSession {
 
   private applyCommand(ownerId: SeatPlayerId, cmd: ReplayCommand): void {
     const p = cmd.payload;
-    let actionResult = 'ok';
+    const localId = this.loop.localPlayerId;
+    const isLocal = ownerId === localId;
+    const outcome = executeGameCommand(this.loop, ownerId, cmd);
+    const data = outcome.data ?? {};
+
     switch (cmd.type) {
       case 'place_building': {
-        const kind = p.kind as BuildingType;
         const x = Number(p.x);
         const y = Number(p.y);
-        if (
-          ownerId === this.loop.localPlayerId &&
-          !isBuildingUnlockedInCampaign(kind, this.loop.campaignState)
-        ) {
-          actionResult = 'rejected:locked';
-          const stage = getBuildingUnlockStage(kind, this.loop.campaignState!.missionId);
-          this.sound.play('error', 0.55);
-          this.store.showToast(i18n.t('m.campaign.lockedToast', { stage }));
-          break;
-        }
-        const created = this.loop.economy.tryPlaceBuilding(kind, x, y, this.loop.map, ownerId);
-        if (created) {
-          actionResult = `ok:b#${created.index}`;
-          this.loop.constructionManager.registerSite(created.index, kind, x, y, ownerId, this.loop.map);
+        if (outcome.ok) {
           this.groundMarkers.push({ x, y, color: 0x52e07a, age: 0, kind: 'move' });
-          if (ownerId === this.loop.localPlayerId) {
+          if (isLocal) {
             this.sound.play('build', 0.7);
-            this.selectedBuildingIndex = created.index;
+            this.selectedBuildingIndex = Number(data.buildingIndex);
             this.selectedVeinCoord = null;
           }
-        } else {
-          actionResult = 'rejected:cannot_build';
-          if (ownerId === this.loop.localPlayerId) {
-            this.sound.play('error', 0.55);
+        } else if (isLocal) {
+          this.sound.play('error', 0.55);
+          if (outcome.resultCode === 'rejected:locked') {
+            this.store.showToast(i18n.t('m.campaign.lockedToast', { stage: Number(data.stage ?? 1) }));
+          } else {
             this.store.showToast(i18n.t('m.toast.cannotBuild'));
           }
         }
         break;
       }
       case 'place_decoration': {
-        const tier = p.tier as DecorationTier;
         const x = Number(p.x);
         const y = Number(p.y);
-        if (
-          ownerId === this.loop.localPlayerId &&
-          !areDecorationsUnlockedInCampaign(this.loop.campaignState)
-        ) {
-          actionResult = 'rejected:locked';
-          this.sound.play('error', 0.55);
-          this.store.showToast(i18n.t('m.campaign.lockedToast', { stage: 5 }));
-          break;
-        }
-        const nat = this.loop.seatNations[ownerId] ?? 'romans';
-        const res = this.loop.decorations.placeDecoration(tier, nat, x, y, ownerId, this.loop.economy, this.loop.map);
-        if (res.ok) {
-          actionResult = 'ok';
+        if (outcome.ok) {
           this.groundMarkers.push({ x, y, color: 0xf4c44e, age: 0, kind: 'heal' });
-          if (ownerId === this.loop.localPlayerId) this.sound.play('build', 0.65);
-        } else {
-          actionResult = `rejected:${res.reasonCode ?? 'failed'}`;
-          if (ownerId === this.loop.localPlayerId && res.reason) {
-            this.sound.play('error', 0.55);
-            this.store.showToast(tDecorationError(res.reasonCode, res.cost, res.reason));
+          if (isLocal) this.sound.play('build', 0.65);
+        } else if (isLocal) {
+          this.sound.play('error', 0.55);
+          if (outcome.resultCode === 'rejected:locked') {
+            this.store.showToast(i18n.t('m.campaign.lockedToast', { stage: 5 }));
+          } else if (outcome.reason) {
+            this.store.showToast(
+              tDecorationError(
+                data.reasonCode as DecorationErrorCode | undefined,
+                data.cost as { planks: number; stone: number; gold: number } | undefined,
+                outcome.reason,
+              ),
+            );
           }
         }
         break;
       }
-      case 'attack_move':
-        // Soldiers attack exclusively via S2 launch_tower_assault; free-map attack-move is disabled.
-        break;
       case 'move_units': {
-        const ids = (p.ids as number[]) ?? [];
-        const tx = Number(p.x);
-        const ty = Number(p.y);
-        const validIds = ids.filter((id) => {
-          const u = this.loop.unitManager.getUnit(id);
-          return Boolean(
-            u &&
-              u.ownerId === ownerId &&
-              u.isAlive() &&
-              !u.isGarrisoned() &&
-              isPlayerCommandableUnit(u),
-          );
-        });
-        if (validIds.length === 0) break;
-
-        const formationOffsets: ReadonlyArray<readonly [number, number]> = [
-          [0, 0],
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-          [1, 1],
-          [-1, 1],
-          [1, -1],
-          [-1, -1],
-        ];
-        for (let i = 0; i < validIds.length; i++) {
-          const u = this.loop.unitManager.getUnit(validIds[i])!;
-          u.garrisonTargetBuildingIndex = null;
-          u.garrisonCooldownTicks = 30;
-          u.attackBuildingIndex = null;
-          u.attackMoveTarget = null;
-          u.attackTargetId = null;
-          u.patrolRoute = null;
-          if (u.kind === UnitKind.Geologist) {
-            u.geologistSurveyTimer = 0;
-          }
-          const [ox, oy] =
-            validIds.length === 1 ? [0, 0] : formationOffsets[i % formationOffsets.length];
-          const destX = Math.max(1, Math.min(this.loop.map.width - 2, tx + ox));
-          const destY = Math.max(1, Math.min(this.loop.map.height - 2, ty + oy));
-          this.loop.unitManager.moveUnitTo(u.id, destX, destY, this.loop.map);
-        }
-        if (ownerId === this.loop.localPlayerId) {
-          this.groundMarkers.push({ x: tx, y: ty, color: 0xffe066, age: 0, kind: 'move' });
+        if (outcome.ok && isLocal) {
+          this.groundMarkers.push({ x: Number(p.x), y: Number(p.y), color: 0xffe066, age: 0, kind: 'move' });
           this.sound.play('click', 0.45);
         }
         break;
       }
-      case 'stop_units': {
-        const ids = (p.ids as number[]) ?? [];
-        for (const id of ids) {
-          const u = this.loop.unitManager.getUnit(id);
-          if (u && u.ownerId === ownerId && isPlayerCommandableUnit(u)) {
-            u.path = null;
-            u.attackTargetId = null;
-            u.attackBuildingIndex = null;
-            u.attackMoveTarget = null;
-            u.patrolRoute = null;
-            u.garrisonTargetBuildingIndex = null;
-            u.garrisonCooldownTicks = 30;
-            u.state = UnitState.Idle;
+      case 'recruit_unit': {
+        if (!isLocal) break;
+        const role = String(p.role);
+        if (outcome.ok) {
+          this.sound.play('recruit', 0.65);
+          this.store.showToast(
+            i18n.t(role === 'swordsman' || role === 'archer' ? 'm.toast.recruitEnRoute' : 'm.toast.geologistReady'),
+          );
+        } else {
+          this.sound.play('error', 0.55);
+          const key =
+            outcome.reason === 'no_weapons'
+              ? 'm.toast.needBarracksWeapon'
+              : outcome.reason === 'invalid_barracks'
+                ? 'm.drawer.needBarracks'
+                : role === 'swordsman' || role === 'archer'
+                  ? 'm.toast.needSettlerResidences'
+                  : 'm.toast.needSettler';
+          if (outcome.reason !== 'no_castle') {
+            this.store.showToast(i18n.t(key));
           }
         }
         break;
       }
-      case 'recruit_unit': {
-        const role = String(p.role);
-        const buildingIndex = Number(p.buildingIndex);
-        this.executeRecruit(ownerId, role, buildingIndex);
-        break;
-      }
       case 'set_work_area': {
-        const b = this.loop.economy.getBuilding(Number(p.buildingIndex));
-        if (b && b.ownerId === ownerId && hasOutdoorWorkArea(b.kind)) {
-          b.workCenterX = Number(p.x);
-          b.workCenterY = Number(p.y);
-          if (ownerId === this.loop.localPlayerId) {
-            this.store.showToast(i18n.t('m.toast.workFlagMoved'));
-            this.sound.play('click', 0.5);
-          }
+        if (outcome.ok && isLocal) {
+          this.store.showToast(i18n.t('m.toast.workFlagMoved'));
+          this.sound.play('click', 0.5);
         }
         break;
       }
       case 'toggle_pause_building': {
-        const b = this.loop.economy.getBuilding(Number(p.buildingIndex));
-        if (b && b.ownerId === ownerId) {
-          if (b.constructionProgress < 1.0) {
-            const res = this.loop.toggleConstructionPause(b.index);
-            if (res.ok && ownerId === this.loop.localPlayerId) {
-              this.sound.play('click', 0.5);
-              if (res.paused && res.totalFreed > 0) {
-                this.store.showToast(i18n.t('m.toast.buildPausedReleased', { count: res.totalFreed }));
-              } else if (res.paused) {
-                this.store.showToast(i18n.t('m.toast.buildPaused'));
-              } else {
-                this.store.showToast(i18n.t('m.toast.buildResumed'));
-              }
-              this.syncStore();
-            }
+        if (outcome.ok && isLocal && data.construction) {
+          this.sound.play('click', 0.5);
+          const freed = Number(data.totalFreed ?? 0);
+          if (data.paused && freed > 0) {
+            this.store.showToast(i18n.t('m.toast.buildPausedReleased', { count: freed }));
+          } else if (data.paused) {
+            this.store.showToast(i18n.t('m.toast.buildPaused'));
           } else {
-            b.isActive = !b.isActive;
-            if (ownerId === this.loop.localPlayerId) {
-              this.syncStore();
-            }
-          }
-        }
-        break;
-      }
-      case 'set_storage_filter': {
-        const buildingIndex = Number(p.buildingIndex);
-        const b = this.loop.economy.getBuilding(buildingIndex);
-        if (b && b.ownerId === ownerId && this.loop.economy.isStorageBuilding(b.kind)) {
-          if (p.all !== undefined) {
-            this.loop.economy.setAllStorageResourcesAllowed(buildingIndex, Boolean(p.all));
-          } else if (typeof p.resource === 'number') {
-            this.loop.economy.setStorageResourceAllowed(
-              buildingIndex,
-              p.resource as ResourceType,
-              Boolean(p.allowed),
-            );
-          }
-          if (ownerId === this.loop.localPlayerId) {
-            this.syncStore();
+            this.store.showToast(i18n.t('m.toast.buildResumed'));
           }
         }
         break;
       }
       case 'demolish_building': {
-        const buildingIndex = Number(p.buildingIndex);
-        const target = this.loop.economy.getBuilding(buildingIndex);
-        const dropOriginX = target?.x ?? 0;
-        const dropOriginY = target?.y ?? 0;
-        const res = this.loop.economy.demolishBuilding(buildingIndex);
-        if (res.ok) {
-          this.loop.constructionManager.removeSite(buildingIndex, this.loop.unitManager, this.loop.economy);
-          for (const unitId of res.releasedUnitIds) {
-            const unit = this.loop.unitManager.getUnit(unitId);
-            if (!unit || !unit.isAlive()) continue;
-            if (unit.assignedBuilding === buildingIndex) {
-              const wasInside = unit.isInsideBuilding;
-              unit.unassign();
-              if (wasInside) {
-                const originX = target ? dropOriginX : unit.x;
-                const originY = target ? dropOriginY : unit.y;
-                const allowMountain =
-                  (target ? isMineBuilding(target.kind) : false) ||
-                  Pathfinder.isMountainTile(this.loop.map, originX, originY);
-                const drop = resolveDoorwayDropTile(this.loop.map, originX, originY, allowMountain);
-                unit.x = drop.x;
-                unit.y = drop.y;
-              }
-            }
-            if (unit.isGarrisoned() && unit.garrisonBuildingIndex === buildingIndex) {
-              unit.ungarrison();
-              const drop = resolveDoorwayDropTile(
-                this.loop.map,
-                target ? dropOriginX : unit.x,
-                target ? dropOriginY : unit.y,
-              );
-              unit.x = drop.x;
-              unit.y = drop.y;
-              unit.state = UnitState.Idle;
-            }
-          }
-          this.loop.syncHousingPopulation();
-          this.loop.territoryManager.updateTerritory();
-          this.loop.refreshVisibility();
-          if (ownerId === this.loop.localPlayerId) {
+        if (outcome.ok) {
+          if (isLocal) {
             this.selectedBuildingIndex = null;
             this.sound.play('destroy', 0.68);
             this.store.showToast(i18n.t('m.toast.demolished'));
           }
-        } else {
-          actionResult = `rejected:${res.reasonCode ?? 'failed'}`;
-          if (ownerId === this.loop.localPlayerId && res.reason) {
-            this.sound.play('error', 0.55);
-            this.store.showToast(tDemolishError(res.reasonCode, res.reason));
-          }
+        } else if (isLocal && outcome.reason) {
+          this.sound.play('error', 0.55);
+          this.store.showToast(tDemolishError(data.reasonCode as DemolishErrorCode | undefined, outcome.reason));
         }
         break;
       }
@@ -1173,16 +1023,7 @@ export class IsoGameSession {
         const to = Number(p.to);
         const resource = Number(p.resource) as ResourceType;
         const amount = Number(p.amount);
-        const res = executeAllyResourceGift(
-          this.loop.economy,
-          this.loop.diplomacy,
-          ownerId,
-          to,
-          resource,
-          amount,
-        );
-        const localId = this.loop.localPlayerId;
-        if (res.ok) {
+        if (outcome.ok) {
           const castle = this.loop.economy.buildings.find(
             (b) => b.ownerId === to && b.kind === BuildingType.Castle && b.hp > 0,
           );
@@ -1190,321 +1031,184 @@ export class IsoGameSession {
             this.groundMarkers.push({ x: castle.x, y: castle.y, color: 0xf4c44e, age: 0, kind: 'heal' });
           }
           const name = tResourceName(resource);
-          if (ownerId === localId) {
+          const transferred = Number(data.transferred ?? amount);
+          if (isLocal) {
             this.sound.play('build', 0.5);
-            this.store.showToast(i18n.t('m.couch.giftSent', { amount: res.transferred, resource: name, player: to }));
+            this.store.showToast(i18n.t('m.couch.giftSent', { amount: transferred, resource: name, player: to }));
           } else if (to === localId) {
             this.sound.play('ping', 0.7);
-            this.store.showToast(i18n.t('m.couch.giftReceived', { player: ownerId, amount: res.transferred, resource: name }));
+            this.store.showToast(i18n.t('m.couch.giftReceived', { player: ownerId, amount: transferred, resource: name }));
           }
-        } else if (ownerId === localId && res.failCode) {
+        } else if (isLocal && data.failCode) {
           this.sound.play('error', 0.5);
-          this.store.showToast(this.formatGiftFailToast(res.failCode, amount));
+          this.store.showToast(
+            this.formatGiftFailToast(
+              data.failCode as 'invalid_amount' | 'self' | 'not_ally' | 'insufficient',
+              amount,
+            ),
+          );
         }
         break;
       }
       case 'garrison_tower': {
-        const b = this.loop.economy.getBuilding(Number(p.buildingIndex));
-        if (!b || b.ownerId !== ownerId) break;
-        const cap = garrisonCapacity(b.kind);
-        if ((b.garrisonUnitIds?.length ?? 0) >= cap) break;
-        const candidates = this.loop.unitManager
-          .getAliveUnits()
-          .filter((u) => u.ownerId === ownerId && u.canFight() && !u.isGarrisoned());
-        candidates.sort((a, c) => Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y));
-        const soldier = candidates[0];
-        if (soldier && this.loop.economy.garrisonUnit(b.index, soldier.id)) {
-          soldier.garrison(b.index);
-          soldier.x = b.x;
-          soldier.y = b.y;
-          this.loop.clearAutoGarrisonPause(b.index);
-          this.loop.territoryManager.updateTerritory();
-          this.loop.refreshVisibility();
-          if (ownerId === this.loop.localPlayerId) {
-            this.sound.play('select', 0.5);
-            this.store.showToast(i18n.t('m.toast.garrisoned'));
-          }
-        } else if (ownerId === this.loop.localPlayerId) {
+        if (!isLocal) break;
+        if (outcome.ok) {
+          this.sound.play('select', 0.5);
+          this.store.showToast(i18n.t('m.toast.garrisoned'));
+        } else if (outcome.reason === 'no_free_soldier') {
           this.sound.play('error', 0.55);
           this.store.showToast(i18n.t('m.toast.noFreeSoldier'));
         }
         break;
       }
       case 'ungarrison_tower': {
-        const bIdx = Number(p.buildingIndex);
-        const res = ungarrisonMilitaryBuilding(
-          this.loop.economy,
-          this.loop.unitManager,
-          this.loop.map,
-          bIdx,
-          ownerId,
-        );
-        if (res.ok && res.unitId !== undefined) {
-          if (res.isTower) {
-            const soldier = this.loop.unitManager.getUnit(res.unitId);
-            if (soldier) soldier.garrisonCooldownTicks = 60;
-            this.loop.pauseAutoGarrisonForBuilding(bIdx, 75);
-          }
-          this.loop.territoryManager.updateTerritory();
-          this.loop.refreshVisibility();
-          if (ownerId === this.loop.localPlayerId) {
-            this.sound.play('select', 0.5);
-            this.store.showToast(i18n.t('m.toast.ungarrisoned'));
-            this.syncStore();
-          }
-        } else {
-          actionResult = `rejected:${res.reason ?? 'failed'}`;
-          if (res.reason === 'last_soldier' && ownerId === this.loop.localPlayerId) {
-            this.sound.play('error', 0.5);
-            this.store.showToast(i18n.t('m.toast.keepLastSoldier'));
-          }
+        if (!isLocal) break;
+        if (outcome.ok) {
+          this.sound.play('select', 0.5);
+          this.store.showToast(i18n.t('m.toast.ungarrisoned'));
+        } else if (outcome.reason === 'last_soldier') {
+          this.sound.play('error', 0.5);
+          this.store.showToast(i18n.t('m.toast.keepLastSoldier'));
         }
         break;
       }
       case 'set_tower_garrison_target': {
-        const bIdx = Number(p.buildingIndex);
-        const desSw = Number(p.desiredSwordsmen);
-        const desBw = Number(p.desiredBowmen);
-        const ok = setTowerGarrisonTarget(
-          this.loop.economy,
-          this.loop.unitManager,
-          this.loop.map,
-          bIdx,
-          ownerId,
-          desSw,
-          desBw,
-        );
-        if (ok) {
-          if (ownerId === this.loop.localPlayerId) {
-            this.sound.play('click', 0.45);
-            this.syncStore();
-          }
-        } else if (
-          Math.max(0, Math.floor(desSw)) + Math.max(0, Math.floor(desBw)) < MIN_MILITARY_GARRISON
-        ) {
-          actionResult = 'rejected:last_soldier';
-          if (ownerId === this.loop.localPlayerId) {
-            this.sound.play('error', 0.5);
-            this.store.showToast(i18n.t('m.toast.keepLastSoldier'));
-          }
+        if (!isLocal) break;
+        if (outcome.ok) {
+          this.sound.play('click', 0.45);
+        } else if (outcome.reason === 'last_soldier') {
+          this.sound.play('error', 0.5);
+          this.store.showToast(i18n.t('m.toast.keepLastSoldier'));
         }
         break;
       }
       case 'send_tower_soldier_to_castle': {
-        const res = sendTowerSoldierToCastle(
-          this.loop.economy,
-          this.loop.unitManager,
-          this.loop.map,
-          Number(p.buildingIndex),
-          ownerId,
-          Number(p.unitId),
-        );
-        if (res.ok) {
-          if (res.territoryChanged) {
-            this.loop.territoryManager.updateTerritory();
-            this.loop.refreshVisibility();
-          }
-          if (ownerId === this.loop.localPlayerId) {
-            this.sound.play('select', 0.45);
-            this.store.showToast(i18n.t('m.toast.soldierSentToCastle'));
-            this.syncStore();
-          }
+        if (!isLocal) break;
+        if (outcome.ok) {
+          this.sound.play('select', 0.45);
+          this.store.showToast(i18n.t('m.toast.soldierSentToCastle'));
         } else {
-          actionResult = `rejected:${res.reason ?? 'failed'}`;
-          if (ownerId === this.loop.localPlayerId) {
-            this.sound.play('error', 0.5);
-            if (res.reason === 'no_castle' || res.reason === 'castle_full') {
-              this.store.showToast(i18n.t('m.toast.noCastleSpace'));
-            } else if (res.reason === 'last_soldier') {
-              this.store.showToast(i18n.t('m.toast.keepLastSoldier'));
-            }
+          this.sound.play('error', 0.5);
+          if (outcome.reason === 'no_castle' || outcome.reason === 'castle_full') {
+            this.store.showToast(i18n.t('m.toast.noCastleSpace'));
+          } else if (outcome.reason === 'last_soldier') {
+            this.store.showToast(i18n.t('m.toast.keepLastSoldier'));
           }
         }
         break;
       }
       case 'call_castle_soldier_to_tower': {
-        const res = callCastleSoldierToTower(
-          this.loop.economy,
-          this.loop.unitManager,
-          this.loop.map,
-          Number(p.buildingIndex),
-          ownerId,
-          Number(p.unitId),
-        );
-        if (res.ok) {
-          if (res.territoryChanged) {
-            this.loop.territoryManager.updateTerritory();
-            this.loop.refreshVisibility();
-          }
-          if (ownerId === this.loop.localPlayerId) {
-            this.sound.play('select', 0.45);
-            this.store.showToast(i18n.t('m.toast.soldierCalledToTower'));
-            this.syncStore();
-          }
-        } else if (ownerId === this.loop.localPlayerId) {
+        if (!isLocal) break;
+        if (outcome.ok) {
+          this.sound.play('select', 0.45);
+          this.store.showToast(i18n.t('m.toast.soldierCalledToTower'));
+        } else {
           this.sound.play('error', 0.5);
-          if (res.reason === 'tower_full' || res.reason === 'role_full') {
+          if (outcome.reason === 'tower_full' || outcome.reason === 'role_full') {
             this.store.showToast(i18n.t('m.toast.towerRoleFull'));
-          } else if (res.reason === 'no_castle') {
+          } else if (outcome.reason === 'no_castle') {
             this.store.showToast(i18n.t('m.toast.noCastleSpace'));
           }
         }
         break;
       }
       case 'promote_castle_soldier': {
-        const castleIdx = Number(p.buildingIndex);
-        const kind = p.kind === 'bowman' ? UnitKind.Bowman : UnitKind.Swordsman;
-        const fromRank = Number(p.fromRank);
-        const nation = this.loop.seatNations[ownerId] ?? 'romans';
-        const res = promoteCastleSoldier(
-          this.loop.economy,
-          this.loop.unitManager,
-          castleIdx,
-          ownerId,
-          kind,
-          fromRank,
-          nation,
-        );
-        if (res.ok && res.newRank !== undefined) {
-          actionResult = `ok:rank${res.newRank + 1}`;
-          if (ownerId === this.loop.localPlayerId) {
-            const castle = this.loop.economy.getBuilding(castleIdx);
-            if (castle) {
-              this.groundMarkers.push({ x: castle.x, y: castle.y, color: 0xffd740, age: 0, kind: 'heal' });
-            }
-            this.sound.play('complete', 0.72);
-            this.store.showToast(
-              i18n.t('m.toast.soldierPromoted', { level: res.newRank + 1 }),
-            );
+        if (!isLocal) break;
+        if (outcome.ok && data.newRank !== undefined) {
+          const castle = this.loop.economy.getBuilding(Number(p.buildingIndex));
+          if (castle) {
+            this.groundMarkers.push({ x: castle.x, y: castle.y, color: 0xffd740, age: 0, kind: 'heal' });
           }
+          this.sound.play('complete', 0.72);
+          this.store.showToast(i18n.t('m.toast.soldierPromoted', { level: Number(data.newRank) + 1 }));
         } else {
-          actionResult = 'rejected:promote_failed';
-          if (ownerId === this.loop.localPlayerId) {
-            this.sound.play('error', 0.55);
-            this.store.showToast(i18n.t('m.toast.promoteFail'));
-          }
+          this.sound.play('error', 0.55);
+          this.store.showToast(i18n.t('m.toast.promoteFail'));
         }
         break;
       }
       case 'launch_tower_assault': {
-        const targetIdx = Number(p.buildingIndex);
-        const count = Number(p.count);
-        const res = launchTowerAssault(
-          this.loop.economy,
-          this.loop.unitManager,
-          this.loop.map,
-          this.loop.diplomacy,
-          ownerId,
-          targetIdx,
-          count,
-        );
-        const target = this.loop.economy.getBuilding(targetIdx);
-        if (res.ok) {
-          actionResult = `ok:${res.dispatchedCount}`;
+        if (outcome.ok) {
+          const target = this.loop.economy.getBuilding(Number(p.buildingIndex));
           if (target) {
             this.groundMarkers.push({ x: target.x, y: target.y, color: 0xff5a5a, age: 0, kind: 'attack' });
           }
-          if (ownerId === this.loop.localPlayerId) {
+          if (isLocal) {
             this.sound.play('war_horn', 0.72);
             this.store.showToast(
               i18n.t('m.toast.towerAssaultSent', {
-                count: res.dispatchedCount,
-                towers: res.sourceTowerCount,
+                count: Number(data.dispatchedCount ?? 0),
+                towers: Number(data.sourceTowerCount ?? 0),
               }),
             );
           }
-        } else {
-          actionResult = 'rejected:no_attackers';
-          if (ownerId === this.loop.localPlayerId) {
-            this.sound.play('error', 0.55);
-            this.store.showToast(i18n.t('m.toast.noAttackersInRange'));
-          }
+        } else if (isLocal) {
+          this.sound.play('error', 0.55);
+          this.store.showToast(i18n.t('m.toast.noAttackersInRange'));
         }
         break;
       }
       case 'send_geologist': {
-        const tx = Number(p.x);
-        const ty = Number(p.y);
-        const res = dispatchGeologistToMountain(this.loop, ownerId, tx, ty);
-        if (res.ok) {
-          actionResult = 'ok';
-          if (ownerId === this.loop.localPlayerId) {
-            this.groundMarkers.push({
-              x: res.targetX ?? tx,
-              y: res.targetY ?? ty,
-              color: 0xf4c44e,
-              age: 0,
-              kind: 'move',
-            });
-            this.sound.play('select', 0.55);
-            this.store.showToast(i18n.t('m.toast.geologistDispatched'));
-          }
+        if (!isLocal) break;
+        if (outcome.ok) {
+          this.groundMarkers.push({
+            x: Number(data.targetX ?? p.x),
+            y: Number(data.targetY ?? p.y),
+            color: 0xf4c44e,
+            age: 0,
+            kind: 'move',
+          });
+          this.sound.play('select', 0.55);
+          this.store.showToast(i18n.t('m.toast.geologistDispatched'));
         } else {
-          actionResult = `rejected:${res.reason ?? 'failed'}`;
-          if (ownerId === this.loop.localPlayerId) {
-            this.sound.play('error', 0.55);
-            const key =
-              res.reason === 'no_castle'
-                ? 'm.toast.geologistNoCastle'
-                : res.reason === 'not_mountain'
-                  ? 'm.toast.geologistNotMountain'
-                  : res.reason === 'unreachable'
-                    ? 'm.toast.geologistUnreachable'
-                    : 'm.toast.specialistMissing';
-            this.store.showToast(i18n.t(key));
-          }
+          this.sound.play('error', 0.55);
+          const key =
+            outcome.reason === 'no_castle'
+              ? 'm.toast.geologistNoCastle'
+              : outcome.reason === 'not_mountain'
+                ? 'm.toast.geologistNotMountain'
+                : outcome.reason === 'unreachable'
+                  ? 'm.toast.geologistUnreachable'
+                  : 'm.toast.specialistMissing';
+          this.store.showToast(i18n.t(key));
         }
         break;
       }
       case 'send_scout': {
-        const tx = Number(p.x);
-        const ty = Number(p.y);
-        const res = dispatchScoutToBorderStone(this.loop, ownerId, tx, ty);
-        if (res.ok) {
-          actionResult = 'ok';
-          if (ownerId === this.loop.localPlayerId) {
-            this.groundMarkers.push({
-              x: res.targetX ?? tx,
-              y: res.targetY ?? ty,
-              color: 0x58c4ff,
-              age: 0,
-              kind: 'move',
-            });
-            this.sound.play('select', 0.55);
-            this.store.showToast(i18n.t('m.toast.scoutDispatched'));
-          }
+        if (!isLocal) break;
+        if (outcome.ok) {
+          this.groundMarkers.push({
+            x: Number(data.targetX ?? p.x),
+            y: Number(data.targetY ?? p.y),
+            color: 0x58c4ff,
+            age: 0,
+            kind: 'move',
+          });
+          this.sound.play('select', 0.55);
+          this.store.showToast(i18n.t('m.toast.scoutDispatched'));
         } else {
-          actionResult = `rejected:${res.reason ?? 'failed'}`;
-          if (ownerId === this.loop.localPlayerId) {
-            this.sound.play('error', 0.55);
-            const key =
-              res.reason === 'already_explored'
-                ? 'm.toast.scoutAlreadyExplored'
-                : res.reason === 'no_castle'
-                  ? 'm.toast.geologistNoCastle'
-                  : res.reason === 'unreachable'
-                    ? 'm.toast.scoutUnreachable'
-                    : 'm.toast.specialistMissing';
-            this.store.showToast(i18n.t(key));
-          }
+          this.sound.play('error', 0.55);
+          const key =
+            outcome.reason === 'already_explored'
+              ? 'm.toast.scoutAlreadyExplored'
+              : outcome.reason === 'no_castle'
+                ? 'm.toast.geologistNoCastle'
+                : outcome.reason === 'unreachable'
+                  ? 'm.toast.scoutUnreachable'
+                  : 'm.toast.specialistMissing';
+          this.store.showToast(i18n.t(key));
         }
         break;
       }
       case 'recall_specialist': {
-        const kind = p.kind === 'scout' ? UnitKind.Scout : UnitKind.Geologist;
-        const unit = findHQSpecialist(this.loop.unitManager, ownerId, kind);
-        if (unit) {
-          recallSpecialistToCastle(this.loop, unit);
-          if (ownerId === this.loop.localPlayerId) {
-            this.sound.play('click', 0.45);
-            this.store.showToast(i18n.t('m.toast.specialistRecalled'));
-          }
-        } else {
-          actionResult = 'rejected:missing';
+        if (outcome.ok && isLocal) {
+          this.sound.play('click', 0.45);
+          this.store.showToast(i18n.t('m.toast.specialistRecalled'));
         }
         break;
       }
     }
+
     const enrichedPayload: Record<string, unknown> = { ...p };
     if (cmd.type === 'place_building' && typeof p.kind === 'number') {
       enrichedPayload.kindName = buildingName(p.kind);
@@ -1515,90 +1219,13 @@ export class IsoGameSession {
     this.actionRecorder.record({
       tick: cmd.tick,
       gameTime: this.loop.state.gameTime,
-      source: this.lockstep ? (ownerId === this.loop.localPlayerId ? 'local' : 'remote') : 'local',
+      source: this.lockstep ? (isLocal ? 'local' : 'remote') : 'local',
       ownerId,
       type: cmd.type,
       payload: enrichedPayload,
-      result: actionResult,
+      result: outcome.resultCode,
     });
     this.syncStore();
-  }
-
-  private executeRecruit(ownerId: SeatPlayerId, role: string, buildingIndex: number): void {
-    const isMilitary = role === 'swordsman' || role === 'archer';
-
-    if (isMilitary) {
-      const target = this.loop.economy.getBuilding(buildingIndex);
-      const validBarracks =
-        target &&
-        target.ownerId === ownerId &&
-        target.kind === BuildingType.Barracks &&
-        target.constructionProgress >= 1.0 &&
-        target.hp > 0
-          ? target
-          : null;
-      if (!validBarracks) {
-        if (ownerId === this.loop.localPlayerId) {
-          this.sound.play('error', 0.55);
-          this.store.showToast(i18n.t('m.drawer.needBarracks'));
-        }
-        return;
-      }
-
-      const targetKind = role === 'archer' ? UnitKind.Bowman : UnitKind.Swordsman;
-      const res = orderBarracksRecruit(
-        this.loop.economy,
-        this.loop.unitManager,
-        this.loop.map,
-        validBarracks.index,
-        ownerId,
-        targetKind,
-      );
-      if (!res.ok) {
-        if (ownerId === this.loop.localPlayerId) {
-          this.sound.play('error', 0.55);
-          const key =
-            res.reason === 'no_weapons'
-              ? 'm.toast.needBarracksWeapon'
-              : res.reason === 'invalid_barracks'
-                ? 'm.drawer.needBarracks'
-                : 'm.toast.needSettlerResidences';
-          this.store.showToast(i18n.t(key));
-        }
-        return;
-      }
-      if (ownerId === this.loop.localPlayerId) {
-        this.sound.play('recruit', 0.65);
-        this.store.showToast(i18n.t('m.toast.recruitEnRoute'));
-      }
-      return;
-    }
-
-    // Specialist conversion (Geologist)
-    const spawnBuilding =
-      this.loop.economy.getBuilding(buildingIndex) ??
-      this.loop.economy.buildings.find((b) => b.ownerId === ownerId && b.kind === BuildingType.Castle && b.hp > 0);
-    if (!spawnBuilding) return;
-
-    const freeSettler = this.loop.unitManager
-      .getAliveUnits()
-      .find((u) => u.ownerId === ownerId && u.kind === UnitKind.Settler && u.assignedBuilding === null && !u.carrying);
-
-    if (!freeSettler) {
-      if (ownerId === this.loop.localPlayerId) {
-        this.sound.play('error', 0.55);
-        this.store.showToast(i18n.t('m.toast.needSettler'));
-      }
-      return;
-    }
-    if (role === 'geologist' && this.loop.economy.getResource(ResourceType.Tools, ownerId) >= 1) {
-      this.loop.economy.removeResource(ResourceType.Tools, 1, ownerId);
-    }
-    freeSettler.kind = UnitKind.Geologist;
-    if (ownerId === this.loop.localPlayerId) {
-      this.sound.play('recruit', 0.65);
-      this.store.showToast(i18n.t('m.toast.geologistReady'));
-    }
   }
 
   // ── Touch Tap & Mode Handlers ──────────────────────────────────────

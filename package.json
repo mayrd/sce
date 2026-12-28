@@ -24,8 +24,11 @@
     "typecheck": "tsc --noEmit",
     "validate:assets": "node scripts/validate_assets.mjs",
     "mp:relay": "node scripts/mp-relay.mjs",
+    "build:mcp": "vite build --config vite.mcp.config.ts",
+    "mcp:http": "node dist-mcp/sce-mcp.mjs",
+    "mcp:stdio": "node dist-mcp/sce-mcp.mjs --stdio",
     "check": "npm run typecheck && npm run validate:assets && npm test",
-    "check:full": "npm run check && npm run build && npm run test:ui"
+    "check:full": "npm run check && npm run build && npm run build:mcp && npm run test:ui"
   },
   "repository": {
     "type": "git",

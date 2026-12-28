@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+/**
+ * SCE — Settlers Couch Edition MCP Server CLI Entrypoint
+ *
+ * Modes:
+ * - Default / `--http`: Streamable HTTP server on MCP_HOST:MCP_PORT (default 0.0.0.0:8768)
+ *   - Endpoint: POST http://<host>:8768/mcp
+ *   - Health:   GET  http://<host>:8768/healthz
+ *   - Optional bearer auth via SCE_MCP_TOKEN env var
+ * - `--stdio`: Newline-delimited JSON-RPC over stdin/stdout for local CLI/IDE MCP clients
+ */
+
+import readline from 'node:readline';
+import { startMcpHttpServer } from './HttpServer';
+import { SceMcpServer } from './McpProtocol';
+
+function runStdioMode(): void {
+  const mcpServer = new SceMcpServer();
+  const rl = readline.createInterface({
+    input: process.stdin,
+    crlfDelay: Infinity,
+  });
+
+  const shutdown = (): void => {
+    mcpServer.dispose();
+    rl.close();
+    process.exit(0);
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+
+  rl.on('line', (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    let payload: unknown;
+    try {
+      payload = JSON.parse(trimmed);
+    } catch {
+      process.stdout.write(
+        `${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } })}\n`,
+      );
+      return;
+    }
+    void mcpServer
+      .handlePayload(payload)
+      .then((res) => {
+        if (res !== null) {
+          process.stdout.write(`${JSON.stringify(res)}\n`);
+        }
+      })
+      .catch((err) => {
+        process.stderr.write(`[sce-mcp] error: ${err instanceof Error ? err.message : String(err)}\n`);
+      });
+  });
+
+  rl.on('close', () => {
+    mcpServer.dispose();
+  });
+}
+
+async function main(): Promise<void> {
+  const args = new Set(process.argv.slice(2));
+  if (args.has('--stdio')) {
+    runStdioMode();
+    return;
+  }
+
+  const host = process.env.MCP_HOST ?? '0.0.0.0';
+  const port = Number(process.env.MCP_PORT || 8768);
+  const authToken = process.env.SCE_MCP_TOKEN;
+  const relayUrl = process.env.SCE_RELAY_URL ?? 'ws://127.0.0.1:8767';
+
+  const running = await startMcpHttpServer({ host, port, authToken, relayUrl });
+  console.log(
+    `SCE MCP server listening on http://${host}:${running.port}/mcp (relay: ${relayUrl}, auth: ${authToken ? 'enabled' : 'disabled'})`,
+  );
+
+  const shutdown = (): void => {
+    void running.close().finally(() => process.exit(0));
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+void main().catch((err) => {
+  console.error('[sce-mcp] fatal:', err);
+  process.exit(1);
+});
