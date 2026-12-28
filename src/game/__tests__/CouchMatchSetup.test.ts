@@ -1,6 +1,7 @@
 import { createCouchMatch, evaluateCouchMatchOutcome } from '../CouchMatchSetup';
 import { GameLoop } from '../GameLoop';
-import { BuildingType, ResourceType } from '../../economy/types';
+import { Economy } from '../Economy';
+import { ALL_RESOURCES, BuildingType, ResourceType } from '../../economy/types';
 
 describe('CouchMatchSetup (2–4 Players + AI + Teams)', () => {
   test('creates a 2P Co-op vs 2 AI match with shared allied vision and independent stockpiles', () => {
@@ -19,12 +20,21 @@ describe('CouchMatchSetup (2–4 Players + AI + Teams)', () => {
     // 4 Castles placed (one per seat): human seats start with 5 (3/2), AI seats with 3 (2/1) inside HQ
     const castles = loop.economy.buildings.filter((b) => b.kind === BuildingType.Castle);
     expect(castles).toHaveLength(4);
+    expect(loop.economy.logistics.getItems()).toHaveLength(0);
     for (const c of castles) {
       const expected = c.ownerId <= 2 ? 5 : 3;
       expect(c.garrisonUnitIds).toHaveLength(expected);
       for (const uid of c.garrisonUnitIds ?? []) {
         expect(loop.unitManager.getUnit(uid)?.isGarrisoned()).toBe(true);
       }
+      const stock = loop.economy.getStockpile(c.ownerId);
+      let totalStored = 0;
+      for (const r of ALL_RESOURCES) {
+        expect(c.inputBuffer[r]).toBe(stock[r]);
+        totalStored += c.inputBuffer[r];
+      }
+      expect(totalStored).toBeGreaterThan(0);
+      expect(totalStored).toBeLessThan(Economy.CASTLE_STORAGE_CAPACITY);
     }
 
     // Each AI starting GuardTower also starts garrisoned with 3 defenders (2/1)
@@ -45,15 +55,18 @@ describe('CouchMatchSetup (2–4 Players + AI + Teams)', () => {
     expect(loop.diplomacy.isHostile(2, 4)).toBe(true);
     expect(loop.diplomacy.areAllies(3, 4)).toBe(true);
 
-    // Per-player stockpiles are independent
+    // Per-player stockpiles & Castle warehouse inventories are independent and stay synced
+    const p1Castle = castles.find((b) => b.ownerId === 1)!;
+    const p2Castle = castles.find((b) => b.ownerId === 2)!;
     const p1PlanksBefore = loop.economy.getResource(ResourceType.Planks, 1);
     const p2PlanksBefore = loop.economy.getResource(ResourceType.Planks, 2);
     loop.economy.removeResource(ResourceType.Planks, 5, 2);
     expect(loop.economy.getResource(ResourceType.Planks, 1)).toBe(p1PlanksBefore);
     expect(loop.economy.getResource(ResourceType.Planks, 2)).toBe(p2PlanksBefore - 5);
+    expect(p1Castle.inputBuffer[ResourceType.Planks]).toBe(p1PlanksBefore);
+    expect(p2Castle.inputBuffer[ResourceType.Planks]).toBe(p2PlanksBefore - 5);
 
     // Shared allied Fog of War reveals teammate's (Player 2) Castle!
-    const p2Castle = castles.find((b) => b.ownerId === 2)!;
     expect(loop.map.isExplored(p2Castle.x, p2Castle.y)).toBe(true);
 
     // Match starts in playing state

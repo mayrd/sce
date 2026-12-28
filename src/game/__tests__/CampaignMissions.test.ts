@@ -15,7 +15,7 @@ import {
   markCampaignCompleted,
   CAMPAIGN_PROGRESS_KEY,
 } from '../CampaignMissions';
-import { BuildingType, RESOURCE_COUNT, ResourceType, maxHp, maxSettlers } from '../../economy/types';
+import { ALL_RESOURCES, BuildingType, RESOURCE_COUNT, ResourceType, maxHp, maxSettlers } from '../../economy/types';
 import { UnitKind, UnitStance } from '../types';
 import { GameLoop } from '../GameLoop';
 
@@ -63,6 +63,13 @@ describe('Settlers II Campaign — Chapter I (The Beginning)', () => {
     const enemyUnits = loop.unitManager.getAliveUnits().filter((u) => u.ownerId !== 1);
     expect(enemies).toHaveLength(0);
     expect(enemyUnits).toHaveLength(0);
+
+    const p1Castle = loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === BuildingType.Castle)!;
+    const p1Stock = loop.economy.getStockpile(1);
+    expect(loop.economy.logistics.getItems()).toHaveLength(0);
+    for (const r of ALL_RESOURCES) {
+      expect(p1Castle.inputBuffer[r]).toBe(p1Stock[r]);
+    }
 
     expect(loop.portalGate).not.toBeNull();
     expect(loop.portalGate!.x).toBe(66);
@@ -204,6 +211,20 @@ describe('Settlers II Campaign — Chapter II (Neighbor at the Gate)', () => {
     expect(loop.map.get(gate.x, gate.y)!.territory).toBe(2);
     expect(gate.ownerId).toBe(2);
     expect(gate.captured).toBe(false);
+
+    const p1Castle = loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === BuildingType.Castle)!;
+    const p2Castle = loop.economy.buildings.find((b) => b.ownerId === 2 && b.kind === BuildingType.Castle)!;
+    const p1Stock = loop.economy.getStockpile(1);
+    const p2Stock = loop.economy.getStockpile(2);
+    const allItems = loop.economy.logistics.getItems();
+    const p1Ground = allItems.filter((it) => loop.map.get(Math.floor(it.x), Math.floor(it.y))?.territory === 1);
+    const p2Ground = allItems.filter((it) => loop.map.get(Math.floor(it.x), Math.floor(it.y))?.territory === 2);
+    expect(p1Ground).toHaveLength(0);
+    for (const r of ALL_RESOURCES) {
+      expect(p1Castle.inputBuffer[r]).toBe(p1Stock[r]);
+      const p2OnGround = p2Ground.filter((it) => it.type === r).length;
+      expect(p2Castle.inputBuffer[r] + p2OnGround).toBe(p2Stock[r]);
+    }
 
     // EnemyAI is configured passive / non-attacking
     expect(loop.aiControllers).toHaveLength(1);

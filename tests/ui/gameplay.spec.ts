@@ -359,8 +359,12 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('selection-sheet')).toContainText('5/40');
     await expect(page.getByTestId('castle-promotion-card')).toBeVisible();
     await expect(page.getByTestId('storage-inventory-card')).toBeVisible();
-    await expect(page.getByTestId('storage-summary')).toContainText('50');
+    await expect(page.getByTestId('storage-summary')).toContainText('110/200');
+    await expect(page.getByTestId('storage-stocked-chips')).toBeVisible();
     const woodStorageBtn = page.getByTestId('storage-row-0');
+    await expect(woodStorageBtn).toHaveAttribute('data-stored', '30');
+    await expect(page.getByTestId('storage-row-11')).toHaveAttribute('data-stored', '22');
+    await expect(page.getByTestId('storage-row-3')).toHaveAttribute('data-stored', '4');
     await expect(woodStorageBtn).toHaveAttribute('data-allowed', 'true');
     await woodStorageBtn.click();
     await expect(woodStorageBtn).toHaveAttribute('data-allowed', 'false');
@@ -369,6 +373,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('btn-promote-swordsman-0')).toHaveText(/↑\s*1$/);
     await page.getByTestId('btn-promote-swordsman-0').click();
     await expect(page.getByTestId('btn-promote-swordsman-1')).toBeVisible();
+    await expect(page.getByTestId('storage-row-3')).toHaveAttribute('data-stored', '3');
+    await expect(page.getByTestId('storage-summary')).toContainText('109/200');
     const castleSheet = await page.evaluate(() => {
       const sheet = document.querySelector('[data-testid="selection-sheet"]') as HTMLElement | null;
       const topbar = document.querySelector('.m-topbar') as HTMLElement | null;

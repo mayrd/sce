@@ -126,8 +126,8 @@ export class Economy {
 
   /** Base storage capacity without any StorageYard buildings. */
   static readonly BASE_STORAGE = 50;
-  /** Internal warehouse capacity of each Castle building (matches BASE_STORAGE). */
-  static readonly CASTLE_STORAGE_CAPACITY = 50;
+  /** Internal warehouse capacity of each Castle building (holds full starting stockpile plus early surplus). */
+  static readonly CASTLE_STORAGE_CAPACITY = 200;
   /** Additional storage capacity per completed StorageYard building. */
   static readonly STORAGE_PER_YARD = 50;
   /** Settlers IV rule: max output items piled in front of a production building before it pauses. */
@@ -247,15 +247,130 @@ export class Economy {
     return added;
   }
 
-  removeResource(r: ResourceType, amount: number, ownerId = 1): boolean {
+  removeResource(
+    r: ResourceType,
+    amount: number,
+    ownerId = 1,
+    syncWarehouse = true,
+    preferredBuildingIndex?: number,
+  ): boolean {
     const disc = r as number;
     const stock = this.getStockpile(ownerId);
     const current = stock[disc] || 0;
     if (current >= amount) {
       stock[disc] = current - amount;
+      if (syncWarehouse) {
+        this.withdrawFromWarehouses(r, amount, ownerId, preferredBuildingIndex);
+      }
       return true;
     }
     return false;
+  }
+
+  /**
+   * Copy an owner's current starting stockpile 1:1 into their Castle's physical warehouse
+   * inventory (`inputBuffer`). Idempotent: resets the Castle's stored goods before seeding.
+   */
+  seedCastleStartingStock(castle: BuildingData, ownerId = castle.ownerId): number {
+    if (castle.kind !== BuildingType.Castle) return 0;
+    for (const r of ALL_RESOURCES) {
+      castle.inputBuffer[r as number] = 0;
+    }
+    const stock = this.getStockpile(ownerId);
+    let total = 0;
+    for (const r of ALL_RESOURCES) {
+      const amt = Math.max(0, Math.floor(stock[r as number] ?? 0));
+      if (amt > 0) {
+        total += this.depositBuildingInput(castle, r, amt);
+      }
+    }
+    return total;
+  }
+
+  /**
+   * Deduct up to `amount` units of `r` from the owner's completed warehouses
+   * (`preferredBuildingIndex` first, then Castles, then StorageYards/Storehouses).
+   */
+  withdrawFromWarehouses(
+    r: ResourceType,
+    amount: number,
+    ownerId = 1,
+    preferredBuildingIndex?: number,
+  ): number {
+    let remaining = Math.max(0, Math.floor(amount));
+    if (remaining <= 0) return 0;
+    const disc = r as number;
+    const hubs = this.buildings
+      .filter(
+        (b) =>
+          b.ownerId === ownerId &&
+          b.hp > 0 &&
+          b.constructionProgress >= 1.0 &&
+          this.isStorageBuilding(b.kind) &&
+          (b.inputBuffer[disc] ?? 0) > 0,
+      )
+      .sort((a, b) => {
+        const aPref = a.index === preferredBuildingIndex ? 0 : 1;
+        const bPref = b.index === preferredBuildingIndex ? 0 : 1;
+        if (aPref !== bPref) return aPref - bPref;
+        const aCastle = a.kind === BuildingType.Castle ? 0 : 1;
+        const bCastle = b.kind === BuildingType.Castle ? 0 : 1;
+        if (aCastle !== bCastle) return aCastle - bCastle;
+        return a.index - b.index;
+      });
+    let withdrawn = 0;
+    for (const hub of hubs) {
+      if (remaining <= 0) break;
+      const avail = Math.max(0, hub.inputBuffer[disc] ?? 0);
+      const take = Math.min(avail, remaining);
+      if (take > 0) {
+        hub.inputBuffer[disc] = Math.max(0, avail - take);
+        remaining -= take;
+        withdrawn += take;
+      }
+    }
+    return withdrawn;
+  }
+
+  /**
+   * Deposit up to `amount` units of `r` into the owner's completed warehouses
+   * (`preferredBuildingIndex` first, then Castles, then StorageYards/Storehouses).
+   */
+  depositIntoWarehouses(
+    r: ResourceType,
+    amount: number,
+    ownerId = 1,
+    preferredBuildingIndex?: number,
+  ): number {
+    let remaining = Math.max(0, Math.floor(amount));
+    if (remaining <= 0) return 0;
+    const hubs = this.buildings
+      .filter(
+        (b) =>
+          b.ownerId === ownerId &&
+          b.hp > 0 &&
+          b.constructionProgress >= 1.0 &&
+          this.isStorageBuilding(b.kind),
+      )
+      .sort((a, b) => {
+        const aPref = a.index === preferredBuildingIndex ? 0 : 1;
+        const bPref = b.index === preferredBuildingIndex ? 0 : 1;
+        if (aPref !== bPref) return aPref - bPref;
+        const aCastle = a.kind === BuildingType.Castle ? 0 : 1;
+        const bCastle = b.kind === BuildingType.Castle ? 0 : 1;
+        if (aCastle !== bCastle) return aCastle - bCastle;
+        return a.index - b.index;
+      });
+    let deposited = 0;
+    for (const hub of hubs) {
+      if (remaining <= 0) break;
+      const accepted = this.depositBuildingInput(hub, r, remaining);
+      if (accepted > 0) {
+        remaining -= accepted;
+        deposited += accepted;
+      }
+    }
+    return deposited;
   }
 
   canAfford(cost: CostItem[], ownerId = 1): boolean {

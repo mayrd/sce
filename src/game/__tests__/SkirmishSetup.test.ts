@@ -3,7 +3,7 @@ import { CombatAI } from '../CombatAI';
 import { UnitManager } from '../UnitManager';
 import { UnitKind, UnitStance } from '../types';
 import { Map as GameMap } from '../Map';
-import { BuildingType, ResourceType } from '../../economy/types';
+import { BuildingType, ResourceType, ALL_RESOURCES } from '../../economy/types';
 
 describe('SkirmishSetup & Core Fixes', () => {
   test('createRomanSkirmish initializes Player 1 and Enemy 2 with separate territories', () => {
@@ -17,6 +17,13 @@ describe('SkirmishSetup & Core Fixes', () => {
     const p2Castle = p2Buildings[0];
     expect(p1Castle.garrisonUnitIds).toHaveLength(5);
     expect(p2Castle.garrisonUnitIds).toHaveLength(3);
+    expect(loop.economy.logistics.getItems()).toHaveLength(0);
+    for (const c of [p1Castle, p2Castle]) {
+      const stock = loop.economy.getStockpile(c.ownerId);
+      for (const r of ALL_RESOURCES) {
+        expect(c.inputBuffer[r]).toBe(stock[r]);
+      }
+    }
     expect(loop.map.get(p1Castle.x, p1Castle.y)?.territory).toBe(PLAYER_ID);
     expect(loop.map.get(p2Castle.x, p2Castle.y)?.territory).toBe(ENEMY_ID);
     expect(checkMatchOutcome(loop)).toBe('playing');
@@ -111,6 +118,7 @@ describe('SkirmishSetup & Core Fixes', () => {
     const res = recruitPlayerUnit(loop, UnitKind.Swordsman);
     expect(res.ok).toBe(true);
     expect(loop.economy.resources[ResourceType.Weapons]).toBe(weaponsBefore - 1);
+    expect(castle.inputBuffer[ResourceType.Weapons]).toBe(weaponsBefore - 1);
     const spawned = loop.unitManager.getUnit(res.unitId!);
     expect(spawned?.ownerId).toBe(PLAYER_ID);
   });
@@ -125,24 +133,39 @@ describe('SkirmishSetup & Core Fixes', () => {
 
   test('Viking skirmish starts with bonus timber and honey/mead', () => {
     const loop = createRomanSkirmish({ width: 80, height: 80, nation: 'vikings' });
+    const castle = loop.economy.buildings.find((b) => b.ownerId === PLAYER_ID && b.kind === BuildingType.Castle)!;
     expect(loop.economy.resources[ResourceType.Wood]).toBe(32);
     expect(loop.economy.resources[ResourceType.Planks]).toBe(22);
     expect(loop.economy.resources[ResourceType.Honey]).toBe(6);
     expect(loop.economy.resources[ResourceType.Mead]).toBe(4);
+    expect(castle.inputBuffer[ResourceType.Wood]).toBe(32);
+    expect(castle.inputBuffer[ResourceType.Planks]).toBe(22);
+    expect(castle.inputBuffer[ResourceType.Honey]).toBe(6);
+    expect(castle.inputBuffer[ResourceType.Mead]).toBe(4);
+    expect(loop.economy.logistics.getItems()).toHaveLength(0);
   });
 
   test('Incas, Trojans, and Dark Tribe skirmishes start with faction bonuses', () => {
     const incas = createRomanSkirmish({ width: 80, height: 80, nation: 'incas' });
+    const incasCastle = incas.economy.buildings.find((b) => b.ownerId === PLAYER_ID && b.kind === BuildingType.Castle)!;
     expect(incas.economy.resources[ResourceType.Gold]).toBe(8);
     expect(incas.economy.resources[ResourceType.Stone]).toBe(28);
+    expect(incasCastle.inputBuffer[ResourceType.Gold]).toBe(8);
+    expect(incasCastle.inputBuffer[ResourceType.Stone]).toBe(28);
 
     const trojans = createRomanSkirmish({ width: 80, height: 80, nation: 'trojans' });
+    const trojansCastle = trojans.economy.buildings.find((b) => b.ownerId === PLAYER_ID && b.kind === BuildingType.Castle)!;
     expect(trojans.economy.resources[ResourceType.Sulfur]).toBe(6);
     expect(trojans.economy.resources[ResourceType.Weapons]).toBe(6);
+    expect(trojansCastle.inputBuffer[ResourceType.Sulfur]).toBe(6);
+    expect(trojansCastle.inputBuffer[ResourceType.Weapons]).toBe(6);
 
     const dark = createRomanSkirmish({ width: 80, height: 80, nation: 'dark' });
+    const darkCastle = dark.economy.buildings.find((b) => b.ownerId === PLAYER_ID && b.kind === BuildingType.Castle)!;
     expect(dark.economy.resources[ResourceType.Coal]).toBe(10);
     expect(dark.economy.resources[ResourceType.Weapons]).toBe(6);
+    expect(darkCastle.inputBuffer[ResourceType.Coal]).toBe(10);
+    expect(darkCastle.inputBuffer[ResourceType.Weapons]).toBe(6);
   });
 
   test('starts with enough free settlers (>= 16) and housing cap (>= 28) for early expansion', () => {

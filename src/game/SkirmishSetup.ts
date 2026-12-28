@@ -17,7 +17,6 @@ import {
   evaluateVictoryCondition,
 } from './VictoryConditions';
 import { spawnHQSpecialists } from './HQSpecialists';
-import { resolveBuildingFlagTile } from './WorkerActivity';
 
 export const PLAYER_ID = 1;
 export const ENEMY_ID = 2;
@@ -145,6 +144,7 @@ export function createRomanSkirmish(config: SkirmishConfig = DEFAULT_CONFIG): Ga
   const px = Math.floor(map.width * 0.28);
   const py = Math.floor(map.height * 0.28);
   const p1Castle = addCompletedBuilding(eco, BuildingType.Castle, px, py, PLAYER_ID);
+  eco.seedCastleStartingStock(p1Castle, PLAYER_ID);
 
   // Starting Castle garrison (3 Swordsmen + 2 Bowmen = 5; 0 loose soldiers on meadow)
   for (const kind of [
@@ -159,13 +159,6 @@ export function createRomanSkirmish(config: SkirmishConfig = DEFAULT_CONFIG): Ga
     g.stance = UnitStance.Defensive;
     eco.garrisonUnit(p1Castle.index, g.id);
     g.garrison(p1Castle.index);
-  }
-
-  // Physical starting supply crates beside the Castle flag for carriers & visual life
-  const p1CastleFlag = resolveBuildingFlagTile(map, p1Castle);
-  for (let i = 0; i < 2; i++) {
-    eco.logistics.spawnItem(ResourceType.Planks, p1CastleFlag.x, p1CastleFlag.y);
-    eco.logistics.spawnItem(ResourceType.Stone, p1CastleFlag.x, p1CastleFlag.y);
   }
 
   // Starting settlers (18 Settlers + 3 Workers + 1 HQ Geologist + 1 HQ Scout + 5 Castle garrison = 28)
@@ -203,6 +196,7 @@ export function createRomanSkirmish(config: SkirmishConfig = DEFAULT_CONFIG): Ga
   const ex = Math.floor(map.width * 0.72);
   const ey = Math.floor(map.height * 0.72);
   const p2Castle = addCompletedBuilding(eco, BuildingType.Castle, ex, ey, ENEMY_ID);
+  eco.seedCastleStartingStock(p2Castle, ENEMY_ID);
   for (const kind of [UnitKind.Swordsman, UnitKind.Swordsman, UnitKind.Bowman]) {
     const g = loop.unitManager.spawnUnit(kind, p2Castle.x, p2Castle.y);
     g.ownerId = ENEMY_ID;
@@ -373,30 +367,30 @@ export function recruitPlayerUnit(
     if ((eco.resources[ResourceType.Weapons] ?? 0) < 1) {
       return { ok: false, reason: 'Requires 1 Weapon (build Weaponsmith)' };
     }
-    eco.resources[ResourceType.Weapons] -= 1;
+    eco.removeResource(ResourceType.Weapons, 1, PLAYER_ID);
   } else if (kind === UnitKind.SquadLeader) {
     if ((eco.resources[ResourceType.Gold] ?? 0) < 1 || (eco.resources[ResourceType.Weapons] ?? 0) < 1) {
       return { ok: false, reason: 'Requires 1 Gold & 1 Weapon' };
     }
-    eco.resources[ResourceType.Gold] -= 1;
-    eco.resources[ResourceType.Weapons] -= 1;
+    eco.removeResource(ResourceType.Gold, 1, PLAYER_ID);
+    eco.removeResource(ResourceType.Weapons, 1, PLAYER_ID);
   } else if (kind === UnitKind.WarMachine) {
     if ((eco.resources[ResourceType.Planks] ?? 0) < 3 || (eco.resources[ResourceType.IronIngots] ?? 0) < 2) {
       return { ok: false, reason: 'Requires 3 Planks & 2 Iron Ingots' };
     }
-    eco.resources[ResourceType.Planks] -= 3;
-    eco.resources[ResourceType.IronIngots] -= 2;
+    eco.removeResource(ResourceType.Planks, 3, PLAYER_ID);
+    eco.removeResource(ResourceType.IronIngots, 2, PLAYER_ID);
   } else if (kind === UnitKind.DonkeyCart) {
     if ((eco.resources[ResourceType.Planks] ?? 0) < 2 || (eco.resources[ResourceType.Tools] ?? 0) < 1) {
       return { ok: false, reason: 'Requires 2 Planks & 1 Tool' };
     }
-    eco.resources[ResourceType.Planks] -= 2;
-    eco.resources[ResourceType.Tools] -= 1;
+    eco.removeResource(ResourceType.Planks, 2, PLAYER_ID);
+    eco.removeResource(ResourceType.Tools, 1, PLAYER_ID);
   } else if (kind === UnitKind.Geologist || kind === UnitKind.Thief || kind === UnitKind.Gardener) {
     if ((eco.resources[ResourceType.Tools] ?? 0) < 1) {
       return { ok: false, reason: 'Requires 1 Tool (build Toolsmith)' };
     }
-    eco.resources[ResourceType.Tools] -= 1;
+    eco.removeResource(ResourceType.Tools, 1, PLAYER_ID);
   }
 
   // Convert the chosen free Settler into the recruited soldier/specialist
