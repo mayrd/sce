@@ -1,4 +1,5 @@
 import { BuildingType, RESOURCE_COUNT, ResourceType, buildingInputs, buildingOutputs, garrisonRoleLimits } from '../../economy/types';
+import { GUARD_TOWER_INFLUENCE_RADIUS, getBuildingInfluenceRadius } from '../BuildCapabilities';
 import { createCampaignMatch } from '../CampaignMissions';
 import { createCouchMatch } from '../CouchMatchSetup';
 import type { BuildingData } from '../Economy';
@@ -12,7 +13,10 @@ import {
   promoteCastleSoldier,
 } from '../SoldierRanks';
 import { ENEMY_ID, PLAYER_ID, createRomanSkirmish } from '../SkirmishSetup';
+import { TerritoryManager } from '../TerritoryManager';
 import {
+  TOWER_ASSAULT_RANGE,
+  TOWER_ASSAULT_RANGE_IN_TOWER_RADII,
   callCastleSoldierToTower,
   getBuildingGarrisonBreakdown,
   getTowerSoldierTransferLists,
@@ -965,5 +969,77 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
         Math.hypot(c.x - lostTower.x, c.y - lostTower.y) <= c.radius,
     );
     expect(coversLostTower).toBe(false);
+  });
+
+  test('sets TOWER_ASSAULT_RANGE to exactly 2.5x GuardTower influence radius (25 tiles)', () => {
+    expect(TOWER_ASSAULT_RANGE_IN_TOWER_RADII).toBe(2.5);
+    expect(GUARD_TOWER_INFLUENCE_RADIUS).toBe(10);
+    expect(TOWER_ASSAULT_RANGE).toBe(GUARD_TOWER_INFLUENCE_RADIUS * 2.5);
+    expect(TOWER_ASSAULT_RANGE).toBe(TerritoryManager.TOWER_RADIUS * 2.5);
+    expect(TOWER_ASSAULT_RANGE).toBe(getBuildingInfluenceRadius(BuildingType.GuardTower) * 2.5);
+
+    const map = makeFlatMap(64, 64);
+    const loop = new GameLoop(map);
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const friendly = addBuilding(loop, BuildingType.GuardTower, 10, 20, 1);
+    stationSoldier(loop, friendly, UnitKind.Swordsman, 0);
+    stationSoldier(loop, friendly, UnitKind.Swordsman, 0);
+    stationSoldier(loop, friendly, UnitKind.Swordsman, 0);
+
+    // Distance 25 straight east: allowed
+    const enemyTowerAt25 = addBuilding(loop, BuildingType.GuardTower, 35, 20, ENEMY_ID);
+    stationSoldier(loop, enemyTowerAt25, UnitKind.Swordsman, 0);
+    const planStraight = planTowerAssault(
+      loop.economy,
+      loop.unitManager,
+      loop.diplomacy,
+      1,
+      enemyTowerAt25.index,
+    );
+    expect(planStraight.sourceTowerCount).toBe(1);
+    expect(planStraight.maxAttackers).toBe(2);
+
+    // Diagonal distance hypot(20, 15) = 25: allowed
+    const enemyFortressAtDiag25 = addBuilding(loop, BuildingType.Fortress, 30, 35, ENEMY_ID);
+    stationSoldier(loop, enemyFortressAtDiag25, UnitKind.Swordsman, 0);
+    const planDiag = planTowerAssault(
+      loop.economy,
+      loop.unitManager,
+      loop.diplomacy,
+      1,
+      enemyFortressAtDiag25.index,
+    );
+    expect(planDiag.sourceTowerCount).toBe(1);
+    expect(planDiag.maxAttackers).toBe(2);
+
+    // Distance 26 straight east: out of range
+    const enemyCastleAt26 = addBuilding(loop, BuildingType.Castle, 36, 20, ENEMY_ID);
+    const planOut = planTowerAssault(
+      loop.economy,
+      loop.unitManager,
+      loop.diplomacy,
+      1,
+      enemyCastleAt26.index,
+    );
+    expect(planOut.sourceTowerCount).toBe(0);
+    expect(planOut.maxAttackers).toBe(0);
+    expect(
+      launchTowerAssault(loop.economy, loop.unitManager, map, loop.diplomacy, 1, enemyCastleAt26.index, 2),
+    ).toEqual({ ok: false, dispatchedCount: 0, sourceTowerCount: 0 });
+
+    // Launch against distance 25 enemy tower succeeds
+    const resInRange = launchTowerAssault(
+      loop.economy,
+      loop.unitManager,
+      map,
+      loop.diplomacy,
+      1,
+      enemyTowerAt25.index,
+      2,
+    );
+    expect(resInRange.ok).toBe(true);
+    expect(resInRange.dispatchedCount).toBe(2);
   });
 });
