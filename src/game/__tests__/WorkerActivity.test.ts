@@ -5,12 +5,15 @@ import { UnitManager } from '../UnitManager';
 import { WorkerAI } from '../WorkerAI';
 import { Terrain, UnitKind } from '../types';
 import { BuildingType, ResourceType } from '../../economy/types';
+import { GameLoop } from '../GameLoop';
 import {
   BUILDING_DOOR_ANCHORS,
   BuildingSpriteNation,
+  FLAG_INPUT_WARE_TILE_OFFSET,
   computeBuildingProductionInfo,
   getBuildingWorkLayout,
   getForestTreeInfo,
+  resolveBuildingFlagTile,
   resolveDoorwayDropTile,
   tickWorkerActivity,
   WorkerVisualEvent,
@@ -794,5 +797,187 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
 
     expect(plantedEvents).toBeGreaterThanOrEqual(2);
     expect(returnedInsideAfterPlant).toBeGreaterThanOrEqual(2);
+  });
+
+  test('fisherman equips rod (not scythe), emits water splash chips on cast/reel, and catches Fish; waterworks equips bucket', () => {
+    const map = createFlatGrassMap(24);
+    for (let y = 10; y <= 14; y++) {
+      for (let x = 12; x <= 15; x++) {
+        map.setTerrain(x, y, Terrain.Water);
+      }
+    }
+
+    const fishLayout = getBuildingWorkLayout(BuildingType.Fisherman, 'romans');
+    expect(fishLayout.tool).toBe('rod');
+    expect(fishLayout.chipKind).toBe('water');
+
+    const waterLayout = getBuildingWorkLayout(BuildingType.Waterworks, 'romans');
+    expect(waterLayout.tool).toBe('bucket');
+    expect(waterLayout.chipKind).toBe('water');
+
+    const economy = new Economy();
+    economy.addResource(ResourceType.Planks, 20);
+    economy.addResource(ResourceType.Stone, 20);
+    const hut = economy.tryPlaceBuilding(BuildingType.Fisherman, 9, 12, map, 1)!;
+    hut.constructionProgress = 1.0;
+    hut.isActive = true;
+
+    const um = new UnitManager();
+    const fisher = um.spawnUnit(UnitKind.Settler, 10, 12);
+    fisher.ownerId = 1;
+    fisher.assignTo(hut.index);
+    hut.assignedSettlers.push(fisher.id);
+
+    const events: WorkerVisualEvent[] = [];
+    let sawRodWorking = false;
+    let sawCaughtFish = false;
+
+    for (let t = 0; t < 240; t++) {
+      um.tick(map);
+      tickWorkerActivity(fisher, hut, economy, map, events, t, 'romans');
+      if (fisher.workPhase === 'working') {
+        expect(fisher.workTool).toBe('rod');
+        expect(fisher.workTool).not.toBe('scythe');
+        sawRodWorking = true;
+      }
+      if (fisher.carrying?.resource === ResourceType.Fish) {
+        sawCaughtFish = true;
+        break;
+      }
+    }
+
+    expect(sawRodWorking).toBe(true);
+    expect(sawCaughtFish).toBe(true);
+
+    const splashEvents = events.filter((e) => e.type === 'work_chips');
+    expect(splashEvents).toHaveLength(2);
+    expect(splashEvents.every((e) => e.kind === 'water')).toBe(true);
+  });
+
+  test('resolveBuildingFlagTile places flags in front of standard, radius-1, mountain mine, and shore buildings', () => {
+    const map = createFlatGrassMap(32);
+
+    // Standard building: (bx+1, by+1)
+    expect(resolveBuildingFlagTile(map, { kind: BuildingType.Woodcutter, x: 10, y: 10 })).toEqual({ x: 11, y: 11 });
+    expect(resolveBuildingFlagTile(map, { kind: BuildingType.Sawmill, x: 10, y: 10 })).toEqual({ x: 11, y: 11 });
+    expect(resolveBuildingFlagTile(map, { kind: BuildingType.GuardTower, x: 10, y: 10 })).toEqual({ x: 11, y: 11 });
+
+    // Large radius-1 building: outside footprint even before syncBuildingBlockers
+    expect(resolveBuildingFlagTile(map, { kind: BuildingType.Castle, x: 10, y: 10 })).toEqual({ x: 11, y: 12 });
+    expect(resolveBuildingFlagTile(map, { kind: BuildingType.Fortress, x: 10, y: 10 })).toEqual({ x: 11, y: 12 });
+
+    // Mountain mine with mountain in front and grass behind stays in front on mountain
+    for (let dy = 0; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        map.setTerrain(20 + dx, 12 + dy, Terrain.Mountain);
+      }
+    }
+    expect(resolveBuildingFlagTile(map, { kind: BuildingType.GoldMine, x: 20, y: 12 })).toEqual({ x: 21, y: 13 });
+
+    // Water-adjacent Fisherman skips water [1,1] and picks dry front tile [0,1] or [1,0]
+    map.setTerrain(7, 25, Terrain.Water);
+    const fishFlag = resolveBuildingFlagTile(map, { kind: BuildingType.Fisherman, x: 6, y: 24 });
+    expect(
+      (fishFlag.x === 6 && fishFlag.y === 25) || (fishFlag.x === 7 && fishFlag.y === 24),
+    ).toBe(true);
+  });
+
+  test('sawmill worker fetches Wood at the left side of its flag and deposits Planks at the flag tile', () => {
+    const map = createFlatGrassMap(28);
+    const economy = new Economy();
+    economy.addResource(ResourceType.Planks, 20);
+    economy.addResource(ResourceType.Stone, 20);
+    const sawmill = economy.tryPlaceBuilding(BuildingType.Sawmill, 10, 10, map, 1)!;
+    sawmill.constructionProgress = 1.0;
+    sawmill.isActive = true;
+    sawmill.inputBuffer[ResourceType.Wood] = 2;
+
+    const flagTile = resolveBuildingFlagTile(map, sawmill);
+    const expectedInputX = flagTile.x + FLAG_INPUT_WARE_TILE_OFFSET.dx;
+    const expectedInputY = flagTile.y + FLAG_INPUT_WARE_TILE_OFFSET.dy;
+
+    const um = new UnitManager();
+    const worker = um.spawnUnit(UnitKind.Settler, flagTile.x, flagTile.y);
+    worker.ownerId = 1;
+    worker.assignTo(sawmill.index);
+    worker.workPhase = 'inside';
+    worker.workTimer = 0;
+    sawmill.assignedSettlers.push(worker.id);
+
+    const events: WorkerVisualEvent[] = [];
+    let checkedPickupAtFlag = false;
+    let sawPlankAtFlag = false;
+
+    for (let t = 0; t < 240; t++) {
+      um.tick(map);
+      tickWorkerActivity(worker, sawmill, economy, map, events, t, 'romans');
+      const phase: string = worker.workPhase;
+      if (phase === 'fetching_input' && worker.actionCue === 'pick_up' && !checkedPickupAtFlag) {
+        checkedPickupAtFlag = true;
+        expect(worker.x).toBeCloseTo(expectedInputX, 2);
+        expect(worker.y).toBeCloseTo(expectedInputY, 2);
+      }
+      const planks = economy.logistics.getItems().filter((i) => i.type === ResourceType.Planks);
+      if (planks.length >= 1) {
+        sawPlankAtFlag = true;
+        expect(planks[0].x).toBe(flagTile.x);
+        expect(planks[0].y).toBe(flagTile.y);
+        break;
+      }
+    }
+
+    expect(checkedPickupAtFlag).toBe(true);
+    expect(sawPlankAtFlag).toBe(true);
+  });
+
+  test('GameLoop stockpile dispatch spawns at Castle flag and WorkerAI delivers directly to workshop flag', () => {
+    const map = createFlatGrassMap(32);
+    const loop = new GameLoop(map);
+    loop.economy.addResource(ResourceType.Planks, 20);
+    loop.economy.addResource(ResourceType.Stone, 20);
+    loop.economy.addResource(ResourceType.Wood, 5);
+
+    const castle = loop.economy.tryPlaceBuilding(BuildingType.Castle, 8, 8, map, 1)!;
+    castle.constructionProgress = 1.0;
+    castle.isActive = true;
+    const castleFlag = resolveBuildingFlagTile(map, castle);
+
+    const sawmill = loop.economy.tryPlaceBuilding(BuildingType.Sawmill, 16, 10, map, 1)!;
+    sawmill.constructionProgress = 1.0;
+    sawmill.isActive = true;
+    const sawmillFlag = resolveBuildingFlagTile(map, sawmill);
+
+    // Block building footprints just like live GameLoop does every tick
+    map.syncBuildingBlockers([
+      { x: castle.x, y: castle.y, hp: castle.hp, radius: 1 },
+      { x: sawmill.x, y: sawmill.y, hp: sawmill.hp, radius: 0 },
+    ]);
+
+    expect(loop.economy.dispatchStockpileForDemand(ResourceType.Wood, 1, sawmill.x, sawmill.y, true, false, 0)).toBe(true);
+    const dispatched = loop.economy.logistics.getItems().filter((i) => i.type === ResourceType.Wood);
+    expect(dispatched).toHaveLength(1);
+    expect(dispatched[0].x).toBe(castleFlag.x);
+    expect(dispatched[0].y).toBe(castleFlag.y);
+
+    const carrier = loop.unitManager.spawnUnit(UnitKind.Settler, castleFlag.x, castleFlag.y);
+    carrier.ownerId = 1;
+    const ai = new WorkerAI(loop.economy, loop.unitManager, map);
+    loop.economy.tick(1.0);
+
+    let sawDeliveryCueAtFlag = false;
+    for (let t = 0; t < 200; t++) {
+      loop.unitManager.tick(map);
+      ai.logisticsTick();
+      if (carrier.actionCue === 'put_down' && sawmill.inputBuffer[ResourceType.Wood] >= 1) {
+        sawDeliveryCueAtFlag = true;
+        expect(carrier.actionCueX).toBeCloseTo(sawmillFlag.x + FLAG_INPUT_WARE_TILE_OFFSET.dx, 3);
+        expect(carrier.actionCueY).toBeCloseTo(sawmillFlag.y + FLAG_INPUT_WARE_TILE_OFFSET.dy, 3);
+        expect(Math.hypot(carrier.x - sawmillFlag.x, carrier.y - sawmillFlag.y)).toBeLessThanOrEqual(1.05);
+        break;
+      }
+    }
+
+    expect(sawDeliveryCueAtFlag).toBe(true);
+    expect(sawmill.inputBuffer[ResourceType.Wood]).toBeGreaterThanOrEqual(1);
   });
 });

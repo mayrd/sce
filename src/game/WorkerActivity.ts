@@ -25,13 +25,20 @@ import { Map as GameMap } from './Map';
 import { Terrain, UnitState } from './types';
 import { BuildingType, ResourceType, buildingOutputs, productionInterval, requiresSettler } from '../economy/types';
 import { Pathfinder } from './Pathfinder';
-import type { BuildingHealthStatus } from './BuildCapabilities';
+import {
+  getBuildingFootprintRadius,
+  isMineBuilding,
+  type BuildingHealthStatus,
+} from './BuildCapabilities';
+
+/** Fractional tile offset from a building's flag tile to its left-side waiting input stack (~-12, +2 px iso). */
+export const FLAG_INPUT_WARE_TILE_OFFSET = { dx: -0.125, dy: 0.25 } as const;
 
 export interface WorkerVisualEvent {
   type: 'tree_fall' | 'tree_plant' | 'work_chips' | 'produce';
   x: number;
   y: number;
-  kind?: 'wood' | 'stone' | 'grain';
+  kind?: 'wood' | 'stone' | 'grain' | 'water';
   fallDir?: 1 | -1;
   treeKind?: ForestTreeKind;
 }
@@ -67,22 +74,24 @@ export interface BuildingWorkLayout {
   doorPx: BuildingDoorAnchor;
   inputPile: { dx: number; dy: number };
   station: { dx: number; dy: number; aimDx: number; aimDy: number } | null;
-  tool: 'axe' | 'pickaxe' | 'scythe' | 'rod' | 'hammer' | 'saw';
-  chipKind: 'wood' | 'stone' | 'grain';
+  tool: 'axe' | 'pickaxe' | 'scythe' | 'rod' | 'bucket' | 'hammer' | 'saw';
+  chipKind: 'wood' | 'stone' | 'grain' | 'water';
   workTicks: number;
   restTicks: number;
 }
 
 interface FieldJobSpec {
-  tool: 'axe' | 'pickaxe' | 'scythe' | 'rod';
+  tool: 'axe' | 'pickaxe' | 'scythe' | 'rod' | 'bucket';
   resource: ResourceType | null;
   targetTerrain: Terrain;
-  chipKind: 'wood' | 'stone' | 'grain';
+  chipKind: 'wood' | 'stone' | 'grain' | 'water';
   searchRadius: number;
   insideTicks: number;
   workTicks: number;
   plantsTree?: boolean;
 }
+
+export const FISHERMAN_WORK_TICKS = 22;
 
 const DOOR_ANIM_TICKS = 3;
 const DEPOSIT_PAUSE_TICKS = 4;
@@ -183,16 +192,16 @@ const FIELD_JOBS: Partial<Record<BuildingType, FieldJobSpec>> = {
     tool: 'rod',
     resource: ResourceType.Fish,
     targetTerrain: Terrain.Water,
-    chipKind: 'grain',
+    chipKind: 'water',
     searchRadius: 10,
     insideTicks: 8,
-    workTicks: 22,
+    workTicks: FISHERMAN_WORK_TICKS,
   },
   [BuildingType.Waterworks]: {
-    tool: 'rod',
+    tool: 'bucket',
     resource: ResourceType.Water,
     targetTerrain: Terrain.Water,
-    chipKind: 'grain',
+    chipKind: 'water',
     searchRadius: 10,
     insideTicks: 8,
     workTicks: 18,
@@ -452,7 +461,7 @@ export function getBuildingWorkLayout(
         doorThreshold,
         doorFront,
         doorPx,
-        inputPile: { dx: -0.04, dy: 1.06 },
+        inputPile: { dx: 0.06, dy: 0.66 },
         station: { dx: 0.72, dy: -0.14, aimDx: 0.96, aimDy: -0.40 },
         tool: 'saw',
         chipKind: 'wood',
@@ -464,7 +473,7 @@ export function getBuildingWorkLayout(
         doorThreshold,
         doorFront,
         doorPx,
-        inputPile: { dx: -0.18, dy: 0.96 },
+        inputPile: { dx: 0.02, dy: 0.68 },
         station: { dx: 0.34, dy: 0.48, aimDx: 0.15, aimDy: 0.15 },
         tool: 'hammer',
         chipKind: 'stone',
@@ -477,7 +486,7 @@ export function getBuildingWorkLayout(
         doorThreshold,
         doorFront,
         doorPx,
-        inputPile: { dx: -0.18, dy: 1.04 },
+        inputPile: { dx: 0.04, dy: 0.68 },
         station: { dx: 0.48, dy: 0.34, aimDx: 0.35, aimDy: -0.05 },
         tool: 'hammer',
         chipKind: 'stone',
@@ -491,7 +500,7 @@ export function getBuildingWorkLayout(
         doorThreshold,
         doorFront,
         doorPx,
-        inputPile: { dx: -0.14, dy: 1.04 },
+        inputPile: { dx: 0.04, dy: 0.68 },
         station: { dx: 0.38, dy: 0.36, aimDx: 0.20, aimDy: -0.05 },
         tool: 'hammer',
         chipKind: 'stone',
@@ -503,7 +512,7 @@ export function getBuildingWorkLayout(
         doorThreshold,
         doorFront,
         doorPx,
-        inputPile: { dx: -0.16, dy: 1.04 },
+        inputPile: { dx: 0.04, dy: 0.68 },
         station: { dx: 0.56, dy: 0.24, aimDx: 0.70, aimDy: -0.08 },
         tool: 'hammer',
         chipKind: 'grain',
@@ -518,7 +527,7 @@ export function getBuildingWorkLayout(
         doorThreshold,
         doorFront,
         doorPx,
-        inputPile: { dx: -0.14, dy: 1.04 },
+        inputPile: { dx: 0.04, dy: 0.68 },
         station: { dx: 0.42, dy: 0.34, aimDx: 0.28, aimDy: -0.08 },
         tool: 'hammer',
         chipKind: 'grain',
@@ -531,7 +540,7 @@ export function getBuildingWorkLayout(
         doorThreshold,
         doorFront,
         doorPx,
-        inputPile: { dx: -0.18, dy: 1.02 },
+        inputPile: { dx: -0.06, dy: 0.76 },
         station: { dx: 0.08, dy: 0.72, aimDx: -0.15, aimDy: 0.35 },
         tool: 'axe',
         chipKind: 'wood',
@@ -547,7 +556,7 @@ export function getBuildingWorkLayout(
         doorThreshold,
         doorFront,
         doorPx,
-        inputPile: { dx: -0.18, dy: 1.02 },
+        inputPile: { dx: -0.04, dy: 0.74 },
         station: { dx: 0.20, dy: 0.68, aimDx: 0.0, aimDy: 0.30 },
         tool: 'scythe',
         chipKind: 'grain',
@@ -560,7 +569,7 @@ export function getBuildingWorkLayout(
         doorThreshold,
         doorFront,
         doorPx,
-        inputPile: { dx: -0.16, dy: 1.02 },
+        inputPile: { dx: 0.04, dy: 0.60 },
         station: null,
         tool: 'axe',
         chipKind: 'wood',
@@ -572,7 +581,7 @@ export function getBuildingWorkLayout(
         doorThreshold,
         doorFront,
         doorPx,
-        inputPile: { dx: -0.16, dy: 1.02 },
+        inputPile: { dx: 0.04, dy: 0.60 },
         station: null,
         tool: 'pickaxe',
         chipKind: 'stone',
@@ -589,7 +598,7 @@ export function getBuildingWorkLayout(
         doorThreshold,
         doorFront,
         doorPx,
-        inputPile: { dx: -0.16, dy: 1.02 },
+        inputPile: { dx: 0.04, dy: 0.68 },
         station: null,
         tool: 'scythe',
         chipKind: 'grain',
@@ -597,6 +606,17 @@ export function getBuildingWorkLayout(
         restTicks: FIELD_JOBS[kind]?.insideTicks ?? 8,
       };
     case BuildingType.Fisherman:
+      return {
+        doorThreshold,
+        doorFront,
+        doorPx,
+        inputPile: { dx: 0.04, dy: 0.60 },
+        station: null,
+        tool: 'rod',
+        chipKind: 'water',
+        workTicks: FIELD_JOBS[kind]?.workTicks ?? FISHERMAN_WORK_TICKS,
+        restTicks: FIELD_JOBS[kind]?.insideTicks ?? 8,
+      };
     case BuildingType.Waterworks:
       return {
         doorThreshold,
@@ -604,9 +624,9 @@ export function getBuildingWorkLayout(
         doorPx,
         inputPile: { dx: -0.16, dy: 1.02 },
         station: null,
-        tool: 'rod',
-        chipKind: 'grain',
-        workTicks: FIELD_JOBS[kind]?.workTicks ?? 22,
+        tool: 'bucket',
+        chipKind: 'water',
+        workTicks: FIELD_JOBS[kind]?.workTicks ?? 18,
         restTicks: FIELD_JOBS[kind]?.insideTicks ?? 8,
       };
     default: {
@@ -615,7 +635,7 @@ export function getBuildingWorkLayout(
         doorThreshold,
         doorFront,
         doorPx,
-        inputPile: { dx: -0.16, dy: 1.02 },
+        inputPile: mine ? { dx: 0.08, dy: 0.62 } : { dx: 0.04, dy: 0.68 },
         station: null,
         tool: mine ? 'pickaxe' : 'hammer',
         chipKind: mine ? 'stone' : 'grain',
@@ -972,35 +992,38 @@ export function resolveDoorwayDropTile(
   buildingX: number,
   buildingY: number,
   allowMountain = false,
+  footprintRadius = 0,
 ): { x: number; y: number } {
   const bx = Math.floor(buildingX);
   const by = Math.floor(buildingY);
-  const offsets: Array<[number, number]> = [
-    // Front-right courtyard output spot first (visually separated from left door/input stack)
+  const frontOffsets: Array<[number, number]> = [
     [1, 1],
     [0, 1],
     [1, 0],
     [1, 2],
-    [0, 2],
-    [-1, 2],
     [2, 1],
-    // Radius 1 ring
+    [0, 2],
+    [2, 0],
+  ];
+  const fallbackOffsets: Array<[number, number]> = [
+    [-1, 2],
     [-1, 0],
     [0, -1],
     [-1, 1],
     [1, -1],
     [-1, -1],
-    // Radius 2 ring (clears 3x3 building footprints)
-    [2, 0],
     [-2, 0],
     [0, -2],
     [-2, 1],
-    [2, -1],
     [-2, -1],
     [1, -2],
     [-1, -2],
   ];
-  for (const [dx, dy] of offsets) {
+  const outsideFootprint = (dx: number, dy: number): boolean =>
+    Math.max(Math.abs(dx), Math.abs(dy)) > footprintRadius;
+
+  for (const [dx, dy] of frontOffsets) {
+    if (!outsideFootprint(dx, dy)) continue;
     const nx = bx + dx;
     const ny = by + dy;
     if (Pathfinder.isPassable(map, nx, ny)) {
@@ -1008,7 +1031,26 @@ export function resolveDoorwayDropTile(
     }
   }
   if (allowMountain) {
-    for (const [dx, dy] of offsets) {
+    for (const [dx, dy] of frontOffsets) {
+      if (!outsideFootprint(dx, dy)) continue;
+      const nx = bx + dx;
+      const ny = by + dy;
+      if (Pathfinder.isPassableFor(map, nx, ny, null, true)) {
+        return { x: nx, y: ny };
+      }
+    }
+  }
+  for (const [dx, dy] of fallbackOffsets) {
+    if (!outsideFootprint(dx, dy)) continue;
+    const nx = bx + dx;
+    const ny = by + dy;
+    if (Pathfinder.isPassable(map, nx, ny)) {
+      return { x: nx, y: ny };
+    }
+  }
+  if (allowMountain) {
+    for (const [dx, dy] of fallbackOffsets) {
+      if (!outsideFootprint(dx, dy)) continue;
       const nx = bx + dx;
       const ny = by + dy;
       if (Pathfinder.isPassableFor(map, nx, ny, null, true)) {
@@ -1017,6 +1059,19 @@ export function resolveDoorwayDropTile(
     }
   }
   return { x: bx, y: by };
+}
+
+/** Resolve the canonical front player-flag tile where both input and output wares are placed for a building. */
+export function resolveBuildingFlagTile(
+  map: GameMap,
+  building: Pick<BuildingData, 'kind' | 'x' | 'y'>,
+): { x: number; y: number } {
+  const allowMountain =
+    isFoodMine(building.kind) ||
+    isMineBuilding(building.kind) ||
+    Pathfinder.isMountainTile(map, building.x, building.y);
+  const footprintRadius = getBuildingFootprintRadius(building.kind);
+  return resolveDoorwayDropTile(map, building.x, building.y, allowMountain, footprintRadius);
 }
 
 function stepTowardLocal(unit: Unit, targetX: number, targetY: number, step = LOCAL_WALK_STEP): boolean {
@@ -1033,6 +1088,37 @@ function stepTowardLocal(unit: Unit, targetX: number, targetY: number, step = LO
   unit.y += (dy / dist) * step;
   unit.state = UnitState.Moving;
   return false;
+}
+
+/** Walk cleanly around any intervening building footprint via A* before taking short local courtyard steps. */
+function walkAroundOrStepLocal(
+  unit: Unit,
+  targetX: number,
+  targetY: number,
+  building: BuildingData,
+  map: GameMap,
+  allowMountain: boolean,
+): boolean {
+  const dist = Math.hypot(unit.x - targetX, unit.y - targetY);
+  if (dist > 1.05 && !Pathfinder.hasBuildingClearLine(map, unit.x, unit.y, targetX, targetY)) {
+    if (unit.path && !unit.path.isEmpty() && unit.state === UnitState.Moving) {
+      return false;
+    }
+    const startNode = findPassableStartNear(map, unit.x, unit.y, Math.round(unit.x), Math.round(unit.y), allowMountain);
+    const destNode = findPassableStartNear(map, targetX, targetY, building.x, building.y, allowMountain);
+    if (startNode.x !== destNode.x || startNode.y !== destNode.y) {
+      const path = Pathfinder.findPath(map, startNode, destNode, allowMountain);
+      if (path) {
+        const trimmed = Pathfinder.trimStart(path, unit.x, unit.y, map);
+        if (trimmed.len() > 0) {
+          unit.moveAlong(trimmed);
+          unit.state = UnitState.Moving;
+          return false;
+        }
+      }
+    }
+  }
+  return stepTowardLocal(unit, targetX, targetY);
 }
 
 function setDoorOpenProgress(building: BuildingData, progress: number): void {
@@ -1144,8 +1230,7 @@ function consumeWorkshopPlan(building: BuildingData, economy: Economy, plan: Wor
 
 function refundWorkshopInputs(unit: Unit, building: BuildingData, economy: Economy, map: GameMap): void {
   if (!unit.pendingWorkshopInputs) return;
-  const allowMountain = isFoodMine(building.kind) || Pathfinder.isMountainTile(map, building.x, building.y);
-  const drop = resolveDoorwayDropTile(map, building.x, building.y, allowMountain);
+  const drop = resolveBuildingFlagTile(map, building);
   for (const inp of unit.pendingWorkshopInputs) {
     const accepted = economy.depositBuildingInput(building, inp.resource, inp.amount);
     const overflow = inp.amount - accepted;
@@ -1169,8 +1254,7 @@ function depositProductionLoot(
   map: GameMap,
   events: WorkerVisualEvent[],
 ): boolean {
-  const allowMountain = isFoodMine(building.kind) || Pathfinder.isMountainTile(map, building.x, building.y);
-  const drop = resolveDoorwayDropTile(map, building.x, building.y, allowMountain);
+  const drop = resolveBuildingFlagTile(map, building);
   let deposited = false;
   let remainingRoom = Math.max(
     0,
@@ -1266,9 +1350,9 @@ export function tickWorkerActivity(
   const doorThresholdY = building.y + layout.doorThreshold.dy;
   const doorFrontX = building.x + layout.doorFront.dx;
   const doorFrontY = building.y + layout.doorFront.dy;
-  const inputX = building.x + layout.inputPile.dx + slotOffX;
-  const inputY = building.y + layout.inputPile.dy + slotOffY;
-  const dropTile = resolveDoorwayDropTile(map, building.x, building.y, allowMountain);
+  const dropTile = resolveBuildingFlagTile(map, building);
+  const inputX = dropTile.x + FLAG_INPUT_WARE_TILE_OFFSET.dx + slotOffX;
+  const inputY = dropTile.y + FLAG_INPUT_WARE_TILE_OFFSET.dy + slotOffY;
 
   const outputs = economy.getBuildingOutputs(building.kind);
   if (outputs.length > 0) {
@@ -1317,7 +1401,10 @@ export function tickWorkerActivity(
     const arrivedAtGoal =
       Math.hypot(unit.x - goalNode.x, unit.y - goalNode.y) <= 0.65 &&
       (!allowMountain || Math.hypot(unit.x - building.x, unit.y - building.y) <= 2.95);
-    if (dist <= 1.8 || arrivedAtGoal) {
+    if (
+      arrivedAtGoal ||
+      (dist <= 1.8 && Pathfinder.hasBuildingClearLine(map, unit.x, unit.y, goalNode.x, goalNode.y))
+    ) {
       unit.path = null;
       unit.carrying = null;
       unit.workTool = null;
@@ -1334,7 +1421,7 @@ export function tickWorkerActivity(
         unit.workTimer = DOOR_ANIM_TICKS;
       } else {
         const path = Pathfinder.findPath(map, startNode, goalNode, canClimb);
-        const trimmed = path ? Pathfinder.trimStart(path, unit.x, unit.y) : null;
+        const trimmed = path ? Pathfinder.trimStart(path, unit.x, unit.y, map) : null;
         if (trimmed && trimmed.len() > 0) {
           unit.moveAlong(trimmed);
           unit.state = UnitState.Moving;
@@ -1474,7 +1561,7 @@ export function tickWorkerActivity(
       const path = Pathfinder.findPath(map, startTile, { x: Math.round(sx), y: Math.round(sy) });
       unit.workPhase = 'walking_to_site';
       if (path) {
-        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y));
+        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, map));
         unit.state = UnitState.Moving;
       } else {
         // Target blocked before stepping out -> walk back in cleanly
@@ -1710,7 +1797,7 @@ export function tickWorkerActivity(
     const sy = unit.workStandY ?? unit.workTargetY ?? building.y;
     const dist = Math.hypot(unit.x - sx, unit.y - sy);
 
-    if (dist <= 1.25) {
+    if (dist <= 1.25 && Pathfinder.hasBuildingClearLine(map, unit.x, unit.y, sx, sy)) {
       unit.path = null;
       const arrived = stepTowardLocal(unit, sx, sy);
       if (arrived) {
@@ -1753,7 +1840,7 @@ export function tickWorkerActivity(
         { x: Math.round(sx), y: Math.round(sy) },
       );
       if (path) {
-        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y));
+        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, map));
         unit.state = UnitState.Moving;
       } else {
         // Target became unreachable — return cleanly without chopping empty grass
@@ -1797,7 +1884,11 @@ export function tickWorkerActivity(
       unit.targetX = tx;
       unit.targetY = ty;
 
-      if (unit.workTimer > 0 && unit.workTimer % 7 === 0) {
+      if (job.tool === 'rod') {
+        if (unit.workTimer === 19 || unit.workTimer === 5) {
+          events.push({ type: 'work_chips', x: tx, y: ty, kind: 'water' });
+        }
+      } else if (unit.workTimer > 0 && unit.workTimer % 7 === 0) {
         events.push({ type: 'work_chips', x: tx, y: ty, kind: job.chipKind });
       }
       if (unit.workTimer > 0) {
@@ -1855,7 +1946,7 @@ export function tickWorkerActivity(
         goalNode,
       );
       if (path) {
-        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y));
+        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, map));
         unit.state = UnitState.Moving;
       }
       return true;
@@ -1978,14 +2069,20 @@ export function tickWorkerActivity(
       const dropStand = computeDepositStandPos(dropTile.x, dropTile.y, unit.x, unit.y);
       const dist = Math.hypot(unit.x - dropStand.x, unit.y - dropStand.y);
       const goalDist = Math.hypot(unit.x - goalNode.x, unit.y - goalNode.y);
-      if (dist <= 1.25 || goalDist <= 0.65) {
+      if (
+        goalDist <= 0.65 ||
+        (dist <= 1.25 && Pathfinder.hasBuildingClearLine(map, unit.x, unit.y, dropStand.x, dropStand.y))
+      ) {
         handleArrival();
         return true;
       }
     } else {
       const dist = Math.hypot(unit.x - doorFrontX, unit.y - doorFrontY);
       const goalDist = Math.hypot(unit.x - goalNode.x, unit.y - goalNode.y);
-      if (dist <= 1.35 || goalDist <= 0.65) {
+      if (
+        goalDist <= 0.65 ||
+        (dist <= 1.25 && Pathfinder.hasBuildingClearLine(map, unit.x, unit.y, goalNode.x, goalNode.y))
+      ) {
         handleArrival();
         return true;
       }
@@ -1998,7 +2095,7 @@ export function tickWorkerActivity(
         return true;
       }
       const path = Pathfinder.findPath(map, startNode, goalNode);
-      const trimmed = path ? Pathfinder.trimStart(path, unit.x, unit.y) : null;
+      const trimmed = path ? Pathfinder.trimStart(path, unit.x, unit.y, map) : null;
       if (trimmed && trimmed.len() > 0) {
         unit.moveAlong(trimmed);
         unit.state = UnitState.Moving;
@@ -2016,7 +2113,7 @@ export function tickWorkerActivity(
     unit.workTool = null;
 
     const dropStand = computeDepositStandPos(dropTile.x, dropTile.y, unit.x, unit.y);
-    const arrived = stepTowardLocal(unit, dropStand.x, dropStand.y);
+    const arrived = walkAroundOrStepLocal(unit, dropStand.x, dropStand.y, building, map, allowMountain);
     if (!arrived) return true;
 
     const outRes = unit.carrying?.resource ?? unit.pendingWorkshopOutputs?.[0]?.resource ?? null;
@@ -2070,7 +2167,7 @@ export function tickWorkerActivity(
     building.workerInside = false;
     unit.workTool = null;
 
-    const arrived = stepTowardLocal(unit, doorFrontX, doorFrontY);
+    const arrived = walkAroundOrStepLocal(unit, doorFrontX, doorFrontY, building, map, allowMountain);
     if (!arrived) {
       return true;
     }
@@ -2208,8 +2305,7 @@ export function computeBuildingProductionInfo(
     }
   }
 
-  const allowMountain = isFoodMine(building.kind) || Pathfinder.isMountainTile(map, building.x, building.y);
-  const dropTile = resolveDoorwayDropTile(map, building.x, building.y, allowMountain);
+  const dropTile = resolveBuildingFlagTile(map, building);
 
   // Build output storage slots using unified Economy helper (matches simulation cap 100%)
   const outputs: ProductionSlotInfo[] = reqOutputs.map((out) => ({
@@ -2269,8 +2365,8 @@ export function computeBuildingProductionInfo(
   const doorThresholdY = building.y + layout.doorThreshold.dy;
   const doorFrontX = building.x + layout.doorFront.dx;
   const doorFrontY = building.y + layout.doorFront.dy;
-  const inputX = building.x + layout.inputPile.dx + slotOffX;
-  const inputY = building.y + layout.inputPile.dy + slotOffY;
+  const inputX = dropTile.x + FLAG_INPUT_WARE_TILE_OFFSET.dx + slotOffX;
+  const inputY = dropTile.y + FLAG_INPUT_WARE_TILE_OFFSET.dy + slotOffY;
 
   const safeSecPerTick = Math.max(0.05, secondsPerTick);
   const toSeconds = (ticks: number): number | null =>

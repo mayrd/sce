@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { GameStore, GameStoreState } from '../app/GameStore';
 import { getPlayerColor } from '../app/AssetManifest';
 import { BuildingType, ResourceType } from '../economy/types';
-import { getLivestockRanchForNation } from '../economy/buildCategories';
+import { getGoodsDistributionPairs } from '../game/EconomyDistribution';
 import { getMedicineResourceForNation } from '../game/TowerMedicine';
 import { GIFT_BUNDLES, PING_INTENT_META } from '../game/CouchCoopActions';
 import type { PingIntent } from '../core/MultiplayerNetcode';
@@ -114,17 +114,7 @@ export function EconomyDrawer({ state, store }: { state: GameStoreState; store: 
   const { locale, t } = useTranslation();
   const [targetAlly, setTargetAlly] = useState<number>(state.allyIds[0] ?? 0);
   const effectiveAlly = state.allyIds.includes(targetAlly) ? targetAlly : (state.allyIds[0] ?? 0);
-  const ranchKind = getLivestockRanchForNation(state.nation).kind;
-  const pairs: Array<{ resource: ResourceType; building: BuildingType }> = [
-    { resource: ResourceType.Coal, building: BuildingType.IronSmelter },
-    { resource: ResourceType.Coal, building: BuildingType.GoldSmelter },
-    { resource: ResourceType.IronIngots, building: BuildingType.Toolsmith },
-    { resource: ResourceType.IronIngots, building: BuildingType.Weaponsmith },
-    { resource: ResourceType.Grain, building: BuildingType.Mill },
-    { resource: ResourceType.Grain, building: ranchKind },
-    { resource: ResourceType.Grain, building: BuildingType.Brewery },
-    { resource: ResourceType.Water, building: BuildingType.Brewery },
-  ];
+  const pairs = getGoodsDistributionPairs(state.nation);
   const current = store.commands.getDistributionSnapshot();
   const getWeight = (r: ResourceType, b: BuildingType) =>
     current.find((x) => x.resource === r && x.building === b)?.weight ?? 3;
@@ -144,7 +134,7 @@ export function EconomyDrawer({ state, store }: { state: GameStoreState; store: 
                   data-testid={`gift-ally-${aid}`}
                   onClick={() => setTargetAlly(aid)}
                 >
-                  <span class="m-dot" style={{ background: getPlayerColor(aid).hex }} />
+                  <span class="m-dot" style={{ background: getPlayerColor(aid, state.seatColors).hex }} />
                   {t('m.couch.giftTo', { player: aid })}
                 </button>
               ))}
@@ -336,7 +326,7 @@ export function MapDrawer({ state, store }: { state: GameStoreState; store: Game
                 ) : (
                   state.mpChatLog.slice(-4).map((m, i) => (
                     <div class="m-chat-line" key={`${m.from}-${i}`}>
-                      <span class="m-dot" style={{ background: getPlayerColor(m.from).hex }} />
+                      <span class="m-dot" style={{ background: getPlayerColor(m.from, state.seatColors).hex }} />
                       <b>P{m.from}:</b> <span>{m.text}</span>
                     </div>
                   ))
@@ -351,11 +341,18 @@ export function MapDrawer({ state, store }: { state: GameStoreState; store: Game
             ) : (
               state.alerts.slice(0, 6).map((a) => {
                 const loc = tGameAlert(a, locale);
+                const isTowerAlert = a.code === 'tower_captured' || a.code === 'tower_lost';
+                const towerClass =
+                  a.code === 'tower_captured'
+                    ? 'is-tower-captured'
+                    : a.code === 'tower_lost'
+                      ? 'is-tower-lost'
+                      : '';
                 return (
                   <button
                     type="button"
                     key={a.id}
-                    class="m-alert-item"
+                    class={`m-alert-item ${towerClass}`}
                     data-testid="alert-item"
                     title={loc.detail}
                     onClick={() => {
@@ -364,6 +361,7 @@ export function MapDrawer({ state, store }: { state: GameStoreState; store: Game
                     }}
                   >
                     <b>{loc.title}</b>
+                    {isTowerAlert && <small class="m-alert-item-detail">{loc.detail}</small>}
                   </button>
                 );
               })

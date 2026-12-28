@@ -28,66 +28,112 @@ export function Minimap({ store }: { store: GameStore }) {
 
       const cw = canvas.width;
       const ch = canvas.height;
-      ctx.fillStyle = '#0e1720';
-      ctx.fillRect(0, 0, cw, ch);
-
       const sx = cw / data.width;
       const sy = ch / data.height;
 
-      for (let y = 0; y < data.height; y++) {
-        for (let x = 0; x < data.width; x++) {
-          const t = data.tiles[y * data.width + x];
-          if (!t?.explored) continue;
-          let fill = TERRAIN_HEX[t.terrain] ?? '#6ea448';
-          const isMtn = (nx: number, ny: number): boolean => {
-            if (nx < 0 || nx >= data.width || ny < 0 || ny >= data.height) return false;
-            const nt = data.tiles[ny * data.width + nx]?.terrain;
-            return nt === Terrain.Mountain || nt === Terrain.Snow;
-          };
+      const parseHexRgb = (hex: string): [number, number, number] => {
+        const clean = hex.replace('#', '');
+        const n = parseInt(clean.slice(0, 6), 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      };
+
+      const isMtn = (nx: number, ny: number): boolean => {
+        if (nx < 0 || nx >= data.width || ny < 0 || ny >= data.height) return false;
+        const nt = data.tiles[ny * data.width + nx]?.terrain;
+        return nt === Terrain.Mountain || nt === Terrain.Snow;
+      };
+
+      const ownerRgbCache = new Map<number, [number, number, number]>();
+      const getOwnerRgb = (ownerId: number): [number, number, number] => {
+        let rgb = ownerRgbCache.get(ownerId);
+        if (!rgb) {
+          rgb = parseHexRgb(getPlayerColor(ownerId, data.seatColors).hex);
+          ownerRgbCache.set(ownerId, rgb);
+        }
+        return rgb;
+      };
+
+      const img = ctx.createImageData(cw, ch);
+      const px = img.data;
+      const baseRgb: Record<Terrain, [number, number, number]> = {
+        [Terrain.Grass]: parseHexRgb(TERRAIN_HEX[Terrain.Grass]),
+        [Terrain.Forest]: parseHexRgb(TERRAIN_HEX[Terrain.Forest]),
+        [Terrain.Mountain]: parseHexRgb(TERRAIN_HEX[Terrain.Mountain]),
+        [Terrain.Water]: parseHexRgb(TERRAIN_HEX[Terrain.Water]),
+        [Terrain.DeepWater]: parseHexRgb(TERRAIN_HEX[Terrain.DeepWater]),
+        [Terrain.Desert]: parseHexRgb(TERRAIN_HEX[Terrain.Desert]),
+        [Terrain.Snow]: parseHexRgb(TERRAIN_HEX[Terrain.Snow]),
+        [Terrain.Swamp]: parseHexRgb(TERRAIN_HEX[Terrain.Swamp]),
+      };
+
+      for (let py = 0; py < ch; py++) {
+        const ty = Math.min(data.height - 1, Math.floor((py / ch) * data.height));
+        const rowOffset = ty * data.width;
+        for (let pxx = 0; pxx < cw; pxx++) {
+          const tx = Math.min(data.width - 1, Math.floor((pxx / cw) * data.width));
+          const t = data.tiles[rowOffset + tx];
+          const off = (py * cw + pxx) * 4;
+          if (!t?.explored) {
+            px[off] = 14;
+            px[off + 1] = 23;
+            px[off + 2] = 32;
+            px[off + 3] = 255;
+            continue;
+          }
+
+          let [r, g, b] = baseRgb[t.terrain] ?? baseRgb[Terrain.Grass];
           if (t.terrain === Terrain.Mountain || t.terrain === Terrain.Snow) {
-            const nw = (isMtn(x - 1, y) ? 1 : 0) + (isMtn(x, y - 1) ? 1 : 0);
-            const se = (isMtn(x + 1, y) ? 1 : 0) + (isMtn(x, y + 1) ? 1 : 0);
+            const nw = (isMtn(tx - 1, ty) ? 1 : 0) + (isMtn(tx, ty - 1) ? 1 : 0);
+            const se = (isMtn(tx + 1, ty) ? 1 : 0) + (isMtn(tx, ty + 1) ? 1 : 0);
             if (se > nw) {
-              // Sunlit NW-facing slope ridge
-              fill = t.terrain === Terrain.Snow ? '#ecf4fa' : '#9e988e';
+              if (t.terrain === Terrain.Snow) {
+                r = 236; g = 244; b = 250;
+              } else {
+                r = 158; g = 152; b = 142;
+              }
             } else if (nw > se) {
-              // Shaded SE-facing slope flank
-              fill = t.terrain === Terrain.Snow ? '#b8cad8' : '#6b6760';
+              if (t.terrain === Terrain.Snow) {
+                r = 184; g = 202; b = 216;
+              } else {
+                r = 107; g = 103; b = 96;
+              }
             }
+          } else if (t.hasTree) {
+            r = 57; g = 111; b = 48;
           } else if (t.terrain === Terrain.Grass || t.terrain === Terrain.Forest) {
             const adjMtn =
-              (isMtn(x - 1, y) ? 1 : 0) +
-              (isMtn(x + 1, y) ? 1 : 0) +
-              (isMtn(x, y - 1) ? 1 : 0) +
-              (isMtn(x, y + 1) ? 1 : 0);
+              (isMtn(tx - 1, ty) ? 1 : 0) +
+              (isMtn(tx + 1, ty) ? 1 : 0) +
+              (isMtn(tx, ty - 1) ? 1 : 0) +
+              (isMtn(tx, ty + 1) ? 1 : 0);
             if (adjMtn >= 2) {
-              fill = '#7d925c';
+              r = 125; g = 146; b = 92;
             }
           }
-          ctx.fillStyle = fill;
-          ctx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy));
-          if (t.hasTree) {
-            ctx.fillStyle = '#396f30';
-            ctx.fillRect(
-              x * sx + sx * 0.12,
-              y * sy + sy * 0.12,
-              Math.max(1.5, sx * 0.76),
-              Math.max(1.5, sy * 0.76),
-            );
-          }
+
           if (t.territory > 0) {
-            ctx.fillStyle = getPlayerColor(t.territory).hex + '55';
-            ctx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy));
+            const [tr, tg, tb] = getOwnerRgb(t.territory);
+            r = Math.round(r * 0.67 + tr * 0.33);
+            g = Math.round(g * 0.67 + tg * 0.33);
+            b = Math.round(b * 0.67 + tb * 0.33);
           }
+
           if (!t.visible) {
-            ctx.fillStyle = 'rgba(12, 20, 30, 0.42)';
-            ctx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy));
+            r = Math.round(r * 0.58 + 12 * 0.42);
+            g = Math.round(g * 0.58 + 20 * 0.42);
+            b = Math.round(b * 0.58 + 30 * 0.42);
           }
+
+          px[off] = r;
+          px[off + 1] = g;
+          px[off + 2] = b;
+          px[off + 3] = 255;
         }
       }
+      ctx.putImageData(img, 0, 0);
 
       for (const b of data.buildings) {
-        ctx.fillStyle = getPlayerColor(b.ownerId).hex;
+        ctx.fillStyle = getPlayerColor(b.ownerId, data.seatColors).hex;
         const sz = b.isCastle ? 5 : 3;
         ctx.fillRect(b.x * sx - sz / 2, b.y * sy - sz / 2, sz, sz);
       }
@@ -123,25 +169,27 @@ export function Minimap({ store }: { store: GameStore }) {
 
       if (data.pings && data.pings.length > 0) {
         for (const p of data.pings) {
-          const px = p.x * sx;
-          const py = p.y * sy;
+          const pxPos = p.x * sx;
+          const pyPos = p.y * sy;
           const pulse = (p.age * 2.2) % 1;
           ctx.strokeStyle = p.color;
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(px, py, 3 + pulse * 10, 0, Math.PI * 2);
+          ctx.arc(pxPos, pyPos, 3 + pulse * 10, 0, Math.PI * 2);
           ctx.stroke();
           ctx.fillStyle = p.color;
           ctx.beginPath();
-          ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+          ctx.arc(pxPos, pyPos, 2.5, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      // Camera crosshair
+      // Camera crosshair scaled proportionally to map dimensions
+      const boxW = Math.max(8, Math.min(22, Math.round((20 * 72) / data.width)));
+      const boxH = Math.max(10, Math.min(26, Math.round((24 * 72) / data.height)));
       ctx.strokeStyle = '#ffe066';
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(data.cameraTile.x * sx - 10, data.cameraTile.y * sy - 12, 20, 24);
+      ctx.strokeRect(data.cameraTile.x * sx - boxW / 2, data.cameraTile.y * sy - boxH / 2, boxW, boxH);
     };
 
     draw();

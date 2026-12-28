@@ -8,12 +8,16 @@ import {
   GROUND_WARE_VISUAL_CENTER_DY,
   computeBuildingAnimationState,
   computeFallingTreePose,
+  computeFishingRigPose,
   computeSproutSaplingScale,
   createUnitMotionTrack,
   getGroundWareSlotOffset,
+  resolveGroundWareRenderTile,
+  resolveSettlerRole,
   resolveUnitSpriteKey,
   stepUnitMotionTrack,
 } from '../IsoAnimationMath';
+import { isoDepth, tileToIso } from '../IsoProjection';
 
 describe('Calm GameLoop Base Speed (2.5 Hz)', () => {
   test('BASE_TICK_INTERVAL is 0.4s (2.5 ticks/sec), BASE_ANIM_PACE is 0.6, and getTickAlpha interpolates [0..1)', () => {
@@ -525,7 +529,19 @@ describe('IsoAnimationMath', () => {
     for (const h of ['help_small', 'help_medium', 'help_large', 'help_mine', 'help_flag', 'ping_beacon']) {
       expect(commonAtlas.frames[h]).toBeDefined();
     }
-    expect(Object.keys(commonAtlas.frames).length).toBe(29);
+    const expectedIdleProps = [
+      'idle_book_0', 'idle_book_1', 'idle_book_2',
+      'idle_rope_0', 'idle_rope_1', 'idle_rope_2', 'idle_rope_3',
+      'idle_rope_4', 'idle_rope_5', 'idle_rope_6', 'idle_rope_7',
+      'idle_rope_rest', 'idle_rope_handles',
+      'idle_bubble_0', 'idle_bubble_1',
+      'idle_note_0', 'idle_note_1',
+      'idle_pebble', 'idle_sweat',
+    ];
+    for (const k of expectedIdleProps) {
+      expect(commonAtlas.frames[k]).toBeDefined();
+    }
+    expect(Object.keys(commonAtlas.frames).length).toBe(48);
 
     expect(WALK_FRAME_COUNT).toBe(12);
     for (const [role] of Object.entries(SETTLER_ROLE_SPECS)) {
@@ -849,5 +865,327 @@ describe('IsoAnimationMath', () => {
     expect(loaded.visible).toBe(true);
     expect(loaded.railT).toBe(0);
     expect(loaded.oreKey).toBe('mine_ore_gold');
+  });
+
+  test('resolveGroundWareRenderTile tucks front ground crates beside radius-0 and radius-1 buildings without hiding rear tiles or shifting fractional inputPiles', () => {
+    const sawmill = { x: 10, y: 10, hp: 100, kind: BuildingType.Sawmill, constructionProgress: 1.0 };
+    const castle = { x: 20, y: 20, hp: 400, kind: BuildingType.Castle, constructionProgress: 1.0 };
+    const buildings = [sawmill, castle];
+
+    // Radius-0 front courtyard tiles tuck closer in iso px while staying in front of building z-order
+    for (const [tx, ty] of [
+      [11, 10],
+      [10, 11],
+      [11, 11],
+    ] as const) {
+      const tucked = resolveGroundWareRenderTile(tx, ty, buildings);
+      const bPos = tileToIso(sawmill.x, sawmill.y, 0);
+      const rawPos = tileToIso(tx, ty, 0);
+      const tuckedPos = tileToIso(tucked.x, tucked.y, 0);
+      expect(Math.hypot(tuckedPos.x - bPos.x, tuckedPos.y - bPos.y)).toBeLessThan(
+        Math.hypot(rawPos.x - bPos.x, rawPos.y - bPos.y),
+      );
+      expect(isoDepth(tucked.x, tucked.y, 14)).toBeGreaterThan(isoDepth(sawmill.x, sawmill.y, 21));
+    }
+
+    // Radius-1 Castle front courtyard tiles tuck closer
+    for (const [tx, ty] of [
+      [22, 20],
+      [20, 22],
+      [22, 21],
+      [21, 22],
+    ] as const) {
+      const tucked = resolveGroundWareRenderTile(tx, ty, buildings);
+      const cPos = tileToIso(castle.x, castle.y, 0);
+      const rawPos = tileToIso(tx, ty, 0);
+      const tuckedPos = tileToIso(tucked.x, tucked.y, 0);
+      expect(Math.hypot(tuckedPos.x - cPos.x, tuckedPos.y - cPos.y)).toBeLessThan(
+        Math.hypot(rawPos.x - cPos.x, rawPos.y - cPos.y),
+      );
+      expect(isoDepth(tucked.x, tucked.y, 14)).toBeGreaterThan(isoDepth(castle.x, castle.y, 21));
+    }
+
+    // Rear tiles must NEVER tuck behind building roofs
+    expect(resolveGroundWareRenderTile(9, 10, buildings)).toEqual({ x: 9, y: 10 });
+    expect(resolveGroundWareRenderTile(10, 9, buildings)).toEqual({ x: 10, y: 9 });
+    expect(resolveGroundWareRenderTile(9, 9, buildings)).toEqual({ x: 9, y: 9 });
+
+    // Fractional inputPile coordinates must NEVER be double-tucked
+    expect(resolveGroundWareRenderTile(10.06, 10.66, buildings)).toEqual({ x: 10.06, y: 10.66 });
+
+    // Under-construction or destroyed buildings do not tuck wares
+    const site = { x: 30, y: 30, hp: 100, kind: BuildingType.Woodcutter, constructionProgress: 0.4 };
+    expect(resolveGroundWareRenderTile(31, 30, [site])).toEqual({ x: 31, y: 30 });
+
+    // Tile (11, 10) between Building A (10, 10) and Building B (12, 10) belongs cleanly to A's SE courtyard
+    const buildingA = { x: 10, y: 10, hp: 100, kind: BuildingType.Woodcutter, constructionProgress: 1.0 };
+    const buildingB = { x: 12, y: 10, hp: 100, kind: BuildingType.Sawmill, constructionProgress: 1.0 };
+    expect(resolveGroundWareRenderTile(11, 10, [buildingB, buildingA])).toEqual({
+      x: 10.68,
+      y: 10.06,
+    });
+  });
+
+  test('rod and bucket decouple from farmer sprite role while scythe remains farmer', () => {
+    expect(resolveSettlerRole(UnitKind.Settler, false, 'rod')).toBe('settler');
+    expect(resolveSettlerRole(UnitKind.Settler, false, 'bucket')).toBe('settler');
+    expect(resolveSettlerRole(UnitKind.Settler, false, 'scythe')).toBe('farmer');
+    expect(resolveUnitSpriteKey(UnitKind.Settler, UnitState.Working, false, 'rod', false, 0, 0, 2)).not.toMatch(
+      /^farmer_/,
+    );
+    expect(resolveUnitSpriteKey(UnitKind.Settler, UnitState.Moving, false, 'rod', false, 3, 0, 0, null, 'se')).not.toMatch(
+      /^farmer_/,
+    );
+    expect(resolveUnitSpriteKey(UnitKind.Settler, UnitState.Working, false, 'bucket', false, 0, 0, 1)).not.toMatch(
+      /^farmer_/,
+    );
+  });
+
+  test('computeFishingRigPose drives carry, cast, wait, bite, and reel-in-fish across all 4 iso water directions', () => {
+    // Carrying rod while walking to/from shore
+    const carry = computeFishingRigPose(false, 0, 0, 0, false, 0.5, 3);
+    expect(carry.phase).toBe('carry');
+    expect(carry.bobberVisible).toBe(true);
+    expect(carry.fishVisible).toBe(false);
+    expect(carry.splashStrength).toBe(0);
+    expect(carry.rodTipY).toBeLessThan(carry.handY);
+
+    // Full 4-phase cycle aimed SE toward water
+    const castBack = computeFishingRigPose(true, 0.05, 32, 16, false, 1.0, 1);
+    const castPlop = computeFishingRigPose(true, 0.15, 32, 16, false, 1.0, 1);
+    const wait = computeFishingRigPose(true, 0.35, 32, 16, false, 1.0, 1);
+    const bite = computeFishingRigPose(true, 0.65, 32, 16, false, 1.0, 1);
+    const reelStart = computeFishingRigPose(true, 0.76, 32, 16, false, 1.0, 1);
+    const reelMid = computeFishingRigPose(true, 0.88, 32, 16, false, 1.0, 1);
+    const reelEnd = computeFishingRigPose(true, 0.98, 32, 16, false, 1.0, 1);
+
+    expect(castBack.phase).toBe('cast');
+    expect(castBack.fishVisible).toBe(false);
+    expect(castPlop.phase).toBe('cast');
+    expect(castPlop.splashStrength).toBeGreaterThan(0.2);
+
+    expect(wait.phase).toBe('wait');
+    expect(wait.bobberVisible).toBe(true);
+    expect(wait.bobberSubmerge).toBe(0);
+    expect(wait.fishVisible).toBe(false);
+
+    expect(bite.phase).toBe('bite');
+    expect(bite.bobberVisible).toBe(true);
+    expect(bite.bobberSubmerge).toBeGreaterThan(0.3);
+    expect(bite.rodTipY).toBeGreaterThan(wait.rodTipY);
+    expect(bite.splashStrength).toBeGreaterThan(wait.splashStrength);
+
+    expect(reelStart.phase).toBe('reel');
+    expect(reelMid.phase).toBe('reel');
+    expect(reelEnd.phase).toBe('reel');
+    expect(reelStart.fishVisible).toBe(true);
+    expect(reelMid.fishVisible).toBe(true);
+    expect(reelEnd.fishVisible).toBe(true);
+    expect(reelMid.bobberVisible).toBe(false);
+    expect(reelStart.splashStrength).toBeGreaterThan(0.5);
+    expect(reelMid.rodTipY).toBeLessThan(wait.rodTipY);
+    expect(reelMid.bodyLeanRad).toBeLessThan(0); // Leaning back pulling right-facing water
+
+    // Fish travels monotonically from water surface toward fisherman's hand with upward arc lift
+    const dStart = Math.hypot(reelStart.fishX - reelStart.handX, reelStart.fishY - reelStart.handY);
+    const dMid = Math.hypot(reelMid.fishX - reelMid.handX, reelMid.fishY - reelMid.handY);
+    const dEnd = Math.hypot(reelEnd.fishX - reelEnd.handX, reelEnd.fishY - reelEnd.handY);
+    expect(dStart).toBeGreaterThan(dMid);
+    expect(dMid).toBeGreaterThan(dEnd);
+    expect(dEnd).toBeLessThan(5.5);
+    const reelDone = computeFishingRigPose(true, 1.0, 32, 16, false, 1.0, 1);
+    expect(Math.hypot(reelDone.fishX - reelDone.handX, reelDone.fishY - (reelDone.handY - 2))).toBeLessThan(0.01);
+
+    // Works symmetrically across SE, SW, NE, NW water targets
+    for (const [wx, wy] of [
+      [32, 16],
+      [-32, 16],
+      [32, -16],
+      [-32, -16],
+    ] as const) {
+      const r = computeFishingRigPose(true, 0.88, wx, wy, wx < 0, 2.0, 2);
+      expect(r.phase).toBe('reel');
+      expect(r.fishVisible).toBe(true);
+      expect(Math.sign(r.waterX)).toBe(Math.sign(wx));
+      expect(Math.sign(r.waterY)).toBe(Math.sign(wy));
+      expect(Math.sign(r.bodyLeanRad)).toBe(-Math.sign(wx));
+    }
+  });
+
+  test('usesCarryPostureForIdleQuirk, computeIdleBookVisual, and computeIdleJumpRopeVisual drive pose and depth sort', async () => {
+    const {
+      usesCarryPostureForIdleQuirk,
+      computeIdleBookVisual,
+      computeIdleJumpRopeVisual,
+    } = await import('../IsoAnimationMath');
+
+    // Only unburdened civilian settlers switch to arms-raised carry posture for reading_book
+    expect(usesCarryPostureForIdleQuirk(UnitKind.Settler, 'reading_book', false)).toBe(true);
+    expect(usesCarryPostureForIdleQuirk(UnitKind.Settler, 'reading_book', true)).toBe(false);
+    expect(usesCarryPostureForIdleQuirk(UnitKind.Settler, 'rope_jumping', false)).toBe(false);
+    expect(usesCarryPostureForIdleQuirk(UnitKind.Worker, 'reading_book', false)).toBe(false);
+
+    // Book fades in/out, visits all 3 page frames, and sorts behind when backFacing
+    const bookStart = computeIdleBookVisual(
+      { idleProgress: 0.001, facingFlip: false, backFacing: false, rotationRad: 0 },
+      true,
+    );
+    expect(bookStart.visible).toBe(false);
+
+    const bookKeys = new Set<string>();
+    for (const p of [0.25, 0.45, 0.55, 0.75, 0.80]) {
+      const bv = computeIdleBookVisual(
+        { idleProgress: p, facingFlip: false, backFacing: false, rotationRad: 0.05 },
+        true,
+      );
+      expect(bv.visible).toBe(true);
+      expect(bv.inFront).toBe(true);
+      bookKeys.add(bv.spriteKey);
+    }
+    expect([...bookKeys].sort()).toEqual(['idle_book_0', 'idle_book_1', 'idle_book_2']);
+
+    const bookBack = computeIdleBookVisual(
+      { idleProgress: 0.45, facingFlip: false, backFacing: true, rotationRad: 0 },
+      true,
+    );
+    expect(bookBack.visible).toBe(true);
+    expect(bookBack.inFront).toBe(false);
+    expect(bookBack.alpha).toBeLessThan(1);
+
+    // Jump rope rests outside [0.12, 0.88], visits all 8 frames, and toggles front/behind accurately
+    const ropeHidden = computeIdleJumpRopeVisual({ idleProgress: 0.001, backFacing: false });
+    expect(ropeHidden.visible).toBe(false);
+
+    const ropeRest = computeIdleJumpRopeVisual({ idleProgress: 0.06, backFacing: false });
+    expect(ropeRest.visible).toBe(true);
+    expect(ropeRest.ropeKey).toBe('idle_rope_rest');
+    expect(ropeRest.inFront).toBe(false);
+
+    const seenRopeFrames = new Set<number>();
+    const activeStart = 0.12;
+    const activeEnd = 0.88;
+    const spanPerSkip = (activeEnd - activeStart) / 4;
+    for (let k = 0; k < 8; k++) {
+      const frac = (k + 0.5) / 8;
+      const p = activeStart + frac * spanPerSkip;
+      const rv = computeIdleJumpRopeVisual({ idleProgress: p, backFacing: false });
+      expect(rv.visible).toBe(true);
+      expect(rv.frameIndex).toBe(k);
+      expect(rv.ropeKey).toBe(`idle_rope_${k}`);
+      seenRopeFrames.add(rv.frameIndex);
+
+      const expectedFront = k >= 1 && k <= 4;
+      expect(rv.inFront).toBe(expectedFront);
+
+      const rvBack = computeIdleJumpRopeVisual({ idleProgress: p, backFacing: true });
+      expect(rvBack.inFront).toBe(!expectedFront);
+    }
+    expect(seenRopeFrames.size).toBe(8);
+
+    // Peak hop (frac = 0.5) maps to underfoot frame 4 drawn in front of the settler
+    const peakHop = computeIdleJumpRopeVisual({
+      idleProgress: activeStart + 0.5 * spanPerSkip,
+      backFacing: false,
+    });
+    expect(peakHop.ropeKey).toBe('idle_rope_4');
+    expect(peakHop.inFront).toBe(true);
+  });
+
+  test('ranch livestock herd simulation stays inside paddock, visits all poses, scales young bonus animal, and is deterministic', async () => {
+    const {
+      ranchAnimalSpeciesForBuilding,
+      samplePaddockPoint,
+      createRanchHerdTrack,
+      stepRanchHerd,
+    } = await import('../IsoAnimationMath');
+    const { getBuildingAnimSpec } = await import('../BuildingAnimationSpecs');
+
+    expect(ranchAnimalSpeciesForBuilding(BuildingType.GoatRanch)).toBe('goat');
+    expect(ranchAnimalSpeciesForBuilding(BuildingType.SheepRanch)).toBe('sheep');
+    expect(ranchAnimalSpeciesForBuilding(BuildingType.PigRanch)).toBe('pig');
+    expect(ranchAnimalSpeciesForBuilding(BuildingType.GooseRanch)).toBe('goose');
+    expect(ranchAnimalSpeciesForBuilding(BuildingType.DonkeyRanch)).toBe('goat');
+
+    const paddock = getBuildingAnimSpec(BuildingType.GoatRanch, 'incas').paddock!;
+    const minX = Math.min(...paddock.corners.map((c) => c.x));
+    const maxX = Math.max(...paddock.corners.map((c) => c.x));
+    const minY = Math.min(...paddock.corners.map((c) => c.y));
+    const maxY = Math.max(...paddock.corners.map((c) => c.y));
+
+    const center = samplePaddockPoint(paddock, 0.5, 0.5);
+    expect(center.x).toBeGreaterThanOrEqual(minX);
+    expect(center.x).toBeLessThanOrEqual(maxX);
+    expect(center.y).toBeGreaterThanOrEqual(minY);
+    expect(center.y).toBeLessThanOrEqual(maxY);
+
+    // Determinism check
+    const tA = createRanchHerdTrack(7, paddock, 1234);
+    const tB = createRanchHerdTrack(7, paddock, 1234);
+    expect(stepRanchHerd(tA, 0.1, paddock, 'goat', false)).toEqual(
+      stepRanchHerd(tB, 0.1, paddock, 'goat', false),
+    );
+
+    // Idle hides bonus animal slot; producing fades it in
+    const idleTrack = createRanchHerdTrack(11, paddock, 55);
+    const idlePoses = stepRanchHerd(idleTrack, 0.05, paddock, 'goat', false);
+    expect(idlePoses.length).toBe(paddock.baseCount);
+
+    const seenStates = new Set<string>();
+    const seenKeys = new Set<string>();
+    let sawYoungActive = false;
+    for (let s = 0; s < 140; s++) {
+      const poses = stepRanchHerd(idleTrack, 0.18, paddock, 'goat', true);
+      if (poses.length === paddock.activeCount) {
+        sawYoungActive = poses.some((p) => p.isYoung && p.scaleMul < 0.8);
+      }
+      for (let i = 0; i < poses.length; i++) {
+        const p = poses[i];
+        expect(p.x).toBeGreaterThanOrEqual(minX);
+        expect(p.x).toBeLessThanOrEqual(maxX);
+        expect(p.y).toBeGreaterThanOrEqual(minY);
+        expect(p.y).toBeLessThanOrEqual(maxY);
+        expect(p.facingX === 1 || p.facingX === -1).toBe(true);
+        if (i > 0) expect(p.y).toBeGreaterThanOrEqual(poses[i - 1].y);
+        seenStates.add(p.state);
+        seenKeys.add(p.spriteKey);
+      }
+    }
+    expect(sawYoungActive).toBe(true);
+    expect([...seenStates].sort()).toEqual(['graze', 'idle', 'walk']);
+    for (const k of [
+      'ranch_goat_idle_0', 'ranch_goat_idle_1',
+      'ranch_goat_graze_0', 'ranch_goat_graze_1',
+      'ranch_goat_walk_0', 'ranch_goat_walk_1',
+    ]) {
+      expect(seenKeys.has(k)).toBe(true);
+    }
+  });
+
+  test('getFlagInputWareSlotOffset and getFlagOutputWareSlotOffset separate input (left) and output (right) below banner cloth', async () => {
+    const { getFlagInputWareSlotOffset, getFlagOutputWareSlotOffset } = await import('../IsoAnimationMath');
+    const inputCoords = new Set<string>();
+    const outputCoords = new Set<string>();
+
+    for (let i = 0; i < 6; i++) {
+      const s = getFlagInputWareSlotOffset(i);
+      expect(s.ox).toBeLessThan(0);
+      expect(s.oy).toBeGreaterThanOrEqual(-3);
+      inputCoords.add(`${s.ox},${s.oy}`);
+    }
+    expect(inputCoords.size).toBe(6);
+
+    for (let i = 0; i < 8; i++) {
+      const s = getFlagOutputWareSlotOffset(i);
+      expect(s.ox).toBeGreaterThan(0);
+      expect(s.oy).toBeGreaterThanOrEqual(-3);
+      outputCoords.add(`${s.ox},${s.oy}`);
+    }
+    expect(outputCoords.size).toBe(8);
+
+    // Out-of-range indices clamp cleanly
+    expect(getFlagInputWareSlotOffset(-2)).toEqual(getFlagInputWareSlotOffset(0));
+    expect(getFlagInputWareSlotOffset(99)).toEqual(getFlagInputWareSlotOffset(5));
+    expect(getFlagOutputWareSlotOffset(-1)).toEqual(getFlagOutputWareSlotOffset(0));
+    expect(getFlagOutputWareSlotOffset(99)).toEqual(getFlagOutputWareSlotOffset(7));
   });
 });

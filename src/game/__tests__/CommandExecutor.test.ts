@@ -107,8 +107,7 @@ describe('CommandExecutor', () => {
       type: 'set_storage_filter',
       payload: { buildingIndex: castle.index, resource: ResourceType.Wood, allowed: false },
     });
-    expect(castleFilterRes.ok).toBe(false);
-    expect(castleFilterRes.resultCode).toBe('rejected:not_storage');
+    expect(castleFilterRes.ok).toBe(true);
 
     const yardSpots = findBuildSpots(loop, 1, BuildingType.StorageYard, 1) as {
       spots: Array<{ x: number; y: number }>;

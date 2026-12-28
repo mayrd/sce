@@ -6,7 +6,12 @@ import { ConstructionManager } from '../ConstructionManager';
 import { Unit } from '../Unit';
 import { Terrain, UnitKind } from '../types';
 import { BuildingType, ResourceType } from '../../economy/types';
-import { tickWorkerActivity, WorkerVisualEvent } from '../WorkerActivity';
+import {
+  FLAG_INPUT_WARE_TILE_OFFSET,
+  resolveBuildingFlagTile,
+  tickWorkerActivity,
+  WorkerVisualEvent,
+} from '../WorkerActivity';
 
 function createFlatGrassMap(size = 24): GameMap {
   const map = new GameMap(size, size);
@@ -365,6 +370,122 @@ describe('Paused Production & Balanced Settler Logistics', () => {
     expect(yard.inputBuffer[ResourceType.Stone]).toBeGreaterThanOrEqual(1);
     expect(carrier.isIdle()).toBe(true);
   });
+
+  test('surplus Wood flows into Castle after Sawmill (Tier 2), and nearest warehouse wins (with filter fallback)', () => {
+    const map = createFlatGrassMap(34);
+    const economy = new Economy();
+    economy.resources.fill(0);
+    economy.addResource(ResourceType.Planks, 30);
+    economy.addResource(ResourceType.Stone, 30);
+
+    // Castle at (6, 10), Sawmill at (12, 10), StorageYard at (22, 10)
+    const castle = economy.tryPlaceBuilding(BuildingType.Castle, 6, 10, map, 1)!;
+    castle.constructionProgress = 1.0;
+    castle.isActive = true;
+
+    const sawmill = economy.tryPlaceBuilding(BuildingType.Sawmill, 12, 10, map, 1)!;
+    sawmill.constructionProgress = 1.0;
+    sawmill.isActive = true;
+    sawmill.assignedSettlers.push(901);
+
+    const yard = economy.tryPlaceBuilding(BuildingType.StorageYard, 22, 10, map, 1)!;
+    yard.constructionProgress = 1.0;
+    yard.isActive = true;
+
+    // 1. Loose Wood near Castle (10, 10): Sawmill (Tier 2, cap 2) MUST get first 2 logs before Castle (Tier 3)
+    for (let i = 0; i < 3; i++) {
+      economy.logistics.spawnItem(ResourceType.Wood, 10, 10);
+    }
+
+    const um = new UnitManager();
+    const carriers = [0, 1, 2].map((i) => {
+      const c = um.spawnUnit(UnitKind.Settler, 10, 11 + i);
+      c.ownerId = 1;
+      return c;
+    });
+    const workerAI = new WorkerAI(economy, um, map);
+
+    economy.tick(1.0);
+    workerAI.logisticsTick();
+
+    const toSawmill = carriers.filter(c => c.logisticsTargetBuildingIndex === sawmill.index);
+    const toCastle = carriers.filter(c => c.logisticsTargetBuildingIndex === castle.index);
+    expect(toSawmill.length).toBe(2);
+    expect(toCastle.length).toBe(1);
+
+    // Run until surplus Wood is physically stored inside Castle
+    for (let t = 0; t < 200; t++) {
+      economy.tick(1.0);
+      um.tick(map);
+      workerAI.logisticsTick();
+      if (castle.inputBuffer[ResourceType.Wood] >= 1) break;
+    }
+    expect(castle.inputBuffer[ResourceType.Wood]).toBeGreaterThanOrEqual(1);
+
+    // 2. Nearest-warehouse routing: Wood at (26, 10) routes to closer StorageYard (22, 10)
+    sawmill.inputBuffer[ResourceType.Wood] = 2; // Sawmill full
+    economy.logistics.clearDemands();
+    for (const it of [...economy.logistics.getItems()]) economy.logistics.removeItem(it.id);
+    economy.logistics.spawnItem(ResourceType.Wood, 26, 10);
+    economy.tick(1.0);
+    const matchNearYard = economy.logistics.matchDemand();
+    expect(matchNearYard?.demand.buildingIndex).toBe(yard.index);
+
+    // Wood at (10, 10) routes to closer Castle (6, 10) (distSq = 16 >= 13)
+    for (const it of [...economy.logistics.getItems()]) economy.logistics.removeItem(it.id);
+    economy.logistics.spawnItem(ResourceType.Wood, 10, 10);
+    economy.tick(1.0);
+    const matchNearCastle = economy.logistics.matchDemand();
+    expect(matchNearCastle?.demand.buildingIndex).toBe(castle.index);
+
+    // Blocking Wood in Castle falls back cleanly to StorageYard
+    economy.setStorageResourceAllowed(castle.index, ResourceType.Wood, false);
+    const matchFallback = economy.logistics.matchDemand();
+    expect(matchFallback?.demand.buildingIndex).toBe(yard.index);
+  });
+
+  test('carrier delivering to radius-0 Sawmill walks right up to its front flag and aims put_down actionCue at the flag input side', () => {
+    const map = createFlatGrassMap(24);
+    const economy = new Economy();
+    economy.addResource(ResourceType.Planks, 20);
+    economy.addResource(ResourceType.Stone, 20);
+
+    const sawmill = economy.tryPlaceBuilding(BuildingType.Sawmill, 14, 10, map, 1)!;
+    sawmill.constructionProgress = 1.0;
+    sawmill.isActive = true;
+    sawmill.assignedSettlers.push(777);
+    map.syncBuildingBlockers([{ x: 14, y: 10, hp: 100, radius: 0 }]);
+
+    const flagTile = resolveBuildingFlagTile(map, sawmill);
+    const expectedX = flagTile.x + FLAG_INPUT_WARE_TILE_OFFSET.dx;
+    const expectedY = flagTile.y + FLAG_INPUT_WARE_TILE_OFFSET.dy;
+
+    economy.logistics.spawnItem(ResourceType.Wood, 8, 10);
+
+    const um = new UnitManager();
+    const carrier = um.spawnUnit(UnitKind.Settler, 8, 11);
+    carrier.ownerId = 1;
+
+    const workerAI = new WorkerAI(economy, um, map, () => 'romans');
+    let deliveredDistToFlag = Infinity;
+    let cueX: number | null = null;
+    let cueY: number | null = null;
+
+    for (let t = 0; t < 160; t++) {
+      economy.tick(1.0);
+      um.tick(map);
+      workerAI.logisticsTick();
+      if (sawmill.inputBuffer[ResourceType.Wood] >= 1) {
+        deliveredDistToFlag = Math.hypot(carrier.x - flagTile.x, carrier.y - flagTile.y);
+        cueX = carrier.actionCueX;
+        cueY = carrier.actionCueY;
+        break;
+      }
+    }
+
+    expect(sawmill.inputBuffer[ResourceType.Wood]).toBeGreaterThanOrEqual(1);
+    expect(deliveredDistToFlag).toBeLessThanOrEqual(0.8);
+    expect(cueX).toBeCloseTo(expectedX, 3);
+    expect(cueY).toBeCloseTo(expectedY, 3);
+  });
 });
-
-

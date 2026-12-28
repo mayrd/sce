@@ -18,13 +18,15 @@ import { GameLoop } from '../game/GameLoop';
 import { BuildingType, ResourceType } from '../economy/types';
 import { Terrain, UnitKind, UnitState } from '../game/types';
 import {
+  FISHERMAN_WORK_TICKS,
   getForestTreeInfo,
+  resolveBuildingFlagTile,
   type BuildingSpriteNation,
   type ForestTreeKind,
 } from '../game/WorkerActivity';
 import { getStoneDepositVisual, getTreeVisualScale } from '../game/WorldResources';
 import { WildlifeSim } from '../game/WildlifeSim';
-import { getPlayerColor, spriteNationKey } from '../app/AssetManifest';
+import { getPlayerColor, resolveSeatColorId, spriteNationKey } from '../app/AssetManifest';
 import { BuildingAnimRenderer } from './BuildingAnimRenderer';
 import {
   BASE_ANIM_PACE,
@@ -32,8 +34,11 @@ import {
   type BuildingIdleTrack,
   CARRIED_WARE_SCALE,
   CARRY_HAND_OFFSETS_8,
+  type FishingRigPose,
   GROUND_WARE_SCALE,
   GROUND_WARE_VISUAL_CENTER_DY,
+  IDLE_BOOK_SCALE,
+  IDLE_ROPE_ANCHOR_Y,
   UNIT_WORLD_SCALE,
   type UnitMotionTrack,
   type UnitVisualPose,
@@ -41,19 +46,26 @@ import {
   WILDLIFE_BUTTERFLY_SCALE,
   WILDLIFE_GRAZER_SCALE,
   type FoliageWindKind,
+  computeBannerWaveFrame,
   computeBuildingAnimationState,
   computeDeathMistPuffs,
   computeFallingTreePose,
+  computeFishingRigPose,
   computeFoliageWindTransform,
+  computeIdleBookVisual,
+  computeIdleJumpRopeVisual,
   computeSproutSaplingScale,
   createBuildingIdleTrack,
   createUnitMotionTrack,
+  getFlagInputWareSlotOffset,
+  getFlagOutputWareSlotOffset,
   getGroundWareSlotOffset,
   getSettlerRoleSpec,
   mixRgbHex,
   resolveSettlerRole,
   stepBuildingIdleTrack,
   stepUnitMotionTrack,
+  usesCarryPostureForIdleQuirk,
 } from './IsoAnimationMath';
 import { IsoCamera } from './IsoCamera';
 import { getRoundedTerritoryBorders } from './IsoBorderStones';
@@ -88,12 +100,15 @@ import {
 } from './IsoTerrainHeight';
 import { IsoSpriteBank } from './IsoSpriteBank';
 import {
+  buildingSpriteKey,
   computeConstructionVisuals,
   getBuildingSilhouette,
   sampleSilhouetteSpan,
 } from './BuildingSilhouettes';
+import { isPointInBuildingSilhouette } from './IsoHitTest';
 import {
   scanBuildSpotsInBounds,
+  getBuildingFootprintRadius,
   getBuildingHelpSpriteKind,
   getBuildingInfluenceRadius,
   hasOutdoorWorkArea,
@@ -166,7 +181,7 @@ export interface WorkBurstFx {
   y: number;
   age: number;
   duration: number;
-  kind: 'wood' | 'stone' | 'grain' | 'produce';
+  kind: 'wood' | 'stone' | 'grain' | 'water' | 'produce';
 }
 
 export interface DeathMistFx {
@@ -806,13 +821,38 @@ export class IsoWorldRenderer {
     }
 
     // ── 1b. Rounded Territory Ground Ribbon & Evenly Spaced Grenzsteine ──
-    this.renderRoundedTerritoryBorders(map, hf, bounds, loop.state.showFullMap);
+    this.renderRoundedTerritoryBorders(map, hf, bounds, loop.state.showFullMap, loop.seatColors, loop.seatNations);
 
     // ── 2. Geologist Ore Signposts & Surveyed Mountain Pegs ─────────
+    const livingBuildingsForVeins = loop.economy.buildings
+      .filter((b) => b.hp > 0)
+      .map((b) => {
+        const bPos = tileToIso(b.x, b.y, hf.getTileElevation(b.x, b.y));
+        const bNation = spriteNationKey(loop.seatNations[b.ownerId] ?? 'romans');
+        return {
+          b,
+          r: getBuildingFootprintRadius(b.kind),
+          index: b.index,
+          worldX: bPos.x,
+          worldY: bPos.y,
+          zIndex: isoDepth(b.x, b.y, 21),
+          ownerId: b.ownerId,
+          isHostile: false,
+          silhouette: getBuildingSilhouette(buildingSpriteKey(b.kind, bNation)),
+          constructionProgress: b.constructionProgress,
+        };
+      });
+
     const veinTileKeys = new Set<string>();
     for (const vein of loop.geologist.getDiscoveredVeins()) {
       veinTileKeys.add(`${vein.x},${vein.y}`);
       if (vein.x < bounds.minX || vein.x > bounds.maxX || vein.y < bounds.minY || vein.y > bounds.maxY) continue;
+      const coveredByFootprint =
+        map.isBlockedByBuilding(vein.x, vein.y) ||
+        livingBuildingsForVeins.some(
+          (bh) => Math.abs(vein.x - Math.round(bh.b.x)) <= bh.r && Math.abs(vein.y - Math.round(bh.b.y)) <= bh.r,
+        );
+      if (coveredByFootprint) continue;
       const elev = hf.getTileElevation(vein.x, vein.y);
       const pos = tileToIso(vein.x, vein.y, elev);
       const signKey =
@@ -823,10 +863,20 @@ export class IsoWorldRenderer {
             : vein.resource === ResourceType.IronOre
               ? 'sign_iron'
               : 'sign_coal';
+      let veinZ = isoDepth(vein.x, vein.y, 12);
+      for (const bh of livingBuildingsForVeins) {
+        if (Math.abs(bh.b.x - vein.x) > 2 || Math.abs(bh.b.y - vein.y) > 2) continue;
+        if (
+          isPointInBuildingSilhouette({ x: pos.x, y: pos.y - 6 }, bh, 4) ||
+          isPointInBuildingSilhouette({ x: pos.x, y: pos.y - 14 }, bh, 4)
+        ) {
+          veinZ = Math.min(veinZ, bh.zIndex - 2);
+        }
+      }
       const sp = this.worldPool.acquire(this.sprites.get(signKey));
       sp.anchor.set(0.5, 0.84);
       sp.position.set(pos.x, pos.y);
-      sp.zIndex = isoDepth(vein.x, vein.y, 12);
+      sp.zIndex = veinZ;
       if (
         overlay.selectedVein &&
         overlay.selectedVein.x === vein.x &&
@@ -866,7 +916,7 @@ export class IsoWorldRenderer {
     }
     if (overlay.selectedBorderStone) {
       const bs = overlay.selectedBorderStone;
-      const pCol = getPlayerColor(localPlayerId).num;
+      const pCol = getPlayerColor(localPlayerId, loop.seatColors).num;
       const sPos = tileToIso(bs.wx, bs.wy, hf.getElevationAt(bs.wx, bs.wy));
       const rx = SCOUT_EXPLORE_RADIUS * ISO_CIRCLE_RX_PER_TILE;
       const ry = SCOUT_EXPLORE_RADIUS * ISO_CIRCLE_RY_PER_TILE;
@@ -889,17 +939,21 @@ export class IsoWorldRenderer {
 
     // ── 3. Animated Painterly Buildings + Wuselfaktor Mechanisms & FX ─
     const seenBuildings = new Set<number>();
+    const buildingFlagTiles = new Set<string>();
     for (const b of loop.economy.buildings) {
       if (b.hp <= 0) continue;
       if (b.x < bounds.minX - 2 || b.x > bounds.maxX + 2 || b.y < bounds.minY - 2 || b.y > bounds.maxY + 2) continue;
       const tile = map.get(b.x, b.y);
       const explored = loop.state.showFullMap || map.isExplored(b.x, b.y);
       const visible = loop.state.showFullMap || (tile?.visibility ?? 0) > 0;
-      if (!explored || (!visible && !loop.diplomacy.areAllies(localPlayerId, b.ownerId))) continue;
+      if (!explored) continue;
+      const isShroudedEnemy = !visible && !loop.diplomacy.areAllies(localPlayerId, b.ownerId);
 
       seenBuildings.add(b.index);
       const elev = hf.getTileElevation(b.x, b.y);
       const pos = tileToIso(b.x, b.y, elev);
+      const flagTile = resolveBuildingFlagTile(map, b);
+      buildingFlagTiles.add(`${flagTile.x},${flagTile.y}`);
       const seatNation = spriteNationKey(loop.seatNations[b.ownerId] ?? 'romans');
 
       const isSelected = overlay.selectedBuildingIndex === b.index;
@@ -920,6 +974,28 @@ export class IsoWorldRenderer {
             fSp.anchor.set(0.5, 0.5);
             fSp.position.set(wPos.x, wPos.y - 12);
             fSp.scale.set(0.75);
+          }
+          if (isMineBuilding(b.kind)) {
+            const summary = loop.geologist.getMineVeinSummary(b.kind, b.x, b.y);
+            if (summary) {
+              for (const mv of summary.veins) {
+                if (mv.x < bounds.minX || mv.x > bounds.maxX || mv.y < bounds.minY || mv.y > bounds.maxY) continue;
+                const vPos = tileToIso(mv.x, mv.y, hf.getTileElevation(mv.x, mv.y));
+                const ringCol =
+                  mv.remaining <= 0
+                    ? 0x7a8088
+                    : mv.resource === ResourceType.Gold
+                      ? 0xf4c44e
+                      : mv.resource === ResourceType.IronOre
+                        ? 0x89b4e8
+                        : mv.resource === ResourceType.Sulfur
+                          ? 0xd8d054
+                          : 0xb0b8c4;
+                this.overlayGfx
+                  .ellipse(vPos.x, vPos.y, 14, 7)
+                  .stroke({ color: ringCol, width: 1.8, alpha: mv.remaining > 0 ? 0.85 : 0.45 });
+              }
+            }
           }
         }
       }
@@ -974,13 +1050,15 @@ export class IsoWorldRenderer {
           isSelected,
           doorP,
           seatNation,
+          flagTile,
         );
 
         // Compact tower garrison pips (steel sword pips + amber bow pips)
         if (
-          b.kind === BuildingType.GuardTower ||
-          b.kind === BuildingType.Fortress ||
-          b.kind === BuildingType.DarkFortress
+          !isShroudedEnemy &&
+          (b.kind === BuildingType.GuardTower ||
+            b.kind === BuildingType.Fortress ||
+            b.kind === BuildingType.DarkFortress)
         ) {
           const g = getBuildingGarrisonBreakdown(b, loop.unitManager);
           const pipCount = g.limits.maxSwordsmen + g.limits.maxBowmen;
@@ -1032,10 +1110,32 @@ export class IsoWorldRenderer {
           }
         }
       } else {
-        this.renderBuildingUnderConstruction(b, pos, loop, seatNation, animState, true);
+        this.renderBuildingUnderConstruction(b, pos, loop, seatNation, animState, true, flagTile);
       }
 
-      if (b.hp < b.maxHp) {
+      // Grounded front player flag (input wares sit left, output wares sit right)
+      if (b.ownerId > 0) {
+        const flagElev = hf.getElevationAt(flagTile.x, flagTile.y);
+        const flagPos = tileToIso(flagTile.x, flagTile.y, flagElev);
+        this.overlayGfx
+          .ellipse(flagPos.x, flagPos.y - 0.5, 5.2, 2.5)
+          .fill({ color: 0x6c573c, alpha: visible ? 0.24 : 0.14 });
+        this.overlayGfx
+          .ellipse(flagPos.x + 1.5, flagPos.y - 0.5, 5.5, 2.5)
+          .fill({ color: 0x14100a, alpha: visible ? 0.26 : 0.15 });
+        const bv = computeBannerWaveFrame(this.wallElapsed, b.index);
+        const bnTex = this.sprites.get(bv.spriteKey);
+        const bnSp = this.worldPool.acquire(bnTex !== Texture.EMPTY ? bnTex : this.sprites.get('anim_banner_0'));
+        bnSp.anchor.set(0.22, 0.92);
+        bnSp.position.set(flagPos.x, flagPos.y - 1);
+        bnSp.skew.set(0, bv.skewY);
+        bnSp.scale.set(0.88 * bv.scaleX, 0.88);
+        bnSp.tint = getPlayerColor(b.ownerId).num;
+        bnSp.alpha = visible ? 1 : 0.72;
+        bnSp.zIndex = isoDepth(flagTile.x, flagTile.y, 14.5);
+      }
+
+      if (!isShroudedEnemy && b.hp < b.maxHp) {
         const bw = 40;
         const bx = pos.x - bw / 2;
         const by = pos.y - 70;
@@ -1118,24 +1218,25 @@ export class IsoWorldRenderer {
       }
     }
 
-    // ── 5. Stacked Ground Resource Crates ────────────────────────────
+    // ── 5. Stacked Ground Resource Crates (right side of building flags) ─
     const pileCounts = new Map<string, number>();
     for (const item of loop.economy.logistics.getItems()) {
       if (item.x < bounds.minX || item.x > bounds.maxX || item.y < bounds.minY || item.y > bounds.maxY) continue;
       if (!loop.state.showFullMap && !map.isExplored(Math.round(item.x), Math.round(item.y))) continue;
       const key = `${Math.round(item.x)},${Math.round(item.y)}`;
+      const isFlagTile = buildingFlagTiles.has(key);
       const stackIdx = pileCounts.get(key) ?? 0;
       pileCounts.set(key, stackIdx + 1);
-      if (stackIdx >= 6) continue;
+      if (stackIdx >= (isFlagTile ? 8 : 6)) continue;
 
       const elev = hf.getElevationAt(item.x, item.y);
       const pos = tileToIso(item.x, item.y, elev);
-      const slot = getGroundWareSlotOffset(stackIdx);
+      const slot = isFlagTile ? getFlagOutputWareSlotOffset(stackIdx) : getGroundWareSlotOffset(stackIdx);
       const sp = this.worldPool.acquire(this.sprites.get(this.sprites.wareKey(item.type)));
       sp.anchor.set(0.5, 0.7);
       sp.position.set(pos.x + slot.ox, pos.y + slot.oy);
       sp.scale.set(GROUND_WARE_SCALE);
-      sp.zIndex = isoDepth(item.x, item.y, 14 + stackIdx * 0.1);
+      sp.zIndex = isoDepth(item.x, item.y, (isFlagTile ? 14.8 : 14) + stackIdx * 0.08);
     }
 
     // ── 6. Animated Wildlife (Deer, Sheep, Birds, Butterflies) ───────
@@ -1304,7 +1405,7 @@ export class IsoWorldRenderer {
 
       const elev = hf.getElevationAt(pose.renderX, pose.renderY);
       const pos = tileToIso(pose.renderX, pose.renderY, elev);
-      const pCol = getPlayerColor(u.ownerId || 1).num;
+      const pCol = getPlayerColor(u.ownerId || 1, loop.seatColors).num;
 
       // Spawn subtle biome-tinted alternating ground footstep dust motes on stride crossings or jump-rope landings
       if (
@@ -1352,16 +1453,24 @@ export class IsoWorldRenderer {
         }
       }
 
-      // Show carry-hands posture only when actually holding the crate (smooth handoff during crouch)
-      const visualCarrying =
-        activeCue !== 'none' ? pose.wareVisibleDuringAction : Boolean(u.carrying);
-
       const visualWalkActive =
         pose.isMoving &&
         pose.crouchFrame === null &&
         u.state !== UnitState.Fighting &&
         u.state !== UnitState.Working;
       const effectiveState = visualWalkActive ? UnitState.Moving : u.state;
+      const idleUsesCarryPosture =
+        !isDying &&
+        !visualWalkActive &&
+        activeCue === 'none' &&
+        u.state === UnitState.Idle &&
+        usesCarryPostureForIdleQuirk(u.kind, pose.idleVariant, Boolean(u.carrying));
+
+      // Show carry-hands posture when holding a crate or cradling an open book while idle
+      const visualCarrying =
+        activeCue !== 'none'
+          ? pose.wareVisibleDuringAction
+          : Boolean(u.carrying) || idleUsesCarryPosture;
       const unitNation = spriteNationKey(loop.seatNations[u.ownerId] ?? 'romans');
 
       const uTex = this.sprites.unitTexture(
@@ -1389,6 +1498,37 @@ export class IsoWorldRenderer {
       uSp.scale.set((spriteMirrorX ? -1 : 1) * pose.scaleX * unitScale, pose.scaleY * unitScale);
       uSp.rotation = pose.rotationRad;
       uSp.skew.set(pose.skewX, 0);
+
+      let fishingPose: FishingRigPose | null = null;
+      let fishingWaterRelX = 0;
+      let fishingWaterTileX = u.x;
+      let fishingWaterTileY = u.y;
+      if (!isDying && effectiveTool === 'rod' && !visualCarrying) {
+        const isFishingNow =
+          u.state === UnitState.Working && u.workTargetX !== null && u.workTargetY !== null;
+        const fishingProgress = isFishingNow
+          ? Math.max(0, Math.min(1, (FISHERMAN_WORK_TICKS - u.workTimer + tickAlpha) / FISHERMAN_WORK_TICKS))
+          : 0;
+        let waterRelY = 0;
+        if (isFishingNow) {
+          fishingWaterTileX = u.workTargetX!;
+          fishingWaterTileY = u.workTargetY!;
+          const waterElev = hf.getElevationAt(fishingWaterTileX, fishingWaterTileY);
+          const wPos = tileToIso(fishingWaterTileX, fishingWaterTileY, waterElev);
+          fishingWaterRelX = wPos.x - pos.x;
+          waterRelY = wPos.y - pos.y;
+        }
+        fishingPose = computeFishingRigPose(
+          isFishingNow,
+          fishingProgress,
+          fishingWaterRelX,
+          waterRelY,
+          spriteMirrorX,
+          this.simElapsed,
+          u.id,
+        );
+        uSp.rotation += fishingPose.bodyLeanRad;
+      }
 
       // Progressive S2×S4 visual rank regalia (richer appearance per rank 1..4)
       if (!isDying && rankSpec && u.rank >= 1) {
@@ -1576,9 +1716,49 @@ export class IsoWorldRenderer {
         }
       }
 
-      // Charming classic Settlers IV idle vignettes (bubblegum, reading book, jump rope, whistling, loitering...)
+      // Charming classic Settlers IV idle vignettes rendered as Y-sorted painterly sprites
       if (!isDying && pose.idleFx !== 'none') {
-        this.renderSettlerIdleVignette(pos, pose, u.id);
+        this.renderSettlerIdleVignette(pos, pose, u.id, unitZ, unitScale, idleUsesCarryPosture);
+      }
+
+      // Fisherman bamboo rod, cast line, bobber, water splashes & wriggling caught fish
+      if (!isDying && fishingPose) {
+        this.renderFishingRig(
+          pos,
+          unitZ,
+          pose.backFacing,
+          fishingPose,
+          fishingWaterRelX,
+          fishingWaterTileX,
+          fishingWaterTileY,
+          this.wallElapsed,
+          u.id,
+        );
+      }
+
+      // Waterworks worker wooden water bucket dipping gently toward shore
+      if (!isDying && effectiveTool === 'bucket' && !visualCarrying) {
+        const isDrawing = u.state === UnitState.Working;
+        const dip = isDrawing ? Math.max(0, Math.sin(this.simElapsed * 3.8 + u.id)) : 0;
+        const dir = spriteMirrorX ? -1 : 1;
+        const bSp = this.worldPool.acquire(this.sprites.get(this.sprites.wareKey(ResourceType.Water)));
+        bSp.anchor.set(0.5, 0.5);
+        bSp.position.set(pos.x + dir * (4.8 + dip * 2.5), pos.y - 9.0 + dip * 4.2);
+        bSp.scale.set(CARRIED_WARE_SCALE * 0.78);
+        bSp.rotation = dir * dip * 0.25;
+        bSp.zIndex = unitZ + (pose.backFacing ? -0.4 : 1.0);
+        if (isDrawing && u.workTargetX !== null && u.workTargetY !== null) {
+          const wElev = hf.getElevationAt(u.workTargetX, u.workTargetY);
+          const wPos = tileToIso(u.workTargetX, u.workTargetY, wElev);
+          const ripGfx = this.doorPool.acquire();
+          ripGfx.zIndex = isoDepth(u.workTargetX, u.workTargetY, 6);
+          const rp = (this.wallElapsed * 1.4 + u.id * 0.23) % 1;
+          ripGfx.ellipse(wPos.x, wPos.y, 4 + rp * 8, 2 + rp * 4).stroke({
+            color: 0xbfeaff,
+            width: 1.0,
+            alpha: 0.55 * (1 - rp),
+          });
+        }
       }
 
       // Action tool / weapon strike arcs + tactile impact sparks on apex frame
@@ -1594,7 +1774,11 @@ export class IsoWorldRenderer {
             strikeColor,
             pose.workFrame,
           );
-        } else if (u.state === UnitState.Working) {
+        } else if (
+          u.state === UnitState.Working &&
+          effectiveTool !== 'rod' &&
+          effectiveTool !== 'bucket'
+        ) {
           const arcColor =
             effectiveTool === 'axe'
               ? 0xf5e2b8
@@ -1656,14 +1840,20 @@ export class IsoWorldRenderer {
           (activeCue === 'put_down' || activeCue === 'pick_up') &&
           u.actionCueX !== null &&
           u.actionCueY !== null &&
-          Math.hypot(u.actionCueX - u.x, u.actionCueY - u.y) <= 0.85
+          Math.hypot(u.actionCueX - u.x, u.actionCueY - u.y) <= 1.35
         ) {
           const gx = Math.round(u.actionCueX);
           const gy = Math.round(u.actionCueY);
           const targetElev = hf.getElevationAt(u.actionCueX, u.actionCueY);
           const targetPos = tileToIso(u.actionCueX, u.actionCueY, targetElev);
-          const slotIdx = Math.min(5, pileCounts.get(`${gx},${gy}`) ?? 0);
-          const slot = getGroundWareSlotOffset(slotIdx);
+          const isFractionalCue =
+            Math.abs(u.actionCueX - gx) > 0.01 || Math.abs(u.actionCueY - gy) > 0.01;
+          const isFlagCue = buildingFlagTiles.has(`${gx},${gy}`);
+          const slot = isFractionalCue
+            ? { ox: 0, oy: 0 }
+            : isFlagCue
+              ? getFlagOutputWareSlotOffset(Math.min(7, pileCounts.get(`${gx},${gy}`) ?? 0))
+              : getGroundWareSlotOffset(Math.min(5, pileCounts.get(`${gx},${gy}`) ?? 0));
           const destX = targetPos.x + slot.ox;
           const destY = targetPos.y + slot.oy + GROUND_WARE_VISUAL_CENTER_DY;
           if (activeCue === 'put_down') {
@@ -2172,188 +2362,295 @@ export class IsoWorldRenderer {
   }
 
   /**
-   * Render charming classic Settlers IV idle vignette props layered cleanly with the settler:
-   * chewing gum (inflating pink bubble + pop burst), reading a miniature book (turning pages),
-   * rope jumping (spinning 3D jump rope arc), whistling (floating musical notes), loitering
-   * (kicked bouncing pebble), wiping brow (sweat droplet), stretching sigh, and gear glint.
+   * Render charming classic Settlers IV idle vignette props as Y-sorted painterly
+   * `@2x` sprites inside `worldLayer` so books, braided jump ropes, bubblegum, notes,
+   * pebbles, and sweat match the character art style and occlude accurately behind
+   * buildings, trees, and the settler's own body.
    */
   private renderSettlerIdleVignette(
     pos: { x: number; y: number },
     pose: UnitVisualPose,
     unitId: number,
+    unitZ: number,
+    unitScale: number,
+    usesCarryPosture: boolean,
   ): void {
     const dir = pose.facingFlip ? -1 : 1;
     const p = pose.idleProgress;
     const spec = getSettlerRoleSpec(pose.role);
-    const bodyY = pos.y + pose.bobY * UNIT_WORLD_SCALE;
-    const mouthX = pos.x + dir * spec.mouthOffsetPx.x;
-    const mouthY = bodyY + spec.mouthOffsetPx.y;
+    const scaleRatio = unitScale / UNIT_WORLD_SCALE;
+    const bodyY = pos.y + pose.bobY * unitScale;
+    const mouthX = pos.x + dir * spec.mouthOffsetPx.x * scaleRatio;
+    const mouthY = bodyY + spec.mouthOffsetPx.y * scaleRatio;
 
     switch (pose.idleFx) {
       case 'bubblegum': {
         if (pose.backFacing) return;
         if (p >= 0.24 && p < 0.78) {
-          // Inflate translucent pink bubblegum balloon right from the settler's mouth
+          const bTex = this.sprites.get('idle_bubble_0');
+          if (bTex === Texture.EMPTY) return;
           const inflate = Math.min(1, (p - 0.24) / 0.50);
           const wobble = Math.sin(p * Math.PI * 12) * 0.18;
           const r = 0.8 + inflate * 2.9 + wobble;
-          const bx = mouthX + dir * (r * 0.85);
-          const by = mouthY + 0.4;
-          this.fxGfx
-            .circle(bx, by, r)
-            .fill({ color: 0xf78fb8, alpha: 0.82 })
-            .stroke({ color: 0xd94f86, width: 0.75, alpha: 0.85 });
-          // Glossy specular highlight dot
-          this.fxGfx.circle(bx - r * 0.32, by - r * 0.32, Math.max(0.5, r * 0.28)).fill({
-            color: 0xffeef6,
-            alpha: 0.9,
-          });
+          const sp = this.worldPool.acquire(bTex);
+          sp.anchor.set(0.5, 0.5);
+          sp.position.set(mouthX + dir * (r * 0.85), mouthY + 0.4 * scaleRatio);
+          const s = ((r * 2.0) / 12.0) * scaleRatio;
+          sp.scale.set(s, s);
+          sp.alpha = 0.94;
+          sp.zIndex = unitZ + 0.06;
         } else if (p >= 0.78 && p < 0.92) {
-          // POP! Tiny pink radial starburst
+          const pTex = this.sprites.get('idle_bubble_1');
+          if (pTex === Texture.EMPTY) return;
           const popT = (p - 0.78) / 0.14;
-          const bx = mouthX + dir * 2.6;
-          const by = mouthY + 0.4;
-          const rad = 2.2 + popT * 3.8;
-          const alpha = (1 - popT) * 0.9;
-          for (let i = 0; i < 6; i++) {
-            const a = (i / 6) * Math.PI * 2 + 0.3;
-            this.fxGfx
-              .moveTo(bx + Math.cos(a) * (rad * 0.45), by + Math.sin(a) * (rad * 0.45))
-              .lineTo(bx + Math.cos(a) * rad, by + Math.sin(a) * rad)
-              .stroke({ color: 0xffa6ca, width: 1.0, alpha });
-          }
+          const sp = this.worldPool.acquire(pTex);
+          sp.anchor.set(0.5, 0.5);
+          sp.position.set(mouthX + dir * 2.6 * scaleRatio, mouthY + 0.4 * scaleRatio);
+          const s = (0.55 + popT * 0.40) * scaleRatio;
+          sp.scale.set(s, s);
+          sp.rotation = dir * popT * 0.25;
+          sp.alpha = (1 - popT) * 0.95;
+          sp.zIndex = unitZ + 0.06;
         }
         break;
       }
       case 'book': {
-        // Miniature leather-bound open book held in front of chest with fluttering page turn
-        const fade = Math.min(1, p / 0.12) * Math.min(1, (1 - p) / 0.12);
-        if (fade <= 0.05) return;
-        const bx = pos.x + dir * (spec.handOffsetPx.x + 1.0);
-        const by = bodyY + spec.handOffsetPx.y + 0.5;
-        // Brown leather binding spine & covers
-        this.fxGfx
-          .poly([bx - 5.2, by - 1.2, bx, by + 0.4, bx + 5.2, by - 1.2, bx + 4.8, by + 3.2, bx, by + 4.6, bx - 4.8, by + 3.2])
-          .fill({ color: 0x6b3e22, alpha: 0.94 * fade })
-          .stroke({ color: 0x2c190c, width: 0.75, alpha: 0.85 * fade });
-        // Cream open left & right pages
-        this.fxGfx
-          .poly([bx - 4.4, by - 0.9, bx - 0.3, by + 0.4, bx - 0.3, by + 3.7, bx - 4.2, by + 2.4])
-          .fill({ color: 0xf7edd2, alpha: 0.96 * fade });
-        this.fxGfx
-          .poly([bx + 0.3, by + 0.4, bx + 4.4, by - 0.9, bx + 4.2, by + 2.4, bx + 0.3, by + 3.7])
-          .fill({ color: 0xefe2be, alpha: 0.96 * fade });
-        // Subtle animated flipping page leaf around p = 0.45..0.62
-        if (p > 0.42 && p < 0.62) {
-          const ft = (p - 0.42) / 0.20;
-          const leafX = bx + (1 - ft * 2) * 3.8;
-          const leafTopY = by - 2.2 - Math.sin(ft * Math.PI) * 1.8;
-          this.fxGfx
-            .moveTo(bx, by + 3.4)
-            .lineTo(leafX, leafTopY)
-            .lineTo(leafX, leafTopY + 3.0)
-            .stroke({ color: 0xfff8e4, width: 1.1, alpha: 0.92 * fade });
-        }
+        const vis = computeIdleBookVisual(pose, usesCarryPosture);
+        if (!vis.visible) return;
+        const bTex = this.sprites.get(vis.spriteKey);
+        if (bTex === Texture.EMPTY) return;
+        const sp = this.worldPool.acquire(bTex);
+        sp.anchor.set(0.5, 0.5);
+        sp.position.set(pos.x + vis.offsetX * scaleRatio, bodyY + vis.offsetY * scaleRatio);
+        sp.scale.set(dir * IDLE_BOOK_SCALE * scaleRatio, IDLE_BOOK_SCALE * scaleRatio);
+        sp.rotation = vis.rotationRad;
+        sp.alpha = vis.alpha;
+        sp.zIndex = unitZ + (vis.inFront ? 0.06 : -0.05);
         break;
       }
       case 'jumprope': {
-        // Spinning 3D jump rope arc synced with the 4 rhythmic skips
-        const fade = Math.min(1, p / 0.12) * Math.min(1, (1 - p) / 0.12);
-        if (fade <= 0.05) return;
-        const activeStart = 0.12;
-        const activeEnd = 0.88;
-        const skips = 4;
-        const phase =
-          p >= activeStart && p <= activeEnd
-            ? ((p - activeStart) / (activeEnd - activeStart)) * skips * Math.PI * 2
-            : 0;
-        const handL_X = pos.x - 6.8;
-        const handR_X = pos.x + 6.8;
-        const handY = bodyY - 9.2;
-        // Apex swings smoothly from overhead (y - 26) down underneath boots (y + 3.2)
-        const sinP = Math.sin(phase);
-        const ropeApexY = pos.y - 10.5 + sinP * 14.5;
-        const ropeAlpha = (sinP >= -0.1 ? 0.85 : 0.42) * fade;
-        this.fxGfx
-          .moveTo(handL_X, handY)
-          .quadraticCurveTo(pos.x, ropeApexY, handR_X, handY)
-          .stroke({ color: 0xd9b87a, width: 1.15, alpha: ropeAlpha });
-        // Tiny wooden rope handles in hands
-        this.fxGfx
-          .circle(handL_X, handY, 0.9)
-          .circle(handR_X, handY, 0.9)
-          .fill({ color: 0x7c4a24, alpha: 0.9 * fade });
+        const vis = computeIdleJumpRopeVisual(pose);
+        if (!vis.visible) return;
+        const rTex = this.sprites.get(vis.ropeKey);
+        if (rTex !== Texture.EMPTY) {
+          const rSp = this.worldPool.acquire(rTex);
+          rSp.anchor.set(0.5, IDLE_ROPE_ANCHOR_Y);
+          // Ground-anchored so the rope sweeps under the airborne boots while hand ends track the hop
+          rSp.position.set(pos.x, pos.y);
+          rSp.scale.set(dir * unitScale, unitScale);
+          rSp.alpha = vis.alpha;
+          rSp.zIndex = unitZ + (vis.inFront ? 0.06 : -0.04);
+        }
+        const hTex = this.sprites.get('idle_rope_handles');
+        if (hTex !== Texture.EMPTY) {
+          const hSp = this.worldPool.acquire(hTex);
+          hSp.anchor.set(0.5, 0.5);
+          hSp.position.set(
+            pos.x + vis.wristOffsetX * dir * scaleRatio,
+            bodyY - 7.14 * scaleRatio + vis.wristOffsetY * scaleRatio,
+          );
+          hSp.scale.set(dir * unitScale, unitScale);
+          hSp.alpha = vis.handlesAlpha;
+          hSp.zIndex = unitZ + (pose.backFacing ? -0.05 : 0.05);
+        }
         break;
       }
       case 'whistle': {
-        // Two cheerful golden-ivory musical notes floating lazily upward from the mouth
+        // Two warm hand-painted golden-parchment musical notes floating upward from the mouth
         for (let n = 0; n < 2; n++) {
           const np = (p * 1.45 + n * 0.48) % 1;
           if (p < 0.08 + n * 0.14 || p > 0.94) continue;
-          const noteAlpha = Math.sin(np * Math.PI) * 0.92;
-          const nx = mouthX + dir * (2.5 + np * 5.2) + Math.sin(np * Math.PI * 2 + unitId + n) * 1.8;
-          const ny = mouthY - 2.0 - np * 13.5;
-          const col = n === 0 ? 0xffe478 : 0xfff6d2;
-          // Notehead + stem + curved eighth-note flag
-          this.fxGfx.ellipse(nx, ny, 1.35, 1.0).fill({ color: col, alpha: noteAlpha });
-          this.fxGfx
-            .moveTo(nx + 1.1, ny)
-            .lineTo(nx + 1.1, ny - 4.2)
-            .lineTo(nx + 3.0, ny - 3.0)
-            .stroke({ color: col, width: 0.95, alpha: noteAlpha });
+          const nTex = this.sprites.get(n === 0 ? 'idle_note_0' : 'idle_note_1');
+          if (nTex === Texture.EMPTY) continue;
+          const sp = this.worldPool.acquire(nTex);
+          sp.anchor.set(0.5, 0.5);
+          sp.position.set(
+            mouthX + dir * (2.5 + np * 5.2) * scaleRatio + Math.sin(np * Math.PI * 2 + unitId + n) * 1.8,
+            mouthY - (2.0 + np * 13.5) * scaleRatio,
+          );
+          const s = (n === 0 ? 0.48 : 0.44) * scaleRatio;
+          sp.scale.set(s, s);
+          sp.rotation = Math.sin(np * Math.PI * 2 + unitId + n) * 0.14;
+          sp.alpha = Math.sin(np * Math.PI) * 0.94;
+          sp.zIndex = unitZ + 0.06;
         }
         break;
       }
       case 'pebble': {
-        // Casual boot-kick sending a tiny pebble bouncing across the grass
+        // Casual boot-kick sending a painted meadow pebble bouncing across the ground
         if (p >= 0.36 && p <= 0.84) {
+          const pebTex = this.sprites.get('idle_pebble');
+          if (pebTex === Texture.EMPTY) return;
           const kp = (p - 0.36) / 0.48;
-          // Two decreasing parabolic bounces
           const bounce =
             kp < 0.62
               ? Math.sin((kp / 0.62) * Math.PI) * 3.8
               : Math.sin(((kp - 0.62) / 0.38) * Math.PI) * 1.4;
-          const px = pos.x + dir * (2.5 + kp * 13.5);
-          const py = pos.y + 1.2 - bounce;
-          const alpha = Math.min(1, (1 - kp) * 2.2) * 0.88;
-          this.fxGfx.circle(px, py, 1.15).fill({ color: 0x8d887e, alpha });
+          const sp = this.worldPool.acquire(pebTex);
+          sp.anchor.set(0.5, 0.5);
+          sp.position.set(
+            pos.x + dir * (2.5 + kp * 13.5) * scaleRatio,
+            pos.y + (1.2 - bounce) * scaleRatio,
+          );
+          const s = 0.46 * scaleRatio;
+          sp.scale.set(s, s);
+          sp.rotation = kp * Math.PI * 2 * dir;
+          sp.alpha = Math.min(1, (1 - kp) * 2.2) * 0.92;
+          sp.zIndex = unitZ + 0.04;
         }
         break;
       }
       case 'sweat': {
-        // Glistening sweat droplet arcing off the forehead
+        // Painterly sky-ivory sweat droplet arcing off the forehead
+        const sTex = this.sprites.get('idle_sweat');
+        if (sTex === Texture.EMPTY) return;
         const st = Math.max(0, Math.min(1, (p - 0.32) / 0.46));
-        const sx = mouthX + dir * (2.2 + st * 4.5);
-        const sy = mouthY - 3.5 + st * st * 6.5 - st * 1.5;
-        this.fxGfx
-          .circle(sx, sy, 1.15)
-          .fill({ color: 0xbce6ff, alpha: (1 - st) * 0.88 });
+        const sp = this.worldPool.acquire(sTex);
+        sp.anchor.set(0.5, 0.5);
+        sp.position.set(
+          mouthX + dir * (2.2 + st * 4.5) * scaleRatio,
+          mouthY + (-3.5 + st * st * 6.5 - st * 1.5) * scaleRatio,
+        );
+        const s = 0.44 * scaleRatio;
+        sp.scale.set(dir * s, s);
+        sp.rotation = dir * (0.28 + st * 0.35);
+        sp.alpha = (1 - st) * 0.92;
+        sp.zIndex = unitZ + 0.06;
         break;
       }
       case 'sigh': {
         const st = Math.max(0, Math.min(1, (p - 0.42) / 0.26));
-        const sx = mouthX + dir * (1.8 + st * 2.5);
-        const sy = mouthY - 1.5 - st * 2.8;
-        this.fxGfx.circle(sx, sy, 1.2 + st * 0.7).fill({ color: 0xf7f2de, alpha: (1 - st) * 0.45 });
+        const sx = mouthX + dir * (1.8 + st * 2.5) * scaleRatio;
+        const sy = mouthY - (1.5 + st * 2.8) * scaleRatio;
+        this.fxGfx
+          .circle(sx, sy, (1.1 + st * 0.65) * scaleRatio)
+          .fill({ color: 0xf7f2de, alpha: (1 - st) * 0.34 });
         break;
       }
       case 'glint': {
         const gt = Math.sin(Math.max(0, Math.min(1, (p - 0.30) / 0.40)) * Math.PI);
-        const gx = pos.x + dir * 4.5;
-        const gy = bodyY - 10;
-        const arm = 1.9 * gt;
+        const gx = pos.x + dir * 4.5 * scaleRatio;
+        const gy = bodyY - 10 * scaleRatio;
+        const arm = 1.65 * gt * scaleRatio;
         if (arm > 0.25) {
           this.fxGfx
             .moveTo(gx - arm, gy)
             .lineTo(gx + arm, gy)
             .moveTo(gx, gy - arm)
             .lineTo(gx, gy + arm)
-            .stroke({ color: 0xfff6d2, width: 1.1, alpha: 0.88 * gt });
+            .stroke({ color: 0xfff6d2, width: 0.95, alpha: 0.72 * gt });
         }
         break;
       }
       default:
         break;
+    }
+  }
+
+  private renderFishingRig(
+    pos: { x: number; y: number },
+    unitZ: number,
+    backFacing: boolean,
+    rig: FishingRigPose,
+    waterRelX: number,
+    waterTileX: number,
+    waterTileY: number,
+    wallElapsed: number,
+    unitId: number,
+  ): void {
+    // 1. Water ripples & splash droplets at cast plop / bite / fish emergence
+    if (rig.splashStrength > 0.04 && rig.phase !== 'carry') {
+      const wx = pos.x + rig.waterX;
+      const wy = pos.y + rig.waterY;
+      const ripGfx = this.doorPool.acquire();
+      ripGfx.zIndex = isoDepth(waterTileX, waterTileY, 6);
+      const s = rig.splashStrength;
+      const ringCount = s > 0.45 ? 2 : 1;
+      for (let r = 0; r < ringCount; r++) {
+        const rp = (wallElapsed * (s > 0.45 ? 2.4 : 1.1) + r * 0.5 + unitId * 0.19) % 1;
+        const rad = 3.2 + rp * (s > 0.45 ? 11.5 : 7.0);
+        ripGfx.ellipse(wx, wy, rad, rad * 0.5).stroke({
+          color: s > 0.55 ? 0xe8f9ff : 0xbceaff,
+          width: s > 0.55 ? 1.35 : 0.95,
+          alpha: s * 0.78 * (1 - rp),
+        });
+      }
+      if (s > 0.42 && (rig.phase === 'cast' || rig.phase === 'bite' || rig.phase === 'reel')) {
+        const dropCount = rig.phase === 'reel' ? 4 : 3;
+        for (let d = 0; d < dropCount; d++) {
+          const dp = (wallElapsed * 3.2 + d * 0.27 + unitId * 0.11) % 1;
+          const ang = -Math.PI * 0.85 + (d / Math.max(1, dropCount - 1)) * Math.PI * 0.7;
+          const dx = Math.cos(ang) * (3.5 + dp * 8.5);
+          const dy = -Math.sin(dp * Math.PI) * (5.5 + s * 4.5);
+          ripGfx.circle(wx + dx, wy + dy, 1.35 - dp * 0.45).fill({
+            color: 0xdcf6ff,
+            alpha: s * 0.85 * (1 - dp),
+          });
+        }
+      }
+    }
+
+    // 2. Curved wooden bamboo rod, fishing line & two-tone red/white cork bobber
+    const hx = pos.x + rig.handX;
+    const hy = pos.y + rig.handY;
+    const rmx = pos.x + rig.rodMidX;
+    const rmy = pos.y + rig.rodMidY;
+    const rtx = pos.x + rig.rodTipX;
+    const rty = pos.y + rig.rodTipY;
+    const rGfx = this.doorPool.acquire();
+    rGfx.zIndex = unitZ + (backFacing ? -0.5 : 1.2);
+
+    // Subtle dark grip shadow + dark outline shaft + warm bamboo inner shaft
+    rGfx.moveTo(hx, hy).quadraticCurveTo(rmx, rmy, rtx, rty).stroke({
+      color: 0x3a2410,
+      width: 2.3,
+      alpha: 0.94,
+    });
+    rGfx.moveTo(hx, hy).quadraticCurveTo(rmx, rmy, rtx, rty).stroke({
+      color: 0xc89a5c,
+      width: 1.3,
+      alpha: 0.98,
+    });
+    const gx = hx + (rtx - hx) * 0.22;
+    const gy = hy + (rty - hy) * 0.22;
+    rGfx.moveTo(hx, hy).lineTo(gx, gy).stroke({ color: 0x5c3818, width: 2.0, alpha: 0.98 });
+
+    if (rig.lineVisible) {
+      const lmx = pos.x + rig.lineMidX;
+      const lmy = pos.y + rig.lineMidY;
+      const lex = pos.x + rig.lineEndX;
+      const ley = pos.y + rig.lineEndY;
+      rGfx.moveTo(rtx, rty).quadraticCurveTo(lmx, lmy, lex, ley).stroke({
+        color: 0x1b2b38,
+        width: 1.45,
+        alpha: 0.35,
+      });
+      rGfx.moveTo(rtx, rty).quadraticCurveTo(lmx, lmy, lex, ley).stroke({
+        color: 0xf0f6ff,
+        width: 0.85,
+        alpha: 0.92,
+      });
+
+      if (rig.bobberVisible) {
+        const sub = Math.max(0, Math.min(1, rig.bobberSubmerge));
+        const bobAlpha = 1 - sub * 0.42;
+        const bobR = 1.65 - sub * 0.3;
+        rGfx.circle(lex, ley, bobR).fill({ color: 0xffffff, alpha: bobAlpha });
+        rGfx.circle(lex, ley - bobR * 0.35, bobR * 0.72).fill({ color: 0xd93838, alpha: bobAlpha });
+        rGfx.circle(lex, ley, bobR).stroke({ color: 0x261a14, width: 0.55, alpha: 0.75 * bobAlpha });
+      }
+    }
+
+    // 3. Wriggling caught Fish arcing cleanly out of the water into the Fisherman's hands
+    if (rig.fishVisible) {
+      const fSp = this.worldPool.acquire(this.sprites.get(this.sprites.wareKey(ResourceType.Fish)));
+      fSp.anchor.set(0.5, 0.5);
+      fSp.position.set(pos.x + rig.fishX, pos.y + rig.fishY);
+      const fishDir = waterRelX < 0 ? -1 : 1;
+      const fScale = CARRIED_WARE_SCALE * rig.fishScaleMul;
+      fSp.scale.set(fishDir * fScale, fScale);
+      fSp.rotation = rig.fishRotRad;
+      fSp.zIndex = Math.max(unitZ, isoDepth(waterTileX, waterTileY, 16)) + 1.4;
     }
   }
 
@@ -2387,7 +2684,7 @@ export class IsoWorldRenderer {
 
       const elev = hf.getElevationAt(mist.x, mist.y);
       const pos = tileToIso(mist.x, mist.y, elev);
-      const baseCol = getPlayerColor(mist.ownerId).num;
+      const baseCol = getPlayerColor(mist.ownerId, loop.seatColors).num;
       const g = mist.age / Math.max(0.01, mist.duration);
 
       if (g > 0 && g < 0.5) {
@@ -2464,9 +2761,11 @@ export class IsoWorldRenderer {
           ? 0xffea75
           : wb.kind === 'stone'
             ? 0xd8dce4
-            : wb.kind === 'grain'
-              ? 0xf4d862
-              : 0xdca862;
+            : wb.kind === 'water'
+              ? 0x9fe4ff
+              : wb.kind === 'grain'
+                ? 0xf4d862
+                : 0xdca862;
       const count = wb.kind === 'produce' ? 6 : 4;
       for (let i = 0; i < count; i++) {
         const ang = (i / count) * Math.PI * 2 + wb.x;
@@ -2541,8 +2840,8 @@ export class IsoWorldRenderer {
       const pos = tileToIso(ping.x, ping.y, elev);
       const pulse = (ping.age * 2.2) % 1;
       const col = ping.intent
-        ? PING_INTENT_COLORS[ping.intent] ?? getPlayerColor(ping.ownerId).num
-        : getPlayerColor(ping.ownerId).num;
+        ? PING_INTENT_COLORS[ping.intent] ?? getPlayerColor(ping.ownerId, loop.seatColors).num
+        : getPlayerColor(ping.ownerId, loop.seatColors).num;
       // Soft steady halo on ground
       this.fxGfx.ellipse(pos.x, pos.y, 18, 9).fill({ color: col, alpha: 0.18 });
       // Primary pulsing ring
@@ -2574,6 +2873,7 @@ export class IsoWorldRenderer {
     seatNation: BuildingSpriteNation,
     animState: BuildingAnimState,
     visible: boolean,
+    flagTile: { x: number; y: number },
   ): void {
     this.doorVisualOpen.set(b.index, 0);
 
@@ -2621,30 +2921,31 @@ export class IsoWorldRenderer {
       }
     }
 
-    // 4. Delivered construction materials (planks / stone crates) stacked around the perimeter
+    // 4. Delivered construction materials (planks / stone crates) stacked on left side of front flag
     if (site) {
-      let colIdx = 0;
+      const hf = getTerrainHeightfield(loop.map);
+      const flagPos = tileToIso(flagTile.x, flagTile.y, hf.getElevationAt(flagTile.x, flagTile.y));
       const consumeFactor =
         site.phase === 'materials' || site.phase === 'digging'
           ? 1
           : Math.max(0, 1 - b.constructionProgress / 0.85);
+      const queued: ResourceType[] = [];
       for (const req of site.requiredMaterials) {
         const delivered = site.deliveredMaterials[req.resource] ?? 0;
         const shown = Math.min(4, Math.ceil(delivered * consumeFactor));
-        if (shown <= 0) continue;
-        const sideX =
-          req.resource === ResourceType.Planks ? vis.baseLeftX * 0.58 : vis.baseRightX * 0.58;
-        const stackX = pos.x + sideX + (colIdx % 2 === 0 ? -4 : 4);
-        const stackY = pos.y + vis.baseRelY * 0.22 + 4;
-        for (let i = 0; i < shown; i++) {
-          const wSp = this.worldPool.acquire(this.sprites.get(this.sprites.wareKey(req.resource)));
-          wSp.anchor.set(0.5, 0.7);
-          wSp.position.set(stackX + (i % 2) * 3.5, stackY - Math.floor(i / 2) * 3.5);
-          wSp.scale.set(GROUND_WARE_SCALE);
-          wSp.tint = visible ? 0xffffff : 0x9aa8b8;
-          wSp.zIndex = isoDepth(b.x, b.y, 21.3);
+        for (let i = 0; i < shown && queued.length < 6; i++) {
+          queued.push(req.resource);
         }
-        colIdx++;
+        if (queued.length >= 6) break;
+      }
+      for (let idx = 0; idx < queued.length; idx++) {
+        const slot = getFlagInputWareSlotOffset(idx);
+        const wSp = this.worldPool.acquire(this.sprites.get(this.sprites.wareKey(queued[idx])));
+        wSp.anchor.set(0.5, 0.7);
+        wSp.position.set(flagPos.x + slot.ox, flagPos.y + slot.oy);
+        wSp.scale.set(GROUND_WARE_SCALE);
+        wSp.tint = visible ? 0xffffff : 0x9aa8b8;
+        wSp.zIndex = isoDepth(flagTile.x, flagTile.y, 14.8 + idx * 0.08);
       }
     }
 
@@ -2850,6 +3151,8 @@ export class IsoWorldRenderer {
     hf: IsoTerrainHeightfield,
     bounds: { minX: number; maxX: number; minY: number; maxY: number },
     showFullMap: boolean,
+    seatColors: Readonly<Record<number, number>>,
+    seatNations: Record<number, string>,
   ): void {
     const rounded = getRoundedTerritoryBorders(map);
     const minBx = bounds.minX - 2;
@@ -2858,7 +3161,7 @@ export class IsoWorldRenderer {
     const maxBy = bounds.maxY + 2;
 
     for (const contour of rounded.contours) {
-      const pCol = getPlayerColor(contour.ownerId).num;
+      const pCol = getPlayerColor(contour.ownerId, seatColors).num;
       const pts = contour.points;
       if (pts.length < 2) continue;
 
@@ -2916,11 +3219,26 @@ export class IsoWorldRenderer {
       if (!showFullMap && !map.isExplored(tx, ty)) continue;
       const stoneElev = hf.getElevationAt(st.wx, st.wy);
       const spPos = tileToIso(st.wx, st.wy, stoneElev);
-      const sp = this.worldPool.acquire(this.sprites.borderStoneTexture(st.ownerId, st.variant));
+      const stoneColorId = resolveSeatColorId(st.ownerId, seatColors);
+      const nation = spriteNationKey(seatNations[st.ownerId] ?? 'romans');
+      const stoneZ = isoDepth(st.wx, st.wy, 4);
+      const sx = spPos.x + st.jitterX;
+      const sy = spPos.y + st.jitterY;
+      const sp = this.worldPool.acquire(this.sprites.borderStoneTexture(stoneColorId, st.variant, nation));
       sp.anchor.set(0.5, 0.85);
-      sp.position.set(spPos.x + st.jitterX, spPos.y + st.jitterY);
+      sp.position.set(sx, sy);
       sp.scale.set(st.scale, st.scale);
-      sp.zIndex = isoDepth(st.wx, st.wy, 4);
+      sp.zIndex = stoneZ;
+
+      const tintTex = this.sprites.borderStoneTintTexture(nation, st.variant);
+      if (tintTex) {
+        const tSp = this.worldPool.acquire(tintTex);
+        tSp.anchor.set(0.5, 0.85);
+        tSp.position.set(sx, sy);
+        tSp.scale.set(st.scale, st.scale);
+        tSp.tint = getPlayerColor(st.ownerId, seatColors).num;
+        tSp.zIndex = stoneZ + 0.01;
+      }
     }
   }
 

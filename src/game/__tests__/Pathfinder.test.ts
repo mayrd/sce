@@ -170,4 +170,86 @@ describe('Pathfinder.findPath', () => {
     const doorGoal = doorPath!.goal()!;
     expect(Math.hypot(doorGoal.x - 5, doorGoal.y - 3)).toBeLessThanOrEqual(1.5);
   });
+
+  test('hasBuildingClearLine rejects all 4 diagonal corner cuts while permitting orthogonal and outer-eaves moves', () => {
+    const map = makeOpenMap(16, 16);
+    map.syncBuildingBlockers([{ x: 10, y: 10, hp: 100, radius: 0 }]);
+
+    // All 4 diagonal moves that slice a corner of blocked tile (10,10)
+    expect(Pathfinder.hasBuildingClearLine(map, 9, 10, 10, 9)).toBe(false);
+    expect(Pathfinder.hasBuildingClearLine(map, 10, 9, 11, 10)).toBe(false);
+    expect(Pathfinder.hasBuildingClearLine(map, 10, 11, 11, 10)).toBe(false);
+    expect(Pathfinder.hasBuildingClearLine(map, 9, 10, 10, 11)).toBe(false);
+
+    // Orthogonal adjacent steps and outer-eaves arcs stay clear
+    expect(Pathfinder.hasBuildingClearLine(map, 9, 9, 9, 10)).toBe(true);
+    expect(Pathfinder.hasBuildingClearLine(map, 11, 12, 12, 11)).toBe(true);
+  });
+
+  test('sweeps cleanly outside full building eaves with zero corner-cutting across cardinal and diagonal passes', () => {
+    const map = makeOpenMap(20, 20);
+    map.syncBuildingBlockers([{ x: 10, y: 10, hp: 100, radius: 0 }]);
+
+    const routes: Array<[number, number, number, number]> = [
+      [6, 10, 14, 10], // horizontal pass
+      [6, 14, 14, 6],  // screen West -> East pass
+      [6, 6, 14, 14],  // screen North -> South pass
+    ];
+    for (const [sx, sy, gx, gy] of routes) {
+      const path = Pathfinder.findPath(map, { x: sx, y: sy }, { x: gx, y: gy });
+      expect(path).toBeDefined();
+      const tiles = path!.getTiles();
+      expect(path!.goal()).toEqual({ x: gx, y: gy });
+      for (let i = 0; i < tiles.length; i++) {
+        expect(map.isBlockedByBuilding(tiles[i].x, tiles[i].y)).toBe(false);
+        expect(map.isNearBuildingEaves(tiles[i].x, tiles[i].y)).toBe(false);
+        if (i > 0) {
+          expect(
+            Pathfinder.hasBuildingClearLine(map, tiles[i - 1].x, tiles[i - 1].y, tiles[i].x, tiles[i].y),
+          ).toBe(true);
+        }
+      }
+    }
+
+    // 3x3 Castle footprint at (10,10) blocks [9..11, 9..11] and eaves [8..12, 8..12]
+    map.syncBuildingBlockers([{ x: 10, y: 10, hp: 500, radius: 1 }]);
+    const castlePath = Pathfinder.findPath(map, { x: 5, y: 10 }, { x: 15, y: 10 });
+    expect(castlePath).toBeDefined();
+    const ct = castlePath!.getTiles();
+    for (let i = 0; i < ct.length; i++) {
+      expect(map.isBlockedByBuilding(ct[i].x, ct[i].y)).toBe(false);
+      expect(map.isNearBuildingEaves(ct[i].x, ct[i].y)).toBe(false);
+      if (i > 0) {
+        expect(
+          Pathfinder.hasBuildingClearLine(map, ct[i - 1].x, ct[i - 1].y, ct[i].x, ct[i].y),
+        ).toBe(true);
+      }
+    }
+  });
+
+  test('trimStart preserves t0 when skipping to t1 would clip a building corner and trims normally on open grass', () => {
+    const map = makeOpenMap(16, 16);
+    map.syncBuildingBlockers([{ x: 10, y: 10, hp: 100, radius: 0 }]);
+
+    const cornerPath = Path.new([
+      { x: 9, y: 10 },
+      { x: 10, y: 9 },
+      { x: 11, y: 9 },
+    ]);
+    // Unit sitting slightly toward (9,10.3) -> line straight to (10,9) clips (10,10)
+    const kept = Pathfinder.trimStart(cornerPath, 9.1, 10.1, map);
+    expect(kept.getTiles()).toEqual(cornerPath.getTiles());
+
+    // Open grass path trims t0 normally
+    const openPath = Path.new([
+      { x: 2, y: 2 },
+      { x: 3, y: 2 },
+      { x: 4, y: 2 },
+    ]);
+    const trimmed = Pathfinder.trimStart(openPath, 2.2, 2.1, map);
+    expect(trimmed.getTiles()).toEqual([
+      { x: 3, y: 2 },
+      { x: 4, y: 2 },
+    ]);
+  });
 });

@@ -302,7 +302,7 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
   },
   {
     name: 'set_storage_filter',
-    description: 'Allow or block one resource (or all resources) in a StorageYard or Storehouse.',
+    description: 'Allow or block one resource (or all resources) in a Castle, StorageYard, or Storehouse.',
     inputSchema: {
       type: 'object',
       properties: {

@@ -239,7 +239,7 @@ export function orderBarracksRecruit(
       settler.recruitTargetKind = targetKind;
       settler.recruitPhase = 'walking';
       settler.recruitTimer = 0;
-      settler.moveAlong(Pathfinder.trimStart(path, settler.x, settler.y));
+      settler.moveAlong(Pathfinder.trimStart(path, settler.x, settler.y, map));
       settler.state = UnitState.Moving;
       return { ok: true, unitId: settler.id };
     }
@@ -312,7 +312,7 @@ export function tickBarracksRecruitment(
           u.kind,
         );
         if (path) {
-          u.moveAlong(Pathfinder.trimStart(path, u.x, u.y));
+          u.moveAlong(Pathfinder.trimStart(path, u.x, u.y, map));
           u.state = UnitState.Moving;
         } else {
           clearBarracksRecruit(u);

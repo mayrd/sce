@@ -15,6 +15,7 @@ import { UnitKind, UnitState } from './types';
 import { Map as GameMap } from './Map';
 import { Pathfinder } from './Pathfinder';
 import { getBuildingFootprintRadius, isMineBuilding } from './BuildCapabilities';
+import { resolveBuildingFlagTile } from './WorkerActivity';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -128,9 +129,8 @@ export class ConstructionManager {
     // Check if terrain is uneven within the building footprint
     const needsDigging = this.checkTerrainNeedsDigging(x, y, map);
 
-    // Compute dropoff tile (nearest free adjacent tile, mountain fallback for mines)
-    const allowMountain = this.siteAllowsMountain({ kind, x, y }, map);
-    const dropoffTile = this.findDropoffTile(x, y, map, allowMountain);
+    // Compute dropoff tile at the building's canonical front player flag
+    const dropoffTile = resolveBuildingFlagTile(map, { kind, x, y });
 
     const site: ConstructionSite = {
       buildingIndex,
@@ -469,7 +469,7 @@ export class ConstructionManager {
         if (path.len() <= 1 && dist <= 2.95) {
           // Already standing at the snapped r=2 doorway tile
         } else {
-          digger.moveAlong(Pathfinder.trimStart(path, digger.x, digger.y));
+          digger.moveAlong(Pathfinder.trimStart(path, digger.x, digger.y, map));
           digger.state = UnitState.Moving;
           return;
         }
@@ -615,7 +615,7 @@ export class ConstructionManager {
           if (path.len() <= 1 && Math.hypot(builder.x - targetTile.x, builder.y - targetTile.y) <= 2.95) {
             // Arrived at snapped doorway tile
           } else {
-            builder.moveAlong(Pathfinder.trimStart(path, builder.x, builder.y));
+            builder.moveAlong(Pathfinder.trimStart(path, builder.x, builder.y, map));
             builder.state = UnitState.Moving;
             return;
           }
@@ -706,7 +706,7 @@ export class ConstructionManager {
       candidate.constructionTargetSite = site.buildingIndex;
       site.diggerAssigned = candidate.id;
       if (path) {
-        candidate.moveAlong(Pathfinder.trimStart(path, candidate.x, candidate.y));
+        candidate.moveAlong(Pathfinder.trimStart(path, candidate.x, candidate.y, map));
         candidate.state = UnitState.Moving;
       }
       return true;
@@ -762,7 +762,7 @@ export class ConstructionManager {
       candidate.constructionTargetSite = site.buildingIndex;
       site.builderAssigned = candidate.id;
       if (path) {
-        candidate.moveAlong(Pathfinder.trimStart(path, candidate.x, candidate.y));
+        candidate.moveAlong(Pathfinder.trimStart(path, candidate.x, candidate.y, map));
         candidate.state = UnitState.Moving;
       }
       return true;
@@ -941,24 +941,6 @@ export class ConstructionManager {
     return allowMountain
       ? [ring1Flat, ring1Mountain, ring2Flat, ring2Mountain]
       : [ring1Flat, ring2Flat];
-  }
-
-  /**
-   * Find the nearest free passable tile adjacent to the building for material drop-off.
-   */
-  private findDropoffTile(
-    x: number,
-    y: number,
-    map: GameMap,
-    allowMountain = false,
-  ): { x: number; y: number } | null {
-    const buckets = this.collectAdjacentBuckets(x, y, map, allowMountain);
-    for (const bucket of buckets) {
-      if (bucket.length > 0) return bucket[0];
-    }
-
-    // Fallback: return the building tile itself
-    return { x, y };
   }
 
   /**

@@ -220,6 +220,60 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           </div>
         )}
 
+        {isOwn && b.mineVeins !== null && (() => {
+          const mv = b.mineVeins;
+          const pct = mv.maxAmount > 0 ? Math.round((mv.remaining / mv.maxAmount) * 100) : 0;
+          const barColor =
+            mv.resource === ResourceType.Gold
+              ? '#f4c44e'
+              : mv.resource === ResourceType.IronOre
+                ? '#89b4e8'
+                : mv.resource === ResourceType.Sulfur
+                  ? '#d8d054'
+                  : '#9aa3ad';
+          return (
+            <div class="m-prod-card" data-testid="mine-veins-card">
+              <div class="m-prod-top">
+                <span class="m-prod-lbl">⛏ {t('sel.mineDepositsTitle')}</span>
+                <span class="m-prod-eta" data-testid="mine-veins-count">
+                  {t('sel.mineVeinsCount', { active: mv.activeVeinCount, total: mv.veinCount })}
+                </span>
+                {mv.veinCount > 0 && (
+                  <span class="m-prod-eta" data-testid="mine-veins-amount">
+                    <b>{mv.remaining}/{mv.maxAmount}</b> ({pct}%)
+                  </span>
+                )}
+              </div>
+              {mv.veinCount > 0 && (
+                <div class="m-prod-track">
+                  <div class="m-prod-fill" style={{ width: `${pct}%`, background: barColor }} />
+                </div>
+              )}
+              {mv.veins.length > 1 && (
+                <div class="m-prod-store" data-testid="mine-vein-chips">
+                  {mv.veins.map((v) => (
+                    <span
+                      key={`${v.x},${v.y}`}
+                      class={`m-prod-chip ${v.remaining <= 0 ? 'missing' : ''}`}
+                      title={`(${v.x}, ${v.y})`}
+                    >
+                      <ResourceIcon resource={v.resource} size={12} />
+                      <b>{v.remaining}/{v.maxAmount}</b>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div class="m-vein-hint">
+                {mv.veinCount === 0
+                  ? t('sel.mineNoVeins')
+                  : mv.remaining <= 0
+                    ? t('sel.veinDepleted')
+                    : t('m.sel.veinBonus')}
+              </div>
+            </div>
+          );
+        })()}
+
         {housingBonus > 0 && (
           <div class="m-prod-card" data-testid="housing-info">
             <div class="m-prod-top">
@@ -236,74 +290,6 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                     max: state.army.housingCap,
                   })
                 : `${t('sel.castleNote')} (${state.army.housingUsed}/${state.army.housingCap})`}
-            </div>
-          </div>
-        )}
-
-        {storageInv && (
-          <div class="m-prod-card m-storage-card" data-testid="storage-inventory-card">
-            <div class="m-storage-head">
-              <div class="m-storage-head-info">
-                <span class="m-prod-lbl">{t('sel.storageTitle')}</span>
-                <small class="m-storage-summary" data-testid="storage-summary">
-                  {t('sel.storageSummary', { stored: totalStored, cap: b.storageCapacityBonus })}
-                </small>
-              </div>
-              <div class="m-storage-bulk">
-                <button
-                  type="button"
-                  class="m-storage-bulk-btn"
-                  data-testid="btn-storage-allow-all"
-                  onClick={() => store.commands.setSelectedStorageAllAllowed(true)}
-                >
-                  {t('sel.storageAllowAll')}
-                </button>
-                <button
-                  type="button"
-                  class="m-storage-bulk-btn"
-                  data-testid="btn-storage-block-all"
-                  onClick={() => store.commands.setSelectedStorageAllAllowed(false)}
-                >
-                  {t('sel.storageBlockAll')}
-                </button>
-              </div>
-            </div>
-            {stockedEntries.length > 0 && (
-              <div class="m-storage-stocked" data-testid="storage-stocked-chips">
-                {stockedEntries.map((entry) => (
-                  <span
-                    key={entry.resource}
-                    class="m-prod-chip m-storage-stocked-chip"
-                    title={tResourceName(entry.resource, locale)}
-                  >
-                    <ResourceIcon resource={entry.resource} size={13} />
-                    <span>{tResourceName(entry.resource, locale)}</span>
-                    <b>{entry.stored}</b>
-                  </span>
-                ))}
-              </div>
-            )}
-            <div class="m-vein-hint">{t('sel.storageHint')}</div>
-            <div class="m-storage-grid" data-testid="storage-inventory-grid">
-              {storageInv.map((entry) => (
-                <button
-                  key={entry.resource}
-                  type="button"
-                  class={`m-storage-item ${entry.stored > 0 ? 'has-stock' : ''} ${entry.allowed ? 'is-allowed' : 'is-blocked'}`}
-                  data-testid={`storage-row-${entry.resource}`}
-                  data-stored={entry.stored}
-                  data-allowed={entry.allowed ? 'true' : 'false'}
-                  title={`${tResourceName(entry.resource, locale)} · ${entry.allowed ? t('sel.storageAllowed') : t('sel.storageBlocked')}`}
-                  onClick={() => store.commands.toggleSelectedStorageResource(entry.resource)}
-                >
-                  <ResourceIcon resource={entry.resource} size={14} />
-                  <span class="m-storage-name">{tResourceName(entry.resource, locale)}</span>
-                  <b class="m-storage-count">{entry.stored}</b>
-                  <span class="m-storage-flag" aria-hidden="true">
-                    {entry.allowed ? '✓' : '✕'}
-                  </span>
-                </button>
-              ))}
             </div>
           </div>
         )}
@@ -380,7 +366,80 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           </div>
         )}
 
-        {isTower && (
+        {storageInv && (
+          <div class="m-prod-card m-storage-card" data-testid="storage-inventory-card">
+            <div class="m-storage-head">
+              <div class="m-storage-head-info">
+                <span class="m-prod-lbl">{t('sel.storageTitle')}</span>
+                <small class="m-storage-summary" data-testid="storage-summary">
+                  {b.storageCapacityBonus > 0
+                    ? t('sel.storageSummary', { stored: totalStored, cap: b.storageCapacityBonus })
+                    : t('sel.castleStorageSummary', { stored: totalStored, cap: b.storageCapacity })}
+                </small>
+              </div>
+              <div class="m-storage-bulk">
+                <button
+                  type="button"
+                  class="m-storage-bulk-btn"
+                  data-testid="btn-storage-allow-all"
+                  onClick={() => store.commands.setSelectedStorageAllAllowed(true)}
+                >
+                  {t('sel.storageAllowAll')}
+                </button>
+                <button
+                  type="button"
+                  class="m-storage-bulk-btn"
+                  data-testid="btn-storage-block-all"
+                  onClick={() => store.commands.setSelectedStorageAllAllowed(false)}
+                >
+                  {t('sel.storageBlockAll')}
+                </button>
+              </div>
+            </div>
+            {stockedEntries.length > 0 && (
+              <div class="m-storage-stocked" data-testid="storage-stocked-chips">
+                {stockedEntries.map((entry) => (
+                  <span
+                    key={entry.resource}
+                    class="m-prod-chip m-storage-stocked-chip"
+                    title={tResourceName(entry.resource, locale)}
+                  >
+                    <ResourceIcon resource={entry.resource} size={13} />
+                    <span>{tResourceName(entry.resource, locale)}</span>
+                    <b>{entry.stored}</b>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div class="m-vein-hint">{t('sel.storageHint')}</div>
+            <div class="m-storage-grid" data-testid="storage-inventory-grid">
+              {storageInv.map((entry) => (
+                <button
+                  key={entry.resource}
+                  type="button"
+                  class={`m-storage-item ${entry.stored > 0 ? 'has-stock' : ''} ${entry.allowed ? 'is-allowed' : 'is-blocked'}`}
+                  data-testid={`storage-row-${entry.resource}`}
+                  data-stored={entry.stored}
+                  data-allowed={entry.allowed ? 'true' : 'false'}
+                  title={`${tResourceName(entry.resource, locale)} · ${entry.allowed ? t('sel.storageAllowed') : t('sel.storageBlocked')}`}
+                  onClick={() => store.commands.toggleSelectedStorageResource(entry.resource)}
+                >
+                  <ResourceIcon resource={entry.resource} size={14} />
+                  <span class="m-storage-name">{tResourceName(entry.resource, locale)}</span>
+                  <b class="m-storage-count">{entry.stored}</b>
+                  <span class="m-storage-flag" aria-hidden="true">
+                    {entry.allowed ? '✓' : '✕'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {isTower && (() => {
+          const totalDesired = b.desiredSwordsmen + b.desiredBowmen;
+          const atMinDesired = totalDesired <= 1;
+          return (
           <div class="m-prod-card m-war-card" data-testid="tower-garrison-card">
             <div class="m-prod-top">
               <span class="m-prod-lbl">{t('m.tower.garrisonTitle')}</span>
@@ -400,7 +459,8 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                   type="button"
                   class="m-step-btn"
                   data-testid="btn-tower-sword-minus"
-                  disabled={b.desiredSwordsmen <= 0}
+                  disabled={b.desiredSwordsmen <= 0 || atMinDesired}
+                  title={b.desiredSwordsmen > 0 && atMinDesired ? t('m.tower.keepLastSoldierHint') : undefined}
                   onClick={() =>
                     store.commands.setTowerGarrisonTarget(
                       Math.max(0, b.desiredSwordsmen - 1),
@@ -441,7 +501,8 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                   type="button"
                   class="m-step-btn"
                   data-testid="btn-tower-bow-minus"
-                  disabled={b.desiredBowmen <= 0}
+                  disabled={b.desiredBowmen <= 0 || atMinDesired}
+                  title={b.desiredBowmen > 0 && atMinDesired ? t('m.tower.keepLastSoldierHint') : undefined}
                   onClick={() =>
                     store.commands.setTowerGarrisonTarget(
                       b.desiredSwordsmen,
@@ -507,6 +568,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
             {(() => {
               const totalCommitted =
                 b.garrisonSwordsmen + b.garrisonBowmen + b.enRouteSwordsmen + b.enRouteBowmen;
+              const stationedTotal = b.garrisonSwordsmen + b.garrisonBowmen;
               const maxTotal = b.maxSwordsmen + b.maxBowmen;
               const canCallSword =
                 totalCommitted < maxTotal &&
@@ -534,7 +596,9 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                       <div class="m-vein-hint">{t('m.tower.noneStationed')}</div>
                     ) : (
                       <div class="m-soldier-pick-list">
-                        {b.towerSoldiers.map((s) => (
+                        {b.towerSoldiers.map((s) => {
+                          const isLastStationed = !s.enRoute && stationedTotal <= 1;
+                          return (
                           <div
                             class={`m-soldier-pick-row ${s.enRoute ? 'is-enroute' : ''}`}
                             key={s.id}
@@ -564,13 +628,26 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                               type="button"
                               class="m-action-btn m-soldier-transfer-btn"
                               data-testid={`btn-tower-send-castle-${s.id}`}
-                              disabled={!b.hasCastleSpace}
+                              disabled={!b.hasCastleSpace || isLastStationed}
+                              title={
+                                isLastStationed
+                                  ? t('m.tower.keepLastSoldierHint')
+                                  : !b.hasCastleSpace
+                                    ? t('m.toast.noCastleSpace')
+                                    : undefined
+                              }
                               onClick={() => store.commands.sendTowerSoldierToCastle(s.id)}
                             >
                               🏰 {t('m.tower.sendToCastle')}
                             </button>
                           </div>
-                        ))}
+                          );
+                        })}
+                      </div>
+                    )}
+                    {stationedTotal === 1 && (
+                      <div class="m-vein-hint" data-testid="tower-keep-last-hint">
+                        {t('m.tower.keepLastSoldierHint')}
                       </div>
                     )}
                   </div>
@@ -656,7 +733,8 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
             })()}
             <div class="m-vein-hint">{t('m.tower.autoStaffHint')}</div>
           </div>
-        )}
+          );
+        })()}
 
         {isBarracks && b.barracksStatus && (
           <div class="m-prod-card m-war-card" data-testid="barracks-weapons-card">
@@ -761,6 +839,8 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                 type="button"
                 class="m-action-btn"
                 data-testid="btn-ungarrison"
+                disabled={b.garrisonCount <= 1}
+                title={b.garrisonCount <= 1 ? t('m.tower.keepLastSoldierHint') : undefined}
                 onClick={() => store.commands.ungarrisonSelectedTower()}
               >
                 🚪 {t('m.sel.ungarrison')}

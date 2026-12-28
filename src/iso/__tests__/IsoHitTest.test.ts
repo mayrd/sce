@@ -172,6 +172,60 @@ describe('IsoHitTest — exact visual isometric picking', () => {
     expect(hitOutsideHouse).toBeNull();
   });
 
+  test('mine always wins direct clicks over an underlying or foreground overlapping mineral vein', () => {
+    const mine = makeBuilding(7, 20, 20, BuildingType.CoalMine);
+
+    // Vein on the exact same tile as the Mine
+    const sameTileVein: IsoHitVein = {
+      x: 20,
+      y: 20,
+      worldX: mine.worldX,
+      worldY: mine.worldY,
+      zIndex: isoDepth(20, 20, 12),
+    };
+    const hitSame = hitTestIsoWorld({ x: mine.worldX, y: mine.worldY - 10 }, 1.0, {
+      units: [],
+      buildings: [mine],
+      veins: [sameTileVein],
+    });
+    expect(hitSame?.kind).toBe('building');
+    if (hitSame?.kind === 'building') expect(hitSame.index).toBe(7);
+
+    // Foreground adjacent vein overlapping the Mine's painted front (even with higher raw zIndex)
+    const fgPos = tileToIso(20, 21, 0);
+    const fgVein: IsoHitVein = {
+      x: 20,
+      y: 21,
+      worldX: fgPos.x,
+      worldY: fgPos.y,
+      zIndex: isoDepth(20, 21, 12),
+    };
+    // Tap inside both the Mine silhouette and the overlapping foreground vein box
+    const hitOverlap = hitTestIsoWorld({ x: fgPos.x + 10, y: fgPos.y - 16 }, 1.0, {
+      units: [],
+      buildings: [mine],
+      veins: [fgVein],
+    });
+    expect(hitOverlap?.kind).toBe('building');
+    if (hitOverlap?.kind === 'building') expect(hitOverlap.index).toBe(7);
+
+    // Tap on a vein strictly outside any building silhouette still selects the vein
+    const farPos = tileToIso(25, 25, 0);
+    const farVein: IsoHitVein = {
+      x: 25,
+      y: 25,
+      worldX: farPos.x,
+      worldY: farPos.y,
+      zIndex: isoDepth(25, 25, 12),
+    };
+    const hitFar = hitTestIsoWorld({ x: farPos.x, y: farPos.y - 10 }, 1.0, {
+      units: [],
+      buildings: [mine],
+      veins: [farVein],
+    });
+    expect(hitFar?.kind).toBe('vein');
+  });
+
   test('clicking inside the painted Ancient Portal Gate hits portal_gate while open ground outside misses', () => {
     const pos = tileToIso(41, 41, 0);
     const portalGate = {

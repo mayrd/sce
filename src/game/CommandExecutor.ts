@@ -31,10 +31,12 @@ import {
 import { Pathfinder } from './Pathfinder';
 import { promoteCastleSoldier } from './SoldierRanks';
 import {
+  MIN_MILITARY_GARRISON,
   callCastleSoldierToTower,
   launchTowerAssault,
   sendTowerSoldierToCastle,
   setTowerGarrisonTarget,
+  ungarrisonMilitaryBuilding,
 } from './TowerWarfare';
 import { UnitKind, UnitState } from './types';
 import { isPlayerCommandableUnit } from './UnitInspector';
@@ -510,37 +512,33 @@ export function executeGameCommand(
     }
 
     case 'ungarrison_tower': {
-      const b = loop.economy.getBuilding(Number(p.buildingIndex));
-      if (!b || b.ownerId !== ownerId) {
-        return { ok: false, resultCode: 'rejected:not_found', reason: 'Building not found.' };
-      }
-      const ids = b.garrisonUnitIds ?? [];
-      const unitId = ids[ids.length - 1];
-      if (unitId === undefined) {
-        return { ok: false, resultCode: 'rejected:empty_garrison', reason: 'Tower has no garrisoned units.' };
-      }
-      if (loop.economy.ungarrisonUnit(b.index, unitId)) {
-        const soldier = loop.unitManager.getUnit(unitId);
-        if (soldier && soldier.isAlive()) {
-          soldier.ungarrison();
-          const drop = resolveDoorwayDropTile(loop.map, b.x, b.y);
-          soldier.x = drop.x;
-          soldier.y = drop.y;
-          soldier.state = UnitState.Idle;
-          if (b.kind === BuildingType.GuardTower || b.kind === BuildingType.Fortress) {
-            soldier.garrisonCooldownTicks = 60;
-            loop.pauseAutoGarrisonForBuilding(b.index, 75);
-          }
+      const bIdx = Number(p.buildingIndex);
+      const res = ungarrisonMilitaryBuilding(
+        loop.economy,
+        loop.unitManager,
+        loop.map,
+        bIdx,
+        ownerId,
+      );
+      if (res.ok && res.unitId !== undefined) {
+        if (res.isTower) {
+          const soldier = loop.unitManager.getUnit(res.unitId);
+          if (soldier) soldier.garrisonCooldownTicks = 60;
+          loop.pauseAutoGarrisonForBuilding(bIdx, 75);
         }
         loop.territoryManager.updateTerritory();
         loop.refreshVisibility();
         return {
           ok: true,
           resultCode: 'ok',
-          data: { buildingIndex: b.index, unitId },
+          data: { buildingIndex: bIdx, unitId: res.unitId },
         };
       }
-      return { ok: false, resultCode: 'rejected:failed', reason: 'Ungarrison failed.' };
+      return {
+        ok: false,
+        resultCode: `rejected:${res.reason ?? 'failed'}`,
+        reason: res.reason ?? 'failed',
+      };
     }
 
     case 'set_tower_garrison_target': {
@@ -556,9 +554,25 @@ export function executeGameCommand(
         desSw,
         desBw,
       );
+      if (ok) {
+        return {
+          ok: true,
+          resultCode: 'ok',
+          data: { buildingIndex: bIdx, desiredSwordsmen: desSw, desiredBowmen: desBw },
+        };
+      }
+      if (Math.max(0, Math.floor(desSw)) + Math.max(0, Math.floor(desBw)) < MIN_MILITARY_GARRISON) {
+        return {
+          ok: false,
+          resultCode: 'rejected:last_soldier',
+          reason: 'last_soldier',
+          data: { buildingIndex: bIdx, desiredSwordsmen: desSw, desiredBowmen: desBw },
+        };
+      }
       return {
-        ok,
-        resultCode: ok ? 'ok' : 'rejected:invalid_tower',
+        ok: false,
+        resultCode: 'rejected:invalid_tower',
+        reason: 'invalid_tower',
         data: { buildingIndex: bIdx, desiredSwordsmen: desSw, desiredBowmen: desBw },
       };
     }

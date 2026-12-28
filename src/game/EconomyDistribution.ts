@@ -7,12 +7,38 @@
  */
 
 import { BuildingType, ResourceType } from '../economy/types';
+import type { PlayableNation } from '../app/AssetManifest';
+import { getLivestockRanchForNation } from '../economy/buildCategories';
 
 export interface DistributionRule {
   resource: ResourceType;
   building: BuildingType;
   label: string;
   priority: number; // 1 (low) to 5 (high)
+}
+
+export interface GoodsDistributionPair {
+  resource: ResourceType;
+  building: BuildingType;
+}
+
+/** Return the active goods priority pairs shown in the Goods drawer for a faction. */
+export function getGoodsDistributionPairs(nation?: PlayableNation): GoodsDistributionPair[] {
+  const ranchKind = getLivestockRanchForNation(nation).kind;
+  const pairs: GoodsDistributionPair[] = [
+    { resource: ResourceType.Coal, building: BuildingType.IronSmelter },
+    { resource: ResourceType.Coal, building: BuildingType.GoldSmelter },
+    { resource: ResourceType.IronIngots, building: BuildingType.Toolsmith },
+    { resource: ResourceType.IronIngots, building: BuildingType.Weaponsmith },
+    { resource: ResourceType.Grain, building: BuildingType.Mill },
+    { resource: ResourceType.Grain, building: ranchKind },
+    { resource: ResourceType.Water, building: BuildingType.Bakery },
+    { resource: ResourceType.Water, building: ranchKind },
+  ];
+  if (nation === 'incas') {
+    pairs.push({ resource: ResourceType.Water, building: BuildingType.Distillery });
+  }
+  return pairs;
 }
 
 const DEFAULT_RULES: DistributionRule[] = [
@@ -28,6 +54,12 @@ const DEFAULT_RULES: DistributionRule[] = [
   { resource: ResourceType.Grain, building: BuildingType.PigRanch, label: 'Grain → Pig Ranch', priority: 3 },
   { resource: ResourceType.Grain, building: BuildingType.GoatRanch, label: 'Grain → Goat Ranch', priority: 3 },
   { resource: ResourceType.Grain, building: BuildingType.GooseRanch, label: 'Grain → Goose Ranch', priority: 3 },
+  { resource: ResourceType.Water, building: BuildingType.Bakery, label: 'Water → Bakery', priority: 3 },
+  { resource: ResourceType.Water, building: BuildingType.SheepRanch, label: 'Water → Sheep Ranch', priority: 3 },
+  { resource: ResourceType.Water, building: BuildingType.PigRanch, label: 'Water → Pig Ranch', priority: 3 },
+  { resource: ResourceType.Water, building: BuildingType.GoatRanch, label: 'Water → Goat Ranch', priority: 3 },
+  { resource: ResourceType.Water, building: BuildingType.GooseRanch, label: 'Water → Goose Ranch', priority: 3 },
+  { resource: ResourceType.Water, building: BuildingType.Distillery, label: 'Water → Distillery', priority: 3 },
   { resource: ResourceType.Flour, building: BuildingType.Bakery, label: 'Flour → Bakery', priority: 4 },
   { resource: ResourceType.Grapes, building: BuildingType.Winery, label: 'Grapes → Winery', priority: 3 },
   { resource: ResourceType.Livestock, building: BuildingType.Butcher, label: 'Livestock → Butcher', priority: 4 },

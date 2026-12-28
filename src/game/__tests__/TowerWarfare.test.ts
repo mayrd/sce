@@ -20,8 +20,10 @@ import {
   planTowerAssault,
   sendTowerSoldierToCastle,
   setTowerGarrisonTarget,
+  ungarrisonMilitaryBuilding,
 } from '../TowerWarfare';
 import { Terrain, UnitKind, UnitStance } from '../types';
+import { collectLiveVisionCircles } from '../../iso/IsoFogMath';
 
 function makeFlatMap(w = 48, h = 48): GameMap {
   const map = new GameMap(w, h);
@@ -446,5 +448,522 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     for (let t = 0; t < 160; t++) loop.update(GameLoop.BASE_TICK_INTERVAL);
     expect(castle.garrisonUnitIds).toContain(sw.id);
     expect(tower.garrisonUnitIds).toHaveLength(0);
+  });
+
+  test('setTowerGarrisonTarget never allows total desired garrison below 1', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    const tower = addBuilding(loop, BuildingType.GuardTower, 18, 10, 1);
+    const fortress = addBuilding(loop, BuildingType.Fortress, 24, 10, 1);
+
+    tower.desiredSwordsmen = 1;
+    tower.desiredBowmen = 0;
+    expect(setTowerGarrisonTarget(loop.economy, loop.unitManager, map, tower.index, 1, 0, 0)).toBe(false);
+    expect(tower.desiredSwordsmen).toBe(1);
+    expect(tower.desiredBowmen).toBe(0);
+
+    // Role swap via (1,1) -> (0,1) works, then reducing to (0,0) is rejected and preserves (0,1)
+    expect(setTowerGarrisonTarget(loop.economy, loop.unitManager, map, tower.index, 1, 1, 1)).toBe(true);
+    expect(setTowerGarrisonTarget(loop.economy, loop.unitManager, map, tower.index, 1, 0, 1)).toBe(true);
+    expect(setTowerGarrisonTarget(loop.economy, loop.unitManager, map, tower.index, 1, 0, 0)).toBe(false);
+    expect(tower.desiredSwordsmen).toBe(0);
+    expect(tower.desiredBowmen).toBe(1);
+
+    fortress.desiredSwordsmen = 1;
+    fortress.desiredBowmen = 0;
+    expect(setTowerGarrisonTarget(loop.economy, loop.unitManager, map, fortress.index, 1, 0, 0)).toBe(false);
+    expect(fortress.desiredSwordsmen).toBe(1);
+    expect(fortress.desiredBowmen).toBe(0);
+  });
+
+  test('tickTowerStaffing never empties a tower during role swap or with legacy 0/0 desired counts', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1);
+
+    const castle = addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    stationSoldier(loop, castle, UnitKind.Bowman, 0);
+
+    const tower = addBuilding(loop, BuildingType.GuardTower, 22, 10, 1);
+    tower.desiredSwordsmen = 1;
+    tower.desiredBowmen = 0;
+    const sw = stationSoldier(loop, tower, UnitKind.Swordsman, 0);
+
+    // Swap from (1, 0) -> (0, 1): Swordsman must remain inside until the Bowman actually arrives
+    expect(setTowerGarrisonTarget(loop.economy, loop.unitManager, map, tower.index, 1, 0, 1)).toBe(true);
+    for (let t = 0; t < 260; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      expect(getBuildingGarrisonBreakdown(tower, loop.unitManager).total).toBeGreaterThanOrEqual(1);
+    }
+    const afterSwap = getBuildingGarrisonBreakdown(tower, loop.unitManager);
+    expect(afterSwap.bowmen).toHaveLength(1);
+    expect(afterSwap.swordsmen).toHaveLength(0);
+    expect(castle.garrisonUnitIds).toContain(sw.id);
+
+    // Legacy save with desired = (0, 0) and 2 stationed soldiers releases at most 1 and keeps 1 inside
+    const legacyTower = addBuilding(loop, BuildingType.GuardTower, 22, 20, 1);
+    legacyTower.desiredSwordsmen = 0;
+    legacyTower.desiredBowmen = 0;
+    stationSoldier(loop, legacyTower, UnitKind.Swordsman, 0);
+    stationSoldier(loop, legacyTower, UnitKind.Bowman, 0);
+    for (let t = 0; t < 200; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      expect(getBuildingGarrisonBreakdown(legacyTower, loop.unitManager).total).toBeGreaterThanOrEqual(1);
+    }
+    expect(getBuildingGarrisonBreakdown(legacyTower, loop.unitManager).total).toBe(1);
+  });
+
+  test('sendTowerSoldierToCastle blocks withdrawing the last stationed soldier even when a replacement is en route', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1);
+
+    const castle = addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    const castleSw = stationSoldier(loop, castle, UnitKind.Swordsman, 0);
+
+    // GuardTower with 1 stationed Swordsman
+    const tower = addBuilding(loop, BuildingType.GuardTower, 22, 10, 1);
+    tower.desiredSwordsmen = 1;
+    tower.desiredBowmen = 0;
+    const soleSw = stationSoldier(loop, tower, UnitKind.Swordsman, 0);
+
+    const blocked = sendTowerSoldierToCastle(loop.economy, loop.unitManager, map, tower.index, 1, soleSw.id);
+    expect(blocked).toEqual({ ok: false, reason: 'last_soldier' });
+    expect(tower.garrisonUnitIds).toEqual([soleSw.id]);
+
+    // Call replacement from Castle (en route) — sole stationed soldier is STILL blocked, recalling en-route succeeds
+    expect(callCastleSoldierToTower(loop.economy, loop.unitManager, map, tower.index, 1, castleSw.id).ok).toBe(true);
+    const blockedWithEnRoute = sendTowerSoldierToCastle(
+      loop.economy,
+      loop.unitManager,
+      map,
+      tower.index,
+      1,
+      soleSw.id,
+    );
+    expect(blockedWithEnRoute).toEqual({ ok: false, reason: 'last_soldier' });
+    expect(tower.garrisonUnitIds).toEqual([soleSw.id]);
+
+    const recallEnRoute = sendTowerSoldierToCastle(
+      loop.economy,
+      loop.unitManager,
+      map,
+      tower.index,
+      1,
+      castleSw.id,
+    );
+    expect(recallEnRoute.ok).toBe(true);
+    expect(tower.garrisonUnitIds).toEqual([soleSw.id]);
+    expect(tower.desiredSwordsmen).toBe(1);
+    expect(tower.desiredBowmen).toBe(0);
+
+    // Fortress with 1 stationed Bowman is also blocked
+    const fortress = addBuilding(loop, BuildingType.Fortress, 22, 22, 1);
+    fortress.desiredSwordsmen = 0;
+    fortress.desiredBowmen = 1;
+    const soleBw = stationSoldier(loop, fortress, UnitKind.Bowman, 0);
+    expect(sendTowerSoldierToCastle(loop.economy, loop.unitManager, map, fortress.index, 1, soleBw.id)).toEqual({
+      ok: false,
+      reason: 'last_soldier',
+    });
+    expect(fortress.garrisonUnitIds).toEqual([soleBw.id]);
+
+    // Tower with 1 Swordsman + 1 Bowman and desired=(1,0): sending Swordsman succeeds and keeps desired=(0,1)
+    const mixedTower = addBuilding(loop, BuildingType.GuardTower, 28, 10, 1);
+    mixedTower.desiredSwordsmen = 1;
+    mixedTower.desiredBowmen = 0;
+    const mixSw = stationSoldier(loop, mixedTower, UnitKind.Swordsman, 0);
+    const mixBw = stationSoldier(loop, mixedTower, UnitKind.Bowman, 0);
+    const sendSw = sendTowerSoldierToCastle(loop.economy, loop.unitManager, map, mixedTower.index, 1, mixSw.id);
+    expect(sendSw.ok).toBe(true);
+    expect(mixedTower.garrisonUnitIds).toEqual([mixBw.id]);
+    expect(mixedTower.desiredSwordsmen).toBe(0);
+    expect(mixedTower.desiredBowmen).toBe(1);
+  });
+
+  test('ungarrisonMilitaryBuilding preserves the last soldier in GuardTower and Castle', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+
+    const tower = addBuilding(loop, BuildingType.GuardTower, 18, 10, 1);
+    const s1 = stationSoldier(loop, tower, UnitKind.Swordsman, 0);
+    const s2 = stationSoldier(loop, tower, UnitKind.Swordsman, 0);
+
+    const first = ungarrisonMilitaryBuilding(loop.economy, loop.unitManager, map, tower.index, 1);
+    expect(first.ok).toBe(true);
+    expect(first.unitId).toBe(s2.id);
+    expect(first.isTower).toBe(true);
+    expect(tower.garrisonUnitIds).toEqual([s1.id]);
+
+    const second = ungarrisonMilitaryBuilding(loop.economy, loop.unitManager, map, tower.index, 1);
+    expect(second).toEqual({ ok: false, reason: 'last_soldier' });
+    expect(tower.garrisonUnitIds).toEqual([s1.id]);
+
+    const castle = addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    const guard = stationSoldier(loop, castle, UnitKind.Swordsman, 0);
+    const castleBlocked = ungarrisonMilitaryBuilding(loop.economy, loop.unitManager, map, castle.index, 1);
+    expect(castleBlocked).toEqual({ ok: false, reason: 'last_soldier' });
+    expect(castle.garrisonUnitIds).toEqual([guard.id]);
+  });
+
+  test('demolishing a GuardTower with 1 soldier still succeeds and releases the soldier', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    const tower = addBuilding(loop, BuildingType.GuardTower, 18, 10, 1);
+    const sole = stationSoldier(loop, tower, UnitKind.Swordsman, 0);
+
+    const res = loop.economy.demolishBuilding(tower.index);
+    expect(res.ok).toBe(true);
+    expect(res.releasedUnitIds).toContain(sole.id);
+  });
+
+  test('capturing an enemy GuardTower emits tower_captured at alerts[0] without bogus building_complete', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    const enemyTower = addBuilding(loop, BuildingType.GuardTower, 24, 20, 2);
+    // Warm up ticks past tick > 2 so any bogus building_complete would have triggered
+    for (let t = 0; t < 5; t++) loop.update(GameLoop.BASE_TICK_INTERVAL);
+
+    const capturer = loop.unitManager.spawnUnit(UnitKind.Swordsman, 23, 20);
+    capturer.ownerId = 1;
+    capturer.assaultTargetBuildingIndex = enemyTower.index;
+
+    for (let t = 0; t < 10; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (enemyTower.ownerId === 1) break;
+    }
+
+    expect(enemyTower.ownerId).toBe(1);
+    const alerts = loop.alertInbox.getAlerts();
+    expect(alerts[0]?.code).toBe('tower_captured');
+    expect(alerts.some((a) => a.code === 'building_complete' && a.x === enemyTower.x && a.y === enemyTower.y)).toBe(false);
+    const events = loop.drainCombatVisualEvents();
+    expect(events.some((e) => e.type === 'tower_capture' && e.ownerId === 1 && e.prevOwnerId === 2)).toBe(true);
+  });
+
+  test('losing a player GuardTower via enemy capture emits tower_lost without destroyed flag', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    const playerTower = addBuilding(loop, BuildingType.GuardTower, 24, 20, 1);
+    for (let t = 0; t < 5; t++) loop.update(GameLoop.BASE_TICK_INTERVAL);
+
+    const enemy = loop.unitManager.spawnUnit(UnitKind.Swordsman, 25, 20);
+    enemy.ownerId = 2;
+    enemy.assaultTargetBuildingIndex = playerTower.index;
+
+    for (let t = 0; t < 10; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (playerTower.ownerId === 2) break;
+    }
+
+    expect(playerTower.ownerId).toBe(2);
+    const alerts = loop.alertInbox.getAlerts();
+    expect(alerts[0]?.code).toBe('tower_lost');
+    expect(alerts[0]?.params?.destroyed).toBeFalsy();
+    const events = loop.drainCombatVisualEvents();
+    expect(events.some((e) => e.type === 'tower_capture' && e.ownerId === 2 && e.prevOwnerId === 1)).toBe(true);
+  });
+
+  test('losing a player GuardTower via enemy siege destruction emits tower_lost with destroyed: true', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    const playerTower = addBuilding(loop, BuildingType.GuardTower, 24, 20, 1);
+    playerTower.hp = 1;
+    for (let t = 0; t < 5; t++) loop.update(GameLoop.BASE_TICK_INTERVAL);
+
+    // Clear any prior alerts and position an enemy Bowman so siege destroys the tower on tick % 4 === 0
+    loop.alertInbox.clear();
+    const enemy = loop.unitManager.spawnUnit(UnitKind.Bowman, 26, 20);
+    enemy.ownerId = 2;
+    enemy.attackBuildingIndex = playerTower.index;
+
+    for (let t = 0; t < 8; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (playerTower.hp <= 0) break;
+    }
+
+    expect(playerTower.hp).toBe(0);
+    const alerts = loop.alertInbox.getAlerts();
+    expect(alerts[0]?.code).toBe('tower_lost');
+    expect(alerts[0]?.params?.destroyed).toBe(true);
+    expect(alerts.some((a) => a.code === 'building_under_attack')).toBe(false);
+  });
+
+  test('fallback Bowman stays garrisoned without ping-pong eviction until a Swordsman arrives (Issue #252)', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1);
+
+    const castle = addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    const bw1 = stationSoldier(loop, castle, UnitKind.Bowman, 0);
+    const bw2 = stationSoldier(loop, castle, UnitKind.Bowman, 0);
+
+    const tower = addBuilding(loop, BuildingType.GuardTower, 18, 10, 1);
+    // Default target: desiredSwordsmen=1, desiredBowmen=0 (no Swordsmen available in Castle)
+
+    for (let t = 0; t < 320; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+    }
+
+    const brFallback = getBuildingGarrisonBreakdown(tower, loop.unitManager);
+    expect(brFallback.bowmen).toHaveLength(1);
+    expect(brFallback.bowmen[0].id).toBe(bw1.id);
+    expect(castle.garrisonUnitIds).toContain(bw2.id);
+    expect(tower.garrisonUnitIds).toContain(bw1.id);
+
+    // Once a Swordsman is added to the Castle, it staffs the tower and the fallback Bowman returns
+    const sw = stationSoldier(loop, castle, UnitKind.Swordsman, 0);
+    for (let t = 0; t < 240; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+    }
+
+    const brReplaced = getBuildingGarrisonBreakdown(tower, loop.unitManager);
+    expect(brReplaced.swordsmen.map((u) => u.id)).toEqual([sw.id]);
+    expect(brReplaced.bowmen).toHaveLength(0);
+    expect(castle.garrisonUnitIds).toEqual(expect.arrayContaining([bw1.id, bw2.id]));
+  });
+
+  test('3-way Blue + Yellow vs Red assault never flips tower while defenders or rival attackers contest it (Issue #252)', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1); // Red
+    loop.diplomacy.setTeam(2, 2); // Blue
+    loop.diplomacy.setTeam(4, 4); // Yellow
+
+    const redTower = addBuilding(loop, BuildingType.GuardTower, 24, 20, 1);
+    const redSw = stationSoldier(loop, redTower, UnitKind.Swordsman, 0);
+    stationSoldier(loop, redTower, UnitKind.Bowman, 0);
+
+    const blueAtk1 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 21, 20);
+    blueAtk1.ownerId = 2;
+    blueAtk1.assaultTargetBuildingIndex = redTower.index;
+    const blueAtk2 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 21, 21);
+    blueAtk2.ownerId = 2;
+    blueAtk2.assaultTargetBuildingIndex = redTower.index;
+
+    const yellowAtk1 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 27, 20);
+    yellowAtk1.ownerId = 4;
+    yellowAtk1.assaultTargetBuildingIndex = redTower.index;
+    const yellowAtk2 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 27, 21);
+    yellowAtk2.ownerId = 4;
+    yellowAtk2.assaultTargetBuildingIndex = redTower.index;
+
+    loop.territoryManager.updateTerritory();
+    expect(map.get(24, 20)!.territory).toBe(1);
+
+    let sawRedMidDuelTerritory = false;
+    let sawRivalDuelAfterRedFell = false;
+    let arrowsDuringContest = 0;
+
+    for (let t = 0; t < 1200; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      arrowsDuringContest += loop.drainTowerProjectiles().length;
+
+      const blueNear = [blueAtk1, blueAtk2].filter(
+        (u) => u.isAlive() && !u.isGarrisoned() && Math.hypot(u.x - redTower.x, u.y - redTower.y) <= 4.2,
+      );
+      const yellowNear = [yellowAtk1, yellowAtk2].filter(
+        (u) => u.isAlive() && !u.isGarrisoned() && Math.hypot(u.x - redTower.x, u.y - redTower.y) <= 4.2,
+      );
+
+      // Red keeps tower ownership AND territory while sole Swordsman steps outside to duel
+      if (redSw.isAlive() && !redSw.isGarrisoned() && redSw.duelBuildingIndex === redTower.index) {
+        expect(redTower.ownerId).toBe(1);
+        if (map.get(24, 20)!.territory === 1) {
+          sawRedMidDuelTerritory = true;
+        }
+      }
+
+      // While Red Swordsman lives, tower must remain Red
+      if (redSw.isAlive()) {
+        expect(redTower.ownerId).toBe(1);
+      } else if (blueNear.length > 0 && yellowNear.length > 0) {
+        // While mutually hostile Blue & Yellow both contest the tower, it must NEVER flip prematurely
+        expect(redTower.ownerId).toBe(1);
+        if (
+          blueNear.some((b) => b.duelPartnerId !== null && yellowNear.some((y) => y.id === b.duelPartnerId))
+        ) {
+          sawRivalDuelAfterRedFell = true;
+        }
+      }
+
+      if (redTower.ownerId !== 1) break;
+    }
+
+    expect(sawRedMidDuelTerritory).toBe(true);
+    expect(redSw.isAlive()).toBe(false);
+    expect(arrowsDuringContest).toBeGreaterThan(0);
+    expect(sawRivalDuelAfterRedFell).toBe(true);
+    expect([2, 4]).toContain(redTower.ownerId);
+
+    const survivingBlue = [blueAtk1, blueAtk2].filter((u) => u.isAlive());
+    const survivingYellow = [yellowAtk1, yellowAtk2].filter((u) => u.isAlive());
+    // Capturing faction must be uncontested at the doorway
+    if (redTower.ownerId === 2) {
+      expect(survivingYellow).toHaveLength(0);
+      expect(survivingBlue.length).toBeGreaterThan(0);
+    } else {
+      expect(survivingBlue).toHaveLength(0);
+      expect(survivingYellow.length).toBeGreaterThan(0);
+    }
+  });
+
+  test('adopts nearby outside defender, picks closest uncontested attacker, and releases previous settlers on capture (Issue #252)', () => {
+    // Part A: Red tower with 0 garrisoned Swordsmen, 1 Red Swordsman outside, plus 1 assigned Red settler
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const redTower = addBuilding(loop, BuildingType.GuardTower, 24, 20, 1);
+    const redSettler = loop.unitManager.spawnUnit(UnitKind.Settler, 22, 20);
+    redSettler.ownerId = 1;
+    redSettler.assignTo(redTower.index);
+    redTower.assignedSettlers.push(redSettler.id);
+
+    const outsideRedSw = loop.unitManager.spawnUnit(UnitKind.Swordsman, 21.5, 20);
+    outsideRedSw.ownerId = 1;
+    outsideRedSw.duelBuildingIndex = null;
+
+    const blueAtk = loop.unitManager.spawnUnit(UnitKind.Swordsman, 23, 20);
+    blueAtk.ownerId = 2;
+    blueAtk.assaultTargetBuildingIndex = redTower.index;
+
+    loop.state.ticks = 1;
+    loop.tickPlayerDefenseAndHealing();
+    expect(outsideRedSw.duelBuildingIndex).toBe(redTower.index);
+    expect(outsideRedSw.duelPartnerId).toBe(blueAtk.id);
+    expect(blueAtk.duelPartnerId).toBe(outsideRedSw.id);
+    expect(redTower.ownerId).toBe(1);
+    expect(redSettler.assignedBuilding).toBe(redTower.index);
+
+    // Part B: Undefended tower approached by two allied factions — closer Yellow (higher ID) wins over farther Blue (lower ID)
+    const map2 = makeFlatMap(48, 48);
+    const loop2 = new GameLoop(map2);
+    loop2.state.isPaused = false;
+    loop2.diplomacy.setTeam(1, 1); // Red
+    loop2.diplomacy.setTeam(2, 2); // Blue & Yellow allied vs Red
+    loop2.diplomacy.setTeam(4, 2);
+
+    const tower2 = addBuilding(loop2, BuildingType.GuardTower, 24, 20, 1);
+    const settler2 = loop2.unitManager.spawnUnit(UnitKind.Settler, 22, 20);
+    settler2.ownerId = 1;
+    settler2.assignTo(tower2.index);
+    tower2.assignedSettlers.push(settler2.id);
+
+    const farBlue = loop2.unitManager.spawnUnit(UnitKind.Swordsman, 20.2, 20); // dist 3.8, lower ID
+    farBlue.ownerId = 2;
+    const closeYellow = loop2.unitManager.spawnUnit(UnitKind.Swordsman, 22.5, 20); // dist 1.5, higher ID
+    closeYellow.ownerId = 4;
+
+    loop2.state.ticks = 1;
+    loop2.tickPlayerDefenseAndHealing();
+    expect(tower2.ownerId).toBe(4);
+    expect(tower2.assignedSettlers).toHaveLength(0);
+    expect(settler2.assignedBuilding).toBeNull();
+    expect(farBlue.ownerId).toBe(2);
+    expect(closeYellow.garrisonBuildingIndex).toBe(tower2.index);
+  });
+
+  test('GuardTower never claims civilian settlers or consumes Tools (Issue #255)', () => {
+    const map = makeFlatMap(40, 40);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1);
+
+    loop.economy.addResource(ResourceType.Tools, 5, 1);
+    const toolsBefore = loop.economy.getResource(ResourceType.Tools, 1);
+    const tower = addBuilding(loop, BuildingType.GuardTower, 20, 20, 1);
+    tower.maxSettlers = 0; // Matches economy/types.ts maxSettlers(GuardTower) === 0
+    const settler = loop.unitManager.spawnUnit(UnitKind.Settler, 18, 20);
+    settler.ownerId = 1;
+
+    for (let t = 0; t < 20; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+    }
+
+    expect(tower.assignedSettlers).toHaveLength(0);
+    expect(settler.assignedBuilding).toBeNull();
+    expect(loop.economy.getResource(ResourceType.Tools, 1)).toBe(toolsBefore);
+  });
+
+  test('captured tower unassigns legacy settlers, retreats stranded civilians, and falls into Fog-of-War shadow (Issue #255)', () => {
+    const map = makeFlatMap(64, 64);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const p1Castle = addBuilding(loop, BuildingType.Castle, 16, 16, 1);
+    const lostTower = addBuilding(loop, BuildingType.GuardTower, 40, 40, 1);
+    lostTower.maxSettlers = 0;
+
+    // Simulate legacy pre-fix assigned civilian settler + stranded free idle builder near the tower
+    const legacyWorker = loop.unitManager.spawnUnit(UnitKind.Settler, 38, 40);
+    legacyWorker.ownerId = 1;
+    legacyWorker.assignTo(lostTower.index);
+    lostTower.assignedSettlers.push(legacyWorker.id);
+
+    const strandedBuilder = loop.unitManager.spawnUnit(UnitKind.Settler, 38, 39);
+    strandedBuilder.ownerId = 1;
+
+    // Enemy Swordsman takes the undefended tower
+    const attacker = loop.unitManager.spawnUnit(UnitKind.Swordsman, 41, 40);
+    attacker.ownerId = 2;
+    attacker.assaultTargetBuildingIndex = lostTower.index;
+
+    loop.territoryManager.updateTerritory();
+    loop.refreshVisibility();
+    expect(map.isExplored(lostTower.x, lostTower.y)).toBe(true);
+    expect(map.get(lostTower.x, lostTower.y)!.visibility).toBeGreaterThan(0);
+
+    // Run 1 defense/capture tick: tower flips to enemy, legacy worker unassigned, visibility refreshed
+    loop.state.ticks = 1;
+    loop.tickPlayerDefenseAndHealing();
+    expect(lostTower.ownerId).toBe(2);
+    expect(lostTower.assignedSettlers).toHaveLength(0);
+    expect(legacyWorker.assignedBuilding).toBeNull();
+
+    // Advance so stranded civilians retreat all the way back to P1 Castle
+    for (let t = 0; t < 500; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+    }
+
+    expect(Math.hypot(legacyWorker.x - p1Castle.x, legacyWorker.y - p1Castle.y)).toBeLessThan(6);
+    expect(Math.hypot(strandedBuilder.x - p1Castle.x, strandedBuilder.y - p1Castle.y)).toBeLessThan(6);
+
+    loop.refreshVisibility();
+    expect(map.isExplored(lostTower.x, lostTower.y)).toBe(true);
+    expect(map.get(lostTower.x, lostTower.y)!.visibility).toBe(0);
+
+    const circles = collectLiveVisionCircles(loop, 1);
+    const coversLostTower = circles.some(
+      (c: { x: number; y: number; radius: number }) =>
+        Math.hypot(c.x - lostTower.x, c.y - lostTower.y) <= c.radius,
+    );
+    expect(coversLostTower).toBe(false);
   });
 });

@@ -11,8 +11,10 @@ import { Map as GameMap } from './Map';
 import { Nation } from './Nation';
 import type { CouchNation } from './CouchMatchSetup';
 import { COUCH_NATIONS, normalizeCouchNation } from './CouchMatchSetup';
+import { normalizePlayerColorId, type PlayerColorId } from '../app/AssetManifest';
 import { WorkerAI } from './WorkerAI';
 import { CombatAI } from './CombatAI';
+import { Pathfinder } from './Pathfinder';
 import { TerritoryManager } from './TerritoryManager';
 import { SaveData, SaveExtras, SaveManager } from '../core/SaveManager';
 import { ViewCuller } from '../core/ViewCuller';
@@ -31,6 +33,8 @@ import { Terrain, UnitKind, UnitState } from './types';
 import { getBuildingFootprintRadius } from './BuildCapabilities';
 import { findBuildingPerimeterTiles, getBuildingSiegeRange, SiegeHitEvent, tickBuildingSiege } from './BuildingSiege';
 import {
+  hasDefendingSwordsmen,
+  isTowerBuilding,
   tickTowerArcherFire,
   tickTowerDuelsAndCapture,
   tickTowerStaffing,
@@ -40,6 +44,7 @@ import {
   registerTowerMedicineDemands,
   tickTowerMedicineHealing,
 } from './TowerMedicine';
+import { resolveBuildingFlagTile } from './WorkerActivity';
 import {
   type CampaignRuntimeState,
   type PortalGate,
@@ -67,6 +72,7 @@ export interface CombatVisualEvent {
   x: number;
   y: number;
   ownerId?: number;
+  prevOwnerId?: number;
 }
 
 export class GameLoop {
@@ -94,6 +100,13 @@ export class GameLoop {
     2: 'vikings',
     3: 'incas',
     4: 'egyptians',
+  };
+  /** Player color ID (1..10) per seat ID (1..4). */
+  seatColors: Record<number, PlayerColorId> = {
+    1: 1,
+    2: 2,
+    3: 3,
+    4: 4,
   };
   constructionManager: ConstructionManager;
   roadNetwork: RoadNetwork;
@@ -221,6 +234,80 @@ export class GameLoop {
       }
       return count;
     };
+    this.economy.buildingFlagResolver = (b) => resolveBuildingFlagTile(this.map, b);
+  }
+
+  /** Sync impassable building footprints (and optional Ancient Portal Gate) into the map obstacle sets. */
+  private syncBuildingBlockers(): void {
+    if (typeof this.map.syncBuildingBlockers === 'function' && Array.isArray(this.economy.buildings)) {
+      const blockers = this.economy.buildings.map((b) => ({
+        x: b.x,
+        y: b.y,
+        hp: b.hp,
+        radius: getBuildingFootprintRadius(b.kind),
+      }));
+      if (this.portalGate) {
+        blockers.push({ x: this.portalGate.x, y: this.portalGate.y, hp: 1, radius: 0 });
+      }
+      this.map.syncBuildingBlockers(blockers);
+    }
+  }
+
+  /** Smoothly walk idle outdoor units off newly placed building footprints onto the nearest passable tile. */
+  private evictIdleUnitsFromBuildings(): void {
+    if (
+      typeof this.map?.isBlockedByBuilding !== 'function' ||
+      typeof this.unitManager?.getAliveUnits !== 'function'
+    ) {
+      return;
+    }
+    for (const u of this.unitManager.getAliveUnits()) {
+      if (
+        u.isGarrisoned() ||
+        u.isInsideBuilding ||
+        u.state !== UnitState.Idle ||
+        u.actionCueTimer > 0
+      ) {
+        continue;
+      }
+      if (
+        (u.path && !u.path.isEmpty()) ||
+        u.workPhase !== 'idle' ||
+        u.constructionRole !== null ||
+        u.recruitBarracksIndex !== null
+      ) {
+        continue;
+      }
+      if (!this.map.isBlockedByBuilding(u.x, u.y)) continue;
+
+      const sx = Math.round(u.x);
+      const sy = Math.round(u.y);
+      let bestTile: { x: number; y: number } | null = null;
+      let bestScore = Infinity;
+      for (let r = 1; r <= 3; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const nx = sx + dx;
+            const ny = sy + dy;
+            if (!Pathfinder.isPassableFor(this.map, nx, ny, u.kind)) continue;
+            const dist = Math.hypot(nx - u.x, ny - u.y);
+            const score = dist + (this.map.isNearBuildingEaves(nx, ny) ? 1.5 : 0);
+            if (score < bestScore) {
+              bestScore = score;
+              bestTile = { x: nx, y: ny };
+            }
+          }
+        }
+        if (bestTile && bestScore < r + 0.6) break;
+      }
+      if (!bestTile) continue;
+      const path = Pathfinder.findPathForUnit(this.map, { x: sx, y: sy }, bestTile, u.kind);
+      if (path) {
+        u.moveAlong(Pathfinder.trimStart(path, u.x, u.y, this.map));
+        u.state = UnitState.Moving;
+      }
+    }
   }
 
   update(dt: number): void {
@@ -255,18 +342,8 @@ export class GameLoop {
     registerTowerMedicineDemands(this.economy, this.unitManager, this.seatNations);
 
     // Keep building footprints (and optional Ancient Portal Gate) blocked so settlers walk around them
-    if (typeof this.map.syncBuildingBlockers === 'function' && Array.isArray(this.economy.buildings)) {
-      const blockers = this.economy.buildings.map(b => ({
-        x: b.x,
-        y: b.y,
-        hp: b.hp,
-        radius: getBuildingFootprintRadius(b.kind),
-      }));
-      if (this.portalGate) {
-        blockers.push({ x: this.portalGate.x, y: this.portalGate.y, hp: 1, radius: 0 });
-      }
-      this.map.syncBuildingBlockers(blockers);
-    }
+    this.syncBuildingBlockers();
+    this.evictIdleUnitsFromBuildings();
 
     // Notify external subscribers (UI panels, debug tools)
     for (const fn of this.tickSubscribers) {
@@ -295,7 +372,9 @@ export class GameLoop {
           }
           if (this.state.ticks % 20 === 0) {
             const ext = this.geologist.extractFromMine(b.kind, b.x, b.y, 1);
-            if (ext.depletedNow && b.ownerId === this.localPlayerId) {
+            const inRangeRemaining =
+              this.geologist.getMineVeinSummary(b.kind, b.x, b.y)?.remaining ?? 0;
+            if (ext.depletedNow && inRangeRemaining <= 0 && b.ownerId === this.localPlayerId) {
               this.alertInbox.push(
                 {
                   category: 'economy',
@@ -445,12 +524,10 @@ export class GameLoop {
     const tick = this.state.ticks;
 
     for (const b of this.economy.buildings) {
-      if (b.ownerId !== this.localPlayerId) continue;
-
-      // 1. Track building completions (ignore initial starting buildings on tick <= 2)
+      // 1. Track building completions for ALL owners so capturing an enemy building never emits a bogus completion alert
       if (b.constructionProgress >= 1.0 && !this.completedBuildingIds.has(b.index)) {
         this.completedBuildingIds.add(b.index);
-        if (tick > 2) {
+        if (b.ownerId === this.localPlayerId && tick > 2) {
           this.alertInbox.push(
             {
               category: 'construction',
@@ -468,9 +545,11 @@ export class GameLoop {
         }
       }
 
-      // 2. Detect buildings taking enemy damage
+      if (b.ownerId !== this.localPlayerId) continue;
+
+      // 2. Detect buildings taking enemy damage (skip destroyed buildings so tower_lost isn't clobbered)
       const prevHp = this.prevBuildingHp.get(b.index);
-      if (prevHp !== undefined && b.hp < prevHp) {
+      if (prevHp !== undefined && b.hp < prevHp && b.hp > 0 && b.destructionTimer === null) {
         this.alertInbox.push(
           {
             category: 'warfare',
@@ -701,7 +780,8 @@ export class GameLoop {
       if (
         u.attackTargetId === null &&
         (!u.path || u.path.isEmpty()) &&
-        Math.hypot(u.x - tb.x, u.y - tb.y) > getBuildingSiegeRange(u)
+        Math.hypot(u.x - tb.x, u.y - tb.y) > getBuildingSiegeRange(u) &&
+        !(u.assaultTargetBuildingIndex === tb.index && hasDefendingSwordsmen(tb, this.unitManager))
       ) {
         const slot = findBuildingPerimeterTiles(this.map, tb.x, tb.y, 1, u.x, u.y)[0];
         this.unitManager.moveUnitTo(u.id, slot.x, slot.y, this.map);
@@ -726,6 +806,27 @@ export class GameLoop {
       if (!b) continue;
 
       if (hit.destroyed) {
+        if (b.ownerId === this.localPlayerId && isTowerBuilding(b.kind)) {
+          this.alertInbox.push(
+            {
+              category: 'warfare',
+              code: 'tower_lost',
+              params: {
+                buildingKind: b.kind,
+                x: Math.round(b.x),
+                y: Math.round(b.y),
+                destroyed: true,
+              },
+              title: 'Tower Lost!',
+              detail: `Enemy forces destroyed your ${b.kind === BuildingType.Fortress ? 'Fortress' : 'Guard Tower'} at (${Math.round(b.x)}, ${Math.round(b.y)})`,
+              x: b.x,
+              y: b.y,
+              tick: this.state.ticks,
+              dedupeKey: `tower-destroyed-${b.index}`,
+            },
+            10,
+          );
+        }
         const drop = findBuildingPerimeterTiles(this.map, b.x, b.y, 1, hit.fromX, hit.fromY)[0];
         const trappedIds = new Set<number>(b.garrisonUnitIds ?? []);
         for (const u of alive) {
@@ -827,11 +928,15 @@ export class GameLoop {
       this.combatVisualEvents,
       this.alertInbox,
       this.localPlayerId,
+      (buildingIndex, hp) => {
+        this.completedBuildingIds.add(buildingIndex);
+        this.prevBuildingHp.set(buildingIndex, hp);
+      },
     );
 
     if (staffingChanged || duelChanged) {
       this.territoryManager.updateTerritory();
-      this.applyTerritoryBorderVisibility();
+      this.refreshVisibility();
     }
   }
 
@@ -1060,6 +1165,7 @@ export class GameLoop {
       difficulty: this.enemyAI.getDifficulty(),
       localPlayerId: this.localPlayerId,
       seatNations: { ...this.seatNations },
+      seatColors: { ...this.seatColors },
       geologist: this.geologist.serialize(),
       roads: this.roadNetwork.serialize(),
       matchStats: this.matchStats.serialize(),
@@ -1115,6 +1221,17 @@ export class GameLoop {
       (typeof data.nation === 'string' && (COUCH_NATIONS as readonly string[]).includes(data.nation))
     ) {
       this.seatNations[this.localPlayerId] = normalizeCouchNation(data.nation);
+    }
+
+    if (data.seatColors && typeof data.seatColors === 'object') {
+      const nextColors: Record<number, PlayerColorId> = { 1: 1, 2: 2, 3: 3, 4: 4 };
+      for (const [k, v] of Object.entries(data.seatColors)) {
+        const pid = Number(k);
+        if (Number.isInteger(pid) && pid >= 1 && pid <= 4) {
+          nextColors[pid] = normalizePlayerColorId(v, normalizePlayerColorId(pid, 1));
+        }
+      }
+      this.seatColors = nextColors;
     }
 
     this.diplomacy = new DiplomacyManager();
@@ -1177,6 +1294,7 @@ export class GameLoop {
       this.roadNetwork.deserialize(data.roads);
     }
     this.map.roadSpeedResolver = (x, y) => this.roadNetwork.getPathPreferenceMultiplier(x, y);
+    this.economy.buildingFlagResolver = (b) => resolveBuildingFlagTile(this.map, b);
 
     this.matchStats = new MatchStatsTracker();
     if (data.matchStats) {
@@ -1189,8 +1307,14 @@ export class GameLoop {
     }
     this.matchStatsSeeded = false;
     this.autoGarrisonPausedUntil.clear();
+    this.completedBuildingIds.clear();
+    this.prevBuildingHp.clear();
     this.spawnedHousingBuildingIds.clear();
     for (const b of this.economy.buildings) {
+      this.prevBuildingHp.set(b.index, b.hp);
+      if (b.constructionProgress >= 1.0) {
+        this.completedBuildingIds.add(b.index);
+      }
       if (isActiveHousingBuilding(b)) {
         this.spawnedHousingBuildingIds.add(b.index);
       }
@@ -1198,7 +1322,8 @@ export class GameLoop {
     this.syncHousingPopulation();
     this.tickAccumulator = 0;
 
-    // Ensure territory & visibility are immediately coherent on frame 1 after load
+    // Ensure building blockers, territory & visibility are immediately coherent on frame 1 after load
+    this.syncBuildingBlockers();
     this.territoryManager.updateTerritory();
     if (this.state.showFullMap) {
       this.map.setAllVisible();

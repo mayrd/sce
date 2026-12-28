@@ -248,6 +248,28 @@ describe('Game notifications and error toast localization', () => {
     expect(tGameAlert(veinAlert, 'de').title).toBe('Eisenerz-Ader entdeckt!');
     expect(tGameAlert(alertSamples.find((a) => a.code === 'enemy_raid')!, 'de').title).toBe('Feindlicher Überfall!');
     expect(tGameAlert(alertSamples.find((a) => a.code === 'tower_captured')!, 'de').title).toBe('Turm erobert!');
+
+    const destroyedTowerAlert: GameAlert = {
+      id: 10,
+      category: 'warfare',
+      code: 'tower_lost',
+      params: { buildingKind: BuildingType.GuardTower, x: 24, y: 14, destroyed: true },
+      title: 'Tower Lost!',
+      detail: 'Fallback detail',
+      x: 24,
+      y: 14,
+      tick: 110,
+      dedupeKey: 'tower-destroyed-10',
+      read: false,
+    };
+    for (const loc of SUPPORTED_LOCALES) {
+      const out = tGameAlert(destroyedTowerAlert, loc);
+      expect(out.title.trim().length).toBeGreaterThan(0);
+      expect(out.detail.trim().length).toBeGreaterThan(0);
+      expect(out.title).not.toMatch(/\{[a-zA-Z0-9_]+\}/);
+      expect(out.detail).not.toMatch(/\{[a-zA-Z0-9_]+\}/);
+    }
+    expect(tGameAlert(destroyedTowerAlert, 'de').detail).toContain('zerstört');
   });
 
   test('falls back cleanly when alert.code is omitted', () => {

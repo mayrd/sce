@@ -34,14 +34,15 @@ import { Terrain, UnitKind, UnitState } from '../game/types';
 import { DecorationTier, type DecorationErrorCode } from '../game/Decorations';
 import {
   evaluateBuildingStatus,
+  getBuildingFootprintRadius,
   hasDecorationBuildingClearance,
   hasOutdoorWorkArea,
   isBuildingCompatibleWithTile,
 } from '../game/BuildCapabilities';
 import { executeGameCommand } from '../game/CommandExecutor';
-import { Pathfinder } from '../game/Pathfinder';
 import { computeCameraBiomeWeights } from '../game/AudioEcology';
-import { computeBuildingProductionInfo, resolveDoorwayDropTile } from '../game/WorkerActivity';
+import { countBuildingsByKind } from '../game/OverviewFilter';
+import { computeBuildingProductionInfo, resolveBuildingFlagTile } from '../game/WorkerActivity';
 import { type FoleySoundId } from '../audio/FoleySynth';
 import { SoundManager } from '../audio/SoundManager';
 import { BackgroundSimClock, formatCatchUpDuration } from '../core/BackgroundSimClock';
@@ -79,7 +80,7 @@ import {
 } from '../game/HQSpecialists';
 import { inspectUnit, isPlayerCommandableUnit } from '../game/UnitInspector';
 import { buildingSpriteKey, getBuildingSilhouette } from '../iso/BuildingSilhouettes';
-import { BASE_ANIM_PACE, DEATH_MIST_DURATION } from '../iso/IsoAnimationMath';
+import { BASE_ANIM_PACE, DEATH_MIST_DURATION, resolveGroundWareRenderTile } from '../iso/IsoAnimationMath';
 import { getRoundedTerritoryBorders } from '../iso/IsoBorderStones';
 import { IsoCamera } from '../iso/IsoCamera';
 import {
@@ -537,7 +538,13 @@ export class IsoGameSession {
           this.plantedSaplings.push({ x: wev.x, y: wev.y, age: 0, duration: 0.9 });
         } else if (wev.type === 'work_chips') {
           const foleyId: FoleySoundId =
-            wev.kind === 'stone' ? 'pickaxe_clink' : wev.kind === 'grain' ? 'scythe_swish' : 'axe_chop';
+            wev.kind === 'stone'
+              ? 'pickaxe_clink'
+              : wev.kind === 'water'
+                ? 'water_splash'
+                : wev.kind === 'grain'
+                  ? 'scythe_swish'
+                  : 'axe_chop';
           this.sound.playSpatial(foleyId, wev.x, wev.y, centerTile.x, centerTile.y, camRadius, 0.58);
           this.workBursts.push({
             x: wev.x,
@@ -547,9 +554,14 @@ export class IsoGameSession {
             kind: wev.kind ?? 'wood',
           });
         } else if (wev.type === 'produce') {
+          const burstPos = resolveGroundWareRenderTile(
+            wev.x,
+            wev.y,
+            this.loop.economy.buildings,
+          );
           this.workBursts.push({
-            x: wev.x,
-            y: wev.y,
+            x: burstPos.x,
+            y: burstPos.y,
             age: 0,
             duration: 0.75,
             kind: 'produce',
@@ -562,9 +574,10 @@ export class IsoGameSession {
         if (b.hp <= 0 || b.constructionProgress < 1.0) continue;
         const prev = this.prevBuildingProdCounter.get(b.index) ?? 0;
         if (prev > 1 && b.productionCounter < prev && b.productionCounter <= 1) {
+          const flag = resolveBuildingFlagTile(this.loop.map, b);
           this.workBursts.push({
-            x: b.x,
-            y: b.y + 0.55,
+            x: flag.x,
+            y: flag.y,
             age: 0,
             duration: 0.75,
             kind: 'produce',
@@ -632,7 +645,13 @@ export class IsoGameSession {
         this.sound.playSpatial('war_horn', ev.x, ev.y, centerTile.x, centerTile.y, camRadius * 1.4, 0.72);
         this.sound.reportCombatActivity(2.5);
       } else if (ev.type === 'tower_capture') {
-        this.sound.playSpatial('war_horn', ev.x, ev.y, centerTile.x, centerTile.y, camRadius * 1.3, 0.7);
+        if (ev.ownerId === this.loop.localPlayerId) {
+          this.sound.play('war_horn', 0.68);
+        } else if (ev.prevOwnerId === this.loop.localPlayerId) {
+          this.sound.play('alert', 0.72);
+        } else {
+          this.sound.playSpatial('war_horn', ev.x, ev.y, centerTile.x, centerTile.y, camRadius * 1.3, 0.7);
+        }
         this.sound.reportCombatActivity(1.5);
       }
     }
@@ -663,6 +682,10 @@ export class IsoGameSession {
       });
       if (hit.destroyed) {
         this.sound.play('destroy', 0.72);
+        const destroyedB = this.loop.economy.getBuilding(hit.buildingIndex);
+        if (destroyedB && destroyedB.ownerId === this.loop.localPlayerId && isTowerBuilding(destroyedB.kind)) {
+          this.sound.play('alert', 0.72);
+        }
       }
       this.sound.reportCombatActivity(hit.destroyed ? 2.0 : 0.65);
     }
@@ -839,6 +862,8 @@ export class IsoGameSession {
       geologist: this.loop.geologist.serialize(),
       decorations: this.loop.decorations.serialize(),
       diplomacy: this.loop.diplomacy.serialize(),
+      seatNations: { ...this.loop.seatNations },
+      seatColors: { ...this.loop.seatColors },
     });
   }
 
@@ -1037,15 +1062,23 @@ export class IsoGameSession {
         break;
       }
       case 'ungarrison_tower': {
-        if (outcome.ok && isLocal) {
+        if (!isLocal) break;
+        if (outcome.ok) {
           this.sound.play('select', 0.5);
           this.store.showToast(i18n.t('m.toast.ungarrisoned'));
+        } else if (outcome.reason === 'last_soldier') {
+          this.sound.play('error', 0.5);
+          this.store.showToast(i18n.t('m.toast.keepLastSoldier'));
         }
         break;
       }
       case 'set_tower_garrison_target': {
-        if (outcome.ok && isLocal) {
+        if (!isLocal) break;
+        if (outcome.ok) {
           this.sound.play('click', 0.45);
+        } else if (outcome.reason === 'last_soldier') {
+          this.sound.play('error', 0.5);
+          this.store.showToast(i18n.t('m.toast.keepLastSoldier'));
         }
         break;
       }
@@ -1058,6 +1091,8 @@ export class IsoGameSession {
           this.sound.play('error', 0.5);
           if (outcome.reason === 'no_castle' || outcome.reason === 'castle_full') {
             this.store.showToast(i18n.t('m.toast.noCastleSpace'));
+          } else if (outcome.reason === 'last_soldier') {
+            this.store.showToast(i18n.t('m.toast.keepLastSoldier'));
           }
         }
         break;
@@ -1433,10 +1468,8 @@ export class IsoGameSession {
     const buildings: IsoHitBuilding[] = [];
     for (const b of this.loop.economy.buildings) {
       if (b.hp <= 0 || b.destructionTimer !== null) continue;
-      const tile = map.get(b.x, b.y);
       const explored = showFull || map.isExplored(b.x, b.y);
-      const visible = showFull || (tile?.visibility ?? 0) > 0;
-      if (!explored || (!visible && !this.loop.diplomacy.areAllies(localId, b.ownerId))) {
+      if (!explored) {
         continue;
       }
       const pos = tileToIso(b.x, b.y, hf.getTileElevation(b.x, b.y));
@@ -1458,6 +1491,14 @@ export class IsoGameSession {
     for (const v of this.loop.geologist.getAllVeins()) {
       if (!v.discovered) continue;
       if (!showFull && !map.isExplored(v.x, v.y)) continue;
+      const coveredByFootprint =
+        map.isBlockedByBuilding(v.x, v.y) ||
+        this.loop.economy.buildings.some((b) => {
+          if (b.hp <= 0) return false;
+          const r = getBuildingFootprintRadius(b.kind);
+          return Math.abs(v.x - Math.round(b.x)) <= r && Math.abs(v.y - Math.round(b.y)) <= r;
+        });
+      if (coveredByFootprint) continue;
       const pos = tileToIso(v.x, v.y, hf.getTileElevation(v.x, v.y));
       veins.push({
         x: v.x,
@@ -2074,6 +2115,7 @@ export class IsoGameSession {
       pings,
       portalGate,
       cameraTile: centerTile,
+      seatColors: { ...this.loop.seatColors },
     };
   }
 
@@ -2091,14 +2133,7 @@ export class IsoGameSession {
     if (this.selectedBuildingIndex !== null) {
       const b = this.loop.economy.getBuilding(this.selectedBuildingIndex);
       if (b && b.hp > 0) {
-        const allowMountain =
-          b.kind === BuildingType.Mine ||
-          b.kind === BuildingType.CoalMine ||
-          b.kind === BuildingType.IronOreMine ||
-          b.kind === BuildingType.GoldMine ||
-          b.kind === BuildingType.SulfurMine ||
-          Pathfinder.isMountainTile(this.loop.map, b.x, b.y);
-        const drop = resolveDoorwayDropTile(this.loop.map, b.x, b.y, allowMountain);
+        const drop = resolveBuildingFlagTile(this.loop.map, b);
         const outputPileCount = this.loop.economy.getBuildingOutputTotal(b, drop.x, drop.y);
         const status = evaluateBuildingStatus(
           b,
@@ -2122,7 +2157,7 @@ export class IsoGameSession {
               )
             : null;
         const effectiveStatus = production ? production.status : status;
-        const vein = this.loop.geologist.getNearestVeinForMine(b.kind, b.x, b.y);
+        const mineVeins = this.loop.geologist.getMineVeinSummary(b.kind, b.x, b.y);
         const constructionMaterials =
           b.constructionProgress < 1.0
             ? this.loop.economy.getBuildingCost(b.kind).map((c) => ({
@@ -2236,14 +2271,19 @@ export class IsoGameSession {
               : null,
           status: effectiveStatus,
           statusLabel: tBuildingStatus(effectiveStatus),
-          veinRemaining: vein ? vein.remaining : null,
-          veinMax: vein ? vein.maxAmount : null,
+          veinRemaining: mineVeins && mineVeins.veinCount > 0 ? mineVeins.remaining : null,
+          veinMax: mineVeins && mineVeins.veinCount > 0 ? mineVeins.maxAmount : null,
+          mineVeins,
           production,
           storageInventory:
             isStorage && b.ownerId === localId && b.constructionProgress >= 1.0
               ? this.loop.economy.getStorageInventory(b.index)
               : null,
-          storageCapacityBonus: isStorage ? Economy.STORAGE_PER_YARD : 0,
+          storageCapacity: isStorage ? this.loop.economy.getStorageBuildingCapacity(b.kind) : 0,
+          storageCapacityBonus:
+            b.kind === BuildingType.StorageYard || b.kind === BuildingType.Storehouse
+              ? Economy.STORAGE_PER_YARD
+              : 0,
         };
       } else {
         this.selectedBuildingIndex = null;
@@ -2387,6 +2427,7 @@ export class IsoGameSession {
     this.store.update({
       localPlayerId: localId,
       nation,
+      seatColors: { ...this.loop.seatColors },
       isPaused: this.loop.state.isPaused,
       gameSpeed: this.loop.state.gameSpeed,
       gameTime: this.loop.state.gameTime,
@@ -2395,6 +2436,9 @@ export class IsoGameSession {
       latestPing,
       musicTrackLabel: this.sound.getCurrentTrackLabel(),
       resources: this.loop.economy.getResourceCounts(localId),
+      buildingCounts: countBuildingsByKind(
+        this.loop.economy.buildings.filter((b) => b.ownerId === localId && b.hp > 0),
+      ),
       selectedBuilding,
       selectedUnits,
       selectedVein,

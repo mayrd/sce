@@ -243,7 +243,7 @@ export class GameSessionManager {
       loop = createCampaignMatch(opts.campaignMissionId);
     } else {
       const size = Number(opts.mapSize);
-      const mapSize = Number.isFinite(size) && size >= 48 ? Math.min(96, Math.round(size)) : 72;
+      const mapSize = Number.isFinite(size) && size >= 48 ? Math.min(208, Math.round(size)) : 72;
       const opponents =
         Array.isArray(opts.opponents) && opts.opponents.length > 0
           ? opts.opponents.slice(0, 3)

@@ -17,6 +17,7 @@ import {
   evaluateVictoryCondition,
 } from './VictoryConditions';
 import { spawnHQSpecialists } from './HQSpecialists';
+import { resolveBuildingFlagTile } from './WorkerActivity';
 
 export const PLAYER_ID = 1;
 export const ENEMY_ID = 2;
@@ -160,10 +161,11 @@ export function createRomanSkirmish(config: SkirmishConfig = DEFAULT_CONFIG): Ga
     g.garrison(p1Castle.index);
   }
 
-  // Physical starting supply crates beside the Castle for carriers & visual life
-  for (let i = 0; i < 4; i++) {
-    eco.logistics.spawnItem(ResourceType.Planks, px - 2, py - 1);
-    eco.logistics.spawnItem(ResourceType.Stone, px - 1, py - 2);
+  // Physical starting supply crates beside the Castle flag for carriers & visual life
+  const p1CastleFlag = resolveBuildingFlagTile(map, p1Castle);
+  for (let i = 0; i < 2; i++) {
+    eco.logistics.spawnItem(ResourceType.Planks, p1CastleFlag.x, p1CastleFlag.y);
+    eco.logistics.spawnItem(ResourceType.Stone, p1CastleFlag.x, p1CastleFlag.y);
   }
 
   // Starting settlers (18 Settlers + 3 Workers + 1 HQ Geologist + 1 HQ Scout + 5 Castle garrison = 28)

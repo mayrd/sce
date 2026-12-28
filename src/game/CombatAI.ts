@@ -20,7 +20,7 @@ export class CombatAI {
 
     for (const unit of military) {
       if (unit.isGarrisoned()) continue;
-      if (unit.duelPartnerId !== null) continue;
+      if (unit.duelPartnerId !== null || unit.duelBuildingIndex !== null) continue;
       if (unit.assaultTargetBuildingIndex !== null && unit.attackTargetId === null) continue;
 
       // Clear target immediately if diplomacy turned non-hostile (e.g. Ceasefire / Peace)

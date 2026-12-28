@@ -22,11 +22,12 @@ import { MatchStatsData } from '../game/MatchStats';
 import { PingIntent, PlayerSlotId, RoomSeatInfo, RoomStatePayload } from '../core/MultiplayerNetcode';
 import { PlayerStanding, ReconnectSessionInfo } from '../game/CouchCoopActions';
 import type { BuildSubTab } from '../economy/buildCategories';
-import type { MineralType } from '../game/GeologistSystem';
+import type { MineralType, MineVeinSummary } from '../game/GeologistSystem';
 import type { SelectedUnitDetail } from '../game/UnitInspector';
 import type { HQSpecialistStatus } from '../game/HQSpecialists';
 import type { TowerSoldierItem } from '../game/TowerWarfare';
 import type { TowerMedicineStatus } from '../game/TowerMedicine';
+import type { PlayerColorId } from './AssetManifest';
 
 export type { TowerSoldierItem, TowerMedicineStatus };
 
@@ -42,7 +43,9 @@ export interface LatestPingInfo {
 
 export type { BuildSubTab };
 export type BottomTab = 'none' | 'build' | 'settlers' | 'economy' | 'army' | 'map';
-export type MapSizeOption = 56 | 72 | 88;
+export type MapSizeOption = 128 | 160 | 208;
+export const DEFAULT_MAP_SIZE: MapSizeOption = 160;
+export const MAP_SIZE_OPTIONS: readonly MapSizeOption[] = [128, 160, 208];
 
 export interface ConstructionMaterialProgress {
   resource: ResourceType;
@@ -115,8 +118,10 @@ export interface SelectedBuildingSnapshot {
   statusLabel: string;
   veinRemaining: number | null;
   veinMax: number | null;
+  mineVeins: MineVeinSummary | null;
   production: BuildingProductionInfo | null;
   storageInventory: StorageInventoryEntry[] | null;
+  storageCapacity: number;
   storageCapacityBonus: number;
   barracksStatus: BarracksStatusSnapshot | null;
 }
@@ -181,6 +186,7 @@ export interface GameStoreState {
   hasSave: boolean;
   localPlayerId: SeatPlayerId;
   nation: CouchNation;
+  seatColors: Record<number, PlayerColorId>;
   mapSize: MapSizeOption;
   isPaused: boolean;
   gameSpeed: number;
@@ -190,6 +196,7 @@ export interface GameStoreState {
 
   // Resources (local player's stockpile)
   resources: number[];
+  buildingCounts: Partial<Record<BuildingType, number>>;
   resourceDrawerOpen: boolean;
 
   // Navigation & interaction modes
@@ -248,7 +255,7 @@ export interface GameStoreState {
 }
 
 export interface GameCommands {
-  startSoloMatch: (nation: CouchNation, mapSize: MapSizeOption, aiCount: number, difficulty: DifficultyLevel) => void;
+  startSoloMatch: (nation: CouchNation, mapSize: MapSizeOption, aiCount: number, difficulty: DifficultyLevel, colorId?: PlayerColorId) => void;
   startCampaignMission: (missionId: CampaignMissionId) => void;
   startCouchMatch: (seats: CouchSeatConfig[], mapSize: MapSizeOption, localPlayerId: SeatPlayerId, seed?: number) => void;
   continueSavedGame: () => void;
@@ -308,12 +315,12 @@ export interface GameCommands {
   setPingIntent: (intent: PingIntent) => void;
   sendCouchChat: (text: string) => void;
   clearUnreadChat: () => void;
-  hostCouchRoom: (nation: CouchNation, mode: 'coop' | 'pvp', mapSize: MapSizeOption, seats?: RoomSeatInfo[]) => Promise<void>;
-  joinCouchRoom: (roomCode: string, nation: CouchNation) => Promise<void>;
+  hostCouchRoom: (nation: CouchNation, mode: 'coop' | 'pvp', mapSize: MapSizeOption, seats?: RoomSeatInfo[], colorId?: PlayerColorId) => Promise<void>;
+  joinCouchRoom: (roomCode: string, nation: CouchNation, colorId?: PlayerColorId) => Promise<void>;
   reconnectCouchRoom: (info: ReconnectSessionInfo) => Promise<void>;
   dismissReconnectOffer: () => void;
   updateCouchSeats: (seats: RoomSeatInfo[]) => void;
-  updateMyCouchSeat: (patch: { nation?: CouchNation; ready?: boolean }) => void;
+  updateMyCouchSeat: (patch: { nation?: CouchNation; ready?: boolean; colorId?: PlayerColorId }) => void;
   launchCouchRoomMatch: () => void;
   requestCouchRematch: () => void;
   returnToCouchLobby: () => void;
@@ -337,12 +344,18 @@ export interface GameCommands {
     pings: Array<{ x: number; y: number; color: string; age: number }>;
     portalGate?: { x: number; y: number; ownerId: number; captured: boolean } | null;
     cameraTile: { x: number; y: number };
+    seatColors?: Record<number, PlayerColorId>;
   } | null;
 }
 
 export type StoreListener = (state: GameStoreState) => void;
 
 export const ALERT_BANNER_DURATION_MS = 4000;
+export const TOWER_ALERT_BANNER_DURATION_MS = 6500;
+
+export function isHighPriorityAlert(alert: GameAlert | null | undefined): boolean {
+  return alert?.code === 'tower_captured' || alert?.code === 'tower_lost';
+}
 
 export class GameStore {
   public state: GameStoreState;
@@ -358,13 +371,15 @@ export class GameStore {
       hasSave,
       localPlayerId: 1,
       nation: 'romans',
-      mapSize: 72,
+      seatColors: { 1: 1, 2: 2, 3: 3, 4: 4 },
+      mapSize: DEFAULT_MAP_SIZE,
       isPaused: false,
       gameSpeed: 1,
       gameTime: 0,
       zoom: 1.05,
       outcome: 'playing',
       resources: new Array(RESOURCE_COUNT).fill(0),
+      buildingCounts: {},
       resourceDrawerOpen: false,
       activeTab: 'none',
       buildSubTab: 'raw',
@@ -455,17 +470,33 @@ export class GameStore {
         this.lastBannerAlertId = 0;
         nextPatch = { ...patch, bannerAlert: null };
       } else {
-        const newest = patch.alerts[0];
-        if (newest.id !== this.lastBannerAlertId) {
-          this.lastBannerAlertId = newest.id;
-          nextPatch = { ...patch, bannerAlert: newest };
-          this.clearAlertBannerTimer();
-          this.alertBannerTimer = setTimeout(() => {
-            this.alertBannerTimer = null;
-            this.update({ bannerAlert: null });
-          }, ALERT_BANNER_DURATION_MS);
-        } else if (this.state.bannerAlert && this.state.bannerAlert.id === newest.id) {
-          nextPatch = { ...patch, bannerAlert: newest };
+        if (patch.alerts[0].id < this.lastBannerAlertId) {
+          this.lastBannerAlertId = 0;
+        }
+        const unseen = patch.alerts.filter((a) => a.id > this.lastBannerAlertId);
+        if (unseen.length > 0) {
+          this.lastBannerAlertId = Math.max(...unseen.map((a) => a.id));
+          const candidate = unseen.find(isHighPriorityAlert) ?? unseen[0];
+          const protectCurrent =
+            this.state.bannerAlert !== null &&
+            isHighPriorityAlert(this.state.bannerAlert) &&
+            !isHighPriorityAlert(candidate);
+          if (!protectCurrent) {
+            nextPatch = { ...patch, bannerAlert: candidate };
+            this.clearAlertBannerTimer();
+            const durationMs = isHighPriorityAlert(candidate)
+              ? TOWER_ALERT_BANNER_DURATION_MS
+              : ALERT_BANNER_DURATION_MS;
+            this.alertBannerTimer = setTimeout(() => {
+              this.alertBannerTimer = null;
+              this.update({ bannerAlert: null });
+            }, durationMs);
+          }
+        } else if (this.state.bannerAlert) {
+          const refreshed = patch.alerts.find((a) => a.id === this.state.bannerAlert!.id);
+          if (refreshed) {
+            nextPatch = { ...patch, bannerAlert: refreshed };
+          }
         }
       }
     }
