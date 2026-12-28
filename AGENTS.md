@@ -14,7 +14,7 @@
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — SCE v3/v4 layered system architecture & module map.
 - **[docs/TRIBES.md](docs/TRIBES.md)** — 6 playable tribes, 10 player colors, legacy `'mayans'` migration, and `trojans`/`dark` status.
 - **[docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md)** — `@2x` painterly pipeline, Studio Pipeline v4 (`@3x` Cycles), `?workbench=1`, and offline audio pipeline.
-- **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)** — zero-dependency MCP server (36 tools, 2 resources, Streamable HTTP & stdio).
+- **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)** — zero-dependency MCP server (`36` gameplay + `8` optional Workbench tools, `2` + `2` resources, HTTP & stdio).
 - **[plans/IMPLEMENTATION_STATUS.md](plans/IMPLEMENTATION_STATUS.md)** — completed milestones and upcoming roadmap.
 
 ### Session Protocol
@@ -31,12 +31,12 @@
 | Language | TypeScript 6 (strict mode) | `noUnusedLocals`, `noUnusedParameters`, `noImplicitReturns` |
 | 2D Isometric Engine | PixiJS 8 (`pixi.js`) | Batched WebGL2 `@2x` painted + `@3x` v4 sprites, Y-sorted layers, touch inertia camera |
 | UI Overlay | Preact 11 | Portrait-first one-handed mobile HUD driven by `GameStore` + EN/DE/FR/ES i18n |
-| Build | Vite 8 | `publicDir: 'assets'`, production sourcemaps → `dist/`; dev-only workbench API plugin |
-| MCP Server | Node 22 ESM (`dist-mcp/sce-mcp.mjs`) | Zero-dependency JSON-RPC 2.0 (`2025-03-26`), Streamable HTTP & `--stdio` |
+| Build | Vite 8 | `publicDir: 'assets'`, production sourcemaps → `dist/`; workbench API middleware in dev |
+| MCP Server | Node 22 ESM (`dist-mcp/sce-mcp.mjs`) | Zero-dep JSON-RPC 2.0 (`2025-03-26`), HTTP & `--stdio`, optional Workbench MCP proxy |
 | Asset Pipelines | Python 3.12 + Blender 4.0 + FluidSynth/FFmpeg | Offline `@2x` atlas packer, `@3x` Cycles v4 renderer, and `.ogg` Vorbis audio pipeline |
-| Unit Tests | Jest 30 + `ts-jest` | `94` pure rendering-free suites (`src/**/__tests__/`) |
+| Unit Tests | Jest 30 + `ts-jest` | `95` pure rendering-free suites (`src/**/__tests__/`) |
 | E2E Tests | Playwright | Portrait (`390×844`), desktop, i18n, and `?workbench=1` tests (`tests/ui/*.spec.ts`) |
-| Production | Caddy 2 (`caddy:2-alpine`) + Node 22 | Single container (`linux/amd64`, `linux/arm64`) serving PWA + `/ws` relay + optional `/mcp` |
+| Production | Caddy 2 + Node 22 + Blender 4.0 (`ubuntu:24.04`) | 3-stage container (`linux/amd64`, `linux/arm64`) serving PWA + `/ws` + optional `/mcp` & `/api/workbench/*` |
 
 ---
 
@@ -68,6 +68,7 @@ npm run test:ui             # Playwright E2E suite (gameplay.spec.ts + workbench
 # --- Build & Run ---
 npm run dev                 # Vite dev server (http://localhost:3000; ?workbench=1 for Workbench)
 npm run mp:relay            # Local Couch Multiplayer WebSocket relay (port 8767)
+npm run workbench:server    # Standalone Workbench HTTP API server (default 127.0.0.1:8769)
 npm run build               # Vite production build → dist/
 npm run preview             # Serve built dist/ on http://127.0.0.1:8766
 
@@ -90,9 +91,11 @@ npm run asset:build         # Build @3x Blender Cycles v4 atlases (e.g. -- roman
 npm run asset:qa            # Strict v4 QA gate + review sheets in art_cache/qa/
 
 # --- Docker Deployment ---
-docker compose up --build -d                   # Build & run locally on http://localhost:8766
-docker compose up -d                           # Pull & run ghcr.io/mayrd/sce:latest
-MCP_ENABLED=true docker compose up -d          # Enable optional MCP server on :8768 and /mcp
+docker compose up --build -d                                # Build & run locally on http://localhost:8766
+docker compose up -d                                        # Pull & run ghcr.io/mayrd/sce:latest
+MCP_ENABLED=true docker compose up -d                       # Enable optional MCP server on :8768 and /mcp
+WORKBENCH_ENABLED=true docker compose up -d                 # Enable optional Blender Asset Workbench
+MCP_ENABLED=true WORKBENCH_ENABLED=true docker compose up -d # Enable both MCP & Workbench MCP tools
 ```
 
 ---
@@ -105,7 +108,7 @@ MCP_ENABLED=true docker compose up -d          # Enable optional MCP server on :
 | **6 Playable Tribes & 10 Colors** | ✅ Complete | `romans`, `vikings`, `incas`, `egyptians`, `ottomans`, `greeks` (`trojans`/`dark` legacy registry-only); see [docs/TRIBES.md](docs/TRIBES.md) |
 | **S2×S4 Hybrid Warfare & Economy** | ✅ Complete | Castle warehouse (`200`), Gold Ore/Bars split, gradual Residence spawning, `TowerWarfare` 1:1 duels & `2.5×` assault range, `SoldierRanks` (5 tiers), `TowerMedicine`, `TerritoryTakeover` |
 | **Campaign, Specialists & Couch MP** | ✅ Complete | Ancient Portal Gate Ch. I & II, HQ Geologist & `20`-tile Scout, 2–4P + AI lockstep relay, QR room lobby, `128`/`160`/`208` maps |
-| **MCP Server & Studio Pipeline v4** | ✅ Complete (v4 Roman slice) | 36-tool zero-dep MCP server (`dist-mcp/sce-mcp.mjs`); `@3x` Blender Cycles Roman slice (10 buildings + 5 units) + dev-only `?workbench=1` |
+| **MCP Server & Studio Pipeline v4** | ✅ Complete (v4 Roman slice) | `36` gameplay + `8` opt-in Workbench MCP tools (`dist-mcp/sce-mcp.mjs`); `@3x` Blender Cycles Roman slice (10 buildings + 5 units) + `?workbench=1` (dev & opt-in Docker) |
 | **Audio, i18n & Diagnostics** | ✅ Complete | 57 `.ogg` cues (`8` music, `8` ambience, `41` SFX), live EN/DE/FR/ES switching, `DebugDump` & GitHub Bug Report |
 
 Full matrix and upcoming roadmap: [plans/IMPLEMENTATION_STATUS.md](plans/IMPLEMENTATION_STATUS.md).
@@ -115,9 +118,9 @@ Full matrix and upcoming roadmap: [plans/IMPLEMENTATION_STATUS.md](plans/IMPLEME
 ## 6. Asset Pipeline & MCP Quick Reference
 
 - **Painterly `@2x` atlases:** `34` sheets under `assets/sprites/` built from `art_src/painted/` via `scripts/iso_sprites/build_painted_atlases.py`.
-- **Studio Pipeline v4 (`@3x` Cycles):** `8` sharded sheets under `assets/sprites/*_v4_*` (Romans vertical slice) built via `pipeline/cli.py`, registered in auto-generated [src/iso/V4AssetRegistry.ts](src/iso/V4AssetRegistry.ts), with drop-in `.glb` overrides documented in [art_src/meshes/README.md](art_src/meshes/README.md) and dev-only live editing at `?workbench=1` ([scripts/workbench_api.mjs](scripts/workbench_api.mjs) — **not** bundled into Docker).
+- **Studio Pipeline v4 (`@3x` Cycles):** `8` sharded sheets under `assets/sprites/*_v4_*` (Romans vertical slice) built via `pipeline/cli.py`, registered in auto-generated [src/iso/V4AssetRegistry.ts](src/iso/V4AssetRegistry.ts), with drop-in `.glb` overrides documented in [art_src/meshes/README.md](art_src/meshes/README.md). Workbench (`?workbench=1`) runs via [scripts/workbench_api.mjs](scripts/workbench_api.mjs) in `vite dev` and standalone [scripts/workbench-server.mjs](scripts/workbench-server.mjs) inside Docker when `WORKBENCH_ENABLED=true`.
 - **Audio (`.ogg`):** `57` files under `assets/audio/` built via `scripts/audio_pipeline/build_all.py`.
-- **MCP Server:** `src/mcp/` implements JSON-RPC 2.0 `2025-03-26` (`36` tools, `2` resources) over Streamable HTTP (`MCP_PORT=8768`, Caddy `/mcp`) and `--stdio`; opt-in in Docker via `MCP_ENABLED=true`.
+- **MCP Server:** `src/mcp/` implements JSON-RPC 2.0 `2025-03-26` (`36` gameplay tools, `2` resources; plus `8` `workbench_*` tools & `2` `sce://workbench/*` resources when both `MCP_ENABLED=true` and `WORKBENCH_ENABLED=true`) over Streamable HTTP (`MCP_PORT=8768`, Caddy `/mcp`) and `--stdio`.
 - **Reference docs:** [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md) and [docs/MCP_SERVER.md](docs/MCP_SERVER.md).
 
 ---
@@ -131,7 +134,7 @@ Full matrix and upcoming roadmap: [plans/IMPLEMENTATION_STATUS.md](plans/IMPLEME
 | P128 | **SCE v3 Pivot — Mobile Isometric *Settlers IV*:** Replaced the legacy 3D engine with PixiJS 8 2D isometric rendering (`src/iso/`), portrait-first Preact HUD, 2–4P + AI couch multiplayer relay (`scripts/mp-relay.mjs`), and Caddy 2 single-container Docker deployment. |
 | P219 | **SCE MCP Server:** Extracted shared `CommandExecutor.ts`; added zero-dep `src/mcp/` server (`36` tools, `2` resources, HTTP + `--stdio`, live `mp-relay.mjs` bridge), `vite.mcp.config.ts` → `dist-mcp/sce-mcp.mjs`, and Docker/Caddy `/mcp` routing. |
 | P220 | **Unprefixed MCP Env Vars & `MCP_ENABLED` Toggle:** Standardized `MCP_ENABLED` (default `false`), `MCP_HOST`, `MCP_PORT`, `MCP_TOKEN`, `RELAY_URL`, and `MCP_MAX_SESSIONS` across code, Docker, Caddy, and docs. |
-| P221 | **Studio Asset Pipeline v4, Workbench & Roman Slice:** Built headless Blender 4.0 Cycles CPU pipeline (`pipeline/`), 10 seamless PBR material sets, Roman vertical slice (10 buildings + 5 units across 8 `@3x` shards with `PlayerMask` tunic AOVs), `V4AssetRegistry.ts` overlay, and dev-only `?workbench=1` Browser Workbench (`scripts/workbench_api.mjs`). |
+| P221 | **Studio Asset Pipeline v4, Workbench & Roman Slice:** Built headless Blender 4.0 Cycles CPU pipeline (`pipeline/`), 10 seamless PBR material sets, Roman vertical slice (10 buildings + 5 units across 8 `@3x` shards with `PlayerMask` tunic AOVs), `V4AssetRegistry.ts` overlay, and `?workbench=1` Browser Workbench (`scripts/workbench_api.mjs`). |
 | P222 | **Castle Starting Warehouse Stock:** Raised `CASTLE_STORAGE_CAPACITY` (`50 → 200`), seeded starting resources directly inside Castles, and synced warehouse consumption cleanly without double-decrements. |
 | P223 | **Gradual Residence Settler Production:** Completed Residences raise `housingCap` immediately and spawn free Settlers one-by-one from faction doorways with live `SelectionPanel` ETA and save/load persistence. |
 | P224 | **Sawmill Wood Input Cap (`2 → 8`):** Added `SAWMILL_WOOD_INPUT_CAP = 8` in `Economy.ts`, expanded mirrored flag input slots from 6 to 8, and synced production telemetry/tests. |
@@ -149,4 +152,5 @@ Full matrix and upcoming roadmap: [plans/IMPLEMENTATION_STATUS.md](plans/IMPLEME
 | P236 | **Richer Chimney Smoke Plumes:** Upgraded `computeSmokePuffs()` and `BuildingAnimRenderer.ts` for denser overlapping plumes and continuous gentle hearth smoke on staffed huts. |
 | P237 | **Castle Warehouse Promotion Stock:** Required Gold and faction drink strictly inside `castle.inputBuffer` for `promoteCastleSoldier()` with priority-4 warehouse demands and `SelectionPanel` hints. |
 | P238 | **Fix Docker Build in CI:** Copied `scripts/workbench_api.mjs` into Docker Stage 1 so `vite.config.ts` resolves cleanly during multi-arch builds. |
-| P239 | **Documentation Overhaul:** Removed 5 obsolete v2 Babylon.js/GLB plans; added `docs/TRIBES.md`, `docs/ASSET_PIPELINE.md`, and `docs/MCP_SERVER.md`; rewrote `README.md`, `docs/ARCHITECTURE.md`, `AGENTS.md`, `plans/IMPLEMENTATION_STATUS.md`, `plans/README.md`, and `tests/README.md` (keeping `BASE.md` untouched). |
+| P239 | **Docker Asset Workbench & Workbench MCP Tools (PR #294):** Switched Dockerfile to a 3-stage `ubuntu:24.04` image bundling Blender 4.0 + `scripts/workbench-server.mjs` + `scripts/docker-entrypoint.sh` behind `WORKBENCH_ENABLED` (`false` default, `/api/workbench/*`, `15m` timeout) and added `src/mcp/workbenchTools.ts` exposing 8 `workbench_*` tools & 2 `sce://workbench/*` resources when both `MCP_ENABLED` and `WORKBENCH_ENABLED` are truthy (`WorkbenchMcp.test.ts`). |
+| P240 | **Documentation Overhaul:** Removed 5 obsolete v2 Babylon.js/GLB plans; added `docs/TRIBES.md`, `docs/ASSET_PIPELINE.md`, and `docs/MCP_SERVER.md`; rewrote `README.md`, `docs/ARCHITECTURE.md`, `AGENTS.md`, `plans/IMPLEMENTATION_STATUS.md`, `plans/README.md`, and `tests/README.md`, synced with PR #294 (keeping `BASE.md` untouched). |

@@ -135,18 +135,37 @@ Outputs review sheets to `art_cache/qa/` (`qa_report.json`, `before_after_buildi
 
 The Asset Workbench provides interactive Before/After inspection, 10-player-color testing, action/direction/frame scrubbing, construction-stage scrubbing, socket overlays, schema-validated spec editing, QA report viewing, and one-click **Save & Incremental Blender Re-render** with live hot-reload.
 
-```bash
-npm run dev
-# Open http://localhost:3000/?workbench=1
-```
+### Running the Workbench
+
+- **Local dev server:**
+  ```bash
+  npm run dev
+  # Open http://localhost:3000/?workbench=1
+  ```
+- **Standalone Node API server** (default `http://127.0.0.1:8769/api/workbench`, configurable via `WORKBENCH_HOST`, `WORKBENCH_PORT`, `WORKBENCH_ROOT`):
+  ```bash
+  npm run workbench:server   # node scripts/workbench-server.mjs
+  ```
+- **Docker / Docker Compose (opt-in):**
+  ```bash
+  WORKBENCH_ENABLED=true docker compose up -d
+  # Open http://localhost:8766/?workbench=1
+  ```
+  The Ubuntu 24.04 container bundles Blender 4.0 Cycles CPU, Python 3 (`numpy`, `scipy`, `pillow`), `pipeline/`, and `art_src/materials/`, starting `scripts/workbench-server.mjs` behind Caddy `/api/workbench/*` (`15m` timeout) when `WORKBENCH_ENABLED=true` (`WORKBENCH_PORT=8769` internal). Uncomment the `volumes:` block in [docker-compose.yml](../docker-compose.yml) to persist `/opt/sce/workbench/pipeline/specs`, `/opt/sce/workbench/art_src/meshes`, and `/opt/sce/workbench/art_cache`.
+
+### Frontend & Backend Endpoints
 
 - **Frontend:** `src/workbench/{AssetWorkbench.tsx,WorkbenchStage.ts,workbench.css}` (lazy-loaded in [src/main.ts](../src/main.ts) only when `?workbench=1` is present).
-- **Dev-only middleware:** [workbench_api.mjs](../scripts/workbench_api.mjs) wired into [vite.config.ts](../vite.config.ts). It runs **only during `vite dev`** and has zero impact on the production `dist/` bundle or Docker runtime image.
+- **Backend API:** [workbench_api.mjs](../scripts/workbench_api.mjs) powers both `vite dev` middleware ([vite.config.ts](../vite.config.ts)) and standalone [workbench-server.mjs](../scripts/workbench-server.mjs) (excluded from the production Vite bundle `dist/`):
+  - `GET /api/workbench/status`
   - `GET /api/workbench/catalog`
   - `GET /api/workbench/spec/:category/:faction/:id`
   - `PUT /api/workbench/spec/:category/:faction/:id` *(validated via `pipeline/schema.py`)*
   - `POST /api/workbench/rebuild` *(runs `pipeline/cli.py build ... --qa`)*
+  - `POST /api/workbench/qa` *(runs automated QA gate & regenerates review sheets)*
   - `GET /api/workbench/qa-image/:filename`
+
+When **both** `MCP_ENABLED=true` and `WORKBENCH_ENABLED=true`, the MCP server also exposes 8 `workbench_*` tools and 2 `sce://workbench/*` resources — see [MCP_SERVER.md](MCP_SERVER.md).
 
 ---
 

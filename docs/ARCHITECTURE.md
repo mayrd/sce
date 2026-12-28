@@ -57,17 +57,18 @@ SCE is a portrait-first mobile & desktop PWA reimplementation of *The Settlers I
 - **Audio (`src/audio/`):** `SoundManager` (gain buses + protective limiter), `AudioCatalog` (round-robin variants + human pitch variation), `MedievalMusic` (8 `.ogg` soundtracks), `NatureAmbience` (4 stereo biome loops + 4 bird calls), `FoleySynth` (41 `.ogg` Foley cues + procedural fallback).
 
 ### Layer 6 — Headless MCP Server & Asset Workbench
-- **MCP Server (`src/mcp/`):** Zero-dependency JSON-RPC 2.0 server (`2025-03-26`) exposing **36 tools** and **2 resources** over Streamable HTTP or `--stdio` for solo headless matches and live Couch MP rooms. See [MCP_SERVER.md](MCP_SERVER.md).
-- **Asset Workbench (`src/workbench/` + `scripts/workbench_api.mjs`):** Browser inspection and spec-editing tool served at `?workbench=1` during `npm run dev` (dev-only Vite middleware; excluded from production `dist/`). See [ASSET_PIPELINE.md](ASSET_PIPELINE.md).
+- **MCP Server (`src/mcp/`):** Zero-dependency JSON-RPC 2.0 server (`2025-03-26`) exposing **36 gameplay tools** and **2 resources** by default over Streamable HTTP or `--stdio` for solo headless matches and live Couch MP rooms. When `WORKBENCH_ENABLED=true`, [workbenchTools.ts](../src/mcp/workbenchTools.ts) adds **8 `workbench_*` tools** and **2 `sce://workbench/*` resources** (`44` tools / `4` resources total). See [MCP_SERVER.md](MCP_SERVER.md).
+- **Asset Workbench (`src/workbench/` + `scripts/workbench_api.mjs` + `scripts/workbench-server.mjs`):** Browser inspection and spec-editing tool served at `?workbench=1` during both `npm run dev` (Vite middleware) and Docker when `WORKBENCH_ENABLED=true` (`scripts/workbench-server.mjs` proxied at `/api/workbench/*`). See [ASSET_PIPELINE.md](ASSET_PIPELINE.md).
 
 ---
 
 ## 2. Build, Verification & Single-Container Deployment
 
 - **CI Pipeline ([ci.yml](../.github/workflows/ci.yml)):** Runs on Node 22: `npx tsc --noEmit` → `npm run validate:assets` → `npm test` → `npm run build` → Playwright Chromium E2E (`npm run test:ui`). On `main`, builds and publishes multi-arch `linux/amd64` + `linux/arm64` Docker images to `ghcr.io/mayrd/sce:latest`.
-- **Production Container ([Dockerfile](../Dockerfile), [docker-compose.yml](../docker-compose.yml), [Caddyfile](../web/Caddyfile)):**
-  - Stage 1 builds `dist/` (`npm run build`) and `dist-mcp/sce-mcp.mjs` (`npm run build:mcp`) after `npm run validate:assets`.
-  - Stage 2 runs `caddy:2-alpine` + `nodejs` under `dumb-init`, serving the static PWA (`dist/`), `/healthz`, reverse-proxying `/ws` → `scripts/mp-relay.mjs` (`127.0.0.1:8767`), and reverse-proxying `/mcp` → `sce-mcp.mjs` (`127.0.0.1:${MCP_PORT:8768}`, opt-in via `MCP_ENABLED=true`).
+- **Production Container ([Dockerfile](../Dockerfile), [docker-compose.yml](../docker-compose.yml), [Caddyfile](../web/Caddyfile), [docker-entrypoint.sh](../scripts/docker-entrypoint.sh)):**
+  - **Stage 1 (`node:22-bookworm-slim`):** Runs `npm run validate:assets && npm run build && npm run build:mcp`.
+  - **Stage 2 (`caddy:2-alpine`):** Supplies the Caddy 2 binary.
+  - **Stage 3 (`ubuntu:24.04`):** Bundles Caddy 2 + Node 22 + Python 3 (`numpy`, `scipy`, `pillow`) + Blender 4.0 Cycles CPU under `dumb-init` and `scripts/docker-entrypoint.sh`. Serves the static PWA (`dist/`) and `/healthz`, reverse-proxies `/ws` → `mp-relay.mjs` (`127.0.0.1:8767`), optionally reverse-proxies `/mcp` → `sce-mcp.mjs` (`127.0.0.1:${MCP_PORT:8768}`, `15m` timeout, `MCP_ENABLED=true`), and optionally reverse-proxies `/api/workbench/*` → `workbench-server.mjs` (`127.0.0.1:${WORKBENCH_PORT:8769}`, `15m` timeout, `WORKBENCH_ENABLED=true`).
 
 ---
 
@@ -75,5 +76,5 @@ SCE is a portrait-first mobile & desktop PWA reimplementation of *The Settlers I
 
 - [TRIBES.md](TRIBES.md) — 6 playable tribes, 10 player colors, legacy `'mayans'` migration, and `trojans`/`dark` status
 - [ASSET_PIPELINE.md](ASSET_PIPELINE.md) — `@2x` painterly pipeline, Studio Pipeline v4 (`@3x` Cycles), `?workbench=1`, audio pipeline, and validator budgets
-- [MCP_SERVER.md](MCP_SERVER.md) — Streamable HTTP / stdio MCP server, environment variables, 36 tools, and 2 resources
+- [MCP_SERVER.md](MCP_SERVER.md) — Streamable HTTP / stdio MCP server, environment variables, 36 gameplay + 8 Workbench tools, and 2 + 2 resources
 - [../tests/README.md](../tests/README.md) — Jest, asset validation, pipeline QA, and Playwright E2E guide

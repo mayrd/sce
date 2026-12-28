@@ -18,7 +18,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILDING_ANIM_JSON = ROOT / "scripts" / "iso_sprites" / "building_anim_specs.json"
@@ -71,7 +71,10 @@ def merge_building_sockets(building_meta_list: List[Dict[str, Any]]) -> int:
     return updated
 
 
-def write_v4_registry_ts(manifest: Dict[str, Any]) -> Path:
+def write_v4_registry_ts(manifest: Dict[str, Any]) -> Optional[Path]:
+    if not OUT_REGISTRY_TS.parent.exists():
+        print("[sync] Skipping V4AssetRegistry.ts (no src/iso directory)", flush=True)
+        return None
     factions = sorted(manifest.get("factions", {}).keys())
     building_keys = sorted(manifest.get("buildings", {}).keys())
     unit_roles_by_faction: Dict[str, List[str]] = {}

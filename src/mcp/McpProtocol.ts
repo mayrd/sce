@@ -11,8 +11,21 @@
 import { GameSessionManager } from './GameSessionManager';
 import { buildProductionGuide } from './GameStateView';
 import { MCP_TOOLS, callMcpTool } from './tools';
+import {
+  WORKBENCH_MCP_RESOURCES,
+  WORKBENCH_MCP_TOOLS,
+  callWorkbenchMcpTool,
+  isWorkbenchTool,
+  readWorkbenchResource,
+  resolveWorkbenchUrl,
+} from './workbenchTools';
 
 export const MCP_PROTOCOL_VERSION = '2025-03-26';
+
+export interface SceMcpServerOptions {
+  workbenchEnabled?: boolean;
+  workbenchUrl?: string;
+}
 
 export interface JsonRpcRequest {
   jsonrpc?: string;
@@ -53,9 +66,13 @@ function makeError(
 
 export class SceMcpServer {
   public readonly manager: GameSessionManager;
+  public readonly workbenchEnabled: boolean;
+  public readonly workbenchUrl: string;
 
-  constructor(manager?: GameSessionManager) {
+  constructor(manager?: GameSessionManager, options?: SceMcpServerOptions) {
     this.manager = manager ?? new GameSessionManager();
+    this.workbenchEnabled = options?.workbenchEnabled === true;
+    this.workbenchUrl = resolveWorkbenchUrl(options);
   }
 
   async handleSingle(raw: unknown): Promise<JsonRpcResponse | null> {
@@ -99,7 +116,13 @@ export class SceMcpServer {
         return isNotification ? null : { jsonrpc: '2.0', id, result: {} };
 
       case 'tools/list':
-        return { jsonrpc: '2.0', id, result: { tools: MCP_TOOLS } };
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            tools: this.workbenchEnabled ? [...MCP_TOOLS, ...WORKBENCH_MCP_TOOLS] : MCP_TOOLS,
+          },
+        };
 
       case 'tools/call': {
         const name = typeof params.name === 'string' ? params.name : '';
@@ -110,12 +133,21 @@ export class SceMcpServer {
           params.arguments && typeof params.arguments === 'object'
             ? (params.arguments as Record<string, unknown>)
             : {};
-        const result = await callMcpTool(this.manager, name, args);
+        const result =
+          this.workbenchEnabled && isWorkbenchTool(name)
+            ? await callWorkbenchMcpTool(this.workbenchUrl, name, args)
+            : await callMcpTool(this.manager, name, args);
         return { jsonrpc: '2.0', id, result };
       }
 
       case 'resources/list':
-        return { jsonrpc: '2.0', id, result: { resources: RESOURCES } };
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            resources: this.workbenchEnabled ? [...RESOURCES, ...WORKBENCH_MCP_RESOURCES] : RESOURCES,
+          },
+        };
 
       case 'resources/read': {
         const uri = typeof params.uri === 'string' ? params.uri : '';
@@ -148,6 +180,20 @@ export class SceMcpServer {
               ],
             },
           };
+        }
+        if (this.workbenchEnabled) {
+          try {
+            const wbContent = await readWorkbenchResource(this.workbenchUrl, uri);
+            if (wbContent !== null) {
+              return {
+                jsonrpc: '2.0',
+                id,
+                result: { contents: [wbContent] },
+              };
+            }
+          } catch (err) {
+            return makeError(id, -32603, err instanceof Error ? err.message : String(err));
+          }
         }
         return makeError(id, -32602, `Unknown resource URI "${uri}".`);
       }

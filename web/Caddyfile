@@ -9,9 +9,22 @@
 		reverse_proxy 127.0.0.1:8767
 	}
 
-	# MCP Streamable HTTP Server (AI gameplay interface)
+	# MCP Streamable HTTP Server (AI gameplay interface + optional Workbench MCP when WORKBENCH_ENABLED=true)
 	handle /mcp {
-		reverse_proxy 127.0.0.1:{$MCP_PORT:8768}
+		reverse_proxy 127.0.0.1:{$MCP_PORT:8768} {
+			transport http {
+				response_header_timeout 15m
+			}
+		}
+	}
+
+	# Studio Asset Pipeline v4 Workbench API (enabled when WORKBENCH_ENABLED=true)
+	handle /api/workbench/* {
+		reverse_proxy 127.0.0.1:{$WORKBENCH_PORT:8769} {
+			transport http {
+				response_header_timeout 15m
+			}
+		}
 	}
 
 	root * /usr/share/caddy

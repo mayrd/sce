@@ -32,7 +32,7 @@ Open-source, browser-native isometric strategy game inspired by *The Settlers IV
   - **HQ Geologist & Scout:** Geologists climb Mountain/Snow tiles to survey finite ore veins (Coal, Iron Ore, Gold Ore); Scouts explore `20`-tile radii around border stones.
 - **Dual Isometric Art Pipeline (`@2x` + Studio v4 `@3x`) & Workbench:**
   - Runtime loads `34` `@2x` painterly WebP/JSON atlases and seamlessly overlays **Studio Pipeline v4** `@3x` Blender 4.0 Cycles shards (starting with the **Romans** vertical slice: `10` buildings + `5` animated units).
-  - Includes a dev-only interactive **Browser Asset Workbench** (`?workbench=1`) for Before/After comparison, 10-color preview, frame/socket scrubbing, and one-click Blender rebuilds. See [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md).
+  - Includes an interactive **Browser Asset Workbench** (`?workbench=1`) for Before/After comparison, 10-color preview, frame/socket scrubbing, and one-click Blender rebuilds (works both under `npm run dev` at `http://localhost:3000/?workbench=1` and in Docker with `WORKBENCH_ENABLED=true` at `http://localhost:8766/?workbench=1`). See [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md).
 - **Composed Audio & 4-Language Localization:**
   - `57` offline-rendered `.ogg` Vorbis audio files (`8` music soundtracks, `8` ambience loops/birds, `41` SFX cues) with independent **SFX / Ambience / Music** volume sliders.
   - Live **English, German, French, and Spanish** (`EN` / `DE` / `FR` / `ES`) switching across menus, build tabs, context sheets, alerts, and modals.
@@ -41,7 +41,7 @@ Open-source, browser-native isometric strategy game inspired by *The Settlers IV
 
 ## Deployment (Docker & Docker Compose)
 
-Settlers Couch Edition (SCE) ships as a single lightweight **Caddy 2 + Node** container (`linux/amd64` and `linux/arm64`) serving the built PWA with gzip/zstd compression, immutable hashed asset caching, `/healthz`, the `/ws` WebSocket relay for 2–4 player couch rooms, and the optional `/mcp` server.
+Settlers Couch Edition (SCE) ships as a single **Ubuntu 24.04** container (`linux/amd64` and `linux/arm64`) bundling **Caddy 2 + Node 22 + Blender 4.0 Cycles CPU**, serving the built PWA with gzip/zstd compression, immutable hashed asset caching, `/healthz`, the `/ws` WebSocket relay for 2–4 player couch rooms, the optional `/mcp` server, and the optional Studio Asset Workbench (`/api/workbench/*`).
 
 ### Option 1: Pull & Run Prebuilt Image (GHCR)
 
@@ -83,6 +83,19 @@ The container bundles a zero-dependency **Model Context Protocol (MCP)** server 
 
 See [docs/MCP_SERVER.md](docs/MCP_SERVER.md) for the full tool catalog, resources, and client configuration snippets.
 
+### Asset Workbench (Docker)
+
+The container also bundles the **Studio Asset Pipeline v4 Workbench** (Blender 4.0 CPU Cycles + Python post-processor/packer/QA + Node API proxied under `/api/workbench/*`). Open `http://localhost:8766/?workbench=1` in your browser to inspect sprites, edit declarative specs, run QA, and trigger live Blender rebuilds with hot-reload.
+
+| Environment Variable | Default | Description |
+|---|---|---|
+| `WORKBENCH_ENABLED` | `false` | Set to `true` (or `1`/`yes`/`on`) to start `workbench-server.mjs` in Docker |
+| `WORKBENCH_PORT` | `8769` | Internal listen port & Caddy `/api/workbench/*` upstream port |
+
+To persist edited specs, custom `.glb` overrides, and render cache across container restarts, uncomment the optional `volumes:` block in `docker-compose.yml` (`/opt/sce/workbench/pipeline/specs`, `/opt/sce/workbench/art_src/meshes`, `/opt/sce/workbench/art_cache`).
+
+When **both** `MCP_ENABLED=true` and `WORKBENCH_ENABLED=true`, the MCP server (`/mcp` and `--stdio`) also exposes 8 Workbench tools (`workbench_status`, `workbench_list_assets`, `workbench_get_spec`, `workbench_update_spec`, `workbench_rebuild_asset`, `workbench_run_qa`, `workbench_list_qa_images`, `workbench_get_qa_image`) and 2 resources (`sce://workbench/catalog`, `sce://workbench/qa`).
+
 ---
 
 ## Local Development
@@ -96,6 +109,7 @@ Requires **Node.js 22+**. Optional offline pipeline dependencies:
 npm install             # Install dependencies
 npm run dev             # Start Vite dev server on http://localhost:3000 (?workbench=1 for Asset Workbench)
 npm run mp:relay        # Optional: run local Couch Multiplayer WebSocket relay (port 8767)
+npm run workbench:server # Optional: run standalone Asset Workbench API server (port 8769)
 npm run build           # Production build → dist/
 npm run build:mcp       # Standalone MCP server bundle → dist-mcp/sce-mcp.mjs
 npm run mcp:http        # Run MCP server over Streamable HTTP (port 8768)
@@ -142,7 +156,7 @@ npm run asset:qa        # Strict automated QA gate + review sheets in art_cache/
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — SCE v3/v4 layered system architecture and module map
 - **[docs/TRIBES.md](docs/TRIBES.md)** — 6 playable tribes, 10 player colors, legacy migrations, and `trojans`/`dark` status
 - **[docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md)** — `@2x` painterly pipeline, Studio Pipeline v4 (`@3x` Cycles), `?workbench=1`, audio pipeline, and validator budgets
-- **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)** — zero-dependency MCP server, Streamable HTTP/stdio modes, env vars, 36 tools, and 2 resources
+- **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)** — zero-dependency MCP server, HTTP/stdio modes, env vars, 36 gameplay + 8 optional Workbench tools, and 2 + 2 resources
 - **[AGENTS.md](AGENTS.md)** — project conventions, commands, asset policy, and recent session log
 - **[BASE.md](BASE.md)** — immutable *Settlers IV History Edition* buildings, resources, settlers, and tutorial reference
 - **[plans/IMPLEMENTATION_STATUS.md](plans/IMPLEMENTATION_STATUS.md)** — completed milestones and upcoming roadmap

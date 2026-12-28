@@ -16,6 +16,13 @@ services:
       - MCP_TOKEN=${MCP_TOKEN:-}
       - RELAY_URL=${RELAY_URL:-ws://127.0.0.1:8767}
       - MCP_MAX_SESSIONS=${MCP_MAX_SESSIONS:-16}
+      - WORKBENCH_ENABLED=${WORKBENCH_ENABLED:-false}
+      - WORKBENCH_PORT=${WORKBENCH_PORT:-8769}
+    # Optional persistent mounts when using WORKBENCH_ENABLED=true:
+    # volumes:
+    #   - ./pipeline/specs:/opt/sce/workbench/pipeline/specs
+    #   - ./art_src/meshes:/opt/sce/workbench/art_src/meshes
+    #   - ./art_cache:/opt/sce/workbench/art_cache
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:80/healthz"]
       interval: 30s

@@ -23,8 +23,8 @@ npm run asset:qa        # Strict Studio Pipeline v4 QA gate + sheets in art_cach
 
 ## Verification Layers
 
-1. **Jest Unit & Integration Tests (`94` suites under `src/**/__tests__/*.test.ts`)**
-   - Pure Node/Jest tests (no WebGL required) covering simulation (`Economy`, `GameLoop`, `CommandExecutor`, `TowerWarfare`, `SoldierRanks`, `TowerMedicine`, `TerritoryTakeover`, `HQSpecialists`, `CampaignMissions`, `CouchMatchSetup`, `EnemyAI`, `Logistics`, `WorkerAI`, `ConstructionManager`, `HousingSystem`, `SaveManager`, `DebugDump`, `MultiplayerNetcode`), isometric math (`IsoProjection`, `IsoAnimationMath`, `BuildingSilhouettes`, `BuildingAnimationSpecs`, `V4AssetPipeline`), localization (`i18n`), audio (`AudioCatalog`, `SoundManager`), nation completeness (`NationBASECompleteness`), and MCP (`McpServer`, `CouchMpBridge`).
+1. **Jest Unit & Integration Tests (`95` suites under `src/**/__tests__/*.test.ts`)**
+   - Pure Node/Jest tests (no WebGL required) covering simulation (`Economy`, `GameLoop`, `CommandExecutor`, `TowerWarfare`, `SoldierRanks`, `TowerMedicine`, `TerritoryTakeover`, `HQSpecialists`, `CampaignMissions`, `CouchMatchSetup`, `EnemyAI`, `Logistics`, `WorkerAI`, `ConstructionManager`, `HousingSystem`, `SaveManager`, `DebugDump`, `MultiplayerNetcode`), isometric math (`IsoProjection`, `IsoAnimationMath`, `BuildingSilhouettes`, `BuildingAnimationSpecs`, `V4AssetPipeline`), localization (`i18n`), audio (`AudioCatalog`, `SoundManager`), nation completeness (`NationBASECompleteness`), and MCP (`McpServer`, `CouchMpBridge`, `WorkbenchMcp`).
 2. **Build-Time Asset Validation (`scripts/validate_assets.mjs`)**
    - Scans `src/app/AssetManifest.ts`, `src/iso/V4AssetRegistry.ts`, `src/ui/styles.css`, and `index.html`.
    - Verifies every referenced `/sprites/`, `/ui/`, `/nations/`, and `/audio/` file exists under `assets/`, validates `RIFF/WEBP`, `OggS`, and JSON atlas `frames`/`meta.image` headers, and enforces mobile budgets (`<= 1536 KB` sprite sheets & music, `<= 320 KB` ambience, `<= 128 KB` SFX & UI WebPs).

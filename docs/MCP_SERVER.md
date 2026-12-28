@@ -2,7 +2,9 @@
 
 SCE includes a zero-dependency **Model Context Protocol (MCP)** server (`src/mcp/`, bundled to `dist-mcp/sce-mcp.mjs`) implementing JSON-RPC 2.0 protocol revision **`2025-03-26`** (`serverInfo: { name: "sce-mcp", version: "3.0.0" }`).
 
-AI agents can run **solo headless matches** (skirmish vs AI or Portal Campaign Chapters I–II) or join **live 2–4 player Couch Multiplayer rooms** over `scripts/mp-relay.mjs` using Node 22's built-in `WebSocket` global. Every action flows through the exact same pure simulation core (`GameLoop` + [CommandExecutor.ts](../src/game/CommandExecutor.ts)) used by the browser client.
+AI agents can run **solo headless matches** (skirmish vs AI or Portal Campaign Chapters I–II) or join **live 2–4 player Couch Multiplayer rooms** over `scripts/mp-relay.mjs` using Node 22's built-in `WebSocket` global. Every gameplay action flows through the exact same pure simulation core (`GameLoop` + [CommandExecutor.ts](../src/game/CommandExecutor.ts)) used by the browser client.
+
+By default the server exposes **36 gameplay tools** and **2 resources**. When `WORKBENCH_ENABLED=true` is also set, it adds **8 Studio Asset Workbench tools** and **2 workbench resources** (**44 tools** / **4 resources** total).
 
 ---
 
@@ -10,14 +12,15 @@ AI agents can run **solo headless matches** (skirmish vs AI or Portal Campaign C
 
 | Module | Responsibility |
 | :--- | :--- |
-| [cli.ts](../src/mcp/cli.ts) | CLI entrypoint supporting Streamable HTTP (`--http`, default) and local `--stdio` modes. |
-| [HttpServer.ts](../src/mcp/HttpServer.ts) | Zero-dep Node `http` server implementing Streamable HTTP (`POST /mcp`, `DELETE /mcp`, `Mcp-Session-Id`, CORS, `GET /`, `GET /healthz`, optional bearer auth, SSE reply mode, `1 MB` JSON body cap). |
+| [cli.ts](../src/mcp/cli.ts) | CLI entrypoint supporting Streamable HTTP (`--http`, default) and local `--stdio` modes; forwards `WORKBENCH_ENABLED` / `WORKBENCH_URL`. |
+| [HttpServer.ts](../src/mcp/HttpServer.ts) | Zero-dep Node `http` server implementing Streamable HTTP (`POST /mcp`, `DELETE /mcp`, `Mcp-Session-Id`, CORS, `GET /` incl. `workbenchEnabled`, `GET /healthz`, optional bearer auth, SSE reply mode, `1 MB` JSON body cap, `15m` request timeout for live Blender rebuilds). |
 | [McpProtocol.ts](../src/mcp/McpProtocol.ts) | JSON-RPC 2.0 handler (`initialize`, `notifications/*`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, single & batch payloads). |
-| [tools.ts](../src/mcp/tools.ts) | Definitions and dispatcher for all **36 MCP tools**. |
+| [tools.ts](../src/mcp/tools.ts) | Definitions and dispatcher for all **36 gameplay MCP tools** (`McpContentBlock` supports `text` and `image` blocks). |
+| [workbenchTools.ts](../src/mcp/workbenchTools.ts) | Zero-dep proxy layer exposing **8 `workbench_*` tools** and **2 `sce://workbench/*` resources** ONLY when both `MCP_ENABLED` and `WORKBENCH_ENABLED` are truthy. |
 | [GameSessionManager.ts](../src/mcp/GameSessionManager.ts) | Lifecycle manager for solo matches (`advance_ticks`) and live Couch MP sessions (`LockstepCoordinator` + `mp-relay.mjs`). |
 | [GameStateView.ts](../src/mcp/GameStateView.ts) | Fog-of-War-aware, token-efficient snapshots, ASCII map overview, ranked build-spot finder, production guide, and human-readable building/resource name resolvers. |
 
-Unit and integration tests live in `src/mcp/__tests__/McpServer.test.ts` and `src/mcp/__tests__/CouchMpBridge.test.ts` (live loopback against `mp-relay.mjs`).
+Unit and integration tests live in `src/mcp/__tests__/McpServer.test.ts`, `src/mcp/__tests__/CouchMpBridge.test.ts` (live loopback against `mp-relay.mjs`), and `src/mcp/__tests__/WorkbenchMcp.test.ts`.
 
 ---
 
@@ -37,7 +40,7 @@ npm run mcp:http    # Listens on http://0.0.0.0:8768/mcp
 
 - `POST /mcp` — JSON-RPC 2.0 endpoint (returns `application/json`, or `text/event-stream` when `Accept` requests only `text/event-stream`). Notifications return `202`.
 - `DELETE /mcp` — closes the session identified by `Mcp-Session-Id`.
-- `GET /` — JSON service metadata (`service`, `transport`, `endpoint`, `authRequired`, `activeMatches`, `activeSessions`).
+- `GET /` — JSON service metadata (`service`, `transport`, `endpoint`, `authRequired`, `workbenchEnabled`, `activeMatches`, `activeSessions`).
 - `GET /healthz` — returns `200 ok`.
 - `GET /mcp` — returns `405 Method Not Allowed`.
 
@@ -49,13 +52,17 @@ npm run mcp:stdio   # Newline-delimited JSON-RPC over stdin/stdout
 
 ### Docker / Docker Compose (Opt-In)
 
-In production containers (`Dockerfile` / `docker-compose.yml`), `sce-mcp.mjs` is **disabled by default** (`MCP_ENABLED=false`). Enable it with:
+In production containers (`Dockerfile` / `docker-compose.yml` / `scripts/docker-entrypoint.sh`), both `sce-mcp.mjs` and `workbench-server.mjs` are **disabled by default** (`MCP_ENABLED=false`, `WORKBENCH_ENABLED=false`). Enable them with:
 
 ```bash
+# Gameplay MCP only:
 MCP_ENABLED=true MCP_TOKEN=your-secret docker compose up -d
+
+# Gameplay MCP + Studio Asset Workbench MCP tools:
+MCP_ENABLED=true WORKBENCH_ENABLED=true MCP_TOKEN=your-secret docker compose up -d
 ```
 
-When enabled, it is reachable directly at `http://localhost:8768/mcp` and reverse-proxied through Caddy at `http://localhost:8766/mcp`.
+When enabled, MCP is reachable directly at `http://localhost:8768/mcp` and reverse-proxied through Caddy at `http://localhost:8766/mcp` (with a `15m` upstream timeout for live Blender rebuilds).
 
 ---
 
@@ -69,6 +76,9 @@ When enabled, it is reachable directly at `http://localhost:8768/mcp` and revers
 | `MCP_TOKEN` | *(empty)* | Optional bearer token requiring `Authorization: Bearer <token>` on `/mcp` (timing-safe comparison). |
 | `RELAY_URL` | `ws://127.0.0.1:8767` | Couch Multiplayer WebSocket relay URL (`scripts/mp-relay.mjs`). |
 | `MCP_MAX_SESSIONS` | `16` | Maximum concurrent matches (`1..128`; oldest session evicted when full). |
+| `WORKBENCH_ENABLED` | `false` | When truthy alongside `MCP_ENABLED`, starts `workbench-server.mjs` in Docker and enables the 8 Workbench MCP tools & 2 resources. |
+| `WORKBENCH_PORT` | `8769` | Internal listen port for `workbench-server.mjs` and Caddy `/api/workbench/*` upstream port. |
+| `WORKBENCH_URL` | `http://127.0.0.1:${WORKBENCH_PORT \|\| 8769}` | Override base URL used by `src/mcp/workbenchTools.ts` to reach the Workbench HTTP API. |
 
 ---
 
@@ -112,18 +122,25 @@ curl -sS -X POST http://localhost:8768/mcp \
 
 ---
 
-## 5. MCP Resources (2)
+## 5. MCP Resources (2 Default + 2 Opt-In Workbench)
 
 | URI | MIME Type | Description |
 | :--- | :--- | :--- |
 | `sce://guide/production` | `application/json` | Costs, inputs, outputs, settler requirements, and garrison limits for buildable SCE buildings. |
 | `sce://matches` | `application/json` | Snapshot of active solo and live couch multiplayer sessions. |
 
+### Workbench MCP Resources (2, opt-in when `WORKBENCH_ENABLED=true`)
+
+| URI | MIME Type | Description |
+| :--- | :--- | :--- |
+| `sce://workbench/catalog` | `application/json` | Live Studio Asset Pipeline v4 catalog (buildings, units, materials, and QA summary). |
+| `sce://workbench/qa` | `application/json` | Latest automated QA gate metrics and generated review sheet list (`qa_report.json`). |
+
 ---
 
-## 6. Tool Catalog (36 Tools)
+## 6. Gameplay Tool Catalog (36 Tools)
 
-Most tools accept an optional `gameId` (defaulting to the most recently created/used match).
+Most gameplay tools accept an optional `gameId` (defaulting to the most recently created/used match).
 
 ### Lifecycle & Time (4)
 
@@ -188,7 +205,24 @@ Most tools accept an optional `gameId` (defaulting to the most recently created/
 
 ---
 
-## 7. Simulation & Fog-of-War Behavior
+## 7. Workbench MCP Tools (8, opt-in when `WORKBENCH_ENABLED=true`)
+
+Exposed ONLY when both `MCP_ENABLED` and `WORKBENCH_ENABLED` are truthy (`src/mcp/workbenchTools.ts`).
+
+| Tool | Description |
+| :--- | :--- |
+| `workbench_status` | Check whether the Studio Asset Pipeline v4 Workbench API is reachable and whether a build/QA job is running. |
+| `workbench_list_assets` | List v4 buildings, units, painterly materials, and a compact QA summary (optional `category`, `faction`, `includeSpecs`). |
+| `workbench_get_spec` | Read the declarative JSON spec for a single building or unit asset (`category`, `faction`, `id`). |
+| `workbench_update_spec` | Validate and save a full `spec` or deep-merged `patch`, optionally triggering a live Blender rebuild (`rebuild: true`). |
+| `workbench_rebuild_asset` | Run an incremental Blender 4.0 rebuild + pack + QA pass for one `target` (`faction/id`) or all specs. |
+| `workbench_run_qa` | Run the automated visual QA gate (`pipeline/cli.py qa`) and return updated `qa_report.json` metrics. |
+| `workbench_list_qa_images` | List generated QA review PNG filenames (optional `autoRunQa`). |
+| `workbench_get_qa_image` | Fetch a generated QA review PNG image as an MCP **`image`** content block for visual inspection. |
+
+---
+
+## 8. Simulation & Fog-of-War Behavior
 
 - **Strict Fog of War:** `list_buildings`, `list_units`, and `get_map_overview` hide unexplored/shrouded enemy state for the controlled player seat.
 - **Deterministic Solo Stepping:** Solo matches advance purely on demand via `advance_ticks` (stopping early when a new alert arrives or the match ends unless disabled with `stopOnAlert: false` / `stopOnOutcome: false`).

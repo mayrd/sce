@@ -13,5 +13,10 @@ docs
 plans
 *.md
 scripts/__pycache__
+art_cache
+art_src/painted
+art_src/materials/_raw
+**/__pycache__
+*.pyc
 docker-compose.yml
 Dockerfile
