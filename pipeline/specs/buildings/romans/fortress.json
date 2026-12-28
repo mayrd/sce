@@ -1,0 +1,37 @@
+{
+  "id": "fortress",
+  "faction": "romans",
+  "buildingType": "Fortress",
+  "sizeClass": "large",
+  "footprintTiles": 3,
+  "archetype": "fortress",
+  "customMesh": null,
+  "constructionStages": [
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseWidth": 1.38,
+    "baseDepth": 1.24,
+    "wallHeight": 0.78,
+    "roofHeight": 0.42,
+    "roofOverhang": 0.1,
+    "roofStyle": "hip",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": false
+  },
+  "props": [
+    "banner_pole"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {
+    "windows": true,
+    "banner": true,
+    "door": true
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "id": "brewery",
+  "faction": "romans",
+  "buildingType": "Brewery",
+  "sizeClass": "medium",
+  "footprintTiles": 2,
+  "archetype": "brewery",
+  "customMesh": null,
+  "constructionStages": [
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseWidth": 1.08,
+    "baseDepth": 0.94,
+    "wallHeight": 0.72,
+    "roofHeight": 0.38,
+    "roofOverhang": 0.1,
+    "roofStyle": "gable",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": true
+  },
+  "props": [
+    "brew_kettle",
+    "oak_casks",
+    "flour_sacks"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {
+    "chimneys": true,
+    "steam": true,
+    "windows": true,
+    "door": true
+  }
+}

@@ -31,7 +31,14 @@ from pipeline.materials.build_materials import build_all as build_materials
 from pipeline.packer import pack_sharded_group, write_v4_manifest
 from pipeline.postprocess import process_rendered_frame
 from pipeline.qa import run_qa
-from pipeline.schema import load_json, validate_building_spec, validate_pipeline_config, validate_unit_spec
+from pipeline.schema import (
+    get_building_anchor,
+    get_size_cfg,
+    load_json,
+    validate_building_spec,
+    validate_pipeline_config,
+    validate_unit_spec,
+)
 from pipeline.sync_ts_specs import merge_building_sockets, write_v4_registry_ts
 
 SPECS_DIR = ROOT / "pipeline" / "specs"
@@ -110,12 +117,10 @@ def _run_blender_job(
 def _expected_building_frame_keys(spec: Dict[str, Any]) -> List[Tuple[str, str]]:
     fac = spec["faction"]
     base = f"{fac}_{spec['id']}"
-    keys: List[Tuple[str, str]] = [
-        (base, "finished"),
-        (f"{base}_build_1", "build_1"),
-        (f"{base}_build_2", "build_2"),
-        (f"{base}_build_3", "build_3"),
-    ]
+    stages = spec.get("constructionStages", [1, 2, 3])
+    keys: List[Tuple[str, str]] = [(base, "finished")]
+    for st in stages:
+        keys.append((f"{base}_build_{st}", f"build_{st}"))
     mech = spec.get("mechanism", {})
     mkind = mech.get("kind", "none")
     if mkind == "mill":
@@ -128,6 +133,11 @@ def _expected_building_frame_keys(spec: Dict[str, Any]) -> List[Tuple[str, str]]
     elif mkind == "bakery_oven":
         for i in range(int(mech.get("frames", 4))):
             keys.append((f"{base}_fire_{i}", "mechanism"))
+    elif mkind == "mine":
+        for i in range(int(mech.get("frames", 4))):
+            keys.append((f"{fac}_mine_fire_{i}", "mechanism"))
+        for i in range(2):
+            keys.append((f"{fac}_minecart_{i}", "mechanism"))
     return keys
 
 
@@ -203,10 +213,11 @@ def _hydrate_asset_from_existing_atlases(
         if any(fk not in frames_map for fk, _ in expected):
             return None
         base_key = f"{fac}_{spec['id']}"
-        size_cfg = cfg["sizes"][spec["sizeClass"]]
+        size_cfg = get_size_cfg(cfg, spec["sizeClass"])
         lw, lh = int(size_cfg["w"]), int(size_cfg["h"])
-        ax = float(cfg["anchors"]["building"]["x"])
-        ay = float(cfg["anchors"]["building"]["y"])
+        anc_cfg = get_building_anchor(cfg, spec["sizeClass"])
+        ax = float(anc_cfg["x"])
+        ay = float(anc_cfg["y"])
         proc_dir.mkdir(parents=True, exist_ok=True)
         for fk, stage in expected:
             fmeta, sheet = frames_map[fk]
@@ -366,7 +377,7 @@ def _load_or_process_frames(
     return items
 
 
-def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool) -> Dict[str, Any]:
+def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool, render_only: bool = False) -> Dict[str, Any]:
     t0 = time.time()
     cfg_path = SPECS_DIR / "pipeline_config.json"
     cfg = load_json(cfg_path)
@@ -377,6 +388,54 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool) -> Dict[st
     all_b, all_u = _discover_specs(None)
     sel_b, sel_u = _discover_specs(targets)
     sel_set = {p.resolve() for p in sel_b + sel_u}
+
+    cache_hits = 0
+    rendered_assets = 0
+
+    if render_only:
+        for bfile in sel_b:
+            spec = load_json(bfile)
+            errs = validate_building_spec(spec, str(bfile.relative_to(ROOT)))
+            if errs:
+                raise RuntimeError("\n".join(errs))
+            fac = spec["faction"]
+            fac_path = SPECS_DIR / "factions" / f"{fac}.json"
+            fac_spec = load_json(fac_path)
+            cdir = get_asset_cache_dir("buildings", fac, spec["id"])
+            digest = compute_asset_hash("building", cfg, fac_spec, spec)
+            print(f"[build] Rendering building {fac}/{spec['id']}...", flush=True)
+            _, hit = _run_blender_job("building", spec, cfg_path, fac_path, cdir, force, digest)
+            if hit:
+                cache_hits += 1
+                print(f"  [cache hit] {fac}/{spec['id']}", flush=True)
+            else:
+                rendered_assets += 1
+        for ufile in sel_u:
+            spec = load_json(ufile)
+            errs = validate_unit_spec(spec, str(ufile.relative_to(ROOT)))
+            if errs:
+                raise RuntimeError("\n".join(errs))
+            fac = spec["faction"]
+            fac_path = SPECS_DIR / "factions" / f"{fac}.json"
+            fac_spec = load_json(fac_path)
+            cdir = get_asset_cache_dir("units", fac, spec["id"])
+            digest = compute_asset_hash("unit", cfg, fac_spec, spec)
+            print(f"[build] Rendering unit {fac}/{spec['id']}...", flush=True)
+            _, hit = _run_blender_job("unit", spec, cfg_path, fac_path, cdir, force, digest)
+            if hit:
+                cache_hits += 1
+                print(f"  [cache hit] {fac}/{spec['id']}", flush=True)
+            else:
+                rendered_assets += 1
+        elapsed = time.time() - t0
+        print(f"[build] Render-only complete in {elapsed:.1f}s (rendered={rendered_assets}, cacheHits={cache_hits})", flush=True)
+        return {
+            "ok": True,
+            "renderOnly": True,
+            "durationMs": int(round(elapsed * 1000)),
+            "renderedAssets": rendered_assets,
+            "cacheHits": cache_hits,
+        }
 
     manifest_path = SPRITES_DIR / "v4_manifest.json"
     existing_manifest: Optional[Dict[str, Any]] = (
@@ -391,8 +450,6 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool) -> Dict[st
     scale = int(cfg["scale"])
     ren_cfg = cfg["render"]
     atlas_cfg = cfg["atlas"]
-    cache_hits = 0
-    rendered_assets = 0
 
     b_metas_by_fac: Dict[str, List[Tuple[Path, Dict[str, Any], str, bool]]] = {}
     u_metas_by_fac: Dict[str, List[Tuple[Path, Dict[str, Any], str, bool]]] = {}
@@ -575,6 +632,7 @@ def main() -> None:
     p_bld.add_argument("targets", nargs="*", help="Optional targets like romans/mill or romans/woodcutter")
     p_bld.add_argument("--force", action="store_true", help="Ignore cache for selected targets")
     p_bld.add_argument("--qa", action="store_true", help="Run visual QA report after build")
+    p_bld.add_argument("--render-only", action="store_true", help="Only render targeted assets into cache without packing")
 
     p_qa = sub.add_parser("qa", help="Run strict automated QA gate and generate visual sheets")
     p_qa.add_argument("--strict", action="store_true")
@@ -583,7 +641,7 @@ def main() -> None:
     if args.cmd == "materials":
         build_materials(args.names or None)
     elif args.cmd == "build":
-        res = cmd_build(args.targets or None, force=args.force, do_qa=args.qa)
+        res = cmd_build(args.targets or None, force=args.force, do_qa=args.qa, render_only=args.render_only)
         print(json.dumps({"summary": {k: v for k, v in res.items() if k != "qa"}}), flush=True)
     elif args.cmd == "qa":
         run_qa(strict=args.strict)

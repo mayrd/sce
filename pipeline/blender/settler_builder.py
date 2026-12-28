@@ -23,6 +23,7 @@ from typing import Any, Dict, Tuple
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from roman_unit_gear import apply_roman_unit_gear
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -511,6 +512,33 @@ def build_roman_settler(
         _attach_part(col, arm, "forearm_L", "ScutumBoss", _make_sphere_mesh("ScutB", 0.052, (0.58, 1.0, 1.0)), m_gold, (0.132, 0.06, 0.04))
         for dy in (-0.11, 0.11):
             _attach_part(col, arm, "forearm_L", f"ScutWing_{dy}", _make_box_mesh(f"SW_{dy}", (0.020, 0.036, 0.095)), m_gold, (0.118, 0.06 + dy, 0.04), local_rot=(0.0, math.radians(16.0), 0.0), bevel=0.003)
+
+    if (
+        hg in ("archer_hood", "farmer_straw", "explorer_hat", "miner_helm")
+        or any(outfit.get(k) for k in ("quiver", "suspenders", "backpack", "miner_harness"))
+        or tool in ("bow", "scythe", "geo_hammer", "pickaxe")
+    ):
+        gear_mats = {
+            "olive": m_green_felt,
+            "leather": m_leather,
+            "leather_tan": m_leather_tan,
+            "boot": m_boot,
+            "bronze": m_bronze,
+            "gold": m_gold,
+            "steel": m_steel,
+            "straw": m_straw,
+            "hair": m_hair,
+            "wood": m_wood,
+            "timber_dark": m_boot,
+            "trim": m_trim,
+            "feather": m_feather,
+            "iron_dark": mats.solid("miner_iron", (0.26, 0.27, 0.30), roughness=0.45, metallic=0.80, ao_strength=0.35),
+            "lamp_glow": mats.solid("lamp_glow", (1.0, 0.84, 0.34), roughness=0.25, emission=3.4),
+        }
+        apply_roman_unit_gear(
+            col, arm, outfit, hr, sw, hs, gear_mats,
+            _attach_part, _make_sphere_mesh, _make_cyl_along_y, _make_box_mesh,
+        )
 
     carry_empty = bpy.data.objects.new("socket_carry", None)
     col.objects.link(carry_empty)

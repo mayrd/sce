@@ -1,0 +1,26 @@
+{
+  "id": "decor_grand",
+  "faction": "romans",
+  "buildingType": "DecorGrand",
+  "sizeClass": "decor_grand",
+  "footprintTiles": 1,
+  "archetype": "decor_grand",
+  "customMesh": null,
+  "constructionStages": [],
+  "params": {
+    "baseWidth": 0.96,
+    "baseDepth": 0.84,
+    "wallHeight": 1.04,
+    "roofHeight": 0.0,
+    "roofOverhang": 0.0,
+    "roofStyle": "flat_crenel",
+    "scaleMul": 1.0
+  },
+  "props": [
+    "triumph_arch"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {}
+}

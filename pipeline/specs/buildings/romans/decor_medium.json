@@ -1,0 +1,26 @@
+{
+  "id": "decor_medium",
+  "faction": "romans",
+  "buildingType": "DecorMedium",
+  "sizeClass": "decor_medium",
+  "footprintTiles": 1,
+  "archetype": "decor_medium",
+  "customMesh": null,
+  "constructionStages": [],
+  "params": {
+    "baseWidth": 0.68,
+    "baseDepth": 0.68,
+    "wallHeight": 0.92,
+    "roofHeight": 0.0,
+    "roofOverhang": 0.0,
+    "roofStyle": "flat_crenel",
+    "scaleMul": 1.0
+  },
+  "props": [
+    "ionic_column"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {}
+}

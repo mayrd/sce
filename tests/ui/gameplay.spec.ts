@@ -1208,6 +1208,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
         s4wnSession?: {
           handleTapTile: (tx: number, ty: number) => void;
           loop: {
+            state: { isPaused: boolean };
             refreshVisibility: () => void;
             map: {
               get: (x: number, y: number) => { visibility: number; territory: number } | undefined;
@@ -1229,6 +1230,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       if (!s) throw new Error('Missing window.s4wnSession');
       const v = s.loop.geologist.getAllVeins()[0];
       if (!v) throw new Error('No mineral veins seeded on map');
+      const prevPaused = s.loop.state.isPaused;
+      s.loop.state.isPaused = true;
       v.discovered = true;
       const t = s.loop.map.get(v.x, v.y);
       if (t) {
@@ -1236,7 +1239,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       }
       s.loop.refreshVisibility();
       s.handleTapTile(v.x, v.y);
-      return { remaining: v.remaining, maxAmount: v.maxAmount };
+      return { remaining: v.remaining, maxAmount: v.maxAmount, prevPaused };
     });
     await expect(page.getByTestId('vein-info')).toBeVisible();
     await expect(page.getByTestId('vein-title')).toContainText(/Ore Vein/);
@@ -1246,6 +1249,10 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('btn-build-vein-mine')).toBeVisible();
     await page.getByTestId('btn-close-selection').click();
     await expect(page.getByTestId('selection-sheet')).toBeHidden();
+    await page.evaluate((prevPaused) => {
+      const s = (window as unknown as { s4wnSession?: { loop: { state: { isPaused: boolean } } } }).s4wnSession;
+      if (s) s.loop.state.isPaused = prevPaused;
+    }, veinCheck.prevPaused);
 
     // 5e-2. Place a Coal Mine over a discovered Coal vein + foreground overlapping Coal vein 1 tile SE:
     // clicking the Mine must select the Mine (not the vein) and sum all matching in-range deposits.
