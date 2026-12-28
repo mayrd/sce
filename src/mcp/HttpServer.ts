@@ -109,13 +109,13 @@ export function startMcpHttpServer(options: McpHttpServerOptions = {}): Promise<
 
     setCorsHeaders(res);
 
-    if (req.method === 'GET' && pathname === '/healthz') {
+    if (req.method === 'GET' && (pathname === '/healthz' || pathname === '/mcp/healthz')) {
       res.writeHead(200, { 'Content-Type': 'text/plain' });
       res.end('ok');
       return;
     }
 
-    if (req.method === 'GET' && pathname === '/') {
+    if (req.method === 'GET' && (pathname === '/' || pathname === '/mcp/info')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(
         JSON.stringify({
@@ -131,7 +131,7 @@ export function startMcpHttpServer(options: McpHttpServerOptions = {}): Promise<
       return;
     }
 
-    if (pathname !== '/mcp') {
+    if (pathname !== '/mcp' && pathname !== '/mcp/') {
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Not found' }));
       return;

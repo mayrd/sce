@@ -298,4 +298,34 @@ describe('SCE MCP Streamable HTTP Server', () => {
       else process.env.MCP_TOKEN = prevToken;
     }
   });
+
+  test('serves /mcp/healthz, /mcp/info, and trailing-slash /mcp/ requests', async () => {
+    running = await startMcpHttpServer({ host: '127.0.0.1', port: 0 });
+    const base = `http://127.0.0.1:${running.port}`;
+
+    const health = await fetch(`${base}/mcp/healthz`);
+    expect(health.status).toBe(200);
+    expect(await health.text()).toBe('ok');
+
+    const info = await fetch(`${base}/mcp/info`);
+    expect(info.status).toBe(200);
+    const infoJson = (await info.json()) as { service: string; endpoint: string };
+    expect(infoJson.service).toBe('sce-mcp');
+    expect(infoJson.endpoint).toBe('/mcp');
+
+    const initRes = await fetch(`${base}/mcp/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
+    });
+    expect(initRes.status).toBe(200);
+    const sid = initRes.headers.get('mcp-session-id');
+    expect(sid).toBeTruthy();
+
+    const delRes = await fetch(`${base}/mcp/`, {
+      method: 'DELETE',
+      headers: { 'Mcp-Session-Id': sid! },
+    });
+    expect(delRes.status).toBe(200);
+  });
 });

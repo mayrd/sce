@@ -44,6 +44,7 @@ import { MobileDeviceControls } from './app/MobileDeviceControls';
 import { i18n } from './i18n/store';
 import { tMultiplayerError } from './i18n/gameNames';
 import { App, AppErrorBoundary } from './ui/App';
+import { isWorkbenchRoute } from './workbench/workbenchRoute';
 import './ui/styles.css';
 
 errorHandler.init();
@@ -646,7 +647,7 @@ store.commands = {
 };
 
 if (uiRoot) {
-  const isWorkbench = new URLSearchParams(window.location.search).get('workbench') === '1';
+  const isWorkbench = isWorkbenchRoute(window.location);
   if (isWorkbench) {
     void import('./workbench/AssetWorkbench').then(({ AssetWorkbench }) => {
       render(h(AssetWorkbench, null), uiRoot);

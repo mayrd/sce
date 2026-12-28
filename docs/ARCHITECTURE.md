@@ -33,4 +33,4 @@ S4WN v3 is a portrait-first mobile & tablet PWA reimplementation of *The Settler
 
 - **Sprite Generation (`npm run generate`)**: `scripts/iso_sprites/build_atlases.py` packs 210 `@2x` painterly isometric frames into 4 WebP atlases (~335 KB total).
 - **Unified Gate (`npm run check:full`)**: `tsc --noEmit` → `validate:assets` (WebP header + JSON frame table + mobile budget) → Jest unit tests → Vite build → Playwright portrait mobile E2E.
-- **Production (`Dockerfile`, `web/Caddyfile`)**: Single `caddy:2-alpine` + Node container serving the PWA (`dist/`) and proxying `/ws` to `scripts/mp-relay.mjs` for instant couch multiplayer.
+- **Production (`Dockerfile`, `web/Caddyfile`)**: Single-port (`:80`) Ubuntu 24.04 container running Caddy 2 + loopback-bound Node backends serving the PWA (`/`), liveness check (`/healthz`), Couch Multiplayer WebSocket relay (`/ws`), optional MCP Streamable HTTP server (`/mcp`), and optional Studio Asset Workbench UI/API (`/workbench`, `/api/workbench/*`).

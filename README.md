@@ -56,34 +56,48 @@ docker compose up --build -d
 
 ```bash
 docker build -t sce:local .
-docker run -d --name sce -p 8766:80 -p 8768:8768 --restart unless-stopped sce:local
+docker run -d --name sce -p 8766:80 --restart unless-stopped sce:local
 ```
+
+### Single-Port URL Routing
+
+All container services are exposed strictly on **one port (`:80` inside the container, mapped to `SCE_PORT`, default `8766`)**. Every internal Node backend binds strictly to `127.0.0.1` loopback and is reverse-proxied by Caddy 2:
+
+| URL Path | Service | Notes |
+|---|---|---|
+| `/` | Game PWA | Static files + `/?room=XXXX` couch invites |
+| `/healthz` | Container health check | Returns `200 ok` |
+| `/ws`, `/ws/*` | Couch Multiplayer WebSocket Relay | Internal `127.0.0.1:8767` (incl. `/ws/healthz`) |
+| `/mcp`, `/mcp/*` | MCP Streamable HTTP Server | Internal `127.0.0.1:8768` when `MCP_ENABLED=true` (incl. `/mcp/`, `/mcp/healthz`, `/mcp/info`) |
+| `/workbench`, `/workbench/` | Studio Asset Pipeline v4 Workbench UI | SPA entry (legacy `/?workbench=1` also supported) |
+| `/api/workbench/*` | Studio Asset Pipeline v4 Workbench API | Internal `127.0.0.1:8769` when `WORKBENCH_ENABLED=true` |
 
 ### MCP Server (AI Gameplay)
 
 The container also runs a zero-dependency **Model Context Protocol (MCP)** server (bundled at `/opt/sce/sce-mcp.mjs`) so AI agents can play solo headless matches or join live 2–4 player Couch Multiplayer rooms via the built-in relay (`mp-relay.mjs`):
 
-- **Streamable HTTP endpoint:** `http://localhost:8768/mcp` (or `http://localhost:8766/mcp` through Caddy)
-- **Health check:** `GET http://localhost:8768/healthz`
+- **Streamable HTTP endpoint:** `http://localhost:8766/mcp` (trailing slash `/mcp/` also accepted)
+- **Health check:** `GET http://localhost:8766/mcp/healthz`
+- **Service metadata:** `GET http://localhost:8766/mcp/info`
 - **Local stdio mode:** `npm run build:mcp && npm run mcp:stdio`
 
 | Environment Variable | Default | Description |
 |---|---|---|
 | `MCP_ENABLED` | `false` | Set to `true` (or `1`/`yes`/`on`) to start `sce-mcp.mjs` in Docker |
-| `MCP_HOST` | `0.0.0.0` | Bind address for the MCP HTTP server |
-| `MCP_PORT` | `8768` | Listen port, Compose host mapping, and Caddy `/mcp` upstream port |
+| `MCP_HOST` | `127.0.0.1` (Docker) / `0.0.0.0` (CLI) | Loopback-only inside Docker; proxied via Caddy `/mcp` on port `80` |
+| `MCP_PORT` | `8768` | Internal listen port behind Caddy `/mcp` (not published directly) |
 | `MCP_TOKEN` | _(empty)_ | Optional bearer token requiring `Authorization: Bearer <token>` on `/mcp` |
-| `RELAY_URL` | `ws://127.0.0.1:8767` | Couch multiplayer WebSocket relay URL |
+| `RELAY_URL` | `ws://127.0.0.1:8767` | Internal couch multiplayer WebSocket relay URL |
 | `MCP_MAX_SESSIONS` | `16` | Max concurrent MCP matches (1–128; oldest evicted when full) |
 
 ### Asset Workbench (Docker)
 
-The container also bundles the **Studio Asset Pipeline v4 Workbench** (Blender 4.0 CPU Cycles + Python post-processor/packer/QA + Node API proxied under `/api/workbench/*`). Open `http://localhost:8766/?workbench=1` in your browser to inspect sprites, edit declarative specs, run QA, and trigger live Blender rebuilds with hot-reload.
+The container also bundles the **Studio Asset Pipeline v4 Workbench** (Blender 4.0 CPU Cycles + Python post-processor/packer/QA + Node API proxied under `/api/workbench/*`). Open `http://localhost:8766/workbench` (or legacy `http://localhost:8766/?workbench=1`) in your browser to inspect sprites, edit declarative specs, run QA, and trigger live Blender rebuilds with hot-reload.
 
 | Environment Variable | Default | Description |
 |---|---|---|
 | `WORKBENCH_ENABLED` | `false` | Set to `true` (or `1`/`yes`/`on`) to start `workbench-server.mjs` in Docker |
-| `WORKBENCH_PORT` | `8769` | Internal listen port & Caddy `/api/workbench/*` upstream port |
+| `WORKBENCH_PORT` | `8769` | Internal listen port behind Caddy `/api/workbench/*` (not published directly) |
 
 To persist edited specs, custom `.glb` overrides, and render cache across container restarts, uncomment the optional `volumes:` block in `docker-compose.yml` (`/opt/sce/workbench/pipeline/specs`, `/opt/sce/workbench/art_src/meshes`, `/opt/sce/workbench/art_cache`).
 
