@@ -76,11 +76,12 @@ export function isActiveHousingBuilding(b: BuildingData): boolean {
 export function computeOwnerHousingCap(
   buildings: readonly BuildingData[] | undefined,
   ownerId: number,
+  isConnected?: (b: BuildingData) => boolean,
 ): number {
   if (!Array.isArray(buildings)) return CASTLE_HOUSING_CAPACITY;
   let total = 0;
   for (const b of buildings) {
-    if (b.ownerId === ownerId && isActiveHousingBuilding(b)) {
+    if (b.ownerId === ownerId && isActiveHousingBuilding(b) && (!isConnected || isConnected(b))) {
       total += buildingHousingCapacity(b.kind);
     }
   }
@@ -169,6 +170,9 @@ function getRemovalTier(u: Unit): number {
     u.logisticsTargetItemId === null
   ) {
     return 1; // Free non-carrying settler
+  }
+  if (u.isRetreatingHome) {
+    return 3; // Evicted worker retreating home across conquered land
   }
   if (u.assignedBuilding === null && u.constructionRole === null && u.recruitBarracksIndex === null) {
     return 2; // Free hauling settler
@@ -277,6 +281,7 @@ export function syncSettlementHousing(
   constructionManager: ConstructionManager | null | undefined,
   aiOwnerIds: ReadonlySet<number>,
   spawnedHousingBuildingIds: Set<number>,
+  isConnected?: (b: BuildingData) => boolean,
 ): HousingSyncResult {
   if (
     !Array.isArray(economy?.buildings) ||
@@ -292,6 +297,7 @@ export function syncSettlementHousing(
 
   for (const b of economy.buildings) {
     if (!isActiveHousingBuilding(b)) continue;
+    if (isConnected && !isConnected(b)) continue;
     activeIndices.add(b.index);
     if (b.ownerId <= 0 || aiOwnerIds.has(b.ownerId)) continue;
     let list = housingByOwner.get(b.ownerId);

@@ -222,8 +222,8 @@ export class ConstructionManager {
       }
       economy.addResource(item.resource, item.amount, building.ownerId);
       for (let i = 0; i < item.amount; i++) {
-        if (!economy.logistics.spawnItem(item.resource, dropX, dropY)) {
-          economy.logistics.spawnItem(item.resource, dropX, dropY, true);
+        if (!economy.logistics.spawnItem(item.resource, dropX, dropY, false, building.ownerId)) {
+          economy.logistics.spawnItem(item.resource, dropX, dropY, true, building.ownerId);
         }
       }
     }
@@ -399,6 +399,10 @@ export class ConstructionManager {
       if (site.paused || building.constructionPaused) {
         site.paused = true;
         building.constructionPaused = true;
+        economy.logistics.removeDemand(buildingIndex);
+        continue;
+      }
+      if (!economy.isBuildingConnectedToCastle(building)) {
         economy.logistics.removeDemand(buildingIndex);
         continue;
       }
@@ -675,7 +679,8 @@ export class ConstructionManager {
              u.recruitBarracksIndex === null &&
              u.carrying === null &&
              u.logisticsTargetItemId === null &&
-             u.logisticsTargetBuildingIndex === null
+             u.logisticsTargetBuildingIndex === null &&
+             !u.isRetreatingHome
       )
       .sort(
         (a, b) =>
@@ -732,7 +737,8 @@ export class ConstructionManager {
              u.recruitBarracksIndex === null &&
              u.carrying === null &&
              u.logisticsTargetItemId === null &&
-             u.logisticsTargetBuildingIndex === null
+             u.logisticsTargetBuildingIndex === null &&
+             !u.isRetreatingHome
       )
       .sort(
         (a, b) =>
@@ -993,8 +999,8 @@ export class ConstructionManager {
       if (u.carrying !== null) {
         const dx = Math.round(u.x);
         const dy = Math.round(u.y);
-        if (!economy.logistics.spawnItem(u.carrying.resource, dx, dy)) {
-          economy.logistics.spawnItem(u.carrying.resource, dx, dy, true);
+        if (!economy.logistics.spawnItem(u.carrying.resource, dx, dy, false, u.ownerId)) {
+          economy.logistics.spawnItem(u.carrying.resource, dx, dy, true, u.ownerId);
         }
         released += u.carrying.amount;
         u.carrying = null;
