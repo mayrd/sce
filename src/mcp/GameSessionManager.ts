@@ -150,10 +150,14 @@ export class GameSessionManager {
   private defaultGameId: string | null = null;
   private nextId = 1;
   private readonly defaultRelayUrl: string;
+  private readonly maxSessions: number;
 
-  constructor(options?: { relayUrl?: string }) {
+  constructor(options?: { relayUrl?: string; maxSessions?: number }) {
     this.defaultRelayUrl =
-      options?.relayUrl ?? process.env.SCE_RELAY_URL ?? 'ws://127.0.0.1:8767';
+      options?.relayUrl ?? process.env.RELAY_URL ?? 'ws://127.0.0.1:8767';
+    const rawMax = options?.maxSessions ?? Number(process.env.MCP_MAX_SESSIONS || MAX_CONCURRENT_SESSIONS);
+    this.maxSessions =
+      Number.isFinite(rawMax) && rawMax >= 1 ? Math.min(128, Math.floor(rawMax)) : MAX_CONCURRENT_SESSIONS;
   }
 
   private allocateGameId(prefix: string): string {
@@ -161,7 +165,7 @@ export class GameSessionManager {
   }
 
   private ensureCapacity(): void {
-    if (this.sessions.size < MAX_CONCURRENT_SESSIONS) return;
+    if (this.sessions.size < this.maxSessions) return;
     const oldestKey = this.sessions.keys().next().value;
     if (oldestKey) this.endMatch(oldestKey);
   }

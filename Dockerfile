@@ -38,4 +38,4 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
 EXPOSE 80 8768
 
 ENTRYPOINT ["dumb-init", "--"]
-CMD ["sh", "-c", "node /opt/sce/mp-relay.mjs & node /opt/sce/sce-mcp.mjs & exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
+CMD ["sh", "-c", "node /opt/sce/mp-relay.mjs & case \"${MCP_ENABLED:-false}\" in true|1|yes|on|TRUE|YES|ON) node /opt/sce/sce-mcp.mjs & ;; *) echo 'MCP server disabled (set MCP_ENABLED=true to enable)' ;; esac; exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]

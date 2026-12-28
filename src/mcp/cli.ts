@@ -6,7 +6,7 @@
  * - Default / `--http`: Streamable HTTP server on MCP_HOST:MCP_PORT (default 0.0.0.0:8768)
  *   - Endpoint: POST http://<host>:8768/mcp
  *   - Health:   GET  http://<host>:8768/healthz
- *   - Optional bearer auth via SCE_MCP_TOKEN env var
+ *   - Optional bearer auth via MCP_TOKEN env var
  * - `--stdio`: Newline-delimited JSON-RPC over stdin/stdout for local CLI/IDE MCP clients
  */
 
@@ -67,10 +67,11 @@ async function main(): Promise<void> {
 
   const host = process.env.MCP_HOST ?? '0.0.0.0';
   const port = Number(process.env.MCP_PORT || 8768);
-  const authToken = process.env.SCE_MCP_TOKEN;
-  const relayUrl = process.env.SCE_RELAY_URL ?? 'ws://127.0.0.1:8767';
+  const authToken = process.env.MCP_TOKEN;
+  const relayUrl = process.env.RELAY_URL ?? 'ws://127.0.0.1:8767';
+  const maxSessions = process.env.MCP_MAX_SESSIONS ? Number(process.env.MCP_MAX_SESSIONS) : undefined;
 
-  const running = await startMcpHttpServer({ host, port, authToken, relayUrl });
+  const running = await startMcpHttpServer({ host, port, authToken, relayUrl, maxSessions });
   console.log(
     `SCE MCP server listening on http://${host}:${running.port}/mcp (relay: ${relayUrl}, auth: ${authToken ? 'enabled' : 'disabled'})`,
   );

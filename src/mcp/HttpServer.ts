@@ -2,7 +2,7 @@
  * SCE MCP — Streamable HTTP Transport Server (zero external dependencies)
  *
  * Implements MCP Streamable HTTP (`POST /mcp`, `DELETE /mcp`, `Mcp-Session-Id`),
- * CORS preflight, optional bearer token auth (`SCE_MCP_TOKEN`), and `/healthz`.
+ * CORS preflight, optional bearer token auth (`MCP_TOKEN`), and `/healthz`.
  */
 
 import http from 'node:http';
@@ -18,6 +18,7 @@ export interface McpHttpServerOptions {
   port?: number;
   authToken?: string;
   relayUrl?: string;
+  maxSessions?: number;
 }
 
 export interface RunningMcpHttpServer {
@@ -89,8 +90,11 @@ function isInitializeRequest(payload: unknown): boolean {
 export function startMcpHttpServer(options: McpHttpServerOptions = {}): Promise<RunningMcpHttpServer> {
   const host = options.host ?? process.env.MCP_HOST ?? '0.0.0.0';
   const port = options.port ?? Number(process.env.MCP_PORT || 8768);
-  const authToken = (options.authToken ?? process.env.SCE_MCP_TOKEN ?? '').trim() || undefined;
-  const manager = new GameSessionManager({ relayUrl: options.relayUrl });
+  const authToken = (options.authToken ?? process.env.MCP_TOKEN ?? '').trim() || undefined;
+  const manager = new GameSessionManager({
+    relayUrl: options.relayUrl,
+    maxSessions: options.maxSessions,
+  });
   const mcpServer = new SceMcpServer(manager);
   const activeSessions = new Set<string>();
 
