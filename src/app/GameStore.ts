@@ -9,6 +9,7 @@ import { GameAlert } from '../game/AlertInbox';
 import type { BuildingHealthStatus } from '../game/BuildCapabilities';
 import type { BuildingProductionInfo } from '../game/WorkerActivity';
 import type { BarracksStatusSnapshot } from '../game/BarracksRecruitment';
+import type { HousingProductionInfo } from '../game/HousingSystem';
 import { DecorationTier } from '../game/Decorations';
 import { DifficultyLevel } from '../game/EnemyAI';
 import { Terrain } from '../game/types';
@@ -28,6 +29,7 @@ import type { HQSpecialistStatus } from '../game/HQSpecialists';
 import type { TowerSoldierItem } from '../game/TowerWarfare';
 import type { TowerMedicineStatus } from '../game/TowerMedicine';
 import type { PlayerColorId } from './AssetManifest';
+import type { BuildingKindCount } from '../game/OverviewFilter';
 
 export type { TowerSoldierItem, TowerMedicineStatus };
 
@@ -112,6 +114,8 @@ export interface SelectedBuildingSnapshot {
   hasCastleSpace: boolean;
   towerMedicine: TowerMedicineStatus | null;
   castlePromotionGroups: CastlePromotionGroup[];
+  castleGoldStored: number;
+  castleDrinkStored: number;
   assaultPlan: TowerAssaultSummary | null;
   workArea: { x: number; y: number } | null;
   status: BuildingHealthStatus;
@@ -124,6 +128,7 @@ export interface SelectedBuildingSnapshot {
   storageCapacity: number;
   storageCapacityBonus: number;
   barracksStatus: BarracksStatusSnapshot | null;
+  housingProduction: HousingProductionInfo | null;
 }
 
 export interface SelectedUnitsSnapshot {
@@ -197,6 +202,8 @@ export interface GameStoreState {
   // Resources (local player's stockpile)
   resources: number[];
   buildingCounts: Partial<Record<BuildingType, number>>;
+  buildingStatusCounts: Partial<Record<BuildingType, BuildingKindCount>>;
+  decorationCounts: Partial<Record<DecorationTier, number>>;
   resourceDrawerOpen: boolean;
 
   // Navigation & interaction modes
@@ -380,6 +387,8 @@ export class GameStore {
       outcome: 'playing',
       resources: new Array(RESOURCE_COUNT).fill(0),
       buildingCounts: {},
+      buildingStatusCounts: {},
+      decorationCounts: {},
       resourceDrawerOpen: false,
       activeTab: 'none',
       buildSubTab: 'raw',

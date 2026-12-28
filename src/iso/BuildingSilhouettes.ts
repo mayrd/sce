@@ -224,10 +224,45 @@ export type ConstructionVisualStage =
   | 'roof'
   | 'finishing';
 
+export type ConstructionSpriteKey =
+  | 'construct_0'
+  | 'construct_1'
+  | 'construct_2'
+  | 'construct_3';
+
+/** Subtle architectural tint so shared hand-painted construction sprites blend with each faction. */
+export function getConstructionFactionTint(nation: string): number {
+  switch (nation) {
+    case 'romans':
+      return 0xffffff;
+    case 'greeks':
+      return 0xf5f6fa;
+    case 'vikings':
+      return 0xede7de;
+    case 'egyptians':
+      return 0xfff2d8;
+    case 'incas':
+      return 0xf6efe0;
+    case 'ottomans':
+      return 0xfdf6e6;
+    default:
+      return 0xffffff;
+  }
+}
+
 export interface ConstructionVisualState {
   stage: ConstructionVisualStage;
   revealFrac: number;
-  cropTopPx: number;
+  siteScale: number;
+  baseSpriteKey: ConstructionSpriteKey | null;
+  baseSpriteAlpha: number;
+  nextSpriteKey: ConstructionSpriteKey | null;
+  nextSpriteAlpha: number;
+  finishedSpriteAlpha: number;
+  incomingScaleY: number;
+  transitionDust: number;
+  workZoneRelY: number;
+  barRelY: number;
   buildLineRelY: number;
   peakRelY: number;
   baseRelY: number;
@@ -237,18 +272,19 @@ export interface ConstructionVisualState {
   baseRightX: number;
   groundPadScaleX: number;
   groundPadScaleY: number;
-  groundPadAlpha: number;
-  blueprintAlpha: number;
-  scaffoldAlpha: number;
-  roofPhase: boolean;
   builtTint: number;
+}
+
+function smoothStep(x: number): number {
+  const c = Math.max(0, Math.min(1, x));
+  return c * c * (3 - 2 * c);
 }
 
 function lerpConstructionTint(p: number): number {
   const t = Math.max(0, Math.min(1, p));
-  const r = Math.round(0xef + (0xff - 0xef) * t);
-  const g = Math.round(0xe4 + (0xff - 0xe4) * t);
-  const b = Math.round(0xd2 + (0xff - 0xd2) * t);
+  const r = Math.round(0xf5 + (0xff - 0xf5) * t);
+  const g = Math.round(0xec + (0xff - 0xec) * t);
+  const b = Math.round(0xdc + (0xff - 0xdc) * t);
   return (r << 16) | (g << 8) | b;
 }
 
@@ -256,36 +292,49 @@ export function computeConstructionVisuals(
   sil: BuildingSilhouette,
   progress: number,
   phase?: 'digging' | 'materials' | 'building' | 'complete',
-  _digProgress?: number,
+  digProgress?: number,
 ): ConstructionVisualState {
   const p = Math.max(0, Math.min(1, progress));
   const anchorY = sil.frameH * 0.78;
   const peakRelY = sil.contentTop - anchorY;
   const baseRelY = sil.contentBottom - anchorY;
-  const baseSpan = sampleSilhouetteSpan(sil, 0.14);
-  const baseWidth = Math.max(24, baseSpan.rightX - baseSpan.leftX);
-  const padScale = Math.round(Math.max(0.65, Math.min(1.38, baseWidth / 96)) * 1000) / 1000;
+  const spanLow = sampleSilhouetteSpan(sil, 0.14);
+  const spanWide = sampleSilhouetteSpan(sil, 0.28);
+  const footprintW = Math.max(24, spanLow.rightX - spanLow.leftX, spanWide.rightX - spanWide.leftX);
+  const siteScale = Math.round(Math.max(0.68, Math.min(1.26, footprintW / 110)) * 1000) / 1000;
+
+  const h0 = -39 * siteScale;
+  const h1 = -45 * siteScale;
+  const h2 = -73 * siteScale;
+  const h3 = -74 * siteScale;
 
   const preBuild = p <= 0.005 && (phase === 'digging' || phase === 'materials');
   if (preBuild) {
-    const stage: ConstructionVisualStage = phase === 'digging' ? 'digging' : 'materials';
+    const isDigging = phase === 'digging';
+    const dp = Math.max(0, Math.min(1, digProgress ?? 0));
+    const topRelY = h0;
     return {
-      stage,
+      stage: isDigging ? 'digging' : 'materials',
       revealFrac: 0,
-      cropTopPx: sil.frameH,
-      buildLineRelY: baseSpan.relY,
+      siteScale,
+      baseSpriteKey: 'construct_0',
+      baseSpriteAlpha: isDigging ? 0.72 + 0.28 * dp : 1,
+      nextSpriteKey: null,
+      nextSpriteAlpha: 0,
+      finishedSpriteAlpha: 0,
+      incomingScaleY: 1,
+      transitionDust: isDigging ? 0.35 : 0,
+      workZoneRelY: (isDigging ? -4 : -6) * siteScale,
+      barRelY: Math.min(-34, topRelY - 8),
+      buildLineRelY: topRelY,
       peakRelY,
       baseRelY,
-      activeLeftX: baseSpan.leftX,
-      activeRightX: baseSpan.rightX,
-      baseLeftX: baseSpan.leftX,
-      baseRightX: baseSpan.rightX,
-      groundPadScaleX: padScale,
-      groundPadScaleY: padScale,
-      groundPadAlpha: 0.92,
-      blueprintAlpha: 0.22,
-      scaffoldAlpha: phase === 'materials' ? 0.35 : 0,
-      roofPhase: false,
+      activeLeftX: spanLow.leftX,
+      activeRightX: spanLow.rightX,
+      baseLeftX: spanLow.leftX,
+      baseRightX: spanLow.rightX,
+      groundPadScaleX: siteScale,
+      groundPadScaleY: siteScale,
       builtTint: lerpConstructionTint(0),
     };
   }
@@ -295,62 +344,130 @@ export function computeConstructionVisuals(
     return {
       stage: 'finishing',
       revealFrac: 1.0,
-      cropTopPx: 0,
+      siteScale,
+      baseSpriteKey: null,
+      baseSpriteAlpha: 0,
+      nextSpriteKey: null,
+      nextSpriteAlpha: 0,
+      finishedSpriteAlpha: 1,
+      incomingScaleY: 1,
+      transitionDust: 0,
+      workZoneRelY: peakRelY * 0.5,
+      barRelY: Math.min(-34, peakRelY - 8),
       buildLineRelY: peakRelY,
       peakRelY,
       baseRelY,
       activeLeftX: topSpan.leftX,
       activeRightX: topSpan.rightX,
-      baseLeftX: baseSpan.leftX,
-      baseRightX: baseSpan.rightX,
-      groundPadScaleX: padScale,
-      groundPadScaleY: padScale,
-      groundPadAlpha: 0,
-      blueprintAlpha: 0,
-      scaffoldAlpha: 0,
-      roofPhase: true,
+      baseLeftX: spanLow.leftX,
+      baseRightX: spanLow.rightX,
+      groundPadScaleX: siteScale,
+      groundPadScaleY: siteScale,
       builtTint: 0xffffff,
     };
   }
 
-  const revealFrac = Math.min(1, 0.1 + 0.9 * p);
-  const activeSpan = sampleSilhouetteSpan(sil, revealFrac);
-  const cutY = sil.contentBottom - (sil.contentBottom - sil.contentTop) * revealFrac;
-  const cropTopPx = Math.max(0, Math.min(sil.frameH - 2, cutY));
-
   let stage: ConstructionVisualStage;
-  if (p < 0.25) stage = 'foundation';
-  else if (p < 0.62) stage = 'walls';
-  else if (p < 0.88) stage = 'roof';
-  else stage = 'finishing';
+  let baseSpriteKey: ConstructionSpriteKey | null;
+  let baseSpriteAlpha: number;
+  let nextSpriteKey: ConstructionSpriteKey | null = null;
+  let nextSpriteAlpha = 0;
+  let finishedSpriteAlpha = 0;
+  let incomingScaleY = 1;
+  let transitionDust = 0;
+  let topRelY: number;
+  let workZoneRelY: number;
 
-  const groundPadAlpha =
-    p >= 0.92 ? 0 : p <= 0.15 ? 0.92 : 0.92 * (1 - (p - 0.15) / (0.92 - 0.15));
-  const blueprintAlpha = p >= 0.92 ? 0 : 0.26 * (1 - p / 0.92);
-  const scaffoldAlpha =
-    p < 0.04
-      ? 0.35 + (p / 0.04) * 0.65
-      : p <= 0.86
-        ? 1.0
-        : Math.max(0, 1 - (p - 0.86) / 0.14);
+  if (p < 0.24) {
+    stage = 'foundation';
+    if (p < 0.10) {
+      const t = p / 0.10;
+      const inA = smoothStep(t);
+      const outA = 1 - smoothStep((t - 0.45) / 0.55);
+      baseSpriteKey = 'construct_0';
+      baseSpriteAlpha = outA;
+      nextSpriteKey = 'construct_1';
+      nextSpriteAlpha = inA;
+      incomingScaleY = 0.985 + 0.015 * inA;
+      transitionDust = Math.sin(t * Math.PI);
+    } else {
+      baseSpriteKey = 'construct_1';
+      baseSpriteAlpha = 1;
+    }
+    topRelY = h0 + (h1 - h0) * smoothStep(p / 0.24);
+    workZoneRelY = -16 * siteScale;
+  } else if (p < 0.54) {
+    stage = 'walls';
+    if (p < 0.36) {
+      const t = (p - 0.24) / 0.12;
+      const inA = smoothStep(t);
+      const outA = 1 - smoothStep((t - 0.45) / 0.55);
+      baseSpriteKey = 'construct_1';
+      baseSpriteAlpha = outA;
+      nextSpriteKey = 'construct_2';
+      nextSpriteAlpha = inA;
+      incomingScaleY = 0.985 + 0.015 * inA;
+      transitionDust = Math.sin(t * Math.PI);
+    } else {
+      baseSpriteKey = 'construct_2';
+      baseSpriteAlpha = 1;
+    }
+    topRelY = h1 + (h2 - h1) * smoothStep((p - 0.24) / 0.30);
+    workZoneRelY = -34 * siteScale;
+  } else if (p < 0.80) {
+    stage = 'roof';
+    if (p < 0.66) {
+      const t = (p - 0.54) / 0.12;
+      const inA = smoothStep(t);
+      const outA = 1 - smoothStep((t - 0.45) / 0.55);
+      baseSpriteKey = 'construct_2';
+      baseSpriteAlpha = outA;
+      nextSpriteKey = 'construct_3';
+      nextSpriteAlpha = inA;
+      incomingScaleY = 0.985 + 0.015 * inA;
+      transitionDust = Math.sin(t * Math.PI);
+    } else {
+      baseSpriteKey = 'construct_3';
+      baseSpriteAlpha = 1;
+    }
+    topRelY = h2 + (h3 - h2) * smoothStep((p - 0.54) / 0.26);
+    workZoneRelY = -48 * siteScale;
+  } else {
+    stage = 'finishing';
+    const t = Math.min(1, (p - 0.80) / 0.18);
+    finishedSpriteAlpha = smoothStep(Math.min(1, t * 1.35));
+    baseSpriteKey = t >= 1 ? null : 'construct_3';
+    baseSpriteAlpha = t >= 1 ? 0 : 1 - smoothStep((t - 0.25) / 0.65);
+    incomingScaleY = 0.99 + 0.01 * finishedSpriteAlpha;
+    transitionDust = t >= 1 ? 0 : Math.sin(t * Math.PI);
+    topRelY = h3 + (peakRelY - h3) * smoothStep(t);
+    workZoneRelY = Math.max(-56, peakRelY * 0.6);
+  }
+
+  const activeSpan = sampleSilhouetteSpan(sil, Math.max(0.14, p));
 
   return {
     stage,
-    revealFrac,
-    cropTopPx,
-    buildLineRelY: activeSpan.relY,
+    revealFrac: p,
+    siteScale,
+    baseSpriteKey,
+    baseSpriteAlpha,
+    nextSpriteKey,
+    nextSpriteAlpha,
+    finishedSpriteAlpha,
+    incomingScaleY,
+    transitionDust,
+    workZoneRelY,
+    barRelY: Math.min(-34, topRelY - 8),
+    buildLineRelY: topRelY,
     peakRelY,
     baseRelY,
     activeLeftX: activeSpan.leftX,
     activeRightX: activeSpan.rightX,
-    baseLeftX: baseSpan.leftX,
-    baseRightX: baseSpan.rightX,
-    groundPadScaleX: padScale,
-    groundPadScaleY: padScale,
-    groundPadAlpha,
-    blueprintAlpha,
-    scaffoldAlpha,
-    roofPhase: revealFrac >= 0.62,
+    baseLeftX: spanLow.leftX,
+    baseRightX: spanLow.rightX,
+    groundPadScaleX: siteScale,
+    groundPadScaleY: siteScale,
     builtTint: lerpConstructionTint(p),
   };
 }

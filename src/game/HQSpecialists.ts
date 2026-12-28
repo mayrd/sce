@@ -2,7 +2,7 @@
  * SCE — Settlers II-Style HQ Geologist & Scout (Erkunder) System (Pure Simulation)
  *
  * Strictly zero PixiJS/DOM dependencies so specialist dispatch, border-stone
- * exploration (ONLY unexplored walkable tiles within Guard-Tower radius),
+ * exploration (ONLY unexplored walkable tiles within 2× Guard-Tower radius),
  * mountain surveying, and Castle return remain 100% unit-testable in Node/Jest.
  */
 
@@ -16,8 +16,8 @@ import { Unit } from './Unit';
 import type { UnitManager } from './UnitManager';
 import { UnitKind, UnitState, UnitStance } from './types';
 
-/** Guard-Tower-equivalent scouting radius around a clicked border stone (matches TerritoryManager.TOWER_RADIUS). */
-export const SCOUT_EXPLORE_RADIUS = 10;
+/** Doubled scouting radius around a clicked border stone (2× Guard-Tower TerritoryManager.TOWER_RADIUS). */
+export const SCOUT_EXPLORE_RADIUS = 20;
 /** Fog-of-war sight radius carried by an active Scout on foot. */
 export const SCOUT_VISION_RADIUS = 5;
 /** Calm lookout pause ticks between Scout moves so players can watch them inspect the fog edge. */
@@ -315,7 +315,7 @@ export function dispatchGeologistToMountain(
 
 /**
  * Send the Castle's resident Scout to a player Border Stone to slowly walk and reveal
- * ONLY unexplored walkable tiles within `SCOUT_EXPLORE_RADIUS` (Guard Tower radius).
+ * ONLY unexplored walkable tiles within `SCOUT_EXPLORE_RADIUS` (2× Guard Tower radius).
  */
 export function dispatchScoutToBorderStone(
   loop: GameLoop,

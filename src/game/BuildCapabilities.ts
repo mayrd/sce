@@ -11,7 +11,6 @@ import {
   ResourceType,
   buildingInputs,
   buildingOutputs,
-  garrisonCapacity,
   requiresSettler,
 } from '../economy/types';
 import { Map as GameMap } from './Map';
@@ -347,6 +346,9 @@ export function scanNearbyBuildSpots(
   return within.slice(0, maxSpots).map(({ x, y, cap }) => ({ x, y, cap }));
 }
 
+/** Territory / influence radius (in tiles) of a completed garrisoned GuardTower. */
+export const GUARD_TOWER_INFLUENCE_RADIUS = 10;
+
 /**
  * Return the gameplay work-area or territory influence radius (in tiles) for
  * rendering a live ground preview ring during placement or selection.
@@ -358,7 +360,7 @@ export function getBuildingInfluenceRadius(kind: BuildingType): number {
     case BuildingType.DarkFortress:
       return 14;
     case BuildingType.GuardTower:
-      return 10;
+      return GUARD_TOWER_INFLUENCE_RADIUS;
     case BuildingType.Woodcutter:
     case BuildingType.Forester:
     case BuildingType.DarkGarden:
@@ -436,22 +438,6 @@ function isFoodMineKind(kind: BuildingType): boolean {
     kind === BuildingType.SulfurMine ||
     kind === BuildingType.Mine
   );
-}
-
-/**
- * Fortification buildings (Castle, GuardTower, Fortress) only fly their waving faction flag
- * while at least 1 soldier is garrisoned inside (Settlers IV garrison flag indicator rule).
- */
-export function shouldDisplayGarrisonBanner(b: {
-  kind: BuildingType;
-  constructionProgress: number;
-  garrisonUnitIds?: ReadonlyArray<number>;
-}): boolean {
-  if (b.constructionProgress < 1.0) return false;
-  if (garrisonCapacity(b.kind) > 0) {
-    return (b.garrisonUnitIds?.length ?? 0) >= 1;
-  }
-  return b.kind === BuildingType.Barracks;
 }
 
 /**

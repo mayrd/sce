@@ -6,6 +6,8 @@ export interface ResourceItem {
   x: number;
   y: number;
   isReserved: boolean; // True if a carrier is on the way to pick this up
+  /** Current owner of this ground crate (used to transfer wares once on hostile takeover). */
+  ownerId?: number;
 }
 
 export interface ResourceDemand {
@@ -36,7 +38,7 @@ export class LogisticsManager {
   /** Round-robin offset so equal-priority consumer buildings share carriers fairly */
   private rrCursor = 0;
 
-  spawnItem(type: ResourceType, x: number, y: number, force = false): ResourceItem | null {
+  spawnItem(type: ResourceType, x: number, y: number, force = false, ownerId?: number): ResourceItem | null {
     // Check stack limit - if at or above limit, find adjacent tile for overflow
     if (!force) {
       const stackCount = this.getStackCountAt(x, y);
@@ -44,19 +46,20 @@ export class LogisticsManager {
         // Find adjacent tile for overflow
         const adjacentPos = this.findAdjacentEmptyTile(x, y);
         if (adjacentPos) {
-          return this.spawnItem(type, adjacentPos.x, adjacentPos.y, true);
+          return this.spawnItem(type, adjacentPos.x, adjacentPos.y, true, ownerId);
         }
         // No space available, return null (item discarded)
         return null;
       }
     }
 
-    const item = {
+    const item: ResourceItem = {
       id: this.nextItemId++,
       type,
       x,
       y,
       isReserved: false,
+      ...(ownerId !== undefined ? { ownerId } : {}),
     };
     this.items.push(item);
     return item;
@@ -250,19 +253,24 @@ export class LogisticsManager {
       }
     }
 
-    // Tier 3: StorageYard & Castle warehouse demands (closest warehouse sweeps surplus goods)
+    // Tier 3: StorageYard & Castle warehouse demands (higher priority first, then closest warehouse)
     const storageYardDemands = this.demands.filter(
       d => d.isStorageYard && !d.isConstruction && (!predicate || predicate(d)),
     );
-    let bestStorageMatch: { demand: ResourceDemand; item: ResourceItem; distSq: number } | null = null;
+    let bestStorageMatch: { demand: ResourceDemand; item: ResourceItem; priority: number; distSq: number } | null = null;
     for (const demand of storageYardDemands) {
       const item = findItemFor(demand);
       if (!item) continue;
+      const priority = demand.priority ?? 3;
       const dx = item.x - demand.x;
       const dy = item.y - demand.y;
       const distSq = dx * dx + dy * dy;
-      if (!bestStorageMatch || distSq < bestStorageMatch.distSq) {
-        bestStorageMatch = { demand, item, distSq };
+      if (
+        !bestStorageMatch ||
+        priority > bestStorageMatch.priority ||
+        (priority === bestStorageMatch.priority && distSq < bestStorageMatch.distSq)
+      ) {
+        bestStorageMatch = { demand, item, priority, distSq };
       }
     }
     if (bestStorageMatch) {
@@ -308,6 +316,7 @@ export class LogisticsManager {
       x: i.x,
       y: i.y,
       isReserved: i.isReserved ?? false,
+      ...(typeof i.ownerId === 'number' && Number.isFinite(i.ownerId) ? { ownerId: i.ownerId } : {}),
     }));
     this.demands = (data.demands || []).map((d: any) => ({
       buildingIndex: d.buildingIndex,

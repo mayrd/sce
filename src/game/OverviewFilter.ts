@@ -44,6 +44,42 @@ export function countBuildingsByKind(
   return counts;
 }
 
+export interface BuildingKindCount {
+  built: number;
+  constructing: number;
+}
+
+/** Tally owned settlement buildings into completed (`built`) and in-progress (`constructing`) counts per BuildingType. */
+export function countBuildingStatusByKind(
+  entries: readonly { kind: BuildingType; constructionProgress: number }[],
+): Partial<Record<BuildingType, BuildingKindCount>> {
+  const counts: Partial<Record<BuildingType, BuildingKindCount>> = {};
+  for (const e of entries) {
+    let entry = counts[e.kind];
+    if (!entry) {
+      entry = { built: 0, constructing: 0 };
+      counts[e.kind] = entry;
+    }
+    if (e.constructionProgress >= 1.0) {
+      entry.built++;
+    } else {
+      entry.constructing++;
+    }
+  }
+  return counts;
+}
+
+/** Tally placed monuments/decorations by tier. */
+export function countDecorationsByTier<T extends string>(
+  entries: readonly { tier: T }[],
+): Partial<Record<T, number>> {
+  const counts: Partial<Record<T, number>> = {};
+  for (const e of entries) {
+    counts[e.tier] = (counts[e.tier] ?? 0) + 1;
+  }
+  return counts;
+}
+
 /** Filter settlement building overview entries by status category. */
 export function filterBuildingOverview<T extends { status: BuildingHealthStatus }>(
   entries: readonly T[],

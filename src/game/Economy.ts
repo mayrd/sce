@@ -70,6 +70,20 @@ export interface BuildingData {
   mineCartProgress?: number;
   /** Resource type currently heaped in the mine cart (null when empty). */
   mineCartOre?: ResourceType | null;
+  /** Remaining settlers queued to emerge gradually from a completed Residence. */
+  housingPendingSettlers?: number;
+  /** Courtyard scatter cursor for emerging settlers from a housing building. */
+  housingSpawnCursor?: number;
+  /** Original faction architectural style preserved across captures (e.g. 'romans', 'vikings'). */
+  visualNation?: string;
+}
+
+/** Resolve the architectural nation key for rendering/hit-testing a building (keeps original style after capture). */
+export function getBuildingVisualNation(
+  building: Pick<BuildingData, 'ownerId' | 'visualNation'>,
+  seatNations?: Readonly<Record<number, string>>,
+): string {
+  return building.visualNation || seatNations?.[building.ownerId] || 'romans';
 }
 
 /** All food types accepted by mines (Settlers IV flexible mine food rule). */
@@ -124,14 +138,19 @@ export class Economy {
   /** Optional world landmark exclusion zone (e.g., Ancient Portal Gate) where buildings/decorations cannot be placed. */
   public blockedLandmark: BlockedLandmark | null = null;
 
+  /** Optional connectivity check returning whether a building has a friendly land path to its owner's Castle. */
+  public buildingConnectedResolver: ((building: BuildingData) => boolean) | null = null;
+
   /** Base storage capacity without any StorageYard buildings. */
   static readonly BASE_STORAGE = 50;
-  /** Internal warehouse capacity of each Castle building (matches BASE_STORAGE). */
-  static readonly CASTLE_STORAGE_CAPACITY = 50;
+  /** Internal warehouse capacity of each Castle building (holds full starting stockpile plus early surplus). */
+  static readonly CASTLE_STORAGE_CAPACITY = 200;
   /** Additional storage capacity per completed StorageYard building. */
   static readonly STORAGE_PER_YARD = 50;
   /** Settlers IV rule: max output items piled in front of a production building before it pauses. */
   static readonly BUILDING_OUTPUT_LIMIT = 8;
+  /** Max Wood logs buffered in a completed Sawmill's input storage (8 logs = 4 Plank cycles). */
+  static readonly SAWMILL_WOOD_INPUT_CAP = 8;
 
   constructor(logistics?: LogisticsManager) {
     // Default starting resources (overridden by nation.json via applyStartingResources)
@@ -247,15 +266,130 @@ export class Economy {
     return added;
   }
 
-  removeResource(r: ResourceType, amount: number, ownerId = 1): boolean {
+  removeResource(
+    r: ResourceType,
+    amount: number,
+    ownerId = 1,
+    syncWarehouse = true,
+    preferredBuildingIndex?: number,
+  ): boolean {
     const disc = r as number;
     const stock = this.getStockpile(ownerId);
     const current = stock[disc] || 0;
     if (current >= amount) {
       stock[disc] = current - amount;
+      if (syncWarehouse) {
+        this.withdrawFromWarehouses(r, amount, ownerId, preferredBuildingIndex);
+      }
       return true;
     }
     return false;
+  }
+
+  /**
+   * Copy an owner's current starting stockpile 1:1 into their Castle's physical warehouse
+   * inventory (`inputBuffer`). Idempotent: resets the Castle's stored goods before seeding.
+   */
+  seedCastleStartingStock(castle: BuildingData, ownerId = castle.ownerId): number {
+    if (castle.kind !== BuildingType.Castle) return 0;
+    for (const r of ALL_RESOURCES) {
+      castle.inputBuffer[r as number] = 0;
+    }
+    const stock = this.getStockpile(ownerId);
+    let total = 0;
+    for (const r of ALL_RESOURCES) {
+      const amt = Math.max(0, Math.floor(stock[r as number] ?? 0));
+      if (amt > 0) {
+        total += this.depositBuildingInput(castle, r, amt);
+      }
+    }
+    return total;
+  }
+
+  /**
+   * Deduct up to `amount` units of `r` from the owner's completed warehouses
+   * (`preferredBuildingIndex` first, then Castles, then StorageYards/Storehouses).
+   */
+  withdrawFromWarehouses(
+    r: ResourceType,
+    amount: number,
+    ownerId = 1,
+    preferredBuildingIndex?: number,
+  ): number {
+    let remaining = Math.max(0, Math.floor(amount));
+    if (remaining <= 0) return 0;
+    const disc = r as number;
+    const hubs = this.buildings
+      .filter(
+        (b) =>
+          b.ownerId === ownerId &&
+          b.hp > 0 &&
+          b.constructionProgress >= 1.0 &&
+          this.isStorageBuilding(b.kind) &&
+          (b.inputBuffer[disc] ?? 0) > 0,
+      )
+      .sort((a, b) => {
+        const aPref = a.index === preferredBuildingIndex ? 0 : 1;
+        const bPref = b.index === preferredBuildingIndex ? 0 : 1;
+        if (aPref !== bPref) return aPref - bPref;
+        const aCastle = a.kind === BuildingType.Castle ? 0 : 1;
+        const bCastle = b.kind === BuildingType.Castle ? 0 : 1;
+        if (aCastle !== bCastle) return aCastle - bCastle;
+        return a.index - b.index;
+      });
+    let withdrawn = 0;
+    for (const hub of hubs) {
+      if (remaining <= 0) break;
+      const avail = Math.max(0, hub.inputBuffer[disc] ?? 0);
+      const take = Math.min(avail, remaining);
+      if (take > 0) {
+        hub.inputBuffer[disc] = Math.max(0, avail - take);
+        remaining -= take;
+        withdrawn += take;
+      }
+    }
+    return withdrawn;
+  }
+
+  /**
+   * Deposit up to `amount` units of `r` into the owner's completed warehouses
+   * (`preferredBuildingIndex` first, then Castles, then StorageYards/Storehouses).
+   */
+  depositIntoWarehouses(
+    r: ResourceType,
+    amount: number,
+    ownerId = 1,
+    preferredBuildingIndex?: number,
+  ): number {
+    let remaining = Math.max(0, Math.floor(amount));
+    if (remaining <= 0) return 0;
+    const hubs = this.buildings
+      .filter(
+        (b) =>
+          b.ownerId === ownerId &&
+          b.hp > 0 &&
+          b.constructionProgress >= 1.0 &&
+          this.isStorageBuilding(b.kind),
+      )
+      .sort((a, b) => {
+        const aPref = a.index === preferredBuildingIndex ? 0 : 1;
+        const bPref = b.index === preferredBuildingIndex ? 0 : 1;
+        if (aPref !== bPref) return aPref - bPref;
+        const aCastle = a.kind === BuildingType.Castle ? 0 : 1;
+        const bCastle = b.kind === BuildingType.Castle ? 0 : 1;
+        if (aCastle !== bCastle) return aCastle - bCastle;
+        return a.index - b.index;
+      });
+    let deposited = 0;
+    for (const hub of hubs) {
+      if (remaining <= 0) break;
+      const accepted = this.depositBuildingInput(hub, r, remaining);
+      if (accepted > 0) {
+        remaining -= accepted;
+        deposited += accepted;
+      }
+    }
+    return deposited;
   }
 
   canAfford(cost: CostItem[], ownerId = 1): boolean {
@@ -268,6 +402,25 @@ export class Economy {
       this.removeResource(c.resource, c.amount, ownerId);
     }
     return true;
+  }
+
+  /** True when `building` has a friendly land connection to its owner's Castle (defaults to true when unwired). */
+  public isBuildingConnectedToCastle(building: BuildingData): boolean {
+    return this.buildingConnectedResolver ? this.buildingConnectedResolver(building) : true;
+  }
+
+  /** Decrement an owner's stockpile count clamped at zero (safe for all owners, not just P1). */
+  public consumeStockpile(r: ResourceType, amount: number, ownerId = 1): void {
+    const disc = r as number;
+    const stock = this.getStockpile(ownerId);
+    stock[disc] = Math.max(0, (stock[disc] || 0) - amount);
+  }
+
+  /** Transfer `amount` of `r` from `fromOwnerId` stockpile (clamped >= 0) into `toOwnerId` stockpile. */
+  public transferResource(r: ResourceType, amount: number, fromOwnerId: number, toOwnerId: number): number {
+    if (amount <= 0 || fromOwnerId === toOwnerId) return 0;
+    this.consumeStockpile(r, amount, fromOwnerId);
+    return this.addResource(r, amount, toOwnerId);
   }
 
   // ── Building Management ──────────────────────────────────────────
@@ -444,7 +597,7 @@ export class Economy {
         refunded.push({ resource: c.resource, amount: refundAmt });
         this.addResource(c.resource, refundAmt, building.ownerId);
         for (let i = 0; i < refundAmt; i++) {
-          this.logistics.spawnItem(c.resource, drop.x, drop.y);
+          this.logistics.spawnItem(c.resource, drop.x, drop.y, false, building.ownerId);
         }
       }
     }
@@ -489,7 +642,8 @@ export class Economy {
           b.ownerId === ownerId &&
           b.hp > 0 &&
           b.constructionProgress >= 1.0 &&
-          (this.isStorageBuilding(b.kind)),
+          this.isStorageBuilding(b.kind) &&
+          this.isBuildingConnectedToCastle(b),
       )
       .sort((a, b) => {
         const aHas = (a.inputBuffer[resource as number] ?? 0) > 0 ? 0 : 1;
@@ -507,7 +661,7 @@ export class Economy {
     if (this.isStorageBuilding(hub.kind) && (hub.inputBuffer[disc] ?? 0) > 0) {
       hub.inputBuffer[disc]--;
       const drop = this.getBuildingDropPoint(hub);
-      this.logistics.spawnItem(resource, drop.x, drop.y);
+      this.logistics.spawnItem(resource, drop.x, drop.y, false, ownerId);
       return true;
     }
 
@@ -524,7 +678,7 @@ export class Economy {
 
     if ((allowVirtualStockpile && virtualAvailable > 0) || forcePaidDispatch) {
       const drop = this.getBuildingDropPoint(hub);
-      this.logistics.spawnItem(resource, drop.x, drop.y);
+      this.logistics.spawnItem(resource, drop.x, drop.y, false, ownerId);
       return true;
     }
 
@@ -600,6 +754,34 @@ export class Economy {
     }));
   }
 
+  /** Return how many units of `resource` are physically stored inside a warehouse (`inputBuffer`). */
+  getWarehouseStored(building: BuildingData, resource: ResourceType): number {
+    if (!this.isStorageBuilding(building.kind)) return 0;
+    return Math.max(0, building.inputBuffer[resource as number] ?? 0);
+  }
+
+  /**
+   * Consume `amount` units of `resource` directly from a specific warehouse's physical
+   * inventory (`building.inputBuffer`) and decrement the owner's global stockpile in sync
+   * without withdrawing from other warehouses.
+   */
+  consumeFromWarehouse(
+    building: BuildingData,
+    resource: ResourceType,
+    amount: number,
+  ): boolean {
+    const need = Math.max(0, Math.floor(amount));
+    if (need === 0) return true;
+    if (!this.isStorageBuilding(building.kind)) return false;
+    const disc = resource as number;
+    const stored = building.inputBuffer[disc] ?? 0;
+    if (stored < need) return false;
+    building.inputBuffer[disc] = stored - need;
+    const stock = this.getStockpile(building.ownerId);
+    stock[disc] = Math.max(0, (stock[disc] ?? 0) - need);
+    return true;
+  }
+
   /** Register warehouse positions (Castle/StorageYard/Storehouse) for priority routing when complete */
   registerStorageYards(): void {
     for (const building of this.buildings) {
@@ -613,6 +795,7 @@ export class Economy {
   registerStorageYardDemands(): void {
     for (const building of this.buildings) {
       if (building.constructionProgress < 1.0 || !building.isActive) continue;
+      if (!this.isBuildingConnectedToCastle(building)) continue;
 
       if (this.isStorageBuilding(building.kind)) {
         const cap = this.getStorageBuildingCapacity(building.kind);
@@ -625,8 +808,15 @@ export class Economy {
         // Castles (3x3 footprint, arrivalDist = 3.4) use minItemDistSq = 13 so carriers never
         // loop starting crates beside the Castle or freshly dispatched perimeter crates.
         const minItemDistSq = building.kind === BuildingType.Castle ? 13 : 9;
+        const isCastle = building.kind === BuildingType.Castle;
         for (const r of ALL_RESOURCES) {
           if (building.storageAllowed?.[r] === false) continue;
+          const isCastlePromoGood =
+            isCastle &&
+            (r === ResourceType.Gold ||
+              r === ResourceType.Wine ||
+              r === ResourceType.Mead ||
+              r === ResourceType.Tequila);
           this.logistics.registerDemand(
             building.index,
             r,
@@ -635,6 +825,7 @@ export class Economy {
             building.y,
             true, // isStorageYard = true
             minItemDistSq,
+            isCastlePromoGood ? 4 : 3,
           );
         }
       }
@@ -661,6 +852,9 @@ export class Economy {
     }
     if (building.kind === BuildingType.Barracks) {
       return resource === ResourceType.Weapons ? BARRACKS_WEAPON_CAPACITY : 0;
+    }
+    if (building.kind === BuildingType.Sawmill) {
+      return resource === ResourceType.Wood ? Economy.SAWMILL_WOOD_INPUT_CAP : 0;
     }
     if (isFoodMine(building.kind)) {
       return MINE_FOODS.includes(resource) ? 2 : 0;
@@ -745,7 +939,7 @@ export class Economy {
         const transferred = this.addResource(out.resource, 1, building.ownerId);
         if (transferred > 0) {
           building.outputBuffer[disc]--;
-          this.logistics.spawnItem(out.resource, dropX, dropY);
+          this.logistics.spawnItem(out.resource, dropX, dropY, false, building.ownerId);
           flushed++;
         } else {
           break; // Global storage full — remain strictly capped inside outputBuffer
@@ -806,9 +1000,9 @@ export class Economy {
     this.logistics.clearDemands();
 
     for (const building of this.buildings) {
-      // Construction progress — skip buildings managed by ConstructionManager or paused by player
+      // Construction progress — skip buildings managed by ConstructionManager, paused, or cut off from Castle
       if (building.constructionProgress < 1.0) {
-        if (building.constructionPaused) {
+        if (building.constructionPaused || !this.isBuildingConnectedToCastle(building)) {
           continue;
         }
         if (skipConstructionIndices && skipConstructionIndices.has(building.index)) {
@@ -819,7 +1013,7 @@ export class Economy {
         const bt = this.getBuildTime(building.kind);
         if (bt > 0) {
           building.constructionProgress += (1.0 / bt) * speedMult;
-          if (building.constructionProgress >= 1.0) {
+          if (building.constructionProgress >= 1.0 - 1e-6) {
             building.constructionProgress = 1.0;
             building.isActive = true;
             this.constructionCompletions++;
@@ -846,9 +1040,26 @@ export class Economy {
         building.targetPaused = false;
         continue;
       }
+      if (!this.isBuildingConnectedToCastle(building)) {
+        building.targetPaused = false;
+        building.workerDriven = false;
+        building.activelyProducing = false;
+        building.workerInside = false;
+        building.productionCounter = 0;
+        building.productionProgress = 0;
+        continue;
+      }
       // Get productionInterval from nation.json or fallback to hardcoded
       const interval = this.getProductionInterval(building.kind);
       if (interval <= 0) continue;
+      // Residences are driven exclusively by HousingSystem gradual settler production.
+      if (
+        building.kind === BuildingType.SmallResidence ||
+        building.kind === BuildingType.MediumResidence ||
+        building.kind === BuildingType.LargeResidence
+      ) {
+        continue;
+      }
       const needsSettler = this.getRequiresSettler(building.kind);
       const hasSettler = !needsSettler || building.assignedSettlers.length > 0;
 
@@ -865,7 +1076,7 @@ export class Economy {
       }
       building.targetPaused = false;
 
-      // Register missing input demands on EVERY tick (up to a 2-cycle buffer) so carriers
+      // Register missing input demands on EVERY tick (up to each building's input cap) so carriers
       // immediately haul upstream outputs (e.g., Woodcutter -> Sawmill, Farm -> Mill)
       // even while the workshop's worker is still walking over.
       const inputs = this.getBuildingInputs(building.kind);
@@ -984,16 +1195,12 @@ export class Economy {
           if (foodMine && chosenMineFood !== null) {
             const disc = chosenMineFood as number;
             building.inputBuffer[disc] = Math.max(0, building.inputBuffer[disc] - 1);
-            if (building.ownerId === 1) {
-              this.resources[disc] = Math.max(0, (this.resources[disc] ?? 0) - 1);
-            }
+            this.consumeStockpile(chosenMineFood, 1, building.ownerId);
           } else {
             for (const inp of inputs) {
               const disc = inp.resource as number;
               building.inputBuffer[disc] -= inp.amount;
-              if (building.ownerId === 1) {
-                this.resources[disc] = Math.max(0, (this.resources[disc] ?? 0) - inp.amount);
-              }
+              this.consumeStockpile(inp.resource, inp.amount, building.ownerId);
             }
           }
 
@@ -1077,7 +1284,7 @@ export class Economy {
   // ── Nation.json Override Helpers ──────────────────────────────────
 
   /** Get buildTime from nation.json overrides or fallback to hardcoded defaults */
-  private getBuildTime(kind: BuildingType): number {
+  public getBuildTime(kind: BuildingType): number {
     if (this.nationManifest?.buildings?.overrides) {
       const buildingName = this.buildingTypeToName(kind);
       const override = this.nationManifest.buildings.overrides[buildingName];
@@ -1175,11 +1382,14 @@ export class Economy {
         constructionPaused: Boolean(b.constructionPaused),
         workCenterX: b.workCenterX,
         workCenterY: b.workCenterY,
+        housingPendingSettlers: b.housingPendingSettlers,
+        visualNation: b.visualNation,
       })),
       logistics: this.logistics.getItems().map((it) => ({
         resource: it.type,
         x: it.x,
         y: it.y,
+        ...(it.ownerId !== undefined ? { ownerId: it.ownerId } : {}),
       })),
       nextBuildingIndex: this.nextBuildingIndex,
       storageCapacity: this.storageCapacity,
@@ -1286,6 +1496,14 @@ export class Economy {
             ? b.constructionDeferredPayment
             : undefined,
           constructionPaused: Boolean(b.constructionPaused),
+          housingPendingSettlers:
+            typeof b.housingPendingSettlers === 'number' && Number.isFinite(b.housingPendingSettlers)
+              ? Math.max(0, Math.floor(b.housingPendingSettlers))
+              : undefined,
+          visualNation:
+            typeof b.visualNation === 'string' && b.visualNation.trim().length > 0
+              ? b.visualNation
+              : undefined,
         };
       });
 
@@ -1305,7 +1523,13 @@ export class Economy {
           Number.isFinite(it.x) &&
           Number.isFinite(it.y)
         ) {
-          this.logistics.spawnItem(it.resource as ResourceType, it.x, it.y);
+          this.logistics.spawnItem(
+            it.resource as ResourceType,
+            it.x,
+            it.y,
+            false,
+            typeof it.ownerId === 'number' && Number.isFinite(it.ownerId) ? it.ownerId : undefined,
+          );
         }
       }
     }

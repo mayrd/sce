@@ -326,6 +326,46 @@ export class UnitManager {
     this.combatCount = 0;
 
     for (const unit of this.units) {
+      // Defensive rescue: even off-screen under tickCulled, rescue any living fighting unit
+      // stranded on impassable non-building terrain (e.g. legacy lake drop) to nearest passable tile in r=1..2.
+      if (
+        unit.isAlive() &&
+        unit.canFight() &&
+        !unit.isGarrisoned() &&
+        !unit.isInsideBuilding &&
+        typeof map?.isBlockedByBuilding === 'function'
+      ) {
+        const ux = Math.floor(unit.x);
+        const uy = Math.floor(unit.y);
+        if (
+          !Pathfinder.isPassableFor(map, ux, uy, unit.kind) &&
+          !map.isBlockedByBuilding(ux, uy)
+        ) {
+          let bestTile: { x: number; y: number } | null = null;
+          let bestDist = Infinity;
+          for (let r = 1; r <= 2 && !bestTile; r++) {
+            for (let dy = -r; dy <= r; dy++) {
+              for (let dx = -r; dx <= r; dx++) {
+                if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+                const nx = ux + dx;
+                const ny = uy + dy;
+                if (!Pathfinder.isPassableFor(map, nx, ny, unit.kind)) continue;
+                const d = Math.hypot(nx - unit.x, ny - unit.y);
+                if (d < bestDist) {
+                  bestDist = d;
+                  bestTile = { x: nx, y: ny };
+                }
+              }
+            }
+          }
+          if (bestTile) {
+            unit.x = bestTile.x;
+            unit.y = bestTile.y;
+            unit.path = null;
+          }
+        }
+      }
+
       // Skip off-screen idle units when culling (marching tower guards, attacking armies, surveying geologists & active economy/construction units keep moving)
       if (
         culler &&
@@ -516,16 +556,65 @@ export class UnitManager {
           if (needsRepath) {
             const startX = Math.floor(unit.x);
             const startY = Math.floor(unit.y);
-            const path = Pathfinder.findPath(
-              map,
-              { x: startX, y: startY },
-              { x: targetTileX, y: targetTileY },
-            );
+            let path: Path | undefined;
+            if (startX === targetTileX && startY === targetTileY) {
+              path = Path.new([{ x: target.x, y: target.y }]);
+            } else {
+              path = Pathfinder.findPathForUnit(
+                map,
+                { x: startX, y: startY },
+                { x: targetTileX, y: targetTileY },
+                unit.kind,
+              );
+              if (!path && typeof map?.isBlockedByBuilding === 'function') {
+                const maxAdjDist = Math.max(1.45, unit.getAttackRange());
+                let bestPath: Path | undefined;
+                let bestDist = Infinity;
+                for (let dy = -1; dy <= 1; dy++) {
+                  for (let dx = -1; dx <= 1; dx++) {
+                    if (dx === 0 && dy === 0) continue;
+                    const nx = targetTileX + dx;
+                    const ny = targetTileY + dy;
+                    if (!Pathfinder.isPassableFor(map, nx, ny, unit.kind)) continue;
+                    if (Math.hypot(nx - target.x, ny - target.y) > maxAdjDist) continue;
+                    const adjPath = Pathfinder.findPathForUnit(
+                      map,
+                      { x: startX, y: startY },
+                      { x: nx, y: ny },
+                      unit.kind,
+                    );
+                    if (!adjPath) continue;
+                    const d = Math.hypot(nx - unit.x, ny - unit.y);
+                    if (d < bestDist) {
+                      bestDist = d;
+                      bestPath = adjPath;
+                    }
+                  }
+                }
+                path = bestPath;
+              }
+            }
             if (path) {
               unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, map));
             }
           }
-          unit.state = UnitState.Moving;
+          if (unit.path && !unit.path.isEmpty()) {
+            unit.state = UnitState.Moving;
+          } else {
+            // Target is genuinely unreachable — clear deadlocked chase/duel pairing instead of spinning Moving with pathLen=0
+            unit.attackTargetId = null;
+            if (unit.duelPartnerId === target.id) {
+              unit.duelPartnerId = null;
+              if (target.duelPartnerId === unit.id) {
+                target.duelPartnerId = null;
+              }
+              if (target.attackTargetId === unit.id) {
+                target.attackTargetId = null;
+                target.state = UnitState.Idle;
+              }
+            }
+            unit.state = UnitState.Idle;
+          }
         }
       }
     }

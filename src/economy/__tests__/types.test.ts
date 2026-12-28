@@ -192,10 +192,18 @@ describe('buildingInputs / buildingOutputs', () => {
     ]);
   });
 
-  test('Gold Smelter requires gold ore and coal', () => {
+  test('Gold Mine outputs gold ore and Gold Smelter requires gold ore and coal to produce gold bars', () => {
+    expect(resourceName(ResourceType.GoldOre)).toBe('Gold Ore');
+    expect(resourceName(ResourceType.Gold)).toBe('Gold Bars');
+    expect(buildingOutputs(BuildingType.GoldMine)).toEqual([
+      { resource: ResourceType.GoldOre, amount: 2 },
+    ]);
     expect(buildingInputs(BuildingType.GoldSmelter)).toEqual([
-      { resource: ResourceType.Gold, amount: 1 },
+      { resource: ResourceType.GoldOre, amount: 1 },
       { resource: ResourceType.Coal, amount: 1 },
+    ]);
+    expect(buildingOutputs(BuildingType.GoldSmelter)).toEqual([
+      { resource: ResourceType.Gold, amount: 1 },
     ]);
   });
 
@@ -306,6 +314,9 @@ describe('requiresSettler', () => {
     expect(requiresSettler(BuildingType.GuardTower)).toBe(false);
     expect(requiresSettler(BuildingType.Fortress)).toBe(false);
     expect(requiresSettler(BuildingType.DarkFortress)).toBe(false);
+    expect(requiresSettler(BuildingType.SmallResidence)).toBe(false);
+    expect(requiresSettler(BuildingType.MediumResidence)).toBe(false);
+    expect(requiresSettler(BuildingType.LargeResidence)).toBe(false);
   });
 
   test('production buildings require a settler', () => {
@@ -324,8 +335,20 @@ describe('buildTime', () => {
     expect(buildTime(BuildingType.Stonecutter)).toBe(30);
   });
 
-  test('unlisted building kind defaults to 0', () => {
-    expect(buildTime(BuildingType.Marketplace)).toBe(0);
+  test('every non-Castle building requires real build time (>= 20 ticks)', () => {
+    expect(buildTime(BuildingType.IronSmelter)).toBe(35);
+    expect(buildTime(BuildingType.GoldSmelter)).toBe(35);
+    expect(buildTime(BuildingType.CoalMine)).toBe(40);
+    expect(buildTime(BuildingType.IronOreMine)).toBe(40);
+    expect(buildTime(BuildingType.GoldMine)).toBe(40);
+    expect(buildTime(BuildingType.SulfurMine)).toBe(40);
+    expect(buildTime(BuildingType.StorageYard)).toBe(30);
+    expect(buildTime(BuildingType.SmallResidence)).toBe(30);
+    expect(buildTime(BuildingType.Marketplace)).toBe(40);
+    for (const d of VALID_BUILDING_DISCRIMINANTS) {
+      if (d === (BuildingType.Castle as number)) continue;
+      expect(buildTime(d as BuildingType)).toBeGreaterThanOrEqual(20);
+    }
   });
 });
 
@@ -408,6 +431,9 @@ describe('maxSettlers', () => {
     expect(maxSettlers(BuildingType.GuardTower)).toBe(0);
     expect(maxSettlers(BuildingType.Fortress)).toBe(0);
     expect(maxSettlers(BuildingType.DarkFortress)).toBe(0);
+    expect(maxSettlers(BuildingType.SmallResidence)).toBe(0);
+    expect(maxSettlers(BuildingType.MediumResidence)).toBe(0);
+    expect(maxSettlers(BuildingType.LargeResidence)).toBe(0);
   });
 });
 

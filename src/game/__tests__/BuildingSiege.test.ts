@@ -211,4 +211,26 @@ describe('BuildingSiege', () => {
     expect(enemyHut.hp).toBe(0);
     expect(demolisher.attackBuildingIndex).toBeNull();
   });
+
+  test('findBuildingPerimeterTiles skips Water/DeepWater tiles and clamps r=3 corners to dist <= 4.0', () => {
+    const map = makeFlatMap(32);
+    const economy = new Economy();
+    placeEnemyTower(economy, map, 16, 16);
+
+    // Put a lake directly south/southeast of the tower (similar to Issue #275)
+    for (let y = 17; y <= 21; y++) {
+      for (let x = 14; x <= 20; x++) {
+        map.setTerrain(x, y, y >= 19 ? Terrain.DeepWater : Terrain.Water);
+      }
+    }
+
+    const tiles = findBuildingPerimeterTiles(map, 16, 16, 16, 16, 12);
+    expect(tiles.length).toBe(16);
+    for (const t of tiles) {
+      const terrain = map.get(t.x, t.y)?.terrain;
+      expect(terrain).not.toBe(Terrain.Water);
+      expect(terrain).not.toBe(Terrain.DeepWater);
+      expect(Math.hypot(t.x - 16, t.y - 16)).toBeLessThanOrEqual(4.0);
+    }
+  });
 });

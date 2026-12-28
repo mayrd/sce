@@ -10,7 +10,7 @@
  */
 
 import { GameLoop } from '../game/GameLoop';
-import { Economy, type DemolishErrorCode } from '../game/Economy';
+import { Economy, getBuildingVisualNation, type DemolishErrorCode } from '../game/Economy';
 import { WildlifeSim } from '../game/WildlifeSim';
 import {
   CouchMatchConfig,
@@ -41,7 +41,12 @@ import {
 } from '../game/BuildCapabilities';
 import { executeGameCommand } from '../game/CommandExecutor';
 import { computeCameraBiomeWeights } from '../game/AudioEcology';
-import { countBuildingsByKind } from '../game/OverviewFilter';
+import {
+  countBuildingsByKind,
+  countBuildingStatusByKind,
+  countDecorationsByTier,
+} from '../game/OverviewFilter';
+import { computeHousingProductionInfo } from '../game/HousingSystem';
 import { computeBuildingProductionInfo, resolveBuildingFlagTile } from '../game/WorkerActivity';
 import { type FoleySoundId } from '../audio/FoleySynth';
 import { SoundManager } from '../audio/SoundManager';
@@ -126,7 +131,7 @@ import {
   isTowerBuilding,
   planTowerAssault,
 } from '../game/TowerWarfare';
-import { getTowerMedicineStatus } from '../game/TowerMedicine';
+import { getMedicineResourceForNation, getTowerMedicineStatus } from '../game/TowerMedicine';
 import {
   getBarracksStatus,
 } from '../game/BarracksRecruitment';
@@ -276,7 +281,12 @@ export class IsoGameSession {
 
   async start(): Promise<void> {
     const activeFactions = [
-      ...new Set(Object.values(this.loop.seatNations).map((n) => spriteNationKey(n))),
+      ...new Set([
+        ...Object.values(this.loop.seatNations).map((n) => spriteNationKey(n)),
+        ...this.loop.economy.buildings
+          .filter((b) => Boolean(b.visualNation))
+          .map((b) => spriteNationKey(b.visualNation!)),
+      ]),
     ];
     await this.renderer.init(this.canvas, activeFactions);
     if (this.disposed) return;
@@ -1473,7 +1483,7 @@ export class IsoGameSession {
         continue;
       }
       const pos = tileToIso(b.x, b.y, hf.getTileElevation(b.x, b.y));
-      const seatNation = spriteNationKey(this.loop.seatNations[b.ownerId] ?? 'romans');
+      const seatNation = spriteNationKey(getBuildingVisualNation(b, this.loop.seatNations));
       const silhouette = getBuildingSilhouette(buildingSpriteKey(b.kind, seatNation));
       buildings.push({
         index: b.index,
@@ -2186,14 +2196,20 @@ export class IsoGameSession {
         );
         const isHostileB = this.loop.diplomacy.isHostile(localId, b.ownerId);
         const castlePromotionGroups: CastlePromotionGroup[] = [];
+        let castleGoldStored = 0;
+        let castleDrinkStored = 0;
         if (b.ownerId === localId && b.kind === BuildingType.Castle && b.constructionProgress >= 1.0) {
-          const goldStock = this.loop.economy.getResource(ResourceType.Gold, localId);
           const seatNation = this.loop.seatNations[localId] ?? 'romans';
+          castleGoldStored = this.loop.economy.getWarehouseStored(b, ResourceType.Gold);
+          castleDrinkStored = this.loop.economy.getWarehouseStored(
+            b,
+            getMedicineResourceForNation(seatNation),
+          );
           for (const entry of garrisonRoster) {
             const cost = getNextRankPromotionCost(entry.rank, seatNation);
             const specialStock =
               cost?.specialResource != null
-                ? this.loop.economy.getResource(cost.specialResource, localId)
+                ? this.loop.economy.getWarehouseStored(b, cost.specialResource)
                 : 0;
             castlePromotionGroups.push({
               kind: entry.kind,
@@ -2205,7 +2221,7 @@ export class IsoGameSession {
               specialCost: cost?.specialAmount ?? 0,
               canAfford: Boolean(
                 cost &&
-                  goldStock >= cost.gold &&
+                  castleGoldStored >= cost.gold &&
                   (cost.specialResource === null || specialStock >= cost.specialAmount),
               ),
             });
@@ -2258,6 +2274,8 @@ export class IsoGameSession {
                 )
               : null,
           castlePromotionGroups,
+          castleGoldStored,
+          castleDrinkStored,
           assaultPlan: rawPlan
             ? { sourceTowerCount: rawPlan.sourceTowerCount, maxAttackers: rawPlan.maxAttackers }
             : null,
@@ -2284,6 +2302,16 @@ export class IsoGameSession {
             b.kind === BuildingType.StorageYard || b.kind === BuildingType.Storehouse
               ? Economy.STORAGE_PER_YARD
               : 0,
+          housingProduction:
+            b.ownerId === localId
+              ? computeHousingProductionInfo(
+                  b,
+                  alive.length,
+                  this.loop.getHousingCap(localId),
+                  secondsPerTick,
+                  this.loop.state.isPaused,
+                )
+              : null,
         };
       } else {
         this.selectedBuildingIndex = null;
@@ -2423,6 +2451,9 @@ export class IsoGameSession {
       curLatestPing && Date.now() <= curLatestPing.expiresAt ? curLatestPing : null;
     const seatRoster =
       this.seatIds.length > 0 ? this.seatIds : [localId];
+    const localAliveBuildings = this.loop.economy.buildings.filter(
+      (b) => b.ownerId === localId && b.hp > 0,
+    );
 
     this.store.update({
       localPlayerId: localId,
@@ -2436,8 +2467,10 @@ export class IsoGameSession {
       latestPing,
       musicTrackLabel: this.sound.getCurrentTrackLabel(),
       resources: this.loop.economy.getResourceCounts(localId),
-      buildingCounts: countBuildingsByKind(
-        this.loop.economy.buildings.filter((b) => b.ownerId === localId && b.hp > 0),
+      buildingCounts: countBuildingsByKind(localAliveBuildings),
+      buildingStatusCounts: countBuildingStatusByKind(localAliveBuildings),
+      decorationCounts: countDecorationsByTier(
+        this.loop.decorations.getDecorations().filter((d) => d.ownerId === localId),
       ),
       selectedBuilding,
       selectedUnits,

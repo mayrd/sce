@@ -1,7 +1,7 @@
 import { detectLocale } from '../detectLocale';
 import { TRANSLATIONS, EN_TRANSLATIONS, TranslationKey } from '../translations';
 import { SUPPORTED_LOCALES } from '../types';
-import { tUnitName, tUnitRole, tUnitState } from '../gameNames';
+import { tResourceName, tUnitName, tUnitRole, tUnitState } from '../gameNames';
 import { UnitKind, UnitState } from '../../game/types';
 
 describe('Internationalization (EN / DE / FR / ES)', () => {
@@ -248,6 +248,36 @@ describe('Game notifications and error toast localization', () => {
     expect(tGameAlert(veinAlert, 'de').title).toBe('Eisenerz-Ader entdeckt!');
     expect(tGameAlert(alertSamples.find((a) => a.code === 'enemy_raid')!, 'de').title).toBe('Feindlicher Überfall!');
     expect(tGameAlert(alertSamples.find((a) => a.code === 'tower_captured')!, 'de').title).toBe('Turm erobert!');
+    expect(tResourceName(ResourceType.GoldOre, 'en')).toBe('Gold Ore');
+    expect(tResourceName(ResourceType.Gold, 'en')).toBe('Gold Bars');
+    expect(tResourceName(ResourceType.GoldOre, 'de')).toBe('Golderz');
+    expect(tResourceName(ResourceType.Gold, 'de')).toBe('Goldbarren');
+    expect(tResourceName(ResourceType.GoldOre, 'fr')).toBe('Minerai d’or');
+    expect(tResourceName(ResourceType.Gold, 'fr')).toBe('Lingots d’or');
+    expect(tResourceName(ResourceType.GoldOre, 'es')).toBe('Mineral de oro');
+    expect(tResourceName(ResourceType.Gold, 'es')).toBe('Lingotes de oro');
+
+    const singleRaidAlert: GameAlert = {
+      id: 11,
+      category: 'warfare',
+      code: 'enemy_raid',
+      params: { count: 1, buildingKind: BuildingType.GuardTower },
+      title: 'Incoming Enemy Raid!',
+      detail: 'Fallback detail',
+      x: 18,
+      y: 12,
+      tick: 120,
+      dedupeKey: 'enemy-raid-2-1',
+      read: false,
+    };
+    for (const loc of SUPPORTED_LOCALES) {
+      const out = tGameAlert(singleRaidAlert, loc);
+      expect(out.title.trim().length).toBeGreaterThan(0);
+      expect(out.detail.trim().length).toBeGreaterThan(0);
+      expect(out.detail).not.toMatch(/\{[a-zA-Z0-9_]+\}/);
+    }
+    expect(tGameAlert(singleRaidAlert, 'en').detail).toBe('1 enemy raider spotted marching toward your settlement.');
+    expect(tGameAlert(singleRaidAlert, 'de').detail).toBe('1 feindlicher Plünderer rückt auf deine Siedlung vor.');
 
     const destroyedTowerAlert: GameAlert = {
       id: 10,

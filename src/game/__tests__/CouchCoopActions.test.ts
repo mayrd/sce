@@ -97,6 +97,46 @@ describe('CouchCoopActions (Pure Simulation Helpers)', () => {
     });
     expect(economy.getResource(ResourceType.Stone, 1)).toBe(s1Ready);
     expect(economy.getResource(ResourceType.Stone, 2)).toBe(economy.storageCapacity);
+
+    // Warehouse inventory sync: valid gift withdraws from sender Castle and deposits into recipient Castle
+    const map = new TileMap(24, 24);
+    prepTile(map, 4, 4, 1);
+    prepTile(map, 12, 4, 2);
+    const whEco = new Economy();
+    const whDip = new DiplomacyManager();
+    whDip.setTeam(1, 1);
+    whDip.setTeam(2, 1);
+    const c1 = whEco.tryPlaceBuilding(BuildingType.Castle, 4, 4, map, 1)!;
+    const c2 = whEco.tryPlaceBuilding(BuildingType.Castle, 12, 4, map, 2)!;
+    c1.constructionProgress = 1.0;
+    c1.isActive = true;
+    c2.constructionProgress = 1.0;
+    c2.isActive = true;
+    whEco.seedCastleStartingStock(c1, 1);
+    whEco.seedCastleStartingStock(c2, 2);
+
+    const c1PlanksBefore = c1.inputBuffer[ResourceType.Planks];
+    const c2PlanksBefore = c2.inputBuffer[ResourceType.Planks];
+    expect(executeAllyResourceGift(whEco, whDip, 1, 2, ResourceType.Planks, 5)).toEqual({
+      ok: true,
+      transferred: 5,
+    });
+    expect(c1.inputBuffer[ResourceType.Planks]).toBe(c1PlanksBefore - 5);
+    expect(c2.inputBuffer[ResourceType.Planks]).toBe(c2PlanksBefore + 5);
+
+    // Full recipient stock keeps both Castles unchanged on overflow return
+    whEco.resources[ResourceType.Stone] = 10;
+    c1.inputBuffer[ResourceType.Stone] = 10;
+    const p2Stock = whEco.getStockpile(2);
+    p2Stock[ResourceType.Stone] = whEco.storageCapacity;
+    c2.inputBuffer[ResourceType.Stone] = whEco.storageCapacity;
+    expect(executeAllyResourceGift(whEco, whDip, 1, 2, ResourceType.Stone, 5)).toMatchObject({
+      ok: false,
+      transferred: 0,
+      failCode: 'storage_full',
+    });
+    expect(c1.inputBuffer[ResourceType.Stone]).toBe(10);
+    expect(c2.inputBuffer[ResourceType.Stone]).toBe(whEco.storageCapacity);
   });
 
   test('buildMatchStandings sorts winners first and counts buildings & soldiers per player', () => {

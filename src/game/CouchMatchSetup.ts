@@ -16,7 +16,6 @@ import { DifficultyLevel, EnemyAI } from './EnemyAI';
 import { applySeededMapVariation } from './VictoryConditions';
 import { spawnHQSpecialists } from './HQSpecialists';
 import { normalizePlayerColorId, type PlayerColorId } from '../app/AssetManifest';
-import { resolveBuildingFlagTile } from './WorkerActivity';
 
 export type SeatPlayerId = 1 | 2 | 3 | 4;
 export type CouchNation = 'romans' | 'vikings' | 'incas' | 'egyptians' | 'ottomans' | 'greeks';
@@ -345,11 +344,11 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
     const a = anchors[seat.playerId];
     const mx = a.x + (a.x < cx ? 10 : -10);
     const my = a.y + (a.y < cy ? -3 : 3);
-    const guaranteed: Array<[number, number, ResourceType.Coal | ResourceType.IronOre | ResourceType.Gold, number]> = [
+    const guaranteed: Array<[number, number, ResourceType.Coal | ResourceType.IronOre | ResourceType.GoldOre, number]> = [
       [mx - 1, my, ResourceType.Coal, 3],
       [mx + 1, my, ResourceType.Coal, 2],
       [mx, my - 1, ResourceType.IronOre, 2],
-      [mx, my + 1, ResourceType.Gold, 2],
+      [mx, my + 1, ResourceType.GoldOre, 2],
     ];
     for (const [vx, vy, res, richness] of guaranteed) {
       const vt = map.get(vx, vy);
@@ -398,6 +397,7 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
       seat.nation === 'incas' ? 8 : seat.nation === 'greeks' ? 6 : 4;
 
     const castle = addBuilding(eco, BuildingType.Castle, a.x, a.y, seat.playerId);
+    eco.seedCastleStartingStock(castle, seat.playerId);
     const castleStance = seat.kind === 'human' ? UnitStance.Defensive : UnitStance.StandGround;
     if (seat.kind === 'human') {
       garrisonStartingSoldier(loop, castle, UnitKind.Swordsman, seat.playerId, castleStance);
@@ -409,13 +409,6 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
       garrisonStartingSoldier(loop, castle, UnitKind.Swordsman, seat.playerId, castleStance);
       garrisonStartingSoldier(loop, castle, UnitKind.Swordsman, seat.playerId, castleStance);
       garrisonStartingSoldier(loop, castle, UnitKind.Bowman, seat.playerId, castleStance);
-    }
-
-    // Physical starting crates at the Castle front flag
-    const castleFlag = resolveBuildingFlagTile(map, castle);
-    for (let i = 0; i < 2; i++) {
-      eco.logistics.spawnItem(ResourceType.Planks, castleFlag.x, castleFlag.y);
-      eco.logistics.spawnItem(ResourceType.Stone, castleFlag.x, castleFlag.y);
     }
 
     if (seat.kind === 'human') {
@@ -462,7 +455,7 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
 
   // Initial territory, housing sync & visibility pass
   loop.territoryManager.updateTerritory();
-  loop.syncHousingPopulation();
+  loop.syncHousingPopulation('immediate');
   loop.update(GameLoop.BASE_TICK_INTERVAL + 0.01);
 
   return loop;

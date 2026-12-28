@@ -22,7 +22,7 @@ describe('Economy Depth, Auto-Roads & Pacing', () => {
         ? BuildingType.CoalMine
         : targetVein.resource === ResourceType.IronOre
           ? BuildingType.IronOreMine
-          : targetVein.resource === ResourceType.Gold
+          : targetVein.resource === ResourceType.GoldOre
             ? BuildingType.GoldMine
             : BuildingType.SulfurMine;
 
@@ -45,7 +45,7 @@ describe('Economy Depth, Auto-Roads & Pacing', () => {
     const coalA = geo.ensureVein(bx, by, ResourceType.Coal, 2); // 40, d=0
     const coalB = geo.ensureVein(bx + 3, by, ResourceType.Coal, 1); // 20, d=3
     const coalUndisc = geo.ensureVein(bx, by + 2, ResourceType.Coal, 3); // undiscovered -> excluded
-    const goldWrong = geo.ensureVein(bx + 1, by, ResourceType.Gold, 3); // wrong mineral -> excluded
+    const goldWrong = geo.ensureVein(bx + 1, by, ResourceType.GoldOre, 3); // wrong mineral -> excluded
     const coalFar = geo.ensureVein(bx + 5, by, ResourceType.Coal, 3); // d=5 > 4.5 -> excluded
 
     coalA.discovered = true;

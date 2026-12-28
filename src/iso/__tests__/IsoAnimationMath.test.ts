@@ -364,6 +364,57 @@ describe('IsoAnimationMath', () => {
     expect(working.doorOpenProgress).toBe(0);
   });
 
+  test('Residences gate isProducing on active settler spawning and reflect doorOpenTimer', () => {
+    const idle = computeBuildingAnimationState({
+      kind: BuildingType.SmallResidence,
+      constructionProgress: 1.0,
+      isActive: true,
+      targetPaused: false,
+      assignedSettlers: [],
+      productionCounter: 0,
+      productionProgress: 0,
+      workerInside: false,
+      doorOpenTimer: 0,
+      activelyProducing: false,
+    });
+    expect(idle.isProducing).toBe(false);
+    expect(idle.doorOpen).toBe(false);
+    expect(idle.doorOpenProgress).toBe(0);
+
+    const spawning = computeBuildingAnimationState({
+      kind: BuildingType.SmallResidence,
+      constructionProgress: 1.0,
+      isActive: true,
+      targetPaused: false,
+      assignedSettlers: [],
+      productionCounter: 3,
+      productionProgress: 0.5,
+      workerInside: true,
+      doorOpenTimer: 4,
+      activelyProducing: true,
+    });
+    expect(spawning.isProducing).toBe(true);
+    expect(spawning.productionProgress).toBeCloseTo(0.5, 5);
+    expect(spawning.windowLit).toBe(true);
+    expect(spawning.doorOpen).toBe(true);
+    expect(spawning.doorOpenProgress).toBeCloseTo(1, 5);
+
+    const paused = computeBuildingAnimationState({
+      kind: BuildingType.SmallResidence,
+      constructionProgress: 1.0,
+      isActive: false,
+      targetPaused: false,
+      assignedSettlers: [],
+      productionCounter: 3,
+      productionProgress: 0.5,
+      workerInside: false,
+      doorOpenTimer: 0,
+      activelyProducing: false,
+    });
+    expect(paused.isProducing).toBe(false);
+    expect(paused.windowLit).toBe(false);
+  });
+
   test('resolveUnitSpriteKey equips assigned Settlers with active tool work, crouch, and 8-direction walk sprites', () => {
     expect(resolveUnitSpriteKey(UnitKind.Settler, UnitState.Working, false, 'axe', false, 0, 0, 4)).toBe('woodcutter_work_4');
     expect(resolveUnitSpriteKey(UnitKind.Settler, UnitState.Working, false, 'pickaxe', false, 0, 0, 5)).toBe('miner_work_5');
@@ -508,7 +559,7 @@ describe('IsoAnimationMath', () => {
     const trimmed = Pathfinder.trimStart(raw, 10.7, 10.8);
     expect(trimmed.start()).toEqual({ x: 11, y: 11 });
 
-    // Verify units_common_atlas.json (23 wares + 6 build-help badges),
+    // Verify units_common_atlas.json (24 wares + 6 build-help badges),
     // settler_plans.json, walk_specs.json, and all 6 per-faction unit atlases.
     const commonPath = path.resolve(__dirname, '../../../assets/sprites/units_common_atlas.json');
     const plansPath = path.resolve(__dirname, '../../../scripts/iso_sprites/settler_plans.json');
@@ -519,7 +570,7 @@ describe('IsoAnimationMath', () => {
     const walkSpecs = JSON.parse(fs.readFileSync(walkSpecsPath, 'utf8'));
 
     const expectedWares = [
-      'wood', 'planks', 'stone', 'coal', 'ironore', 'iron', 'gold',
+      'wood', 'planks', 'stone', 'coal', 'ironore', 'iron', 'goldore', 'gold',
       'grain', 'flour', 'bread', 'fish', 'livestock', 'meat', 'water', 'beer',
       'grapes', 'wine', 'honey', 'mead', 'agave', 'tequila', 'tools', 'weapons',
     ];
@@ -541,7 +592,7 @@ describe('IsoAnimationMath', () => {
     for (const k of expectedIdleProps) {
       expect(commonAtlas.frames[k]).toBeDefined();
     }
-    expect(Object.keys(commonAtlas.frames).length).toBe(48);
+    expect(Object.keys(commonAtlas.frames).length).toBe(49);
 
     expect(WALK_FRAME_COUNT).toBe(12);
     for (const [role] of Object.entries(SETTLER_ROLE_SPECS)) {
@@ -779,15 +830,45 @@ describe('IsoAnimationMath', () => {
     const { computeSmokePuffs, computeFireFlicker, computeBannerWaveFrame } =
       await import('../IsoAnimationMath');
 
-    // Smoke puffs cycle across >1 distinct sprite key and respect idleFade
+    // Smoke puffs cycle across >1 distinct sprite key, emit rich plumes, and respect idleFade
     const warmKeys = new Set<string>();
     const sootKeys = new Set<string>();
     const wispKeys = new Set<string>();
+    let maxSootRise = 0;
+    let maxWarmRise = 0;
+    let maxLightRise = 0;
+    let maxSootAlpha = 0;
+    let maxIdleAlpha = 0;
+    let maxSootScale = 0;
+    let maxIdleScale = 0;
     for (let i = 0; i < 20; i++) {
       const t = i * 0.18;
-      for (const p of computeSmokePuffs(t, 2, 'warm', true)) warmKeys.add(p.spriteKey);
-      for (const p of computeSmokePuffs(t, 3, 'soot', true)) sootKeys.add(p.spriteKey);
-      for (const p of computeSmokePuffs(t, 4, 'warm', false, 0.5)) wispKeys.add(p.spriteKey);
+      const warm = computeSmokePuffs(t, 2, 'warm', true);
+      const soot = computeSmokePuffs(t, 3, 'soot', true);
+      const light = computeSmokePuffs(t, 5, 'light', true);
+      const idle = computeSmokePuffs(t, 4, 'warm', false, 1.0);
+      expect(soot).toHaveLength(10);
+      expect(warm).toHaveLength(9);
+      expect(light).toHaveLength(8);
+      expect(idle).toHaveLength(5);
+      for (const p of warm) {
+        warmKeys.add(p.spriteKey);
+        maxWarmRise = Math.max(maxWarmRise, -p.offsetY);
+      }
+      for (const p of soot) {
+        sootKeys.add(p.spriteKey);
+        maxSootRise = Math.max(maxSootRise, -p.offsetY);
+        maxSootAlpha = Math.max(maxSootAlpha, p.alpha);
+        maxSootScale = Math.max(maxSootScale, p.scale);
+      }
+      for (const p of light) {
+        maxLightRise = Math.max(maxLightRise, -p.offsetY);
+      }
+      for (const p of idle) {
+        wispKeys.add(p.spriteKey);
+        maxIdleAlpha = Math.max(maxIdleAlpha, p.alpha);
+        maxIdleScale = Math.max(maxIdleScale, p.scale);
+      }
     }
     expect(warmKeys.size).toBeGreaterThan(1);
     expect(sootKeys.size).toBeGreaterThan(1);
@@ -795,8 +876,13 @@ describe('IsoAnimationMath', () => {
     expect([...warmKeys].every((k) => k.startsWith('smoke_warm_'))).toBe(true);
     expect([...sootKeys].every((k) => k.startsWith('smoke_soot_'))).toBe(true);
     expect([...wispKeys].every((k) => k.startsWith('smoke_wisp_'))).toBe(true);
+    expect(maxSootRise).toBeGreaterThan(40);
+    expect(maxWarmRise).toBeGreaterThan(35);
+    expect(maxLightRise).toBeGreaterThan(30);
+    expect(maxSootAlpha).toBeGreaterThan(maxIdleAlpha);
+    expect(maxSootScale).toBeGreaterThan(maxIdleScale);
     const dimWisp = computeSmokePuffs(1.2, 1, 'warm', false, 0.0);
-    expect(dimWisp[0].alpha).toBe(0);
+    expect(dimWisp.every((p) => p.alpha === 0)).toBe(true);
 
     // Fire flicker distinguishes active vs banked idle embers across multiple frames
     const ovenKeys = new Set<string>();
@@ -851,6 +937,7 @@ describe('IsoAnimationMath', () => {
     const expectedOres: Array<[number, string]> = [
       [ResourceType.Coal, 'mine_ore_coal'],
       [ResourceType.IronOre, 'mine_ore_iron'],
+      [ResourceType.GoldOre, 'mine_ore_gold'],
       [ResourceType.Gold, 'mine_ore_gold'],
       [ResourceType.Sulfur, 'mine_ore_sulfur'],
     ];
@@ -861,7 +948,7 @@ describe('IsoAnimationMath', () => {
       expect(out.oreKey).toBe(key);
     }
 
-    const loaded = computeMineCartVisual('parked_loaded', 0, ResourceType.Gold, false, 1.0, 1);
+    const loaded = computeMineCartVisual('parked_loaded', 0, ResourceType.GoldOre, false, 1.0, 1);
     expect(loaded.visible).toBe(true);
     expect(loaded.railT).toBe(0);
     expect(loaded.oreKey).toBe('mine_ore_gold');
@@ -1166,13 +1253,13 @@ describe('IsoAnimationMath', () => {
     const inputCoords = new Set<string>();
     const outputCoords = new Set<string>();
 
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       const s = getFlagInputWareSlotOffset(i);
       expect(s.ox).toBeLessThan(0);
       expect(s.oy).toBeGreaterThanOrEqual(-3);
       inputCoords.add(`${s.ox},${s.oy}`);
     }
-    expect(inputCoords.size).toBe(6);
+    expect(inputCoords.size).toBe(8);
 
     for (let i = 0; i < 8; i++) {
       const s = getFlagOutputWareSlotOffset(i);
@@ -1184,7 +1271,7 @@ describe('IsoAnimationMath', () => {
 
     // Out-of-range indices clamp cleanly
     expect(getFlagInputWareSlotOffset(-2)).toEqual(getFlagInputWareSlotOffset(0));
-    expect(getFlagInputWareSlotOffset(99)).toEqual(getFlagInputWareSlotOffset(5));
+    expect(getFlagInputWareSlotOffset(99)).toEqual(getFlagInputWareSlotOffset(7));
     expect(getFlagOutputWareSlotOffset(-1)).toEqual(getFlagOutputWareSlotOffset(0));
     expect(getFlagOutputWareSlotOffset(99)).toEqual(getFlagOutputWareSlotOffset(7));
   });

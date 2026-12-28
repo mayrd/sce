@@ -32,10 +32,11 @@ export enum ResourceType {
   Agave = 21,
   Tequila = 22,
   Grapes = 23,
+  GoldOre = 24,
 }
-export const RESOURCE_COUNT = 29; // max discriminant + 1 (23 active + legacy Beer + 5 gaps)
+export const RESOURCE_COUNT = 29; // max discriminant + 1 (24 active + 5 gaps)
 
-/** All 23 valid resource types in logical economy display order. */
+/** All 24 valid resource types in logical economy display order. */
 export const ALL_RESOURCES: readonly ResourceType[] = [
   ResourceType.Wood,
   ResourceType.Planks,
@@ -43,6 +44,7 @@ export const ALL_RESOURCES: readonly ResourceType[] = [
   ResourceType.Coal,
   ResourceType.IronOre,
   ResourceType.IronIngots,
+  ResourceType.GoldOre,
   ResourceType.Gold,
   ResourceType.Sulfur,
   ResourceType.Grain,
@@ -229,11 +231,11 @@ export function buildingName(d: BuildingType | number): string {
 
 export function resourceName(r: ResourceType | number): string {
   const names: Record<number, string> = {
-    0: "Wood", 1: "Iron Ore", 2: "Coal", 3: "Gold", 4: "Stone",
+    0: "Wood", 1: "Iron Ore", 2: "Coal", 3: "Gold Bars", 4: "Stone",
     5: "Sulfur", 6: "Fish", 7: "Grain", 8: "Meat", 9: "Water",
     10: "Honey", 11: "Planks", 12: "Tools", 13: "Weapons", 14: "Bread",
     15: "Flour", 16: "Iron Ingots", 17: "Mead", 18: "Wine", 19: "Livestock",
-    20: "Beer", 21: "Agave", 22: "Tequila", 23: "Grapes",
+    20: "Beer", 21: "Agave", 22: "Tequila", 23: "Grapes", 24: "Gold Ore",
   };
   const disc = typeof r === 'number' ? r : (r as number);
   return names[disc] || `Resource#${disc}`;
@@ -384,7 +386,7 @@ export function buildingInputs(kind: BuildingType): ProdIO[] {
         { resource: ResourceType.IronOre, amount: 1 }, { resource: ResourceType.Coal, amount: 1 },
       ];
     case BuildingType.GoldSmelter: return [
-      { resource: ResourceType.Gold, amount: 1 }, { resource: ResourceType.Coal, amount: 1 },
+      { resource: ResourceType.GoldOre, amount: 1 }, { resource: ResourceType.Coal, amount: 1 },
     ];
     // ── Military & Tools (iron ingots + coal per BASE.md) ──
     case BuildingType.Toolsmith: return [
@@ -455,7 +457,7 @@ export function buildingOutputs(kind: BuildingType): ProdIO[] {
     case BuildingType.MushroomFarm: return [{ resource: ResourceType.Grain, amount: 2 }]; // Mushrooms
     case BuildingType.DemonGate: return [{ resource: ResourceType.Weapons, amount: 1 }];
     // ── Mining ──
-    case BuildingType.GoldMine: return [{ resource: ResourceType.Gold, amount: 2 }];
+    case BuildingType.GoldMine: return [{ resource: ResourceType.GoldOre, amount: 2 }];
     case BuildingType.CoalMine: return [{ resource: ResourceType.Coal, amount: 2 }];
     case BuildingType.IronOreMine: return [{ resource: ResourceType.IronOre, amount: 2 }];
     case BuildingType.SulfurMine: return [{ resource: ResourceType.Sulfur, amount: 2 }];
@@ -582,54 +584,107 @@ export function requiresSettler(kind: BuildingType): boolean {
     kind !== BuildingType.Barracks &&
     kind !== BuildingType.GuardTower &&
     kind !== BuildingType.Fortress &&
-    kind !== BuildingType.DarkFortress
+    kind !== BuildingType.DarkFortress &&
+    kind !== BuildingType.SmallResidence &&
+    kind !== BuildingType.MediumResidence &&
+    kind !== BuildingType.LargeResidence
   );
 }
 
-/** Ticks to construct this building */
+/** Ticks to construct this building (all non-Castle buildings require non-zero build time). */
 export function buildTime(kind: BuildingType): number {
   switch (kind) {
     case BuildingType.Castle: return 0;
-    case BuildingType.Storehouse: return 50;
     case BuildingType.Farm:
     case BuildingType.Fisherman:
     case BuildingType.Woodcutter:
       return 20;
+    case BuildingType.Waterworks:
+    case BuildingType.DarkGarden:
+      return 25;
     case BuildingType.Stonecutter:
     case BuildingType.Sawmill:
-      return 30;
-    case BuildingType.Mine: return 40;
-    case BuildingType.Toolsmith:
-    case BuildingType.Bakery:
-      return 35;
-    case BuildingType.Brewery:
-    case BuildingType.Winery:
-      return 32;
     case BuildingType.Butcher:
+    case BuildingType.Slaughterhouse:
     case BuildingType.Mill:
     case BuildingType.SheepRanch:
     case BuildingType.PigRanch:
     case BuildingType.GoatRanch:
     case BuildingType.GooseRanch:
     case BuildingType.DonkeyRanch:
+    case BuildingType.RoadLayer:
+    case BuildingType.MushroomFarm:
+    case BuildingType.Forester:
+    case BuildingType.Healer:
+    case BuildingType.StorageYard:
+    case BuildingType.SmallResidence:
+    case BuildingType.Vineyard:
+    case BuildingType.Apiary:
+    case BuildingType.MeadMaker:
+    case BuildingType.AgaveFarm:
+    case BuildingType.Distillery:
+    case BuildingType.OilPress:
+    case BuildingType.PowderMill:
+    case BuildingType.TrojanFarm:
       return 30;
-    case BuildingType.Weaponsmith: return 50;
-    case BuildingType.Waterworks: return 25;
-    case BuildingType.Smelter: return 35;
-    case BuildingType.Barracks: return 40;
-    case BuildingType.GuardTower: return 40;
-    case BuildingType.Fortress: return 80;
-    case BuildingType.SiegeWorkshop: return 60;
-    case BuildingType.Shipyard: return 50;
-    case BuildingType.RoadLayer: return 30;
-    case BuildingType.DarkTemple: return 50;
-    case BuildingType.DarkGarden: return 25;
-    case BuildingType.MushroomFarm: return 30;
-    case BuildingType.SanctuaryOfMorbus: return 45;
-    case BuildingType.SanctuaryOfPestilence: return 45;
-    case BuildingType.DarkFortress: return 80;
-    case BuildingType.DemonGate: return 60;
-    default: return 0;
+    case BuildingType.Brewery:
+    case BuildingType.Winery:
+      return 32;
+    case BuildingType.Toolsmith:
+    case BuildingType.Bakery:
+    case BuildingType.Smelter:
+    case BuildingType.IronSmelter:
+    case BuildingType.GoldSmelter:
+    case BuildingType.SmallTemple:
+    case BuildingType.TempleOfBacchus:
+      return 35;
+    case BuildingType.Mine:
+    case BuildingType.GoldMine:
+    case BuildingType.CoalMine:
+    case BuildingType.IronOreMine:
+    case BuildingType.SulfurMine:
+    case BuildingType.Barracks:
+    case BuildingType.GuardTower:
+    case BuildingType.MediumResidence:
+    case BuildingType.Marketplace:
+    case BuildingType.LandingDock:
+    case BuildingType.WeaponFoundry:
+    case BuildingType.TempleOfChac:
+    case BuildingType.Runestone:
+      return 40;
+    case BuildingType.SanctuaryOfMorbus:
+    case BuildingType.SanctuaryOfPestilence:
+      return 45;
+    case BuildingType.Storehouse:
+    case BuildingType.Weaponsmith:
+    case BuildingType.Shipyard:
+    case BuildingType.DarkTemple:
+    case BuildingType.LargeResidence:
+    case BuildingType.MeadHall:
+    case BuildingType.OracleOfApollo:
+    case BuildingType.SanctuaryOfMinerva:
+    case BuildingType.SanctuaryOfVulcan:
+    case BuildingType.SanctuaryOfOdin:
+    case BuildingType.SanctuaryOfThor:
+    case BuildingType.SanctuaryOfFreya:
+    case BuildingType.SanctuaryOfKukulkan:
+    case BuildingType.SanctuaryOfQuetzalcoatl:
+    case BuildingType.SanctuaryOfHuitzilopochtli:
+    case BuildingType.SanctuaryOfArtemis:
+    case BuildingType.SanctuaryOfPoseidon:
+    case BuildingType.SanctuaryOfApollo:
+      return 50;
+    case BuildingType.SiegeWorkshop:
+    case BuildingType.DemonGate:
+    case BuildingType.LargeTemple:
+    case BuildingType.Colosseum:
+    case BuildingType.Observatory:
+    case BuildingType.Amphitheater:
+      return 60;
+    case BuildingType.Fortress:
+    case BuildingType.DarkFortress:
+      return 80;
+    default: return 30;
   }
 }
 
@@ -793,6 +848,9 @@ export function maxSettlers(kind: BuildingType): number {
     case BuildingType.GuardTower:
     case BuildingType.Fortress:
     case BuildingType.DarkFortress:
+    case BuildingType.SmallResidence:
+    case BuildingType.MediumResidence:
+    case BuildingType.LargeResidence:
       return 0;
     default: return 1;
   }

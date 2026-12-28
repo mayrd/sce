@@ -298,14 +298,17 @@ export function promoteCastleSoldier(
   if (!cost) {
     return { ok: false, reason: 'Soldier is already at max rank' };
   }
-  const gold = economy.getResource(ResourceType.Gold, ownerId);
-  if (gold < cost.gold) {
-    return { ok: false, reason: `Needs ${cost.gold} Gold` };
+  const castleGold = economy.getWarehouseStored(castle, ResourceType.Gold);
+  if (castleGold < cost.gold) {
+    return { ok: false, reason: `Needs ${cost.gold} Gold in Castle warehouse` };
   }
   if (cost.specialResource !== null && cost.specialAmount > 0) {
-    const special = economy.getResource(cost.specialResource, ownerId);
-    if (special < cost.specialAmount) {
-      return { ok: false, reason: `Needs ${cost.gold} Gold & ${cost.specialAmount} faction drink` };
+    const castleSpecial = economy.getWarehouseStored(castle, cost.specialResource);
+    if (castleSpecial < cost.specialAmount) {
+      return {
+        ok: false,
+        reason: `Needs ${cost.gold} Gold & ${cost.specialAmount} faction drink in Castle warehouse`,
+      };
     }
   }
 
@@ -319,9 +322,9 @@ export function promoteCastleSoldier(
     return { ok: false, reason: 'No matching soldier stationed in Castle' };
   }
 
-  economy.removeResource(ResourceType.Gold, cost.gold, ownerId);
+  economy.consumeFromWarehouse(castle, ResourceType.Gold, cost.gold);
   if (cost.specialResource !== null && cost.specialAmount > 0) {
-    economy.removeResource(cost.specialResource, cost.specialAmount, ownerId);
+    economy.consumeFromWarehouse(castle, cost.specialResource, cost.specialAmount);
   }
   target.rank = fromRank + 1;
   target.hp = target.getMaxHp();

@@ -35,7 +35,6 @@ import {
 } from '../game/CampaignMissions';
 import { type SeatPlayerId, evaluateCouchMatchOutcome } from '../game/CouchMatchSetup';
 import type { GameLoop } from '../game/GameLoop';
-import { computeOwnerHousingCap } from '../game/HousingSystem';
 import { Terrain, UnitKind, UnitState } from '../game/types';
 
 function normKey(raw: string): string {
@@ -104,6 +103,8 @@ const RESOURCE_ALIASES: Record<string, ResourceType> = {
   ingots: ResourceType.IronIngots,
   ore: ResourceType.IronOre,
   ironore: ResourceType.IronOre,
+  goldore: ResourceType.GoldOre,
+  goldbars: ResourceType.Gold,
   tool: ResourceType.Tools,
   weapon: ResourceType.Weapons,
   swords: ResourceType.Weapons,
@@ -354,7 +355,7 @@ export function buildGameSummary(
     population: {
       freeSettlers: loop.getFreeSettlerCount(playerId),
       totalUnits: myUnits.length,
-      housingCap: computeOwnerHousingCap(loop.economy.buildings, playerId),
+      housingCap: loop.getHousingCap(playerId),
       soldiers: swordsmen + bowmen,
       swordsmen,
       bowmen,
@@ -612,7 +613,7 @@ export function findBuildSpots(
             : kind === BuildingType.IronOreMine
               ? ResourceType.IronOre
               : kind === BuildingType.GoldMine
-                ? ResourceType.Gold
+                ? ResourceType.GoldOre
                 : kind === BuildingType.SulfurMine
                   ? ResourceType.Sulfur
                   : null;

@@ -16,7 +16,6 @@ import { BuildingType, RESOURCE_COUNT, ResourceType, maxHp, maxSettlers } from '
 import { Terrain, UnitKind, UnitStance } from './types';
 import { EnemyAI, EnemyAIBehaviorOptions } from './EnemyAI';
 import { spawnHQSpecialists } from './HQSpecialists';
-import { resolveBuildingFlagTile } from './WorkerActivity';
 
 export type CampaignMissionId = 'c1_beginning' | 'c2_neighbor_gate';
 
@@ -506,6 +505,7 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   const p1X = isCh1 ? 18 : 20;
   const p1Y = isCh1 ? 18 : 20;
   const p1Castle = addBuilding(eco, BuildingType.Castle, p1X, p1Y, 1);
+  eco.seedCastleStartingStock(p1Castle, 1);
   // S2×S4 hybrid warfare: all starting soldiers are stationed inside the Castle HQ (0 loose)
   garrisonSoldier(loop, p1Castle, UnitKind.Swordsman, 1, UnitStance.Defensive);
   garrisonSoldier(loop, p1Castle, UnitKind.Swordsman, 1, UnitStance.Defensive);
@@ -513,18 +513,12 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   garrisonSoldier(loop, p1Castle, UnitKind.Bowman, 1, UnitStance.Defensive);
   garrisonSoldier(loop, p1Castle, UnitKind.Bowman, 1, UnitStance.Defensive);
 
-  const p1CastleFlag = resolveBuildingFlagTile(map, p1Castle);
-  for (let i = 0; i < 2; i++) {
-    eco.logistics.spawnItem(ResourceType.Planks, p1CastleFlag.x, p1CastleFlag.y);
-    eco.logistics.spawnItem(ResourceType.Stone, p1CastleFlag.x, p1CastleFlag.y);
-  }
-
   if (isCh1) {
     // Guaranteed mineral veins on the central ridge (34, 26)
     loop.geologist.ensureVein(32, 26, ResourceType.Coal, 3);
     loop.geologist.ensureVein(33, 26, ResourceType.Coal, 2);
     loop.geologist.ensureVein(35, 26, ResourceType.IronOre, 2);
-    loop.geologist.ensureVein(34, 28, ResourceType.Gold, 2);
+    loop.geologist.ensureVein(34, 28, ResourceType.GoldOre, 2);
 
     const crew: Array<[UnitKind, number, number]> = [
       [UnitKind.Settler, 2, 1], [UnitKind.Settler, 3, 1], [UnitKind.Settler, 2, 2],
@@ -549,7 +543,7 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
     loop.geologist.ensureVein(32, 28, ResourceType.Coal, 3);
     loop.geologist.ensureVein(33, 28, ResourceType.Coal, 2);
     loop.geologist.ensureVein(35, 28, ResourceType.IronOre, 2);
-    loop.geologist.ensureVein(34, 30, ResourceType.Gold, 2);
+    loop.geologist.ensureVein(34, 30, ResourceType.GoldOre, 2);
 
     const crew: Array<[UnitKind, number, number]> = [
       [UnitKind.Settler, 2, 1], [UnitKind.Settler, 3, 1], [UnitKind.Settler, 2, 2],
@@ -570,6 +564,7 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
     // Simple, non-attacking Viking neighbor (Player 2) holding the Ancient Portal Gate
     loop.diplomacy.setTeam(2, 2);
     const p2Castle = addBuilding(eco, BuildingType.Castle, 96, 96, 2);
+    eco.seedCastleStartingStock(p2Castle, 2);
     garrisonSoldier(loop, p2Castle, UnitKind.Swordsman, 2, UnitStance.StandGround);
     garrisonSoldier(loop, p2Castle, UnitKind.Swordsman, 2, UnitStance.StandGround);
     garrisonSoldier(loop, p2Castle, UnitKind.Bowman, 2, UnitStance.StandGround);
@@ -627,7 +622,7 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   loop.territoryManager.updateTerritory();
   gate.ownerId = loop.map.get(gate.x, gate.y)?.territory ?? 0;
   gate.captured = gate.ownerId === loop.localPlayerId;
-  loop.syncHousingPopulation();
+  loop.syncHousingPopulation('immediate');
   loop.update(GameLoop.BASE_TICK_INTERVAL + 0.01);
 
   return loop;

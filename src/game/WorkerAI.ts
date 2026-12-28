@@ -92,7 +92,12 @@ export class WorkerAI {
           unit.logisticsTargetBuildingIndex !== null
             ? this.economy.getBuilding(unit.logisticsTargetBuildingIndex)
             : undefined;
-        if (targetB && targetB.constructionProgress < 1.0 && targetB.constructionPaused) {
+        if (
+          targetB &&
+          ((unit.ownerId > 0 && targetB.ownerId !== unit.ownerId) ||
+            (targetB.constructionProgress < 1.0 && targetB.constructionPaused) ||
+            !this.economy.isBuildingConnectedToCastle(targetB))
+        ) {
           const reservedItem = this.economy.logistics.getItems().find(i => i.id === unit.logisticsTargetItemId);
           if (reservedItem) reservedItem.isReserved = false;
           unit.logisticsTargetItemId = null;
@@ -105,6 +110,15 @@ export class WorkerAI {
         const item = items.find(i => i.id === unit.logisticsTargetItemId);
         if (!item) {
           // Item got lost/removed, reset state and return carrier to free-settler pool
+          unit.logisticsTargetItemId = null;
+          unit.logisticsTargetBuildingIndex = null;
+          unit.state = UnitState.Idle;
+          unit.path = null;
+          continue;
+        }
+        const itemTile = this.map.get(Math.floor(item.x), Math.floor(item.y));
+        if (itemTile && itemTile.territory > 0 && unit.ownerId > 0 && itemTile.territory !== unit.ownerId) {
+          item.isReserved = false;
           unit.logisticsTargetItemId = null;
           unit.logisticsTargetBuildingIndex = null;
           unit.state = UnitState.Idle;
@@ -163,13 +177,14 @@ export class WorkerAI {
           !building ||
           building.hp <= 0 ||
           (unit.ownerId > 0 && building.ownerId !== unit.ownerId) ||
-          (building.constructionProgress < 1.0 && building.constructionPaused)
+          (building.constructionProgress < 1.0 && building.constructionPaused) ||
+          !this.economy.isBuildingConnectedToCastle(building)
         ) {
-          // Building destroyed or construction paused: drop carried good unreserved and free carrier
+          // Building destroyed, taken over, paused, or cut off: drop carried good unreserved and free carrier
           const dx = Math.round(unit.x);
           const dy = Math.round(unit.y);
-          if (!this.economy.logistics.spawnItem(unit.carrying.resource, dx, dy)) {
-            this.economy.logistics.spawnItem(unit.carrying.resource, dx, dy, true);
+          if (!this.economy.logistics.spawnItem(unit.carrying.resource, dx, dy, false, unit.ownerId)) {
+            this.economy.logistics.spawnItem(unit.carrying.resource, dx, dy, true, unit.ownerId);
           }
           unit.carrying = null;
           unit.logisticsTargetBuildingIndex = null;
@@ -198,15 +213,15 @@ export class WorkerAI {
           const amount = unit.carrying.amount;
           const accepted = this.economy.depositBuildingInput(building, res, amount);
           if (building.constructionProgress < 1.0 && building.constructionDeferredPayment && accepted > 0) {
-            this.economy.removeResource(res, accepted, building.ownerId);
+            this.economy.removeResource(res, accepted, building.ownerId, false);
           }
           const overflow = amount - accepted;
           if (overflow > 0) {
             const dx = flagBlocked ? Math.round(unit.x) : flagTile.x;
             const dy = flagBlocked ? Math.round(unit.y) : flagTile.y;
             for (let k = 0; k < overflow; k++) {
-              if (!this.economy.logistics.spawnItem(res, dx, dy)) {
-                this.economy.logistics.spawnItem(res, dx, dy, true);
+              if (!this.economy.logistics.spawnItem(res, dx, dy, false, unit.ownerId)) {
+                this.economy.logistics.spawnItem(res, dx, dy, true, unit.ownerId);
               }
             }
           }
@@ -239,6 +254,8 @@ export class WorkerAI {
                 unit.carrying.resource,
                 Math.floor(unit.x),
                 Math.floor(unit.y),
+                false,
+                unit.ownerId,
               );
               unit.carrying = null;
               unit.logisticsTargetBuildingIndex = null;
@@ -288,6 +305,7 @@ export class WorkerAI {
            u.logisticsTargetBuildingIndex === null &&
            u.carrying === null &&
            u.actionCueTimer === 0 &&
+           !u.isRetreatingHome &&
            u.isIdle()
     );
 
@@ -301,6 +319,7 @@ export class WorkerAI {
         const match = this.economy.logistics.matchDemand((d) => {
           const b = this.economy.getBuilding(d.buildingIndex);
           if (!b || b.ownerId !== ownerId) return false;
+          if (!this.economy.isBuildingConnectedToCastle(b)) return false;
           if (b.constructionProgress < 1.0 && b.constructionPaused) return false;
           const room = this.economy.getRemainingInputRoom(b, d.type);
           if (room <= 0) return false;
@@ -447,6 +466,12 @@ export class WorkerAI {
         continue;
       }
 
+      if (!this.economy.isBuildingConnectedToCastle(building)) {
+        building.activelyProducing = false;
+        building.workerDriven = false;
+        continue;
+      }
+
       if (building.constructionProgress >= 1.0) {
         const isMulti = building.assignedSettlers.length > 1;
         if (isMulti) {
@@ -460,7 +485,7 @@ export class WorkerAI {
           this.map,
           this.visualEvents,
           this.tickCount,
-          this.nationResolver(building.ownerId),
+          (building.visualNation as BuildingSpriteNation | undefined) ?? this.nationResolver(building.ownerId),
         );
         if (isMulti) {
           if (unit.workPhase === 'working') workingBuildings.add(building.index);
@@ -512,15 +537,15 @@ export class WorkerAI {
       const amount = unit.carrying.amount;
       const accepted = this.economy.depositBuildingInput(building, res, amount);
       if (building.constructionProgress < 1.0 && building.constructionDeferredPayment && accepted > 0) {
-        this.economy.removeResource(res, accepted, building.ownerId);
+        this.economy.removeResource(res, accepted, building.ownerId, false);
       }
       const overflow = amount - accepted;
       if (overflow > 0) {
         const dx = flagBlocked ? Math.round(unit.x) : flagTile.x;
         const dy = flagBlocked ? Math.round(unit.y) : flagTile.y;
         for (let k = 0; k < overflow; k++) {
-          if (!this.economy.logistics.spawnItem(res, dx, dy)) {
-            this.economy.logistics.spawnItem(res, dx, dy, true);
+          if (!this.economy.logistics.spawnItem(res, dx, dy, false, unit.ownerId)) {
+            this.economy.logistics.spawnItem(res, dx, dy, true, unit.ownerId);
           }
         }
       }
@@ -607,7 +632,8 @@ export class WorkerAI {
            u.recruitBarracksIndex === null &&
            u.carrying === null &&
            u.logisticsTargetItemId === null &&
-           u.logisticsTargetBuildingIndex === null
+           u.logisticsTargetBuildingIndex === null &&
+           !u.isRetreatingHome
     );
 
     if (idleSettlers.length === 0) return;
@@ -635,6 +661,7 @@ export class WorkerAI {
       if (!requiresSettler(building.kind)) continue;
       if (building.assignedSettlers.length >= building.maxSettlers) continue;
       if (building.destructionTimer !== null) continue;
+      if (!this.economy.isBuildingConnectedToCastle(building)) continue;
 
       // For Player 1, skip if no Tool is available to equip the worker
       if (ownerId === 1 && this.economy.getResource(ResourceType.Tools) < 1) {
@@ -704,7 +731,8 @@ export class WorkerAI {
         unit.carrying !== null ||
         unit.logisticsTargetItemId !== null ||
         unit.logisticsTargetBuildingIndex !== null ||
-        unit.actionCueTimer !== 0
+        unit.actionCueTimer !== 0 ||
+        unit.isRetreatingHome
       ) {
         continue;
       }

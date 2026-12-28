@@ -224,7 +224,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           const mv = b.mineVeins;
           const pct = mv.maxAmount > 0 ? Math.round((mv.remaining / mv.maxAmount) * 100) : 0;
           const barColor =
-            mv.resource === ResourceType.Gold
+            mv.resource === ResourceType.GoldOre
               ? '#f4c44e'
               : mv.resource === ResourceType.IronOre
                 ? '#89b4e8'
@@ -283,6 +283,31 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                 <b>{t('sel.housingBonus', { cap: housingBonus })}</b>
               </span>
             </div>
+            {b.housingProduction && b.housingProduction.activityState !== 'idle' && (
+              <>
+                <div class="m-prod-top">
+                  <span
+                    class={`m-prod-state is-${b.housingProduction.activityState}`}
+                    data-testid="housing-prod-state"
+                  >
+                    {b.housingProduction.activityState === 'paused'
+                      ? t('sel.housingPaused', { count: b.housingProduction.remainingSettlers })
+                      : t('sel.housingSpawning', { count: b.housingProduction.remainingSettlers })}
+                  </span>
+                  <span class="m-prod-eta" data-testid="housing-prod-eta">
+                    {b.housingProduction.nextReadySeconds !== null
+                      ? t('m.sel.nextReady', { sec: b.housingProduction.nextReadySeconds })
+                      : '—'}
+                  </span>
+                </div>
+                <div class="m-prod-track" data-testid="housing-prod-bar">
+                  <div
+                    class={`m-prod-fill is-${b.housingProduction.activityState}`}
+                    style={{ width: `${Math.round(b.housingProduction.progress * 100)}%` }}
+                  />
+                </div>
+              </>
+            )}
             <div class="m-vein-hint">
               {isResidenceBuilding(b.kind)
                 ? t('sel.housingNote', {
@@ -298,22 +323,34 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           <div class="m-prod-card m-war-card" data-testid="castle-promotion-card">
             <div class="m-prod-top">
               <span class="m-prod-lbl">{t('m.castle.promoTitle')}</span>
-              <span class="m-war-stock">
-                <span class="m-prod-chip">
+              <span class="m-war-stock" title={t('m.castle.promoStockHint')}>
+                <span class="m-prod-chip" data-testid="castle-promo-gold">
                   <ResourceIcon resource={ResourceType.Gold} size={13} />
-                  <b>{state.resources[ResourceType.Gold] ?? 0}</b>
+                  <b>{b.castleGoldStored}</b>
                 </span>
                 {(() => {
                   const drinkRes = getMedicineResourceForNation(state.nation);
                   return (
-                    <span class="m-prod-chip">
+                    <span class="m-prod-chip" data-testid="castle-promo-drink">
                       <ResourceIcon resource={drinkRes} size={13} />
-                      <b>{state.resources[drinkRes] ?? 0}</b>
+                      <b>{b.castleDrinkStored}</b>
                     </span>
                   );
                 })()}
               </span>
             </div>
+            {(() => {
+              const drinkRes = getMedicineResourceForNation(state.nation);
+              const needsExternal =
+                b.castlePromotionGroups.some((g) => g.nextRank !== null && !g.canAfford) &&
+                ((state.resources[ResourceType.Gold] ?? 0) > b.castleGoldStored ||
+                  (state.resources[drinkRes] ?? 0) > b.castleDrinkStored);
+              return needsExternal ? (
+                <div class="m-vein-hint" data-testid="castle-promo-warehouse-hint">
+                  {t('m.castle.promoStockHint')}
+                </div>
+              ) : null;
+            })()}
             {b.castlePromotionGroups.length === 0 ? (
               <div class="m-vein-hint">{t('m.castle.noSoldiers')}</div>
             ) : (
@@ -1103,7 +1140,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           : t('m.sel.veinSmall');
     const barColor = isDepleted
       ? '#7e848c'
-      : v.resource === ResourceType.Gold
+      : v.resource === ResourceType.GoldOre
         ? '#f4c44e'
         : v.resource === ResourceType.IronOre
           ? '#89b4e8'

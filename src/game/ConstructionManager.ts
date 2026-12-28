@@ -8,7 +8,7 @@
  * worker units (digger, carriers, builder) that pathfind to/from the site.
  */
 
-import { BuildingType, ResourceType, CostItem, buildCost, buildTime } from '../economy/types';
+import { BuildingType, ResourceType, CostItem, buildCost } from '../economy/types';
 import { BuildingData, Economy } from './Economy';
 import { UnitManager } from './UnitManager';
 import { UnitKind, UnitState } from './types';
@@ -222,8 +222,8 @@ export class ConstructionManager {
       }
       economy.addResource(item.resource, item.amount, building.ownerId);
       for (let i = 0; i < item.amount; i++) {
-        if (!economy.logistics.spawnItem(item.resource, dropX, dropY)) {
-          economy.logistics.spawnItem(item.resource, dropX, dropY, true);
+        if (!economy.logistics.spawnItem(item.resource, dropX, dropY, false, building.ownerId)) {
+          economy.logistics.spawnItem(item.resource, dropX, dropY, true, building.ownerId);
         }
       }
     }
@@ -252,7 +252,7 @@ export class ConstructionManager {
     };
   }
 
-  /** Resume a previously paused incomplete construction site. */
+  /** Resume a previously paused incomplete construction site at the back of the construction queue. */
   resumeSite(buildingIndex: number, economy: Economy): PauseConstructionResult {
     const building = economy.getBuilding(buildingIndex);
     const site = this.sites.get(buildingIndex);
@@ -260,9 +260,15 @@ export class ConstructionManager {
       return { ok: false, paused: false, releasedFromSite: [], releasedInFlight: 0, totalFreed: 0 };
     }
 
+    const wasPaused = Boolean(site?.paused || building.constructionPaused);
     building.constructionPaused = false;
     if (site) {
       site.paused = false;
+      if (wasPaused) {
+        site.highPriority = false;
+        this.sites.delete(buildingIndex);
+        this.sites.set(buildingIndex, site);
+      }
       for (const cost of site.requiredMaterials) {
         const disc = cost.resource as number;
         site.deliveredMaterials[disc] = building.inputBuffer[disc] || 0;
@@ -399,6 +405,10 @@ export class ConstructionManager {
       if (site.paused || building.constructionPaused) {
         site.paused = true;
         building.constructionPaused = true;
+        economy.logistics.removeDemand(buildingIndex);
+        continue;
+      }
+      if (!economy.isBuildingConnectedToCastle(building)) {
         economy.logistics.removeDemand(buildingIndex);
         continue;
       }
@@ -629,16 +639,17 @@ export class ConstructionManager {
     builder.state = UnitState.Working;
     builder.path = null;
 
-    // Advance construction progress
-    const bt = buildTime(site.kind);
+    // Advance construction progress (every non-Castle building requires real build time)
+    const rawBt = economy.getBuildTime(site.kind);
+    const bt = site.kind === BuildingType.Castle ? rawBt : Math.max(20, rawBt);
     if (bt > 0) {
       building.constructionProgress += (1.0 / bt) * this.speedMultiplier;
     } else {
       building.constructionProgress = 1.0;
     }
 
-    // 6. Construction complete
-    if (building.constructionProgress >= 1.0) {
+    // 6. Construction complete (epsilon handles IEEE-754 sums like 30 * (1/30) = 0.9999999999999999)
+    if (building.constructionProgress >= 1.0 - 1e-6) {
       building.constructionProgress = 1.0;
       building.isActive = true;
       for (const cost of site.requiredMaterials) {
@@ -675,7 +686,8 @@ export class ConstructionManager {
              u.recruitBarracksIndex === null &&
              u.carrying === null &&
              u.logisticsTargetItemId === null &&
-             u.logisticsTargetBuildingIndex === null
+             u.logisticsTargetBuildingIndex === null &&
+             !u.isRetreatingHome
       )
       .sort(
         (a, b) =>
@@ -732,7 +744,8 @@ export class ConstructionManager {
              u.recruitBarracksIndex === null &&
              u.carrying === null &&
              u.logisticsTargetItemId === null &&
-             u.logisticsTargetBuildingIndex === null
+             u.logisticsTargetBuildingIndex === null &&
+             !u.isRetreatingHome
       )
       .sort(
         (a, b) =>
@@ -993,8 +1006,8 @@ export class ConstructionManager {
       if (u.carrying !== null) {
         const dx = Math.round(u.x);
         const dy = Math.round(u.y);
-        if (!economy.logistics.spawnItem(u.carrying.resource, dx, dy)) {
-          economy.logistics.spawnItem(u.carrying.resource, dx, dy, true);
+        if (!economy.logistics.spawnItem(u.carrying.resource, dx, dy, false, u.ownerId)) {
+          economy.logistics.spawnItem(u.carrying.resource, dx, dy, true, u.ownerId);
         }
         released += u.carrying.amount;
         u.carrying = null;

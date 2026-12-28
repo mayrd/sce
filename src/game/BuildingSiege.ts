@@ -9,6 +9,7 @@
 
 import { Economy } from './Economy';
 import { Map as GameMap } from './Map';
+import { Pathfinder } from './Pathfinder';
 import { Unit } from './Unit';
 import { UnitManager } from './UnitManager';
 import { UnitKind, UnitStance, UnitState } from './types';
@@ -51,18 +52,36 @@ export function findBuildingPerimeterTiles(
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        if (r > 2 && Math.hypot(dx, dy) > 4.0) continue;
         const tx = Math.round(bx + dx);
         const ty = Math.round(by + dy);
         const key = `${tx},${ty}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        if (!map.isPassable(tx, ty)) continue;
+        if (!Pathfinder.isPassable(map, tx, ty)) continue;
         const approachDist =
           fromX !== undefined && fromY !== undefined ? Math.hypot(tx - fromX, ty - fromY) : 0;
         candidates.push({ x: tx, y: ty, score: r * 10 + approachDist });
       }
     }
     if (candidates.length >= count) break;
+  }
+
+  if (candidates.length === 0) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const tx = Math.round(bx + dx);
+        const ty = Math.round(by + dy);
+        const key = `${tx},${ty}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (!Pathfinder.isPassable(map, tx, ty)) continue;
+        const approachDist =
+          fromX !== undefined && fromY !== undefined ? Math.hypot(tx - fromX, ty - fromY) : 0;
+        candidates.push({ x: tx, y: ty, score: 10 + approachDist });
+      }
+    }
   }
 
   candidates.sort((a, b) => a.score - b.score);

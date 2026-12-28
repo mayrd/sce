@@ -233,11 +233,18 @@ export type BuildingDoorSuffix =
   | 'brewery'
   | 'smelter'
   | 'toolsmith'
-  | 'weaponsmith';
+  | 'weaponsmith'
+  | 'residence_s'
+  | 'residence_m';
 
 /** Map a worker/production BuildingType to its sprite suffix in `buildings_atlas.json`. */
 export function buildingDoorSuffix(kind: BuildingType): BuildingDoorSuffix {
   switch (kind) {
+    case BuildingType.SmallResidence:
+      return 'residence_s';
+    case BuildingType.MediumResidence:
+    case BuildingType.LargeResidence:
+      return 'residence_m';
     case BuildingType.Woodcutter:
       return 'woodcutter';
     case BuildingType.Forester:
@@ -319,6 +326,8 @@ export const BUILDING_DOOR_ANCHORS: Record<
     smelter: { x: -23, y: -11, w: 8, h: 12, side: 'left', style: 'door' },
     toolsmith: { x: 30, y: -2, w: 8, h: 13, side: 'right', style: 'door' },
     weaponsmith: { x: -23, y: -7, w: 8, h: 12, side: 'left', style: 'door' },
+    residence_s: { x: 12, y: -5, w: 8, h: 12, side: 'right', style: 'door' },
+    residence_m: { x: -26, y: -3, w: 8, h: 12, side: 'left', style: 'door' },
   },
   vikings: {
     woodcutter: { x: -19, y: -10, w: 8, h: 12, side: 'left', style: 'door' },
@@ -337,6 +346,8 @@ export const BUILDING_DOOR_ANCHORS: Record<
     smelter: { x: 14, y: -7, w: 8, h: 12, side: 'right', style: 'door' },
     toolsmith: { x: 17, y: -8, w: 8, h: 12, side: 'right', style: 'door' },
     weaponsmith: { x: -21, y: -9, w: 8, h: 12, side: 'left', style: 'door' },
+    residence_s: { x: -5, y: -2, w: 8, h: 12, side: 'left', style: 'door' },
+    residence_m: { x: -16, y: -6, w: 9, h: 13, side: 'left', style: 'door' },
   },
   incas: {
     woodcutter: { x: -18, y: -3, w: 8, h: 12, side: 'left', style: 'door' },
@@ -355,6 +366,8 @@ export const BUILDING_DOOR_ANCHORS: Record<
     smelter: { x: 4, y: -13, w: 8, h: 12, side: 'right', style: 'door' },
     toolsmith: { x: -9, y: -6, w: 8, h: 13, side: 'left', style: 'door' },
     weaponsmith: { x: -5, y: -9, w: 8, h: 12, side: 'left', style: 'open' },
+    residence_s: { x: -13, y: -4, w: 9, h: 13, side: 'left', style: 'arch' },
+    residence_m: { x: -14, y: -10, w: 9, h: 13, side: 'left', style: 'arch' },
   },
   egyptians: {
     woodcutter: { x: -7, y: -5, w: 8, h: 12, side: 'right', style: 'door' },
@@ -373,6 +386,8 @@ export const BUILDING_DOOR_ANCHORS: Record<
     smelter: { x: -20, y: -6, w: 8, h: 12, side: 'left', style: 'door' },
     toolsmith: { x: -7, y: -10, w: 8, h: 12, side: 'right', style: 'open' },
     weaponsmith: { x: -12, y: -9, w: 9, h: 13, side: 'left', style: 'arch' },
+    residence_s: { x: -15, y: -2, w: 9, h: 13, side: 'left', style: 'arch' },
+    residence_m: { x: -14, y: -3, w: 8, h: 13, side: 'left', style: 'arch' },
   },
   ottomans: {
     woodcutter: { x: 13, y: -3, w: 8, h: 12, side: 'right', style: 'door' },
@@ -391,6 +406,8 @@ export const BUILDING_DOOR_ANCHORS: Record<
     smelter: { x: -20, y: -6, w: 9, h: 13, side: 'left', style: 'arch' },
     toolsmith: { x: -22, y: -6, w: 9, h: 13, side: 'left', style: 'arch' },
     weaponsmith: { x: -22, y: -7, w: 9, h: 13, side: 'left', style: 'arch' },
+    residence_s: { x: -14, y: -2, w: 9, h: 13, side: 'left', style: 'arch' },
+    residence_m: { x: -16, y: -2, w: 9, h: 13, side: 'left', style: 'arch' },
   },
   greeks: {
     woodcutter: { x: 4, y: -4, w: 8, h: 12, side: 'right', style: 'door' },
@@ -409,6 +426,8 @@ export const BUILDING_DOOR_ANCHORS: Record<
     smelter: { x: 13, y: -7, w: 9, h: 13, side: 'right', style: 'arch' },
     toolsmith: { x: -17, y: -6, w: 8, h: 13, side: 'left', style: 'door' },
     weaponsmith: { x: 10, y: -8, w: 9, h: 13, side: 'right', style: 'arch' },
+    residence_s: { x: 10, y: -4, w: 8, h: 12, side: 'right', style: 'door' },
+    residence_m: { x: -14, y: -4, w: 8, h: 12, side: 'left', style: 'door' },
   },
 };
 
@@ -1222,9 +1241,7 @@ function consumeWorkshopPlan(building: BuildingData, economy: Economy, plan: Wor
   for (const inp of plan.inputs) {
     const disc = inp.resource as number;
     building.inputBuffer[disc] = Math.max(0, (building.inputBuffer[disc] ?? 0) - inp.amount);
-    if (building.ownerId === 1) {
-      economy.resources[disc] = Math.max(0, (economy.resources[disc] ?? 0) - inp.amount);
-    }
+    economy.consumeStockpile(inp.resource, inp.amount, building.ownerId);
   }
 }
 
@@ -1234,12 +1251,10 @@ function refundWorkshopInputs(unit: Unit, building: BuildingData, economy: Econo
   for (const inp of unit.pendingWorkshopInputs) {
     const accepted = economy.depositBuildingInput(building, inp.resource, inp.amount);
     const overflow = inp.amount - accepted;
-    if (building.ownerId === 1) {
-      economy.addResource(inp.resource, inp.amount);
-    }
+    economy.addResource(inp.resource, inp.amount, building.ownerId);
     for (let i = 0; i < overflow; i++) {
-      if (!economy.logistics.spawnItem(inp.resource, drop.x, drop.y)) {
-        economy.logistics.spawnItem(inp.resource, drop.x, drop.y, true);
+      if (!economy.logistics.spawnItem(inp.resource, drop.x, drop.y, false, building.ownerId)) {
+        economy.logistics.spawnItem(inp.resource, drop.x, drop.y, true, building.ownerId);
       }
     }
   }
@@ -2289,7 +2304,7 @@ export function computeBuildingProductionInfo(
       inputs.push({
         resource: food,
         stored: building.inputBuffer[food as number] ?? 0,
-        capacity: 2,
+        capacity: economy.getBuildingInputCap(building, food),
         requiredPerCycle: 1,
         isFavorite: food === fav,
       });
@@ -2299,7 +2314,7 @@ export function computeBuildingProductionInfo(
       inputs.push({
         resource: inp.resource,
         stored: building.inputBuffer[inp.resource as number] ?? 0,
-        capacity: Math.max(inp.amount, 2),
+        capacity: economy.getBuildingInputCap(building, inp.resource),
         requiredPerCycle: inp.amount,
       });
     }
