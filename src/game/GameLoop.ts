@@ -5,8 +5,9 @@
  * Fully migrated from engine/src/lib.rs game loop logic.
  */
 
-import { Economy } from './Economy';
+import { Economy, type BuildingData } from './Economy';
 import { UnitManager } from './UnitManager';
+import type { Unit } from './Unit';
 import { Map as GameMap } from './Map';
 import { Nation } from './Nation';
 import type { CouchNation } from './CouchMatchSetup';
@@ -34,6 +35,7 @@ import { getBuildingFootprintRadius } from './BuildCapabilities';
 import { findBuildingPerimeterTiles, getBuildingSiegeRange, SiegeHitEvent, tickBuildingSiege } from './BuildingSiege';
 import {
   hasDefendingSwordsmen,
+  isMilitaryGarrisonBuilding,
   isTowerBuilding,
   tickTowerArcherFire,
   tickTowerDuelsAndCapture,
@@ -129,6 +131,7 @@ export class GameLoop {
   private trackedEnemyUnits = new Set<number>();
   private autoGarrisonPausedUntil = new Map<number, number>();
   private spawnedHousingBuildingIds = new Set<number>();
+  private spottedRaidKeys = new Set<string>();
 
   /** Temporarily suppress auto-garrison for a building (e.g. after manually deploying soldiers). */
   pauseAutoGarrisonForBuilding(buildingIndex: number, ticks = 75): void {
@@ -444,28 +447,8 @@ export class GameLoop {
     for (const ai of ais) {
       ai.tick();
       if (typeof ai.consumeRaidEvents === 'function') {
-        for (const raid of ai.consumeRaidEvents()) {
-          this.alertInbox.push(
-            {
-              category: 'warfare',
-              code: 'enemy_raid',
-              params: { count: raid.count },
-              title: 'Incoming Enemy Raid!',
-              detail: `${raid.count} enemy raiders spotted marching toward your settlement.`,
-              x: Math.round(raid.fromX),
-              y: Math.round(raid.fromY),
-              tick: this.state.ticks,
-              dedupeKey: `enemy-raid-${ai.ownerId}`,
-            },
-            180,
-          );
-          this.combatVisualEvents.push({
-            type: 'raid_warning',
-            x: raid.fromX,
-            y: raid.fromY,
-            ownerId: ai.ownerId,
-          });
-        }
+        // Drain queued AI dispatch records; player alerts fire only once raiders are visible & targeting a local tower.
+        ai.consumeRaidEvents();
       }
     }
     // Diplomacy tick (ceasefire countdown & allied Gold dividends)
@@ -514,8 +497,166 @@ export class GameLoop {
       this.updateVisibilityCulled();
     }
 
+    // Emit enemy raid alerts only once hostile raiders are visible and targeting a local tower/garrison building
+    this.tickVisibleRaidAlerts();
+
     // Track cumulative match statistics & rolling timeline
     this.tickMatchStats();
+  }
+
+  /** True when tile (x, y) is currently visible to the local player (including off-camera allied vision). */
+  public isPositionVisibleToLocalPlayer(x: number, y: number): boolean {
+    if (this.state.showFullMap) return true;
+    const tx = Math.round(x);
+    const ty = Math.round(y);
+    if ((this.map.get(tx, ty)?.visibility ?? 0) > 0) return true;
+
+    // Mirror updateVisibility() radii so off-camera GuardTowers/Castles/Scouts spot raiders on culled ticks.
+    if (typeof this.economy?.getCompleteBuildings === 'function') {
+      for (const building of this.economy.getCompleteBuildings()) {
+        if (!this.canSeeOwner(building.ownerId)) continue;
+        const isMajor =
+          building.kind === BuildingType.Castle ||
+          building.kind === BuildingType.Fortress ||
+          building.kind === BuildingType.GuardTower;
+        const radius = isMajor ? 14 : 9;
+        if (Math.hypot(tx - building.x, ty - building.y) < radius) return true;
+      }
+    }
+    if (typeof this.unitManager?.getAliveUnits === 'function') {
+      for (const unit of this.unitManager.getAliveUnits()) {
+        if (!this.canSeeOwner(unit.ownerId) || unit.isInsideBuilding || unit.isGarrisoned()) continue;
+        const radius = unit.kind === UnitKind.Scout ? SCOUT_VISION_RADIUS : 7;
+        if (Math.hypot(tx - Math.floor(unit.x), ty - Math.floor(unit.y)) < radius) return true;
+      }
+    }
+    return false;
+  }
+
+  private getTargetedLocalMilitaryBuilding(u: Unit): BuildingData | null {
+    for (const idx of [u.assaultTargetBuildingIndex, u.attackBuildingIndex]) {
+      if (idx === null) continue;
+      const b = this.economy.getBuilding(idx);
+      if (
+        b &&
+        b.ownerId === this.localPlayerId &&
+        b.hp > 0 &&
+        b.destructionTimer === null &&
+        isMilitaryGarrisonBuilding(b.kind)
+      ) {
+        return b;
+      }
+    }
+    return null;
+  }
+
+  private seedSpottedRaidKeys(): void {
+    this.spottedRaidKeys.clear();
+    if (!Array.isArray(this.economy?.buildings) || typeof this.unitManager?.getAliveUnits !== 'function') return;
+    for (const u of this.unitManager.getAliveUnits()) {
+      if (
+        !u.canFight() ||
+        u.isGarrisoned() ||
+        u.isInsideBuilding ||
+        u.ownerId === this.localPlayerId ||
+        !this.diplomacy.isHostile(this.localPlayerId, u.ownerId)
+      ) {
+        continue;
+      }
+      const targetB = this.getTargetedLocalMilitaryBuilding(u);
+      if (!targetB || !this.isPositionVisibleToLocalPlayer(u.x, u.y)) continue;
+      this.spottedRaidKeys.add(`${u.id}:${targetB.index}`);
+    }
+  }
+
+  /** Alert the local player only once a hostile combat soldier is visible and targeting a local tower/military building. */
+  private tickVisibleRaidAlerts(): void {
+    if (!Array.isArray(this.economy?.buildings) || typeof this.unitManager?.getAliveUnits !== 'function') return;
+
+    const activeTargetByUnit = new Map<number, BuildingData>();
+    const visibleGroups = new Map<string, { attackerOwnerId: number; targetB: BuildingData; raiders: Unit[] }>();
+
+    for (const u of this.unitManager.getAliveUnits()) {
+      if (
+        !u.canFight() ||
+        u.isGarrisoned() ||
+        u.isInsideBuilding ||
+        u.ownerId === this.localPlayerId ||
+        !this.diplomacy.isHostile(this.localPlayerId, u.ownerId)
+      ) {
+        continue;
+      }
+      const targetB = this.getTargetedLocalMilitaryBuilding(u);
+      if (!targetB) continue;
+      activeTargetByUnit.set(u.id, targetB);
+      if (!this.isPositionVisibleToLocalPlayer(u.x, u.y)) continue;
+
+      const groupKey = `${u.ownerId}:${targetB.index}`;
+      let group = visibleGroups.get(groupKey);
+      if (!group) {
+        group = { attackerOwnerId: u.ownerId, targetB, raiders: [] };
+        visibleGroups.set(groupKey, group);
+      }
+      group.raiders.push(u);
+    }
+
+    for (const key of this.spottedRaidKeys) {
+      const sep = key.indexOf(':');
+      const uid = Number(key.slice(0, sep));
+      const bidx = Number(key.slice(sep + 1));
+      if (activeTargetByUnit.get(uid)?.index !== bidx) {
+        this.spottedRaidKeys.delete(key);
+      }
+    }
+
+    for (const group of visibleGroups.values()) {
+      const hasUnspotted = group.raiders.some(
+        (r) => !this.spottedRaidKeys.has(`${r.id}:${group.targetB.index}`),
+      );
+      if (!hasUnspotted) continue;
+
+      for (const r of group.raiders) {
+        this.spottedRaidKeys.add(`${r.id}:${group.targetB.index}`);
+      }
+
+      let lead = group.raiders[0];
+      let bestDist = Math.hypot(lead.x - group.targetB.x, lead.y - group.targetB.y);
+      for (let i = 1; i < group.raiders.length; i++) {
+        const r = group.raiders[i];
+        const d = Math.hypot(r.x - group.targetB.x, r.y - group.targetB.y);
+        if (d < bestDist) {
+          bestDist = d;
+          lead = r;
+        }
+      }
+
+      const count = group.raiders.length;
+      const pushed = this.alertInbox.push(
+        {
+          category: 'warfare',
+          code: 'enemy_raid',
+          params: { count, buildingKind: group.targetB.kind },
+          title: 'Incoming Enemy Raid!',
+          detail:
+            count === 1
+              ? '1 enemy raider spotted marching toward your settlement.'
+              : `${count} enemy raiders spotted marching toward your settlement.`,
+          x: Math.round(lead.x),
+          y: Math.round(lead.y),
+          tick: this.state.ticks,
+          dedupeKey: `enemy-raid-${group.attackerOwnerId}-${group.targetB.index}`,
+        },
+        180,
+      );
+      if (pushed) {
+        this.combatVisualEvents.push({
+          type: 'raid_warning',
+          x: lead.x,
+          y: lead.y,
+          ownerId: group.attackerOwnerId,
+        });
+      }
+    }
   }
 
   /** Emit deduplicated jump-to-location alerts for local player completions, attacks, and stalled workshops. */
@@ -1330,6 +1471,7 @@ export class GameLoop {
     } else {
       this.refreshVisibility();
     }
+    this.seedSpottedRaidKeys();
   }
 
   load(slot = 0): boolean {
