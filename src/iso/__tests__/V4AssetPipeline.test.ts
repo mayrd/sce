@@ -22,15 +22,37 @@ const MAX_SHARD_DIM = 2048;
 
 const EXPECTED_ROMAN_BUILDINGS = [
   'romans_castle',
+  'romans_fortress',
+  'romans_tower',
+  'romans_barracks',
   'romans_residence_s',
+  'romans_residence_m',
   'romans_woodcutter',
   'romans_forester',
   'romans_sawmill',
   'romans_stonecutter',
+  'romans_mine',
+  'romans_smelter',
+  'romans_toolsmith',
+  'romans_weaponsmith',
+  'romans_storage',
   'romans_farm',
   'romans_mill',
   'romans_bakery',
-  'romans_tower',
+  'romans_fisherman',
+  'romans_waterworks',
+  'romans_butcher',
+  'romans_ranch',
+  'romans_brewery',
+  'romans_vineyard',
+  'romans_winery',
+  'romans_healer',
+] as const;
+
+const EXPECTED_ROMAN_DECORS = [
+  'romans_decor_small',
+  'romans_decor_medium',
+  'romans_decor_grand',
 ] as const;
 
 const EXPECTED_ROMAN_UNITS = [
@@ -39,6 +61,10 @@ const EXPECTED_ROMAN_UNITS = [
   'woodcutter',
   'builder',
   'swordsman',
+  'archer',
+  'farmer',
+  'geologist',
+  'miner',
 ] as const;
 
 describe('Studio Asset Pipeline v4 shards, parity & pure helpers', () => {
@@ -76,6 +102,12 @@ describe('Studio Asset Pipeline v4 shards, parity & pure helpers', () => {
       }
     }
 
+    for (const dk of EXPECTED_ROMAN_DECORS) {
+      expect(V4_MIGRATED_BUILDINGS.has(dk)).toBe(true);
+      expect(hasV4Building(dk)).toBe(true);
+      expect(allBFrames.has(dk)).toBe(true);
+    }
+
     // Dedicated 3D mechanisms
     for (let i = 0; i < 8; i++) {
       expect(allBFrames.has(`romans_mill_blades_${i}`)).toBe(true);
@@ -84,6 +116,10 @@ describe('Studio Asset Pipeline v4 shards, parity & pure helpers', () => {
     for (let i = 0; i < 4; i++) {
       expect(allBFrames.has(`romans_saw_${i}`)).toBe(true);
       expect(allBFrames.has(`romans_bakery_fire_${i}`)).toBe(true);
+      expect(allBFrames.has(`romans_mine_fire_${i}`)).toBe(true);
+    }
+    for (let i = 0; i < 2; i++) {
+      expect(allBFrames.has(`romans_minecart_${i}`)).toBe(true);
     }
 
     const allUFrames = new Set<string>();
@@ -120,17 +156,18 @@ describe('Studio Asset Pipeline v4 shards, parity & pure helpers', () => {
           expect(allUFrames.has(`romans_${role}_crouch_${d}_${f}`)).toBe(true);
         }
         for (let f = 0; f < 6; f++) expect(allUFrames.has(`romans_${role}_death_${d}_${f}`)).toBe(true);
-        if (role === 'woodcutter' || role === 'builder' || role === 'swordsman') {
+        if (role !== 'settler' && role !== 'settler_carry') {
           for (let f = 0; f < 8; f++) expect(allUFrames.has(`romans_${role}_work_${d}_${f}`)).toBe(true);
         }
       }
     }
 
-    // Legacy fallback remains false for unmigrated factions/roles
+    // Legacy fallback remains false for unmigrated factions
     expect(hasV4Building('vikings_castle')).toBe(false);
     expect(hasV4Unit('vikings', 'swordsman')).toBe(false);
-    expect(hasV4Unit('romans', 'archer')).toBe(false);
-    expect(Object.keys(manifest.buildings).length).toBeGreaterThanOrEqual(10);
+    expect(hasV4Unit('egyptians', 'archer')).toBe(false);
+    expect(Object.keys(manifest.buildings).length).toBeGreaterThanOrEqual(29);
+    expect(Object.keys(manifest.units).length).toBeGreaterThanOrEqual(9);
   });
 
   test('pure v4 animation math helpers map directions, death collapse, work/idle cycles, and carry offsets', () => {

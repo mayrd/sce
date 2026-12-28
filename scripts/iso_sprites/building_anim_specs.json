@@ -111,60 +111,60 @@
     ]
   },
   "romans_mine": {
-    "roofRidgeY": -48,
+    "roofRidgeY": -37.6,
     "mineRail": {
-      "outerX": -23,
-      "outerY": 5,
-      "archX": 4,
-      "archY": -11,
+      "outerX": -24.32,
+      "outerY": 10.59,
+      "archX": -5.76,
+      "archY": 0.53,
       "dir": "sw_ne",
-      "fireX": -1,
-      "fireY": -22,
-      "lanternX": 5,
-      "lanternY": -21
+      "fireX": -4.48,
+      "fireY": -7.16,
+      "lanternX": 2.88,
+      "lanternY": -4.99
     }
   },
   "romans_fisherman": {
-    "roofRidgeY": -48,
+    "roofRidgeY": -44.3,
     "chimneys": [
       {
-        "x": 11,
-        "y": -40,
+        "x": 11.52,
+        "y": -48.45,
         "style": "light",
-        "scale": 0.48
+        "scale": 0.46
       }
     ],
     "windows": [
       {
-        "x": -1,
-        "y": -22,
-        "scale": 0.45
+        "x": 13.88,
+        "y": -13.62,
+        "scale": 0.42
       }
     ]
   },
   "romans_waterworks": {
-    "roofRidgeY": -52,
+    "roofRidgeY": -34.5,
+    "steam": [
+      {
+        "x": 8.96,
+        "y": -2.36,
+        "scale": 0.4
+      }
+    ],
     "waterSpouts": [
       {
-        "x": 34,
-        "y": -20,
-        "dropH": 10,
-        "basinX": 34,
-        "basinY": -11
+        "x": 13.44,
+        "y": -14.79,
+        "dropH": 14.8,
+        "basinX": 8.96,
+        "basinY": -0.01
       }
     ],
     "well": {
-      "x": -15,
-      "y": -16,
+      "x": -14.08,
+      "y": -13.3,
       "bobAmp": 2.2
-    },
-    "steam": [
-      {
-        "x": 34,
-        "y": -14,
-        "scale": 0.4
-      }
-    ]
+    }
   },
   "romans_farm": {
     "roofRidgeY": -50.9,
@@ -237,57 +237,57 @@
     ]
   },
   "romans_butcher": {
-    "roofRidgeY": -58,
+    "roofRidgeY": -47.4,
     "chimneys": [
       {
-        "x": -4,
-        "y": -60,
+        "x": -3.84,
+        "y": -61.03,
         "style": "warm",
         "scale": 0.56
       }
     ],
     "windows": [
       {
-        "x": 14,
-        "y": -22,
-        "scale": 0.46
+        "x": 14.92,
+        "y": -14.61,
+        "scale": 0.44
       }
     ]
   },
   "romans_ranch": {
-    "roofRidgeY": -50,
+    "roofRidgeY": -45.0,
     "chimneys": [
       {
-        "x": 6,
-        "y": -41,
+        "x": 6.4,
+        "y": -53.85,
         "style": "light",
-        "scale": 0.48
+        "scale": 0.46
       }
     ],
     "windows": [
       {
-        "x": -16,
-        "y": -22,
-        "scale": 0.45
+        "x": -18.89,
+        "y": -23.21,
+        "scale": 0.42
       }
     ],
     "paddock": {
       "corners": [
         {
-          "x": 17,
-          "y": -4
+          "x": -5.12,
+          "y": 7.39
         },
         {
-          "x": 29,
-          "y": -11
+          "x": 7.68,
+          "y": 13.78
         },
         {
-          "x": 39,
-          "y": -6
+          "x": 21.76,
+          "y": 6.75
         },
         {
-          "x": 27,
-          "y": 0
+          "x": 8.96,
+          "y": 0.35
         }
       ],
       "animalScale": 0.52,
@@ -296,135 +296,135 @@
     }
   },
   "romans_brewery": {
-    "roofRidgeY": -68,
+    "roofRidgeY": -52.7,
     "chimneys": [
       {
-        "x": -20,
-        "y": -60,
+        "x": -2.56,
+        "y": -66.27,
         "style": "warm",
-        "scale": 0.64
+        "scale": 0.62
       },
       {
-        "x": -33,
-        "y": -36,
+        "x": 13.44,
+        "y": -45.71,
         "style": "light",
-        "scale": 0.48
-      }
-    ],
-    "steam": [
-      {
-        "x": -27,
-        "y": -10,
-        "scale": 0.55
+        "scale": 0.46
       }
     ],
     "windows": [
       {
-        "x": -2,
-        "y": -42,
-        "scale": 0.48
+        "x": 15.16,
+        "y": -20.87,
+        "scale": 0.44
+      }
+    ],
+    "steam": [
+      {
+        "x": -24.68,
+        "y": -10.44,
+        "scale": 0.52
       }
     ]
   },
   "romans_smelter": {
-    "roofRidgeY": -64,
+    "roofRidgeY": -51.3,
     "chimneys": [
       {
-        "x": 17,
-        "y": -61,
+        "x": 13.44,
+        "y": -40.43,
         "style": "soot",
-        "scale": 0.78
+        "scale": 0.76
       }
     ],
     "fires": [
       {
-        "x": 12,
-        "y": -16,
+        "x": 5.12,
+        "y": 2.11,
         "kind": "furnace",
-        "scale": 0.78,
+        "scale": 0.74,
         "idleEmbers": true
-      }
-    ],
-    "steam": [
-      {
-        "x": 3,
-        "y": -11,
-        "scale": 0.42
       }
     ],
     "windows": [
       {
-        "x": -22,
-        "y": -30,
-        "scale": 0.45
+        "x": -23.17,
+        "y": -22.32,
+        "scale": 0.44
+      }
+    ],
+    "steam": [
+      {
+        "x": -11.52,
+        "y": 0.83,
+        "scale": 0.42
       }
     ]
   },
   "romans_toolsmith": {
-    "roofRidgeY": -58,
+    "roofRidgeY": -48.2,
     "chimneys": [
       {
-        "x": -18,
-        "y": -51,
+        "x": -6.4,
+        "y": -64.46,
         "style": "soot",
         "scale": 0.68
       }
     ],
     "fires": [
       {
-        "x": -14,
-        "y": -20,
+        "x": -19.25,
+        "y": -6.46,
         "kind": "forge",
-        "scale": 0.72,
+        "scale": 0.66,
         "idleEmbers": true
-      }
-    ],
-    "steam": [
-      {
-        "x": -8,
-        "y": -10,
-        "scale": 0.42
       }
     ],
     "windows": [
       {
-        "x": -34,
-        "y": -26,
-        "scale": 0.45
+        "x": 12.59,
+        "y": -17.54,
+        "scale": 0.44
+      }
+    ],
+    "steam": [
+      {
+        "x": 2.89,
+        "y": 3.23,
+        "scale": 0.4
       }
     ]
   },
   "romans_weaponsmith": {
-    "roofRidgeY": -62,
+    "roofRidgeY": -49.7,
     "chimneys": [
       {
-        "x": 12,
-        "y": -57,
+        "x": 14.72,
+        "y": -58.38,
         "style": "soot",
         "scale": 0.72
       }
     ],
     "fires": [
       {
-        "x": 17,
-        "y": -14,
+        "x": 0.0,
+        "y": 0.15,
         "kind": "forge",
-        "scale": 0.74,
+        "scale": 0.7,
         "idleEmbers": true
-      }
-    ],
-    "steam": [
-      {
-        "x": 6,
-        "y": -6,
-        "scale": 0.42
       }
     ],
     "windows": [
       {
-        "x": -18,
-        "y": -32,
-        "scale": 0.45
+        "x": -20.65,
+        "y": -22.46,
+        "scale": 0.44
+      }
+    ],
+    "steam": [
+      {
+        "x": -8.96,
+        "y": 4.03,
+        "scale": 0.42
       }
     ]
   },
@@ -452,34 +452,34 @@
     ]
   },
   "romans_residence_m": {
-    "roofRidgeY": -62,
+    "roofRidgeY": -55.4,
     "chimneys": [
       {
-        "x": 12,
-        "y": -56,
+        "x": 12.8,
+        "y": -59.51,
         "style": "light",
         "scale": 0.52
       }
     ],
     "windows": [
       {
-        "x": -10,
-        "y": -36,
-        "scale": 0.45
+        "x": -18.12,
+        "y": -26.9,
+        "scale": 0.44
       },
       {
-        "x": 0,
-        "y": -22,
-        "scale": 0.45
+        "x": 16.26,
+        "y": -22.08,
+        "scale": 0.44
       }
     ]
   },
   "romans_storage": {
-    "roofRidgeY": -58,
+    "roofRidgeY": -49.0,
     "windows": [
       {
-        "x": -8,
-        "y": -22,
+        "x": 19.76,
+        "y": -14.1,
         "scale": 0.42
       }
     ]
@@ -514,74 +514,91 @@
     }
   },
   "romans_fortress": {
-    "roofRidgeY": -82,
+    "roofRidgeY": -63.7,
+    "windows": [
+      {
+        "x": -16.87,
+        "y": -31.5,
+        "scale": 0.44
+      },
+      {
+        "x": -4.07,
+        "y": -25.11,
+        "scale": 0.44
+      },
+      {
+        "x": 13.0,
+        "y": -27.68,
+        "scale": 0.44
+      }
+    ],
     "banner": {
-      "x": 11,
-      "y": -84,
+      "x": 0.64,
+      "y": -76.57,
       "scale": 1.0
     }
   },
   "romans_barracks": {
-    "roofRidgeY": -50,
+    "roofRidgeY": -50.5,
     "windows": [
       {
-        "x": -16,
-        "y": -26,
-        "scale": 0.45
+        "x": -19.2,
+        "y": -23.67,
+        "scale": 0.42
       }
     ]
   },
   "romans_healer": {
-    "roofRidgeY": -50,
+    "roofRidgeY": -45.0,
     "chimneys": [
       {
-        "x": 6,
-        "y": -44,
+        "x": 13.44,
+        "y": -50.71,
         "style": "light",
-        "scale": 0.48
+        "scale": 0.46
       }
     ],
     "windows": [
       {
-        "x": -2,
-        "y": -28,
-        "scale": 0.45
+        "x": 17.0,
+        "y": -13.43,
+        "scale": 0.42
       }
     ]
   },
   "romans_vineyard": {
-    "roofRidgeY": -48,
+    "roofRidgeY": -43.5,
     "chimneys": [
       {
-        "x": -22,
-        "y": -44,
+        "x": -1.92,
+        "y": -57.42,
         "style": "light",
-        "scale": 0.5
+        "scale": 0.46
       }
     ],
     "windows": [
       {
-        "x": -34,
-        "y": -18,
-        "scale": 0.45
+        "x": -12.3,
+        "y": -22.4,
+        "scale": 0.42
       }
     ]
   },
   "romans_winery": {
-    "roofRidgeY": -74,
+    "roofRidgeY": -54.6,
     "chimneys": [
       {
-        "x": -16,
-        "y": -70,
+        "x": -3.84,
+        "y": -67.57,
         "style": "warm",
-        "scale": 0.56
+        "scale": 0.52
       }
     ],
     "windows": [
       {
-        "x": 16,
-        "y": -40,
-        "scale": 0.46
+        "x": 12.79,
+        "y": -25.15,
+        "scale": 0.44
       }
     ]
   },

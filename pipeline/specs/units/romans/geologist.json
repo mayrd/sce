@@ -1,0 +1,68 @@
+{
+  "id": "geologist",
+  "faction": "romans",
+  "role": "geologist",
+  "customMesh": null,
+  "proportions": {
+    "heightScale": 1.0,
+    "headScale": 1.06,
+    "shoulderWidth": 1.02,
+    "strideScale": 0.98,
+    "bobScale": 1.0,
+    "swingScale": 1.04
+  },
+  "outfit": {
+    "bodyStyle": "tunic",
+    "headgear": "explorer_hat",
+    "hairColor": "hairAuburn",
+    "beard": false,
+    "mustache": true,
+    "apron": false,
+    "armor": "none",
+    "backpack": true,
+    "tool": "geo_hammer",
+    "shield": "none",
+    "pouch": true
+  },
+  "actions": {
+    "walk": {
+      "frames": 12,
+      "dirs": [
+        "s",
+        "se",
+        "e",
+        "ne",
+        "n"
+      ]
+    },
+    "work": {
+      "frames": 8,
+      "dirs": [
+        "se",
+        "ne"
+      ],
+      "anim": "prospect"
+    },
+    "idle": {
+      "frames": 4,
+      "dirs": [
+        "se",
+        "ne"
+      ]
+    },
+    "crouch": {
+      "frames": 4,
+      "dirs": [
+        "se",
+        "ne"
+      ]
+    },
+    "death": {
+      "frames": 6,
+      "dirs": [
+        "se",
+        "ne"
+      ]
+    }
+  }
+}

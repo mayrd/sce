@@ -54,6 +54,42 @@ from building_primitives import (
     add_woodchips_pile,
     link_obj,
 )
+from roman_buildings_industry import (
+    build_mine,
+    build_mine_fire,
+    build_minecart,
+    build_smelter,
+    build_storage,
+    build_toolsmith,
+    build_waterworks,
+    build_weaponsmith,
+)
+from roman_buildings_military import (
+    build_barracks,
+    build_decor_grand,
+    build_decor_medium,
+    build_decor_small,
+    build_fortress,
+)
+from roman_buildings_village import (
+    build_brewery,
+    build_butcher,
+    build_fisherman,
+    build_healer,
+    build_ranch,
+    build_residence_m,
+    build_vineyard,
+    build_winery,
+)
+
+__all__ = [
+    "build_roman_building",
+    "build_mill_sail_rotor",
+    "build_saw_mechanism",
+    "build_oven_fire",
+    "build_mine_fire",
+    "build_minecart",
+]
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -173,11 +209,16 @@ def build_roman_building(
         "chimneys": [],
         "fires": [],
         "windows": [],
+        "steam": [],
+        "waterSpouts": [],
         "roofRidgeZ": wh + rh + 0.14,
         "door": None,
         "banner": None,
         "millHub": None,
         "saw": None,
+        "well": None,
+        "paddock": None,
+        "mineRail": None,
     }
 
     if stage in ("build_1", "build_2", "build_3"):
@@ -205,7 +246,52 @@ def build_roman_building(
     elif arch == "tower":
         _build_tower(col, w, d, wh, rh, sockets, m_yard_town, m_stone, m_plaster, m_roof, m_timber, m_planks, m_iron, m_dark, m_win, m_fire, m_gold, m_fol_dark)
     else:
-        raise ValueError(f"Unknown Roman building archetype: {arch}")
+        m_dict = {
+            "roof": m_roof, "plaster": m_plaster, "stone": m_stone, "timber": m_timber,
+            "planks": m_planks, "thatch": m_thatch, "iron": m_iron, "canvas": m_canvas,
+            "yard_rural": m_yard_rural, "yard_town": m_yard_town, "brick": m_brick,
+            "dark": m_dark, "win": m_win, "fire": m_fire, "fol": m_fol,
+            "fol_dark": m_fol_dark, "fol_light": m_fol_light, "cut_wood": m_cut_wood,
+            "sawdust": m_sawdust, "fl_red": m_fred, "fl_yel": m_fyel, "earth": m_earth,
+            "gold": m_gold,
+            "water": mats.solid("water", mats.color("water"), roughness=0.18, noise_var=0.06),
+            "ore": mats.solid("ore_dark", (0.24, 0.22, 0.24), roughness=0.72, metallic=0.45, noise_var=0.12),
+            "copper": mats.solid("copper", (0.80, 0.44, 0.22), roughness=0.30, metallic=0.86, noise_var=0.06),
+            "grape": mats.solid("grape", (0.38, 0.14, 0.42), roughness=0.58, noise_var=0.10),
+            "marble": mats.solid("marble", (0.91, 0.88, 0.82), roughness=0.42, noise_var=0.06),
+            "steel": mats.solid("steel_b", mats.color("steel"), roughness=0.34, metallic=0.80),
+            "awning_red": mats.solid("awning_red", (0.76, 0.20, 0.16), roughness=0.82, noise_var=0.06),
+            "rock_cliff": mats.solid("rock_cliff", (0.38, 0.32, 0.25), roughness=0.94, noise_var=0.16),
+            "rock_dark": mats.solid("rock_dark", (0.26, 0.22, 0.18), roughness=0.95, noise_var=0.14),
+        }
+        dispatch = {
+            "mine": build_mine,
+            "smelter": build_smelter,
+            "toolsmith": build_toolsmith,
+            "weaponsmith": build_weaponsmith,
+            "storage": build_storage,
+            "waterworks": build_waterworks,
+            "fisherman": build_fisherman,
+            "butcher": build_butcher,
+            "ranch": build_ranch,
+            "brewery": build_brewery,
+            "vineyard": build_vineyard,
+            "winery": build_winery,
+            "residence_m": build_residence_m,
+            "healer": build_healer,
+            "barracks": build_barracks,
+            "fortress": build_fortress,
+        }
+        if arch in dispatch:
+            dispatch[arch](col, w, d, wh, rh, ov, sockets, m_dict)
+        elif arch == "decor_small":
+            build_decor_small(col, sockets, m_dict)
+        elif arch == "decor_medium":
+            build_decor_medium(col, sockets, m_dict)
+        elif arch == "decor_grand":
+            build_decor_grand(col, sockets, m_dict)
+        else:
+            raise ValueError(f"Unknown Roman building archetype: {arch}")
 
     return col, sockets
 

@@ -293,7 +293,7 @@ export class WorkbenchStage {
       if (this.sprites.has(sk)) tex = this.sprites.get(sk);
     }
     const bSp = new Sprite(tex);
-    bSp.anchor.set(0.5, 0.78);
+    bSp.anchor.set(0.5, this.state.id.startsWith('decor_') ? 0.80 : 0.78);
     bSp.position.set(x, y);
     this.contentLayer.addChild(bSp);
 
@@ -328,6 +328,30 @@ export class WorkbenchStage {
           fSp.position.set(x + fs.x, y + fs.y);
           fSp.scale.set(fs.scale);
           this.contentLayer.addChild(fSp);
+        }
+      } else if (this.state.id === 'mine') {
+        const spec = getBuildingAnimSpec(BuildingType.Mine, this.state.faction);
+        const rail = spec.mineRail;
+        if (rail) {
+          const mfKey = `${this.state.faction}_mine_fire_${Math.floor(this.elapsed * 6) % 4}`;
+          if (this.sprites.has(mfKey)) {
+            const mfSp = new Sprite(this.sprites.get(mfKey));
+            mfSp.anchor.set(0.5, 0.5);
+            mfSp.position.set(x + rail.fireX, y + rail.fireY);
+            mfSp.alpha = 0.86;
+            this.contentLayer.addChild(mfSp);
+          }
+          const mcKey = `${this.state.faction}_minecart_${Math.floor(this.elapsed * 8) % 2}`;
+          if (this.sprites.has(mcKey)) {
+            const railT = 0.5 - 0.5 * Math.cos(this.elapsed * 1.6);
+            const cx = x + rail.outerX + (rail.archX - rail.outerX) * railT;
+            const cy = y + rail.outerY + (rail.archY - rail.outerY) * railT;
+            const cSp = new Sprite(this.sprites.get(mcKey));
+            cSp.anchor.set(0.5, 0.85);
+            cSp.position.set(cx, cy + 4);
+            cSp.scale.set(0.86);
+            this.contentLayer.addChild(cSp);
+          }
         }
       }
     }

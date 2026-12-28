@@ -176,6 +176,74 @@ def apply_settler_pose(
         _rot(pb["upper_arm_R"], 98.0 * wind + 24.0 * hit, 0.0, 26.0 * wind - 24.0 * hit)
         _rot(pb["forearm_R"], 42.0 * wind + 14.0)
 
+    elif anim_name == "bow_draw":
+        # 8-frame Roman auxiliary archer: aim steady -> draw arrow back to cheek -> release recoil
+        draw = max(0.0, math.sin(phi - 0.35))
+        pb["pelvis"].location = (0.0, 0.0, -0.012 * draw)
+        _rot(pb["pelvis"], 4.0, -28.0)
+        _rot(pb["spine"], 2.0, -14.0)
+        _rot(pb["head"], -2.0, 28.0)
+        _rot(pb["thigh_L"], 18.0)
+        _rot(pb["shin_L"], -16.0)
+        _rot(pb["thigh_R"], -16.0)
+        # Left arm braces bow straight ahead
+        _rot(pb["upper_arm_L"], 84.0, 0.0, -10.0)
+        _rot(pb["forearm_L"], 12.0, 0.0, -6.0)
+        # Right arm pulls bowstring smoothly back toward cheek
+        _rot(pb["upper_arm_R"], 78.0 - 26.0 * draw, 0.0, 22.0 * draw)
+        _rot(pb["forearm_R"], 28.0 + 62.0 * draw, 0.0, -12.0)
+
+    elif anim_name == "scythe":
+        # 8-frame smooth wide harvesting scythe sweep across the front
+        sw = math.sin(phi)
+        wind = max(0.0, -sw)
+        sweep = max(0.0, sw)
+        pb["pelvis"].location = (0.0, 0.0, -0.028 * abs(sw))
+        _rot(pb["pelvis"], 10.0, -22.0 * wind + 26.0 * sweep)
+        _rot(pb["spine"], 14.0, -26.0 * wind + 28.0 * sweep)
+        _rot(pb["head"], -14.0, 12.0 * wind - 12.0 * sweep)
+        _rot(pb["thigh_L"], 16.0)
+        _rot(pb["shin_L"], -18.0)
+        _rot(pb["thigh_R"], -14.0)
+        _rot(pb["upper_arm_R"], 34.0, 0.0, 24.0 * wind - 24.0 * sweep)
+        _rot(pb["forearm_R"], 20.0 + 12.0 * sweep)
+        _rot(pb["upper_arm_L"], 40.0, 0.0, -18.0 + 18.0 * sweep)
+        _rot(pb["forearm_L"], 26.0)
+
+    elif anim_name == "prospect":
+        # 8-frame geologist crouched rock-inspection double-tap
+        tap = max(0.0, math.sin(phi * 2.0))
+        pb["pelvis"].location = (0.0, 0.0, -0.048)
+        _rot(pb["pelvis"], 16.0)
+        _rot(pb["spine"], 18.0, 6.0 * tap)
+        _rot(pb["head"], -24.0)
+        for side in ("L", "R"):
+            _rot(pb[f"thigh_{side}"], 26.0)
+            _rot(pb[f"shin_{side}"], -34.0)
+            _rot(pb[f"foot_{side}"], 8.0)
+        _rot(pb["upper_arm_R"], 82.0 * (1.0 - tap) + 32.0 * tap, 0.0, 10.0)
+        _rot(pb["forearm_R"], 44.0 * (1.0 - tap) + 18.0 * tap)
+        _rot(pb["upper_arm_L"], 34.0, 0.0, -12.0)
+        _rot(pb["forearm_L"], 36.0)
+
+    elif anim_name == "mine_pick":
+        # 8-frame overhead pickaxe swing down into ore vein
+        strike = math.sin(phi - 0.7)
+        coil = max(0.0, -strike)
+        hit = max(0.0, strike)
+        pb["pelvis"].location = (0.0, 0.0, -0.03 * hit)
+        _rot(pb["pelvis"], 10.0 * hit, -12.0 * coil + 12.0 * hit)
+        _rot(pb["spine"], -18.0 * coil + 28.0 * hit, -14.0 * coil + 14.0 * hit)
+        _rot(pb["head"], 10.0 * coil - 14.0 * hit)
+        _rot(pb["thigh_L"], 16.0)
+        _rot(pb["shin_L"], -16.0)
+        _rot(pb["thigh_R"], -14.0)
+        _rot(pb["shin_R"], -10.0)
+        _rot(pb["upper_arm_R"], 124.0 * coil + 22.0 * hit, 0.0, 10.0)
+        _rot(pb["forearm_R"], 44.0 * coil + 16.0 * hit)
+        _rot(pb["upper_arm_L"], 98.0 * coil + 24.0 * hit, 0.0, -22.0)
+        _rot(pb["forearm_L"], 44.0)
+
     elif anim_name == "death":
         # 6-frame stagger -> kneel -> collapse flat onto ground Z=0
         p = frame_idx / float(max(1, frame_count - 1))

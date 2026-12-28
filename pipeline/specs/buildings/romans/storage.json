@@ -1,0 +1,38 @@
+{
+  "id": "storage",
+  "faction": "romans",
+  "buildingType": "StorageYard",
+  "sizeClass": "medium",
+  "footprintTiles": 2,
+  "archetype": "storage",
+  "customMesh": null,
+  "constructionStages": [
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseWidth": 1.12,
+    "baseDepth": 0.96,
+    "wallHeight": 0.64,
+    "roofHeight": 0.36,
+    "roofOverhang": 0.1,
+    "roofStyle": "hip",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": false
+  },
+  "props": [
+    "cargo_crates",
+    "amphora_rack",
+    "flour_sacks"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {
+    "windows": true,
+    "door": true
+  }
+}
