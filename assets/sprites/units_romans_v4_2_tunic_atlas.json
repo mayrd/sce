@@ -1,11 +1,995 @@
 {
   "frames": {
-    "romans_settler_carry_walk_se_9_tunic": {
+    "romans_settler_carry_idle_se_1_tunic": {
       "frame": {
-        "x": 4,
-        "y": 4,
+        "x": 8,
+        "y": 8,
         "w": 118,
-        "h": 133
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 37,
+        "w": 118,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_e_0_tunic": {
+      "frame": {
+        "x": 134,
+        "y": 8,
+        "w": 119,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 37,
+        "w": 119,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_e_10_tunic": {
+      "frame": {
+        "x": 261,
+        "y": 8,
+        "w": 119,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 37,
+        "w": 119,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_e_11_tunic": {
+      "frame": {
+        "x": 388,
+        "y": 8,
+        "w": 119,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 37,
+        "w": 119,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_e_6_tunic": {
+      "frame": {
+        "x": 515,
+        "y": 8,
+        "w": 119,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 37,
+        "w": 119,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_e_7_tunic": {
+      "frame": {
+        "x": 642,
+        "y": 8,
+        "w": 119,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 37,
+        "w": 119,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_crouch_ne_0_tunic": {
+      "frame": {
+        "x": 769,
+        "y": 8,
+        "w": 118,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 37,
+        "w": 118,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_crouch_ne_2_tunic": {
+      "frame": {
+        "x": 895,
+        "y": 8,
+        "w": 119,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 40,
+        "w": 119,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_death_se_1_tunic": {
+      "frame": {
+        "x": 1022,
+        "y": 8,
+        "w": 119,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 39,
+        "w": 119,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_idle_ne_0_tunic": {
+      "frame": {
+        "x": 1149,
+        "y": 8,
+        "w": 118,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 37,
+        "w": 118,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_idle_ne_2_tunic": {
+      "frame": {
+        "x": 1275,
+        "y": 8,
+        "w": 118,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 37,
+        "w": 118,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_e_0_tunic": {
+      "frame": {
+        "x": 1401,
+        "y": 8,
+        "w": 118,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 37,
+        "w": 118,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_e_6_tunic": {
+      "frame": {
+        "x": 1527,
+        "y": 8,
+        "w": 118,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 37,
+        "w": 118,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_s_1_tunic": {
+      "frame": {
+        "x": 1653,
+        "y": 8,
+        "w": 118,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 39,
+        "w": 118,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_s_10_tunic": {
+      "frame": {
+        "x": 1779,
+        "y": 8,
+        "w": 119,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 40,
+        "w": 119,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_s_3_tunic": {
+      "frame": {
+        "x": 1906,
+        "y": 8,
+        "w": 118,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 41,
+        "w": 118,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_s_7_tunic": {
+      "frame": {
+        "x": 8,
+        "y": 154,
+        "w": 119,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 39,
+        "w": 119,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_s_9_tunic": {
+      "frame": {
+        "x": 135,
+        "y": 154,
+        "w": 119,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 41,
+        "w": 119,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_se_0_tunic": {
+      "frame": {
+        "x": 262,
+        "y": 154,
+        "w": 118,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 38,
+        "w": 118,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_se_6_tunic": {
+      "frame": {
+        "x": 388,
+        "y": 154,
+        "w": 118,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 38,
+        "w": 118,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_woodcutter_death_ne_2_tunic": {
+      "frame": {
+        "x": 514,
+        "y": 154,
+        "w": 119,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 40,
+        "w": 119,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_builder_crouch_se_1_tunic": {
+      "frame": {
+        "x": 641,
+        "y": 154,
+        "w": 126,
+        "h": 137
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 25,
+        "y": 41,
+        "w": 126,
+        "h": 137
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_builder_crouch_se_3_tunic": {
+      "frame": {
+        "x": 775,
+        "y": 154,
+        "w": 126,
+        "h": 137
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 25,
+        "y": 41,
+        "w": 126,
+        "h": 137
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_idle_ne_3_tunic": {
+      "frame": {
+        "x": 909,
+        "y": 154,
+        "w": 118,
+        "h": 137
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 38,
+        "w": 118,
+        "h": 137
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_e_1_tunic": {
+      "frame": {
+        "x": 1035,
+        "y": 154,
+        "w": 119,
+        "h": 137
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 38,
+        "w": 119,
+        "h": 137
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_e_2_tunic": {
+      "frame": {
+        "x": 1162,
+        "y": 154,
+        "w": 119,
+        "h": 137
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 38,
+        "w": 119,
+        "h": 137
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_e_4_tunic": {
+      "frame": {
+        "x": 1289,
+        "y": 154,
+        "w": 119,
+        "h": 137
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 38,
+        "w": 119,
+        "h": 137
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_e_5_tunic": {
+      "frame": {
+        "x": 1416,
+        "y": 154,
+        "w": 119,
+        "h": 137
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 38,
+        "w": 119,
+        "h": 137
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_s_11_tunic": {
+      "frame": {
+        "x": 1543,
+        "y": 154,
+        "w": 118,
+        "h": 137
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 39,
+        "w": 118,
+        "h": 137
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_se_1_tunic": {
+      "frame": {
+        "x": 1669,
+        "y": 154,
+        "w": 118,
+        "h": 137
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 39,
+        "w": 118,
+        "h": 137
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_se_11_tunic": {
+      "frame": {
+        "x": 1795,
+        "y": 154,
+        "w": 118,
+        "h": 137
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 38,
+        "w": 118,
+        "h": 137
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_se_2_tunic": {
+      "frame": {
+        "x": 1921,
+        "y": 154,
+        "w": 118,
+        "h": 137
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 40,
+        "w": 118,
+        "h": 137
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_se_7_tunic": {
+      "frame": {
+        "x": 8,
+        "y": 300,
+        "w": 118,
+        "h": 137
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 38,
+        "w": 118,
+        "h": 137
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_se_8_tunic": {
+      "frame": {
+        "x": 134,
+        "y": 300,
+        "w": 119,
+        "h": 137
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 39,
+        "w": 119,
+        "h": 137
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_se_9_tunic": {
+      "frame": {
+        "x": 261,
+        "y": 300,
+        "w": 119,
+        "h": 137
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 39,
+        "w": 119,
+        "h": 137
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_e_3_tunic": {
+      "frame": {
+        "x": 388,
+        "y": 300,
+        "w": 119,
+        "h": 136
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 38,
+        "w": 119,
+        "h": 136
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_idle_ne_3_tunic": {
+      "frame": {
+        "x": 515,
+        "y": 300,
+        "w": 118,
+        "h": 136
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 39,
+        "w": 118,
+        "h": 136
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_se_10_tunic": {
+      "frame": {
+        "x": 641,
+        "y": 300,
+        "w": 118,
+        "h": 136
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 39,
+        "w": 118,
+        "h": 136
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_s_2_tunic": {
+      "frame": {
+        "x": 767,
+        "y": 300,
+        "w": 118,
+        "h": 135
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 43,
+        "w": 118,
+        "h": 135
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_s_8_tunic": {
+      "frame": {
+        "x": 893,
+        "y": 300,
+        "w": 119,
+        "h": 135
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 43,
+        "w": 119,
+        "h": 135
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_se_11_tunic": {
+      "frame": {
+        "x": 1020,
+        "y": 300,
+        "w": 118,
+        "h": 135
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 40,
+        "w": 118,
+        "h": 135
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_se_2_tunic": {
+      "frame": {
+        "x": 1146,
+        "y": 300,
+        "w": 118,
+        "h": 135
       },
       "rotated": false,
       "trimmed": true,
@@ -13,7 +997,79 @@
         "x": 27,
         "y": 42,
         "w": 118,
-        "h": 133
+        "h": 135
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_se_7_tunic": {
+      "frame": {
+        "x": 1272,
+        "y": 300,
+        "w": 118,
+        "h": 135
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 40,
+        "w": 118,
+        "h": 135
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_se_9_tunic": {
+      "frame": {
+        "x": 1398,
+        "y": 300,
+        "w": 118,
+        "h": 135
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 41,
+        "w": 118,
+        "h": 135
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_s_0_tunic": {
+      "frame": {
+        "x": 1524,
+        "y": 300,
+        "w": 119,
+        "h": 135
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 39,
+        "w": 119,
+        "h": 135
       },
       "sourceSize": {
         "w": 168,
@@ -26,18 +1082,90 @@
     },
     "romans_settler_walk_s_4_tunic": {
       "frame": {
-        "x": 126,
-        "y": 4,
+        "x": 1651,
+        "y": 300,
         "w": 118,
-        "h": 133
+        "h": 135
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 27,
-        "y": 42,
+        "y": 40,
         "w": 118,
-        "h": 133
+        "h": 135
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_s_5_tunic": {
+      "frame": {
+        "x": 1777,
+        "y": 300,
+        "w": 118,
+        "h": 135
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 39,
+        "w": 118,
+        "h": 135
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_s_6_tunic": {
+      "frame": {
+        "x": 1903,
+        "y": 300,
+        "w": 119,
+        "h": 135
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 39,
+        "w": 119,
+        "h": 135
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_walk_se_3_tunic": {
+      "frame": {
+        "x": 8,
+        "y": 445,
+        "w": 118,
+        "h": 135
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 41,
+        "w": 118,
+        "h": 135
       },
       "sourceSize": {
         "w": 168,
@@ -50,18 +1178,18 @@
     },
     "romans_settler_walk_se_4_tunic": {
       "frame": {
-        "x": 248,
-        "y": 4,
+        "x": 134,
+        "y": 445,
         "w": 118,
-        "h": 133
+        "h": 135
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 27,
-        "y": 42,
+        "y": 40,
         "w": 118,
-        "h": 133
+        "h": 135
       },
       "sourceSize": {
         "w": 168,
@@ -72,44 +1200,20 @@
         "y": 0.89
       }
     },
-    "romans_woodcutter_crouch_se_1_tunic": {
+    "romans_settler_walk_se_5_tunic": {
       "frame": {
-        "x": 370,
-        "y": 4,
-        "w": 126,
-        "h": 133
+        "x": 260,
+        "y": 445,
+        "w": 118,
+        "h": 135
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 26,
-        "y": 44,
-        "w": 126,
-        "h": 133
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_woodcutter_crouch_se_3_tunic": {
-      "frame": {
-        "x": 500,
-        "y": 4,
-        "w": 126,
-        "h": 133
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 44,
-        "w": 126,
-        "h": 133
+        "x": 27,
+        "y": 39,
+        "w": 118,
+        "h": 135
       },
       "sourceSize": {
         "w": 168,
@@ -122,18 +1226,18 @@
     },
     "romans_settler_carry_death_se_0_tunic": {
       "frame": {
-        "x": 630,
-        "y": 4,
+        "x": 386,
+        "y": 445,
         "w": 118,
-        "h": 132
+        "h": 134
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 27,
-        "y": 45,
+        "y": 43,
         "w": 118,
-        "h": 132
+        "h": 134
       },
       "sourceSize": {
         "w": 168,
@@ -146,90 +1250,18 @@
     },
     "romans_settler_carry_walk_s_0_tunic": {
       "frame": {
-        "x": 752,
-        "y": 4,
+        "x": 512,
+        "y": 445,
         "w": 118,
-        "h": 132
+        "h": 134
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 27,
-        "y": 43,
+        "y": 41,
         "w": 118,
-        "h": 132
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_settler_carry_walk_s_1_tunic": {
-      "frame": {
-        "x": 874,
-        "y": 4,
-        "w": 118,
-        "h": 132
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 27,
-        "y": 43,
-        "w": 118,
-        "h": 132
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_settler_carry_walk_s_11_tunic": {
-      "frame": {
-        "x": 996,
-        "y": 4,
-        "w": 118,
-        "h": 132
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 27,
-        "y": 43,
-        "w": 118,
-        "h": 132
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_settler_carry_walk_s_5_tunic": {
-      "frame": {
-        "x": 1118,
-        "y": 4,
-        "w": 118,
-        "h": 132
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 27,
-        "y": 43,
-        "w": 118,
-        "h": 132
+        "h": 134
       },
       "sourceSize": {
         "w": 168,
@@ -242,66 +1274,18 @@
     },
     "romans_settler_carry_walk_s_6_tunic": {
       "frame": {
-        "x": 1240,
-        "y": 4,
+        "x": 638,
+        "y": 445,
         "w": 118,
-        "h": 132
+        "h": 134
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 27,
-        "y": 43,
+        "y": 41,
         "w": 118,
-        "h": 132
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_settler_carry_walk_s_7_tunic": {
-      "frame": {
-        "x": 1362,
-        "y": 4,
-        "w": 119,
-        "h": 132
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 43,
-        "w": 119,
-        "h": 132
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_settler_carry_walk_s_9_tunic": {
-      "frame": {
-        "x": 1485,
-        "y": 4,
-        "w": 118,
-        "h": 132
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 27,
-        "y": 45,
-        "w": 118,
-        "h": 132
+        "h": 134
       },
       "sourceSize": {
         "w": 168,
@@ -314,18 +1298,18 @@
     },
     "romans_settler_carry_walk_se_0_tunic": {
       "frame": {
-        "x": 1607,
-        "y": 4,
+        "x": 764,
+        "y": 445,
         "w": 118,
-        "h": 132
+        "h": 134
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 27,
-        "y": 42,
+        "y": 40,
         "w": 118,
-        "h": 132
+        "h": 134
       },
       "sourceSize": {
         "w": 168,
@@ -336,20 +1320,44 @@
         "y": 0.89
       }
     },
-    "romans_settler_carry_walk_se_5_tunic": {
+    "romans_settler_carry_walk_se_1_tunic": {
       "frame": {
-        "x": 1729,
-        "y": 4,
+        "x": 890,
+        "y": 445,
         "w": 119,
-        "h": 132
+        "h": 134
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 26,
-        "y": 42,
+        "y": 41,
         "w": 119,
-        "h": 132
+        "h": 134
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_se_10_tunic": {
+      "frame": {
+        "x": 1017,
+        "y": 445,
+        "w": 118,
+        "h": 134
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 41,
+        "w": 118,
+        "h": 134
       },
       "sourceSize": {
         "w": 168,
@@ -362,18 +1370,42 @@
     },
     "romans_settler_carry_walk_se_6_tunic": {
       "frame": {
-        "x": 1852,
-        "y": 4,
+        "x": 1143,
+        "y": 445,
+        "w": 119,
+        "h": 134
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 40,
+        "w": 119,
+        "h": 134
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_se_8_tunic": {
+      "frame": {
+        "x": 1270,
+        "y": 445,
         "w": 118,
-        "h": 132
+        "h": 134
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 27,
-        "y": 42,
+        "y": 41,
         "w": 118,
-        "h": 132
+        "h": 134
       },
       "sourceSize": {
         "w": 168,
@@ -386,8 +1418,296 @@
     },
     "romans_settler_death_se_0_tunic": {
       "frame": {
-        "x": 4,
-        "y": 141,
+        "x": 1396,
+        "y": 445,
+        "w": 118,
+        "h": 134
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 43,
+        "w": 118,
+        "h": 134
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_swordsman_death_se_4_tunic": {
+      "frame": {
+        "x": 1522,
+        "y": 445,
+        "w": 143,
+        "h": 134
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 43,
+        "w": 143,
+        "h": 134
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_s_1_tunic": {
+      "frame": {
+        "x": 1673,
+        "y": 445,
+        "w": 118,
+        "h": 133
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 42,
+        "w": 118,
+        "h": 133
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_s_11_tunic": {
+      "frame": {
+        "x": 1799,
+        "y": 445,
+        "w": 119,
+        "h": 133
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 42,
+        "w": 119,
+        "h": 133
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_s_3_tunic": {
+      "frame": {
+        "x": 8,
+        "y": 588,
+        "w": 118,
+        "h": 133
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 44,
+        "w": 118,
+        "h": 133
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_s_5_tunic": {
+      "frame": {
+        "x": 134,
+        "y": 588,
+        "w": 118,
+        "h": 133
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 42,
+        "w": 118,
+        "h": 133
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_s_7_tunic": {
+      "frame": {
+        "x": 260,
+        "y": 588,
+        "w": 119,
+        "h": 133
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 42,
+        "w": 119,
+        "h": 133
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_s_9_tunic": {
+      "frame": {
+        "x": 387,
+        "y": 588,
+        "w": 119,
+        "h": 133
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 44,
+        "w": 119,
+        "h": 133
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_se_4_tunic": {
+      "frame": {
+        "x": 514,
+        "y": 588,
+        "w": 118,
+        "h": 133
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 42,
+        "w": 118,
+        "h": 133
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_walk_se_5_tunic": {
+      "frame": {
+        "x": 640,
+        "y": 588,
+        "w": 118,
+        "h": 133
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 41,
+        "w": 118,
+        "h": 133
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_crouch_se_1_tunic": {
+      "frame": {
+        "x": 766,
+        "y": 588,
+        "w": 120,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 25,
+        "y": 45,
+        "w": 120,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_crouch_se_3_tunic": {
+      "frame": {
+        "x": 894,
+        "y": 588,
+        "w": 120,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 25,
+        "y": 45,
+        "w": 120,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_settler_carry_death_ne_2_tunic": {
+      "frame": {
+        "x": 1022,
+        "y": 588,
         "w": 118,
         "h": 132
       },
@@ -408,10 +1728,10 @@
         "y": 0.89
       }
     },
-    "romans_woodcutter_work_se_3_tunic": {
+    "romans_settler_carry_walk_s_10_tunic": {
       "frame": {
-        "x": 126,
-        "y": 141,
+        "x": 1148,
+        "y": 588,
         "w": 119,
         "h": 132
       },
@@ -422,102 +1742,6 @@
         "y": 43,
         "w": 119,
         "h": 132
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_settler_carry_crouch_se_1_tunic": {
-      "frame": {
-        "x": 249,
-        "y": 141,
-        "w": 119,
-        "h": 131
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 46,
-        "w": 119,
-        "h": 131
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_settler_carry_crouch_se_3_tunic": {
-      "frame": {
-        "x": 372,
-        "y": 141,
-        "w": 119,
-        "h": 131
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 46,
-        "w": 119,
-        "h": 131
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_settler_carry_death_ne_2_tunic": {
-      "frame": {
-        "x": 495,
-        "y": 141,
-        "w": 118,
-        "h": 131
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 27,
-        "y": 46,
-        "w": 118,
-        "h": 131
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_settler_carry_walk_s_10_tunic": {
-      "frame": {
-        "x": 617,
-        "y": 141,
-        "w": 118,
-        "h": 131
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 27,
-        "y": 44,
-        "w": 118,
-        "h": 131
       },
       "sourceSize": {
         "w": 168,
@@ -530,18 +1754,18 @@
     },
     "romans_settler_carry_walk_s_4_tunic": {
       "frame": {
-        "x": 739,
-        "y": 141,
+        "x": 1275,
+        "y": 588,
         "w": 118,
-        "h": 131
+        "h": 132
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 27,
-        "y": 44,
+        "y": 43,
         "w": 118,
-        "h": 131
+        "h": 132
       },
       "sourceSize": {
         "w": 168,
@@ -554,42 +1778,18 @@
     },
     "romans_settler_carry_walk_se_3_tunic": {
       "frame": {
-        "x": 861,
-        "y": 141,
+        "x": 1401,
+        "y": 588,
         "w": 118,
-        "h": 131
+        "h": 132
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 27,
-        "y": 44,
-        "w": 118,
-        "h": 131
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_settler_carry_walk_se_4_tunic": {
-      "frame": {
-        "x": 983,
-        "y": 141,
-        "w": 119,
-        "h": 131
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
         "y": 43,
-        "w": 119,
-        "h": 131
+        "w": 118,
+        "h": 132
       },
       "sourceSize": {
         "w": 168,
@@ -602,18 +1802,18 @@
     },
     "romans_settler_crouch_se_1_tunic": {
       "frame": {
-        "x": 1106,
-        "y": 141,
+        "x": 1527,
+        "y": 588,
         "w": 119,
-        "h": 131
+        "h": 132
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 26,
-        "y": 46,
+        "y": 45,
         "w": 119,
-        "h": 131
+        "h": 132
       },
       "sourceSize": {
         "w": 168,
@@ -626,18 +1826,18 @@
     },
     "romans_settler_crouch_se_3_tunic": {
       "frame": {
-        "x": 1229,
-        "y": 141,
+        "x": 1654,
+        "y": 588,
         "w": 119,
-        "h": 131
+        "h": 132
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 26,
-        "y": 46,
+        "y": 45,
         "w": 119,
-        "h": 131
+        "h": 132
       },
       "sourceSize": {
         "w": 168,
@@ -650,18 +1850,42 @@
     },
     "romans_settler_death_ne_2_tunic": {
       "frame": {
-        "x": 1352,
-        "y": 141,
+        "x": 1781,
+        "y": 588,
         "w": 118,
-        "h": 131
+        "h": 132
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 27,
-        "y": 46,
+        "y": 45,
         "w": 118,
-        "h": 131
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_woodcutter_crouch_se_2_tunic": {
+      "frame": {
+        "x": 1907,
+        "y": 588,
+        "w": 129,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 25,
+        "y": 45,
+        "w": 129,
+        "h": 132
       },
       "sourceSize": {
         "w": 168,
@@ -674,9 +1898,81 @@
     },
     "romans_woodcutter_death_se_4_tunic": {
       "frame": {
-        "x": 1474,
-        "y": 141,
-        "w": 135,
+        "x": 8,
+        "y": 729,
+        "w": 137,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 41,
+        "w": 137,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_woodcutter_death_ne_3_tunic": {
+      "frame": {
+        "x": 153,
+        "y": 729,
+        "w": 127,
+        "h": 130
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 17,
+        "y": 48,
+        "w": 127,
+        "h": 130
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_builder_crouch_se_2_tunic": {
+      "frame": {
+        "x": 288,
+        "y": 729,
+        "w": 125,
+        "h": 129
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 25,
+        "y": 48,
+        "w": 125,
+        "h": 129
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_builder_death_se_4_tunic": {
+      "frame": {
+        "x": 421,
+        "y": 729,
+        "w": 136,
         "h": 129
       },
       "rotated": false,
@@ -684,7 +1980,7 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 44,
-        "w": 135,
+        "w": 136,
         "h": 129
       },
       "sourceSize": {
@@ -698,114 +1994,18 @@
     },
     "romans_swordsman_death_ne_3_tunic": {
       "frame": {
-        "x": 1613,
-        "y": 141,
-        "w": 122,
+        "x": 565,
+        "y": 729,
+        "w": 125,
         "h": 128
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 21,
+        "x": 19,
         "y": 50,
-        "w": 122,
+        "w": 125,
         "h": 128
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_builder_death_se_4_tunic": {
-      "frame": {
-        "x": 1739,
-        "y": 141,
-        "w": 134,
-        "h": 127
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 46,
-        "w": 134,
-        "h": 127
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_woodcutter_crouch_se_2_tunic": {
-      "frame": {
-        "x": 1877,
-        "y": 141,
-        "w": 125,
-        "h": 127
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 50,
-        "w": 125,
-        "h": 127
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_builder_crouch_se_2_tunic": {
-      "frame": {
-        "x": 4,
-        "y": 277,
-        "w": 123,
-        "h": 126
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 25,
-        "y": 51,
-        "w": 123,
-        "h": 126
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_woodcutter_death_ne_3_tunic": {
-      "frame": {
-        "x": 131,
-        "y": 277,
-        "w": 122,
-        "h": 126
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 22,
-        "y": 52,
-        "w": 122,
-        "h": 126
       },
       "sourceSize": {
         "w": 168,
@@ -818,18 +2018,18 @@
     },
     "romans_settler_carry_crouch_se_2_tunic": {
       "frame": {
-        "x": 257,
-        "y": 277,
-        "w": 119,
-        "h": 124
+        "x": 698,
+        "y": 729,
+        "w": 120,
+        "h": 126
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 26,
-        "y": 53,
-        "w": 119,
-        "h": 124
+        "x": 25,
+        "y": 51,
+        "w": 120,
+        "h": 126
       },
       "sourceSize": {
         "w": 168,
@@ -842,18 +2042,18 @@
     },
     "romans_settler_crouch_se_2_tunic": {
       "frame": {
-        "x": 380,
-        "y": 277,
-        "w": 119,
-        "h": 124
+        "x": 826,
+        "y": 729,
+        "w": 120,
+        "h": 126
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 26,
-        "y": 53,
-        "w": 119,
-        "h": 124
+        "x": 25,
+        "y": 51,
+        "w": 120,
+        "h": 126
       },
       "sourceSize": {
         "w": 168,
@@ -866,18 +2066,18 @@
     },
     "romans_settler_carry_death_se_4_tunic": {
       "frame": {
-        "x": 503,
-        "y": 277,
-        "w": 135,
-        "h": 121
+        "x": 954,
+        "y": 729,
+        "w": 137,
+        "h": 123
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 0,
-        "y": 52,
-        "w": 135,
-        "h": 121
+        "y": 50,
+        "w": 137,
+        "h": 123
       },
       "sourceSize": {
         "w": 168,
@@ -890,18 +2090,18 @@
     },
     "romans_settler_death_se_4_tunic": {
       "frame": {
-        "x": 642,
-        "y": 277,
-        "w": 134,
-        "h": 121
+        "x": 1099,
+        "y": 729,
+        "w": 136,
+        "h": 123
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 0,
-        "y": 52,
-        "w": 134,
-        "h": 121
+        "y": 50,
+        "w": 136,
+        "h": 123
       },
       "sourceSize": {
         "w": 168,
@@ -914,18 +2114,18 @@
     },
     "romans_builder_death_ne_3_tunic": {
       "frame": {
-        "x": 780,
-        "y": 277,
-        "w": 121,
-        "h": 120
+        "x": 1243,
+        "y": 729,
+        "w": 130,
+        "h": 122
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 22,
-        "y": 58,
-        "w": 121,
-        "h": 120
+        "x": 14,
+        "y": 56,
+        "w": 130,
+        "h": 122
       },
       "sourceSize": {
         "w": 168,
@@ -938,9 +2138,33 @@
     },
     "romans_woodcutter_death_ne_4_tunic": {
       "frame": {
-        "x": 905,
-        "y": 277,
-        "w": 140,
+        "x": 1381,
+        "y": 729,
+        "w": 141,
+        "h": 114
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 66,
+        "w": 141,
+        "h": 114
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_swordsman_death_se_5_tunic": {
+      "frame": {
+        "x": 1530,
+        "y": 729,
+        "w": 127,
         "h": 110
       },
       "rotated": false,
@@ -948,7 +2172,7 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 70,
-        "w": 140,
+        "w": 127,
         "h": 110
       },
       "sourceSize": {
@@ -962,18 +2186,18 @@
     },
     "romans_settler_carry_death_ne_3_tunic": {
       "frame": {
-        "x": 1049,
-        "y": 277,
-        "w": 119,
-        "h": 107
+        "x": 1665,
+        "y": 729,
+        "w": 120,
+        "h": 108
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 24,
-        "y": 71,
-        "w": 119,
-        "h": 107
+        "x": 23,
+        "y": 70,
+        "w": 120,
+        "h": 108
       },
       "sourceSize": {
         "w": 168,
@@ -986,18 +2210,42 @@
     },
     "romans_settler_death_ne_3_tunic": {
       "frame": {
-        "x": 1172,
-        "y": 277,
-        "w": 119,
-        "h": 107
+        "x": 1793,
+        "y": 729,
+        "w": 120,
+        "h": 108
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 24,
-        "y": 71,
-        "w": 119,
-        "h": 107
+        "x": 23,
+        "y": 70,
+        "w": 120,
+        "h": 108
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_woodcutter_death_se_5_tunic": {
+      "frame": {
+        "x": 8,
+        "y": 869,
+        "w": 126,
+        "h": 108
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 62,
+        "w": 126,
+        "h": 108
       },
       "sourceSize": {
         "w": 168,
@@ -1010,8 +2258,8 @@
     },
     "romans_swordsman_death_ne_4_tunic": {
       "frame": {
-        "x": 1295,
-        "y": 277,
+        "x": 142,
+        "y": 869,
         "w": 137,
         "h": 106
       },
@@ -1032,20 +2280,20 @@
         "y": 0.89
       }
     },
-    "romans_woodcutter_death_se_5_tunic": {
+    "romans_builder_death_ne_4_tunic": {
       "frame": {
-        "x": 1436,
-        "y": 277,
-        "w": 123,
-        "h": 106
+        "x": 287,
+        "y": 869,
+        "w": 141,
+        "h": 105
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 0,
-        "y": 64,
-        "w": 123,
-        "h": 106
+        "y": 75,
+        "w": 141,
+        "h": 105
       },
       "sourceSize": {
         "w": 168,
@@ -1058,66 +2306,18 @@
     },
     "romans_builder_death_se_5_tunic": {
       "frame": {
-        "x": 1563,
-        "y": 277,
-        "w": 123,
-        "h": 104
+        "x": 436,
+        "y": 869,
+        "w": 126,
+        "h": 105
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 0,
-        "y": 66,
-        "w": 123,
-        "h": 104
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_builder_death_ne_4_tunic": {
-      "frame": {
-        "x": 1690,
-        "y": 277,
-        "w": 141,
-        "h": 103
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 77,
-        "w": 141,
-        "h": 103
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_swordsman_death_se_5_tunic": {
-      "frame": {
-        "x": 1835,
-        "y": 277,
-        "w": 124,
-        "h": 101
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 69,
-        "w": 124,
-        "h": 101
+        "y": 65,
+        "w": 126,
+        "h": 105
       },
       "sourceSize": {
         "w": 168,
@@ -1130,9 +2330,9 @@
     },
     "romans_settler_carry_death_se_5_tunic": {
       "frame": {
-        "x": 4,
-        "y": 407,
-        "w": 123,
+        "x": 570,
+        "y": 869,
+        "w": 126,
         "h": 87
       },
       "rotated": false,
@@ -1140,7 +2340,7 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 83,
-        "w": 123,
+        "w": 126,
         "h": 87
       },
       "sourceSize": {
@@ -1154,9 +2354,9 @@
     },
     "romans_settler_death_se_5_tunic": {
       "frame": {
-        "x": 131,
-        "y": 407,
-        "w": 123,
+        "x": 704,
+        "y": 869,
+        "w": 126,
         "h": 87
       },
       "rotated": false,
@@ -1164,32 +2364,8 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 83,
-        "w": 123,
+        "w": 126,
         "h": 87
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_settler_death_ne_4_tunic": {
-      "frame": {
-        "x": 258,
-        "y": 407,
-        "w": 129,
-        "h": 77
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 103,
-        "w": 129,
-        "h": 77
       },
       "sourceSize": {
         "w": 168,
@@ -1202,18 +2378,18 @@
     },
     "romans_settler_carry_death_ne_4_tunic": {
       "frame": {
-        "x": 391,
-        "y": 407,
-        "w": 129,
-        "h": 76
+        "x": 838,
+        "y": 869,
+        "w": 130,
+        "h": 77
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 0,
         "y": 103,
-        "w": 129,
-        "h": 76
+        "w": 130,
+        "h": 77
       },
       "sourceSize": {
         "w": 168,
@@ -1224,116 +2400,20 @@
         "y": 0.89
       }
     },
-    "romans_builder_death_ne_5_tunic": {
+    "romans_settler_death_ne_4_tunic": {
       "frame": {
-        "x": 524,
-        "y": 407,
-        "w": 118,
-        "h": 49
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 5,
-        "y": 131,
-        "w": 118,
-        "h": 49
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_settler_carry_death_ne_5_tunic": {
-      "frame": {
-        "x": 646,
-        "y": 407,
-        "w": 117,
-        "h": 49
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 6,
-        "y": 131,
-        "w": 117,
-        "h": 49
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_settler_death_ne_5_tunic": {
-      "frame": {
-        "x": 767,
-        "y": 407,
-        "w": 117,
-        "h": 49
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 6,
-        "y": 131,
-        "w": 117,
-        "h": 49
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_swordsman_death_ne_5_tunic": {
-      "frame": {
-        "x": 888,
-        "y": 407,
-        "w": 124,
-        "h": 49
+        "x": 976,
+        "y": 869,
+        "w": 130,
+        "h": 77
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 0,
-        "y": 131,
-        "w": 124,
-        "h": 49
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_woodcutter_death_ne_5_tunic": {
-      "frame": {
-        "x": 1016,
-        "y": 407,
-        "w": 122,
-        "h": 49
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 2,
-        "y": 131,
-        "w": 122,
-        "h": 49
+        "y": 103,
+        "w": 130,
+        "h": 77
       },
       "sourceSize": {
         "w": 168,
@@ -1351,8 +2431,8 @@
     "image": "units_romans_v4_2_tunic_atlas.webp",
     "format": "RGBA8888",
     "size": {
-      "w": 2008,
-      "h": 500
+      "w": 2048,
+      "h": 988
     },
     "scale": "3"
   }

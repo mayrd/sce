@@ -147,8 +147,8 @@ export const V4_BUILDING_DOORS: Readonly<Record<string, { x: number; y: number; 
     "side": "sw"
   },
   "romans_forester": {
-    "x": -11.66,
-    "y": -6.24,
+    "x": -9.74,
+    "y": -5.92,
     "side": "sw"
   },
   "romans_mill": {
@@ -177,8 +177,8 @@ export const V4_BUILDING_DOORS: Readonly<Record<string, { x: number; y: number; 
     "side": "sw"
   },
   "romans_woodcutter": {
-    "x": -12.45,
-    "y": -4.56,
+    "x": -11.23,
+    "y": -4.53,
     "side": "sw"
   }
 };

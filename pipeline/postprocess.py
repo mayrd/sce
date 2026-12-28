@@ -80,6 +80,7 @@ def _compute_contours(
     depth: np.ndarray | None,
     normal: np.ndarray | None,
     is_mechanism: bool = False,
+    is_unit: bool = False,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Return (silhouette_edge, crease_edge) in [0..1]."""
     solid = (alpha > 0.65).astype(np.float32)
@@ -97,8 +98,12 @@ def _compute_contours(
     n_gy = np.abs(ndimage.sobel(normal, axis=0)).mean(axis=-1) / 255.0
     n_grad = np.hypot(n_gx, n_gy)
 
-    crease = np.clip((d_grad - 0.13) * 3.8 + (n_grad - 0.50) * 1.35, 0.0, 1.0) * interior
-    crease = ndimage.gaussian_filter(crease, sigma=0.38)
+    if is_unit:
+        crease = np.clip((d_grad - 0.16) * 3.0 + (n_grad - 0.56) * 1.15, 0.0, 1.0) * interior
+        crease = ndimage.gaussian_filter(crease, sigma=0.52)
+    else:
+        crease = np.clip((d_grad - 0.13) * 3.8 + (n_grad - 0.50) * 1.35, 0.0, 1.0) * interior
+        crease = ndimage.gaussian_filter(crease, sigma=0.38)
     return sil_edge, crease
 
 
@@ -187,11 +192,13 @@ def process_rendered_frame(
 
     # Warm-sepia painterly contours on solid body only
     body_alpha = np.where(is_ground_shadow, 0.0, alpha)
-    sil_edge, crease_edge = _compute_contours(body_alpha, depth_arr, norm_arr, is_mechanism=is_mechanism)
+    sil_edge, crease_edge = _compute_contours(
+        body_alpha, depth_arr, norm_arr, is_mechanism=is_mechanism, is_unit=is_unit,
+    )
 
     ink_col = np.array(ren_cfg.get("contourColor", [44, 29, 19]), dtype=np.float32)
-    sil_a = float(ren_cfg.get("silhouetteInkAlpha", 0.56)) * (0.88 if is_unit else 0.72)
-    cr_a = float(ren_cfg.get("creaseInkAlpha", 0.24)) * (0.95 if is_unit else 0.85)
+    sil_a = float(ren_cfg.get("silhouetteInkAlpha", 0.56)) * (0.85 if is_unit else 0.72)
+    cr_a = float(ren_cfg.get("creaseInkAlpha", 0.24)) * (0.58 if is_unit else 0.85)
     ink_w = np.clip(sil_edge * sil_a + crease_edge * cr_a, 0.0, 0.85)[..., None]
     rgb = rgb * (1.0 - ink_w) + ink_col * ink_w
 

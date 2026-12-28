@@ -649,6 +649,8 @@ store.commands = {
 if (uiRoot) {
   const isWorkbench = isWorkbenchRoute(window.location);
   if (isWorkbench) {
+    const rc = document.getElementById('renderCanvas');
+    if (rc) rc.style.display = 'none';
     void import('./workbench/AssetWorkbench').then(({ AssetWorkbench }) => {
       render(h(AssetWorkbench, null), uiRoot);
     });
