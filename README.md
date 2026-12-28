@@ -87,6 +87,8 @@ The container also bundles the **Studio Asset Pipeline v4 Workbench** (Blender 4
 
 To persist edited specs, custom `.glb` overrides, and render cache across container restarts, uncomment the optional `volumes:` block in `docker-compose.yml` (`/opt/sce/workbench/pipeline/specs`, `/opt/sce/workbench/art_src/meshes`, `/opt/sce/workbench/art_cache`).
 
+When **both** `MCP_ENABLED=true` and `WORKBENCH_ENABLED=true`, the MCP server (`/mcp` and `--stdio`) also exposes 8 Workbench tools (`workbench_status`, `workbench_list_assets`, `workbench_get_spec`, `workbench_update_spec`, `workbench_rebuild_asset`, `workbench_run_qa`, `workbench_list_qa_images`, `workbench_get_qa_image`) and 2 resources (`sce://workbench/catalog`, `sce://workbench/qa`).
+
 ---
 
 ## Local Development

@@ -3,21 +3,21 @@ set -eu
 
 node /opt/sce/mp-relay.mjs &
 
-case "${MCP_ENABLED:-false}" in
-  true|1|yes|on|TRUE|YES|ON)
-    node /opt/sce/sce-mcp.mjs &
-    ;;
-  *)
-    echo "MCP server disabled (set MCP_ENABLED=true to enable)"
-    ;;
-esac
-
 case "${WORKBENCH_ENABLED:-false}" in
   true|1|yes|on|TRUE|YES|ON)
     node /opt/sce/workbench-server.mjs &
     ;;
   *)
     echo "Asset Workbench disabled (set WORKBENCH_ENABLED=true to enable)"
+    ;;
+esac
+
+case "${MCP_ENABLED:-false}" in
+  true|1|yes|on|TRUE|YES|ON)
+    node /opt/sce/sce-mcp.mjs &
+    ;;
+  *)
+    echo "MCP server disabled (set MCP_ENABLED=true to enable)"
     ;;
 esac
 
