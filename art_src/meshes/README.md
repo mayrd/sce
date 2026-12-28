@@ -25,3 +25,6 @@ For example:
    - `socket_carry` (units)
    - `socket_mouth` (units)
 4. **Rebuild:** Run `npm run asset:build -- romans/castle` (or click **Save & Re-render** in `?workbench=1`). The SHA-256 cache hashes the `.glb` automatically so only the overridden asset re-renders!
+
+See [../../docs/ASSET_PIPELINE.md](../../docs/ASSET_PIPELINE.md) for the complete Studio Pipeline v4 and Browser Workbench documentation.
+

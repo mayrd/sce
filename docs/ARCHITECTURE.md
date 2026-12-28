@@ -1,36 +1,79 @@
-# S4WN v3 — System Architecture (Mobile Isometric Couch Edition)
+# Settlers Couch Edition (SCE) — System Architecture
 
-> High-level entry point for S4WN v3. For project rules and commands see [AGENTS.md](../AGENTS.md). For authoritative *Settlers IV* game data see [BASE.md](../BASE.md).
+> High-level architectural entry point for **SCE v3 / Studio Pipeline v4**. For rules and commands see [AGENTS.md](../AGENTS.md). For immutable *Settlers IV History Edition* baseline data see [BASE.md](../BASE.md).
 
-S4WN v3 is a portrait-first mobile & tablet PWA reimplementation of *The Settlers IV* built with **TypeScript, PixiJS 8 (2D WebGL Isometric), and Preact**. All visual sprite atlases and Web Audio effects are generated from scratch in standard web formats (`.webp`, `.png`, `.json`, Web Audio API).
+SCE is a portrait-first mobile & desktop PWA reimplementation of *The Settlers IV* built with **TypeScript 6, PixiJS 8 (2D WebGL2 Isometric), Preact 11, and Vite 8**, accompanied by a zero-dependency **MCP server** (`dist-mcp/sce-mcp.mjs`) and dual offline asset pipelines (`@2x` painterly atlases + `@3x` Blender 4.0 Cycles v4 shards + FluidSynth `.ogg` audio).
 
 ---
 
 ## 1. Layered Architecture
 
-1. **Entry & Couch Networking (`src/main.ts`)**
-   - Mounts the portrait-first Preact HUD immediately (`App.tsx` + `MainMenu.tsx`) with Solo vs 1–3 AI and 2–4 Player Couch Room (4-letter room code + inline scannable QR code).
-   - Instantiates `IsoGameSession` on match start and connects `MultiplayerClient` to the zero-dep WebSocket relay (`scripts/mp-relay.mjs`, proxied at `/ws` in production).
-2. **Application & Reactive State (`src/app/`)**
-   - `GameStore`: lightweight reactive state store driving the slim TopBar, 5-tab S4 Bottom Dock, bottom sheets, and Couch Lobby.
-   - `IsoGameSession`: lean composition root (~350 LOC) owning `GameLoop`, `WildlifeSim`, `SoundManager`, `IsoWorldRenderer`, `IsoCamera`, `IsoInputController`, and optional `LockstepCoordinator`.
-   - `AssetManifest`: authoritative list of the 4 `@2x` WebP/JSON isometric sprite atlases (`assets/sprites/`), nation packs, and PWA icons.
-3. **Pure Simulation Core (`src/game/`, `src/economy/`, `src/core/`)**
-   - **Zero rendering imports.** Deterministic, fast, and 100% unit-testable in Jest/Node.
-   - Supports **1–4 Players + AI + Teams** via per-player stockpiles (`Economy.getStockpile(ownerId)`), multi-instance `EnemyAI` controllers, `CouchMatchSetup`, team alliances & shared allied Fog-of-War (`DiplomacyManager`), roads, geologist ore veins, decorations (*Zierobjekte*), logistics, pathfinding, and lockstep netcode (`MultiplayerNetcode`).
-4. **PixiJS 8 Isometric 2D Engine (`src/iso/`)**
-   - `IsoProjection`: pure 2:1 dimetric math (`64×32` logical tiles, elevation-aware fixed-point picking, painter's depth sorting, viewport culling).
-   - `IsoSpriteBank`: loads the 4 `@2x` Retina WebP/JSON sprite atlases (`terrain_atlas`, `nature_atlas`, `buildings_atlas`, `units_atlas`).
-   - `IsoCamera` & `IsoInputController`: 1-finger pan with flick inertia, 2-finger pinch zoom, right-edge 1-hand zoom rail, road drag-paving, and crisp tap disambiguation.
-   - `IsoWorldRenderer`: pooled WebGL2 sprite layers rendering animated water, elevated biomes, roads, territory edges, Settlers IV Build-Help badges, Y-sorted animated buildings (windmill sails, chimney smoke, hearth firelight, waving banners, 4-stage construction), animated decorations, swaying trees/wheat/wildlife, stacked crates, and animated settlers carrying visible wares.
-5. **Portrait-First Mobile UI (`src/ui/`) & Audio (`src/audio/`)**
-   - `MainMenu`, `QrCodeSvg`, `TopBar`, `BottomDock`, `BuildPanel`, `SelectionPanel`, `MobileDrawers` (Settlers, Goods Priority, Army, Map/Alerts/Pings), `Minimap`, `PauseModal`, `OutcomeModal`, `ResourceIcon`.
-   - Procedural Web Audio (`FoleySynth`, `NatureAmbience`, `MedievalMusic`) unlocked cleanly on first mobile tap.
+```text
+┌──────────────────────────────────────────────────────────────────────┐
+│  Browser Client (Preact 11 + PixiJS 8)   │  MCP Server (Node 22)     │
+│  src/ui/, src/i18n/, src/audio/          │  src/mcp/ (HTTP / stdio)  │
+│  src/iso/ (IsoWorldRenderer, SpriteBank) │  src/workbench/ (?wb=1)   │
+├──────────────────────────────────────────┴───────────────────────────┤
+│  Application & Networking Layer                                      │
+│  src/main.ts, src/app/ (GameStore, IsoGameSession, AssetManifest,    │
+│  MobileDeviceControls), scripts/mp-relay.mjs (/ws)                   │
+├──────────────────────────────────────────────────────────────────────┤
+│  Pure Simulation Core (Zero PixiJS / DOM imports — Node/Jest safe)   │
+│  src/game/, src/economy/, src/core/, src/iso/IsoProjection.ts,       │
+│  src/iso/V4AssetRegistry.ts                                          │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+### Layer 1 — Entry, URL Routes & Couch Networking (`src/main.ts`)
+- Boots the portrait-first Preact HUD immediately (`App.tsx` + `MainMenu.tsx`).
+- Supports URL query routes:
+  - `?room=CODE` — deep-links directly into the 2–4 player Couch Multiplayer lobby.
+  - `?workbench=1` — lazy-loads the interactive Studio Pipeline v4 Asset Workbench (`src/workbench/AssetWorkbench.tsx`).
+- Wires `MobileDeviceControls` (Screen Wake Lock, Fullscreen API, standalone PWA detection, and background Web Worker heartbeat so solo/campaign games continue ticking when backgrounded).
+- Connects `MultiplayerClient` to the zero-dep RFC 6455 WebSocket relay ([mp-relay.mjs](../scripts/mp-relay.mjs), proxied at `/ws` in production).
+
+### Layer 2 — Application & Reactive State (`src/app/`)
+- **GameStore (`GameStore.ts`):** Lightweight reactive state store driving the TopBar, 5-tab Bottom Dock, context sheets, drawers, and Couch Lobby. Supports map sizes `128`, `160` (default), and `208`.
+- **IsoGameSession (`IsoGameSession.ts`):** Composition root connecting `GameLoop`, `WildlifeSim`, `SoundManager`, `IsoWorldRenderer`, `IsoCamera`, `IsoInputController`, optional `LockstepCoordinator`, and `CommandExecutor`.
+- **AssetManifest (`AssetManifest.ts`):** Authoritative registry of `ASSET_VERSION` (`'iso-v30'`), the `6` playable tribes (`HUMAN_NATIONS`), `10` player colors (`PLAYER_COLORS`), `34` painted `@2x` sprite atlases, `6` faction emblems, `6` referenced nation packs, `57` `.ogg` audio cues, and PWA icons. Re-exports Studio Pipeline v4 shard lists from `src/iso/V4AssetRegistry.ts`.
+- **MobileDeviceControls (`MobileDeviceControls.ts`):** Wake Lock, Fullscreen, and background simulation timer management.
+
+### Layer 3 — Pure Simulation Core (`src/game/`, `src/economy/`, `src/core/`)
+**Strictly free of PixiJS and DOM imports** so all gameplay, economy, projection, and networking logic runs deterministically in Node/Jest and inside the headless MCP server.
+
+- **Shared Command Dispatch:** [CommandExecutor.ts](../src/game/CommandExecutor.ts) executes gameplay commands identically for both browser UI sessions (`IsoGameSession`) and headless MCP sessions (`GameSessionManager`).
+- **Economy & Logistics:** `Economy` (per-player stockpiles `1..4`, `CASTLE_STORAGE_CAPACITY = 200`, `BASE_STORAGE = 50`, `STORAGE_PER_YARD = 50`, `SAWMILL_WOOD_INPUT_CAP = 8`, Gold Ore `24` / Gold Bars `3` split), `EconomyDistribution`, `Logistics`, `WorkerAI`, `WorkerActivity`, `ConstructionManager` (explicit build times & 5-stage construction), `HousingSystem` (gradual doorway settler spawning for completed Residences), `ResourceRateTracker`, `OverviewFilter`, `SettlerCensus`, `SettlementAdvisor`, `ProductionChains`, `BuildCapabilities`, `buildCategories.ts` (6 tabs: `raw`, `food`, `smiths`, `settlement`, `military`, `decor`).
+- **S2×S4 Hybrid Warfare & Territory:** `TowerWarfare` (`MIN_MILITARY_GARRISON = 1`, `TOWER_ASSAULT_RANGE = 2.5 × GUARD_TOWER_INFLUENCE_RADIUS`, 1:1 doorway duels, elevated Bowman volleys, preserved `visualNation` on captured towers), `SoldierRanks` (5 tiers: Recruit → Private → Sergeant → Captain → General promoted strictly in Castle warehouse with Gold + faction drink), `TowerMedicine` (faction medicine barrel healing: Wine / Mead / Tequila), `TerritoryTakeover` (Castle-connectivity BFS, hostile territory building/ware takeover & worker retreat), `TerritoryManager`, `BuildingSiege`, `CombatAI`, `BarracksRecruitment`, `TrainingQueue`, `BuildingRepair`, `FormationMath`.
+- **Specialists, Campaign & Multiplayer Setup:** `HQSpecialists` (Castle Geologist surveys & `20`-tile Scout border exploration), `GeologistSystem` (finite mountain ore veins), `SpecialistOrders`, `IdleSpecialistFinder`, `CampaignMissions` (Ancient Portal Gate Chapters I & II), `CouchMatchSetup` (`2–4` seats, Human/AI/Teams, `6` playable tribes), `CouchCoopActions`, `Diplomacy` (shared vision & alliances), `EnemyAI`, `Decorations` (*Zierobjekte*), `RoadNetwork`, `Pathfinder`, `WildlifeSim`, `VictoryConditions`, `AlertInbox`, `MatchStats`, `BorderPost`, `ControlGroups`, `GameSpeedControl`, `MinimapLayers`, `SelectionMath`, `UnitInspector`, `VisualThemes`.
+- **Core Utilities (`src/core/`):** `SaveManager` (`SAVE_VERSION = 3`, 3 slots in `localStorage`), `MultiplayerNetcode` (deterministic lockstep + checksums + pings + reconnect snapshots), `DebugDump` (chronological action log + diagnostics + GitHub Issue URL builder), `Logger`, `ErrorHandler`, `BackgroundSimClock`, `ViewCuller`.
+
+### Layer 4 — PixiJS 8 Isometric 2D Engine (`src/iso/`)
+- **Projection & Math (pure):** `IsoProjection` (2:1 dimetric `64×32` logical tiles, picking, sorting, culling), `IsoTerrainHeight`, `IsoTerrainShapes`, `IsoFogMath`, `IsoFootpathMath`, `IsoAnimationMath`, `BuildingSilhouettes`, `BuildingAnimationSpecs`, `SettlerAnimationSpecs`, `IsoBorderStones`, `IsoPortalGate`, `V4AssetRegistry`.
+- **Rendering & Input:** `IsoSpriteBank` (loads `@2x` painted atlases and overlays `@3x` Studio Pipeline v4 shards; keeps legacy textures for Workbench compare mode), `IsoWorldRenderer`, `BuildingAnimRenderer` (chimney smoke plumes, spinning sails, saw blades, fires, input ware piles, front player flags, progress bars), `IsoFogOverlay`, `IsoRoundedTileCache`, `IsoCamera` (touch inertia pan + pinch zoom), `IsoInputController`, `IsoHitTest`.
+
+### Layer 5 — UI, i18n & Audio (`src/ui/`, `src/i18n/`, `src/audio/`)
+- **Portrait-First Preact 11 UI (`src/ui/`):** `App`, `MainMenu` (Solo / Campaign / Couch tabs, 6 tribes, 10 player colors, map sizes `128`/`160`/`208`), `QrCodeSvg`, `TopBar`, `BottomDock` (5 thumb tabs: Build, Settlers, Goods, Army, Map), `BuildPanel` (compact flat grid with built/constructing counts across 6 tabs), `SelectionPanel`, `MobileDrawers`, `Minimap`, `CampaignHud`, `PauseModal` (language, SFX/Ambience/Music sliders, save, Debug Dump & GitHub Bug Report), `OutcomeModal`, `ResourceIcon`, `MenuIcons`.
+- **Localization (`src/i18n/`):** Live `EN` / `DE` / `FR` / `ES` switching via `i18n.ts`, `store.ts`, `translations.ts`, `gameNames.ts`, `detectLocale.ts`, and `types.ts`.
+- **Audio (`src/audio/`):** `SoundManager` (gain buses + protective limiter), `AudioCatalog` (round-robin variants + human pitch variation), `MedievalMusic` (8 `.ogg` soundtracks), `NatureAmbience` (4 stereo biome loops + 4 bird calls), `FoleySynth` (41 `.ogg` Foley cues + procedural fallback).
+
+### Layer 6 — Headless MCP Server & Asset Workbench
+- **MCP Server (`src/mcp/`):** Zero-dependency JSON-RPC 2.0 server (`2025-03-26`) exposing **36 tools** and **2 resources** over Streamable HTTP or `--stdio` for solo headless matches and live Couch MP rooms. See [MCP_SERVER.md](MCP_SERVER.md).
+- **Asset Workbench (`src/workbench/` + `scripts/workbench_api.mjs`):** Browser inspection and spec-editing tool served at `?workbench=1` during `npm run dev` (dev-only Vite middleware; excluded from production `dist/`). See [ASSET_PIPELINE.md](ASSET_PIPELINE.md).
 
 ---
 
-## 2. Build, Validation & Single-Container Deployment
+## 2. Build, Verification & Single-Container Deployment
 
-- **Sprite Generation (`npm run generate`)**: `scripts/iso_sprites/build_atlases.py` packs 210 `@2x` painterly isometric frames into 4 WebP atlases (~335 KB total).
-- **Unified Gate (`npm run check:full`)**: `tsc --noEmit` → `validate:assets` (WebP header + JSON frame table + mobile budget) → Jest unit tests → Vite build → Playwright portrait mobile E2E.
-- **Production (`Dockerfile`, `web/Caddyfile`)**: Single `caddy:2-alpine` + Node container serving the PWA (`dist/`) and proxying `/ws` to `scripts/mp-relay.mjs` for instant couch multiplayer.
+- **CI Pipeline ([ci.yml](../.github/workflows/ci.yml)):** Runs on Node 22: `npx tsc --noEmit` → `npm run validate:assets` → `npm test` → `npm run build` → Playwright Chromium E2E (`npm run test:ui`). On `main`, builds and publishes multi-arch `linux/amd64` + `linux/arm64` Docker images to `ghcr.io/mayrd/sce:latest`.
+- **Production Container ([Dockerfile](../Dockerfile), [docker-compose.yml](../docker-compose.yml), [Caddyfile](../web/Caddyfile)):**
+  - Stage 1 builds `dist/` (`npm run build`) and `dist-mcp/sce-mcp.mjs` (`npm run build:mcp`) after `npm run validate:assets`.
+  - Stage 2 runs `caddy:2-alpine` + `nodejs` under `dumb-init`, serving the static PWA (`dist/`), `/healthz`, reverse-proxying `/ws` → `scripts/mp-relay.mjs` (`127.0.0.1:8767`), and reverse-proxying `/mcp` → `sce-mcp.mjs` (`127.0.0.1:${MCP_PORT:8768}`, opt-in via `MCP_ENABLED=true`).
+
+---
+
+## 3. Deeper Documentation
+
+- [TRIBES.md](TRIBES.md) — 6 playable tribes, 10 player colors, legacy `'mayans'` migration, and `trojans`/`dark` status
+- [ASSET_PIPELINE.md](ASSET_PIPELINE.md) — `@2x` painterly pipeline, Studio Pipeline v4 (`@3x` Cycles), `?workbench=1`, audio pipeline, and validator budgets
+- [MCP_SERVER.md](MCP_SERVER.md) — Streamable HTTP / stdio MCP server, environment variables, 36 tools, and 2 resources
+- [../tests/README.md](../tests/README.md) — Jest, asset validation, pipeline QA, and Playwright E2E guide
