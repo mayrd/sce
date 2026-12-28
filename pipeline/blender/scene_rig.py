@@ -42,6 +42,8 @@ def reset_scene() -> bpy.types.Scene:
     scene.cycles.transmission_bounces = 0
     scene.cycles.transparent_max_bounces = 4
     scene.cycles.sample_clamp_indirect = 4.0
+    scene.cycles.seed = 0
+    scene.cycles.use_animated_seed = False
     scene.render.use_persistent_data = True
     scene.render.film_transparent = True
     scene.render.image_settings.file_format = "PNG"

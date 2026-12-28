@@ -104,6 +104,7 @@ export class IsoSpriteBank {
           );
           for (const sheet of v4Sheets) {
             if (!sheet?.textures) continue;
+            this.enableV4Mipmaps(sheet);
             ok = true;
             for (const [key, tex] of Object.entries(sheet.textures)) {
               this.textures.set(key, tex);
@@ -114,6 +115,17 @@ export class IsoSpriteBank {
         if (ok) this.loadedFactions.add(f);
       }),
     );
+  }
+
+  private enableV4Mipmaps(sheet: Spritesheet): void {
+    const src = sheet.textureSource;
+    if (!src) return;
+    src.autoGenerateMipmaps = true;
+    if (src.style) {
+      src.style.scaleMode = 'linear';
+      src.style.mipmapFilter = 'linear';
+    }
+    src.updateMipmaps?.();
   }
 
   private collectV4Urls(f: SpriteBuildingNation, cacheBust: number | null): string[] {
@@ -183,6 +195,7 @@ export class IsoSpriteBank {
     const sheets = await Promise.all(pairs.map((p) => loadBustedSheet(p.json, p.image)));
     for (const sheet of sheets) {
       if (!sheet?.textures) continue;
+      this.enableV4Mipmaps(sheet);
       for (const [key, tex] of Object.entries(sheet.textures)) {
         this.textures.set(key, tex);
       }
@@ -346,6 +359,8 @@ export class IsoSpriteBank {
     if (state === UnitState.Working || state === UnitState.Fighting) {
       const wk = `${nation}_${role}_work_${dir4}_${workFrame}`;
       if (this.has(wk)) return wk;
+      const ik = `${nation}_${role}_idle_${dir4}_${idleFrame % 4}`;
+      if (this.has(ik)) return ik;
     }
     if (state === UnitState.Idle && !isDying && (crouchFrame === null || crouchFrame === undefined)) {
       const ik = `${nation}_${role}_idle_${dir4}_${idleFrame}`;
