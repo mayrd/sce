@@ -11,7 +11,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY tsconfig.json tsconfig.node.json vite.config.ts vite.mcp.config.ts index.html ./
-COPY scripts/validate_assets.mjs scripts/validate_assets.mjs
+COPY scripts/validate_assets.mjs scripts/workbench_api.mjs scripts/
 COPY src/ src/
 COPY assets/ assets/
 
