@@ -13,8 +13,14 @@ import { UnitManager } from './UnitManager';
 import { BuildingType, RESOURCE_COUNT, maxHp, maxSettlers } from '../economy/types';
 import { Terrain, UnitKind, UnitStance, UnitState } from './types';
 import { findBestPlacement, pickNextAIBuilding } from './AIPlacementScorer';
+import { getBuildingFootprintRadius } from './BuildCapabilities';
 import { findBuildingPerimeterTiles } from './BuildingSiege';
-import { isMilitaryGarrisonBuilding } from './TowerWarfare';
+import {
+  DUEL_ENGAGE_DIST,
+  TOWER_CONTEST_RADIUS,
+  isMilitaryGarrisonBuilding,
+} from './TowerWarfare';
+import { resolveDoorwayDropTile } from './WorkerActivity';
 
 export type DifficultyLevel = 'easy' | 'normal' | 'hard';
 
@@ -175,7 +181,18 @@ export class EnemyAI {
       this.tickCount % 5 === 0 &&
       hostileUnits.length > 0
     ) {
-      this.dispatchDefenders(enemyBuildings, enemyFighters.filter((u) => !u.isGarrisoned() && u.duelPartnerId === null), hostileUnits);
+      this.dispatchDefenders(
+        enemyBuildings,
+        enemyFighters.filter(
+          (u) =>
+            !u.isGarrisoned() &&
+            u.duelPartnerId === null &&
+            u.duelBuildingIndex === null &&
+            u.assaultTargetBuildingIndex === null &&
+            !u.isReturningToGarrison,
+        ),
+        hostileUnits,
+      );
     }
 
     // 2. Defensive arrows are fired by actual garrisoned Bowmen in GameLoop via TowerWarfare.tickTowerArcherFire
@@ -338,6 +355,25 @@ export class EnemyAI {
       return dA - dB;
     });
 
+    // Skip pulling raiders from towers/castles that are currently under active assault
+    const aliveUnits = this.unitManager.getAliveUnits();
+    const underAttackBuildingIndices = new Set<number>();
+    for (const m of ownMilitary) {
+      const hasActiveDuelist = aliveUnits.some(
+        (u) => u.ownerId === this.ownerId && !u.isGarrisoned() && u.duelBuildingIndex === m.index,
+      );
+      const hasNearbyHostile = aliveUnits.some(
+        (u) =>
+          u.ownerId !== this.ownerId &&
+          !u.isGarrisoned() &&
+          this.isHostile(this.ownerId, u.ownerId) &&
+          Math.hypot(u.x - m.x, u.y - m.y) <= TOWER_CONTEST_RADIUS,
+      );
+      if (hasActiveDuelist || hasNearbyHostile) {
+        underAttackBuildingIndices.add(m.index);
+      }
+    }
+
     // Check available raiders BEFORE ungarrisoning so we never pop out a lone soldier and abort
     const selectedLoose = looseIdle.slice(0, 3);
     const neededFromGarrison = Math.max(0, 3 - selectedLoose.length);
@@ -346,7 +382,7 @@ export class EnemyAI {
     for (const gs of sortedGarrisonSwords) {
       if (eligibleFromGarrison.length >= neededFromGarrison) break;
       const src = gs.garrisonBuildingIndex !== null ? this.economy.getBuilding(gs.garrisonBuildingIndex) : undefined;
-      if (!src) continue;
+      if (!src || underAttackBuildingIndices.has(src.index)) continue;
       const rem = simulatedRemainingBySrc.get(src.index) ?? (src.garrisonUnitIds?.length ?? 0);
       if (rem <= 1) continue;
       simulatedRemainingBySrc.set(src.index, rem - 1);
@@ -362,14 +398,28 @@ export class EnemyAI {
       if (!src || (src.garrisonUnitIds?.length ?? 0) <= 1) continue;
       this.economy.ungarrisonUnit(src.index, gs.id);
       gs.ungarrison();
-      gs.x = Math.max(1, Math.min(this.map.width - 2, src.x + 1));
-      gs.y = Math.max(1, Math.min(this.map.height - 2, src.y + 1));
+      const drop = resolveDoorwayDropTile(
+        this.map,
+        src.x,
+        src.y,
+        false,
+        getBuildingFootprintRadius(src.kind),
+      );
+      gs.x = drop.x;
+      gs.y = drop.y;
       gs.homeBuildingIndex = src.index;
       raiders.push(gs);
     }
     if (raiders.length === 0) return;
 
-    const slots = findBuildingPerimeterTiles(this.map, targetB.x, targetB.y, raiders.length);
+    const slots = findBuildingPerimeterTiles(
+      this.map,
+      targetB.x,
+      targetB.y,
+      raiders.length,
+      raiders[0].x,
+      raiders[0].y,
+    );
     for (let i = 0; i < raiders.length; i++) {
       const raider = raiders[i];
       const slot = slots[i % slots.length];
@@ -378,7 +428,11 @@ export class EnemyAI {
       if (targetB.kind === BuildingType.Castle) {
         raider.attackBuildingIndex = targetB.index;
       }
-      this.unitManager.moveUnitTo(raider.id, slot.x, slot.y, this.map);
+      const moved = this.unitManager.moveUnitTo(raider.id, slot.x, slot.y, this.map);
+      if (!moved && Math.hypot(raider.x - targetB.x, raider.y - targetB.y) > DUEL_ENGAGE_DIST) {
+        raider.assaultTargetBuildingIndex = null;
+        raider.attackBuildingIndex = null;
+      }
     }
 
     const lead = raiders[0];

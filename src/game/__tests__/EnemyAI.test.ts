@@ -192,4 +192,134 @@ describe('EnemyAI', () => {
     expect(p1Castle.hp).toBe(0);
     expect(evaluateCouchMatchOutcome(loop, PLAYER_ID)).toBe('defeat');
   });
+
+  test('EnemyAI lakeside raid drops raiders onto land, skips under-attack towers, and never hijacks active raiders (Issue #275)', () => {
+    const map = new GameMap(48, 48);
+    for (let y = 0; y < 48; y++) {
+      for (let x = 0; x < 48; x++) {
+        const t = map.get(x, y)!;
+        t.terrain = Terrain.Grass;
+        t.elevation = 0;
+        t.territory = 0;
+      }
+    }
+    // Paint Water directly at (src.x + 1, src.y + 1) = (25, 25) and south shore
+    for (let y = 25; y <= 28; y++) {
+      for (let x = 23; x <= 27; x++) {
+        map.get(x, y)!.terrain = Terrain.Water;
+      }
+    }
+
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const mkB = (kind: number, x: number, y: number, ownerId: number) => {
+      const b = {
+        index: loop.economy.nextBuildingIndex++,
+        kind,
+        x,
+        y,
+        hp: 300,
+        maxHp: 300,
+        constructionProgress: 1.0,
+        isActive: true,
+        productionProgress: 0,
+        productionCounter: 0,
+        inputBuffer: new Array(RESOURCE_COUNT).fill(0),
+        outputBuffer: new Array(RESOURCE_COUNT).fill(0),
+        assignedSettlers: [] as number[],
+        maxSettlers: 0,
+        destructionTimer: null,
+        destructionProgress: null,
+        ownerId,
+        garrisonUnitIds: [] as number[],
+      };
+      loop.economy.buildings.push(b);
+      return b;
+    };
+
+    const p1Tower = mkB(BuildingType.GuardTower, 10, 20, PLAYER_ID);
+    const aiTower = mkB(BuildingType.GuardTower, 24, 24, ENEMY_ID);
+    const soldiers: Array<import('../Unit').Unit> = [];
+    for (let i = 0; i < 3; i++) {
+      const s = loop.unitManager.spawnUnit(UnitKind.Swordsman, aiTower.x, aiTower.y);
+      s.ownerId = ENEMY_ID;
+      s.stance = UnitStance.StandGround;
+      loop.economy.garrisonUnit(aiTower.index, s.id);
+      s.garrison(aiTower.index);
+      soldiers.push(s);
+    }
+    // Add 2 extra Swordsmen in Castle so raidMinSquad is met even without pulling from aiTower
+    const aiCastle = mkB(BuildingType.Castle, 36, 36, ENEMY_ID);
+    const castleSws = [];
+    for (let i = 0; i < 3; i++) {
+      const s = loop.unitManager.spawnUnit(UnitKind.Swordsman, aiCastle.x, aiCastle.y);
+      s.ownerId = ENEMY_ID;
+      s.stance = UnitStance.StandGround;
+      loop.economy.garrisonUnit(aiCastle.index, s.id);
+      s.garrison(aiCastle.index);
+      castleSws.push(s);
+    }
+
+    const ai = new EnemyAI(
+      loop.map,
+      loop.economy,
+      loop.unitManager,
+      'hard',
+      (a, b) => loop.diplomacy.isHostile(a, b),
+      ENEMY_ID,
+      { allowExpand: false, allowInterceptorDispatch: true, firstRaidTickOverride: 1 },
+    );
+
+    // Part A: With a hostile near aiTower, aiTower must NOT launch raiders from itself
+    const intruder = loop.unitManager.spawnUnit(UnitKind.Swordsman, 21, 22);
+    intruder.ownerId = PLAYER_ID;
+    ai.tick();
+    expect(aiTower.garrisonUnitIds).toHaveLength(3);
+    // Castle raiders (outside attack) launched cleanly
+    expect(castleSws.some((s) => !s.isGarrisoned())).toBe(true);
+
+    // Part B: Remove intruder, reset castle raiders indoors, and test lakeside tower raid spawns on passable land (NOT Water (25,25))
+    intruder.takeDamage(9999);
+    for (const s of castleSws) {
+      if (!s.isGarrisoned()) {
+        s.assaultTargetBuildingIndex = null;
+        s.attackBuildingIndex = null;
+        s.path = null;
+        s.x = aiCastle.x;
+        s.y = aiCastle.y;
+        loop.economy.garrisonUnit(aiCastle.index, s.id);
+        s.garrison(aiCastle.index);
+      }
+    }
+    const ai2 = new EnemyAI(
+      loop.map,
+      loop.economy,
+      loop.unitManager,
+      'hard',
+      (a, b) => loop.diplomacy.isHostile(a, b),
+      ENEMY_ID,
+      { allowExpand: false, allowInterceptorDispatch: true, firstRaidTickOverride: 1 },
+    );
+    ai2.tick();
+    const launchedFromTower = soldiers.filter((s) => !s.isGarrisoned());
+    expect(launchedFromTower.length).toBeGreaterThanOrEqual(1);
+    for (const r of launchedFromTower) {
+      expect(map.get(Math.floor(r.x), Math.floor(r.y))?.terrain).not.toBe(Terrain.Water);
+      expect(r.assaultTargetBuildingIndex).toBe(p1Tower.index);
+    }
+
+    // Part C: dispatchDefenders must not overwrite an active raider's path/target
+    const activeRaider = launchedFromTower[0];
+    const savedTargetX = activeRaider.targetX;
+    const savedTargetY = activeRaider.targetY;
+    const flanker = loop.unitManager.spawnUnit(UnitKind.Swordsman, 28, 22);
+    flanker.ownerId = PLAYER_ID;
+    for (let t = 0; t < 10; t++) ai2.tick();
+    expect(activeRaider.assaultTargetBuildingIndex).toBe(p1Tower.index);
+    expect(activeRaider.targetX).toBe(savedTargetX);
+    expect(activeRaider.targetY).toBe(savedTargetY);
+  });
 });

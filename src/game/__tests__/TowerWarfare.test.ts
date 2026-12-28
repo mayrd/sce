@@ -28,7 +28,7 @@ import {
   setTowerGarrisonTarget,
   ungarrisonMilitaryBuilding,
 } from '../TowerWarfare';
-import { Terrain, UnitKind, UnitStance } from '../types';
+import { Terrain, UnitKind, UnitStance, UnitState } from '../types';
 import { collectLiveVisionCircles } from '../../iso/IsoFogMath';
 
 function makeFlatMap(w = 48, h = 48): GameMap {
@@ -1109,5 +1109,118 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     expect(
       buildingSpriteKey(romanTower.kind, spriteNationKey(getBuildingVisualNation(romanTower, loop.seatNations))),
     ).toBe('romans_tower');
+  });
+
+  test('lakeside tower assault rescues stranded water defender, captures & occupies tower, and returns excess attackers to source tower/Castle (Issue #275)', () => {
+    const map = makeFlatMap(48, 48);
+    // Lake directly south/southeast of enemy tower (26, 23), matching the Issue #275 shoreline geometry
+    for (let y = 24; y <= 26; y++) {
+      for (let x = 25; x <= 28; x++) {
+        map.get(x, y)!.terrain = Terrain.Water;
+      }
+    }
+
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const p1Castle = addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    for (let i = 0; i < 6; i++) stationSoldier(loop, p1Castle, UnitKind.Swordsman, 2);
+    for (let i = 0; i < 2; i++) stationSoldier(loop, p1Castle, UnitKind.Bowman, 0);
+
+    const p1Tower = addBuilding(loop, BuildingType.GuardTower, 18, 20, 1);
+    p1Tower.desiredSwordsmen = 3;
+    p1Tower.desiredBowmen = 2;
+    for (let i = 0; i < 3; i++) stationSoldier(loop, p1Tower, UnitKind.Swordsman, 2);
+    for (let i = 0; i < 2; i++) stationSoldier(loop, p1Tower, UnitKind.Bowman, 0);
+
+    const enemyTower = addBuilding(loop, BuildingType.GuardTower, 26, 23, 2);
+    stationSoldier(loop, enemyTower, UnitKind.Swordsman, 0);
+    stationSoldier(loop, enemyTower, UnitKind.Swordsman, 0);
+
+    // Pre-existing stranded enemy Swordsman dropped into Water at (27, 24)
+    const waterEnemy = loop.unitManager.spawnUnit(UnitKind.Swordsman, 27, 24);
+    waterEnemy.ownerId = 2;
+
+    // Seed a stale ID in enemyTower.garrisonUnitIds to ensure capture clears stale entries
+    enemyTower.garrisonUnitIds!.push(9999);
+
+    const assault = launchTowerAssault(
+      loop.economy,
+      loop.unitManager,
+      map,
+      loop.diplomacy,
+      1,
+      enemyTower.index,
+      8,
+    );
+    expect(assault.ok).toBe(true);
+    expect(assault.dispatchedCount).toBe(8);
+    expect(assault.sourceTowerCount).toBe(2);
+
+    // After first tick, stranded water enemy must be rescued onto dry land
+    loop.update(GameLoop.BASE_TICK_INTERVAL);
+    expect(map.get(Math.floor(waterEnemy.x), Math.floor(waterEnemy.y))?.terrain).not.toBe(Terrain.Water);
+
+    let captured = false;
+    for (let t = 0; t < 1600; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (enemyTower.ownerId === 1) captured = true;
+      const looseP1 = loop.unitManager
+        .getAliveUnits()
+        .filter((u) => u.ownerId === 1 && u.kind === UnitKind.Swordsman && !u.isGarrisoned());
+      if (captured && looseP1.length === 0) break;
+    }
+
+    expect(enemyTower.ownerId).toBe(1);
+    expect(getBuildingGarrisonBreakdown(enemyTower, loop.unitManager).swordsmen).toHaveLength(3);
+    expect(getBuildingGarrisonBreakdown(p1Tower, loop.unitManager).swordsmen).toHaveLength(3);
+
+    const remainingLooseP1 = loop.unitManager
+      .getAliveUnits()
+      .filter((u) => u.ownerId === 1 && u.kind === UnitKind.Swordsman && !u.isGarrisoned());
+    expect(remainingLooseP1).toHaveLength(0);
+  });
+
+  test('breaks unreachable Moving(pathLen=0) deadlock across an uncrossable river and captures undefended tower (Issue #275)', () => {
+    const map = makeFlatMap(40, 40);
+    // Uncrossable vertical water moat across x = 24
+    for (let y = 0; y < 40; y++) {
+      map.get(24, y)!.terrain = Terrain.Water;
+    }
+
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const enemyTower = addBuilding(loop, BuildingType.GuardTower, 21, 20, 2);
+    const attacker = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 20);
+    attacker.ownerId = 1;
+    attacker.assaultTargetBuildingIndex = enemyTower.index;
+
+    const isolatedEnemy = loop.unitManager.spawnUnit(UnitKind.Swordsman, 25, 20);
+    isolatedEnemy.ownerId = 2;
+
+    // Part A: manual chase across moat clears attackTargetId and returns to Idle instead of Moving with pathLen=0
+    attacker.attackTargetId = isolatedEnemy.id;
+    attacker.duelPartnerId = isolatedEnemy.id;
+    isolatedEnemy.attackTargetId = attacker.id;
+    isolatedEnemy.duelPartnerId = attacker.id;
+    loop.unitManager.tick(map);
+    expect(attacker.attackTargetId).toBeNull();
+    expect(attacker.duelPartnerId).toBeNull();
+    expect(attacker.state).toBe(UnitState.Idle);
+    expect(isolatedEnemy.attackTargetId).toBeNull();
+    expect(isolatedEnemy.duelPartnerId).toBeNull();
+
+    // Part B: undefended tower captures & occupies cleanly even with unreachable enemy within DUEL_ENGAGE_DIST across the moat
+    loop.tickPlayerDefenseAndHealing();
+    expect(enemyTower.ownerId).toBe(1);
+    expect(attacker.garrisonBuildingIndex).toBe(enemyTower.index);
+    expect(enemyTower.garrisonUnitIds).toContain(attacker.id);
   });
 });
