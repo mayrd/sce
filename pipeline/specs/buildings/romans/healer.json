@@ -1,0 +1,38 @@
+{
+  "id": "healer",
+  "faction": "romans",
+  "buildingType": "Healer",
+  "sizeClass": "small",
+  "footprintTiles": 2,
+  "archetype": "healer",
+  "customMesh": null,
+  "constructionStages": [
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseWidth": 0.98,
+    "baseDepth": 0.88,
+    "wallHeight": 0.58,
+    "roofHeight": 0.34,
+    "roofOverhang": 0.1,
+    "roofStyle": "hip",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": true
+  },
+  "props": [
+    "herb_garden",
+    "flower_boxes"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {
+    "chimneys": true,
+    "windows": true,
+    "door": true
+  }
+}

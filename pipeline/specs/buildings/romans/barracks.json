@@ -1,0 +1,38 @@
+{
+  "id": "barracks",
+  "faction": "romans",
+  "buildingType": "Barracks",
+  "sizeClass": "medium",
+  "footprintTiles": 2,
+  "archetype": "barracks",
+  "customMesh": null,
+  "constructionStages": [
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseWidth": 1.12,
+    "baseDepth": 1.0,
+    "wallHeight": 0.68,
+    "roofHeight": 0.36,
+    "roofOverhang": 0.1,
+    "roofStyle": "hip",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": false
+  },
+  "props": [
+    "weapon_rack",
+    "archery_target",
+    "training_dummy"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {
+    "windows": true,
+    "door": true
+  }
+}

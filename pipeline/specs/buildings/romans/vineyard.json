@@ -1,0 +1,38 @@
+{
+  "id": "vineyard",
+  "faction": "romans",
+  "buildingType": "Vineyard",
+  "sizeClass": "medium",
+  "footprintTiles": 2,
+  "archetype": "vineyard",
+  "customMesh": null,
+  "constructionStages": [
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseWidth": 1.06,
+    "baseDepth": 0.94,
+    "wallHeight": 0.56,
+    "roofHeight": 0.34,
+    "roofOverhang": 0.1,
+    "roofStyle": "gable",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": true
+  },
+  "props": [
+    "vine_trellis",
+    "amphora_rack"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {
+    "chimneys": true,
+    "windows": true,
+    "door": true
+  }
+}

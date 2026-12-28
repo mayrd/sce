@@ -1,0 +1,40 @@
+{
+  "id": "ranch",
+  "faction": "romans",
+  "buildingType": "SheepRanch",
+  "sizeClass": "medium",
+  "footprintTiles": 2,
+  "archetype": "ranch",
+  "customMesh": null,
+  "constructionStages": [
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseWidth": 1.08,
+    "baseDepth": 0.94,
+    "wallHeight": 0.58,
+    "roofHeight": 0.36,
+    "roofOverhang": 0.1,
+    "roofStyle": "gable",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": true
+  },
+  "props": [
+    "sheep_paddock",
+    "hay_trough",
+    "hay_bales"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {
+    "chimneys": true,
+    "windows": true,
+    "paddock": true,
+    "door": true
+  }
+}

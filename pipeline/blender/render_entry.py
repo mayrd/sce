@@ -26,12 +26,19 @@ THIS_DIR = Path(__file__).resolve().parent
 if str(THIS_DIR) not in sys.path:
     sys.path.insert(0, str(THIS_DIR))
 
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from building_builder import (
     build_mill_sail_rotor,
+    build_mine_fire,
+    build_minecart,
     build_oven_fire,
     build_roman_building,
     build_saw_mechanism,
 )
+from pipeline.schema import EXTRA_ANCHORS, get_building_anchor, get_size_cfg
 from materials import MaterialLibrary
 from scene_rig import (
     add_shadow_catcher_plane,
@@ -58,7 +65,7 @@ DIR_YAW_DEG = {
 
 def _rename_blender_output(out_dir: Path, prefix: str, frame_num: int) -> None:
     suffix = f"{frame_num:04d}.png"
-    for pass_name in ("beauty", "mask", "depth", "normal"):
+    for pass_name in ("beauty", "mask", "depth", "normal", "ground"):
         src = out_dir / f"{prefix}_{pass_name}_{suffix}"
         dst = out_dir / f"{prefix}_{pass_name}.png"
         if src.exists():
@@ -81,20 +88,23 @@ def _clear_collection(col: bpy.types.Collection) -> None:
 def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dict[str, Any]) -> Dict[str, Any]:
     spec = job["spec"]
     out_dir = Path(job["outDir"])
-    size_cfg = cfg["sizes"][spec["sizeClass"]]
+    size_cfg = get_size_cfg(cfg, spec["sizeClass"])
     lw, lh = int(size_cfg["w"]), int(size_cfg["h"])
-    ax, ay = float(cfg["anchors"]["building"]["x"]), float(cfg["anchors"]["building"]["y"])
+    anc = get_building_anchor(cfg, spec["sizeClass"])
+    ax, ay = float(anc["x"]), float(anc["y"])
 
     scene = reset_scene()
     configure_render_quality(scene, cfg, int(cfg["render"]["buildingSamples"]))
     cam = setup_dimetric_camera(scene, cfg, lw, lh, ax, ay)
     verify_projection_math(scene, cam, lw, lh, ax, ay)
     setup_lighting_and_world(scene, cfg)
-    add_shadow_catcher_plane(scene, size=3.4, z=0.0, circular=False)
+    shadow_size = 2.0 if spec["sizeClass"].startswith("decor_") else 3.4
+    add_shadow_catcher_plane(scene, size=shadow_size, z=0.0, circular=spec["sizeClass"].startswith("decor_"))
     comp = setup_passes_and_compositor(scene, out_dir, "init")
     mats = MaterialLibrary(faction_spec, cfg["lighting"])
 
-    stages = job.get("stages", ["finished", "build_1", "build_2", "build_3"])
+    spec_stages = spec.get("constructionStages", [1, 2, 3])
+    stages = job.get("stages", ["finished"] + [f"build_{s}" for s in spec_stages])
     base_key = f"{spec['faction']}_{spec['id']}"
     meta: Dict[str, Any] = {
         "kind": "building",
@@ -126,6 +136,48 @@ def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dic
                 ]
             if wsock.get("windows"):
                 psock["windows"] = [{**proj(wi["world"]), "scale": wi["scale"]} for wi in wsock["windows"]]
+            if wsock.get("steam"):
+                psock["steam"] = [{**proj(s["world"]), "scale": s["scale"]} for s in wsock["steam"]]
+            if wsock.get("waterSpouts"):
+                spouts = []
+                for s in wsock["waterSpouts"]:
+                    sp = proj(s["world"])
+                    bs = proj(s["basinWorld"])
+                    spouts.append({
+                        "x": sp["x"],
+                        "y": sp["y"],
+                        "dropH": round(max(4.0, bs["y"] - sp["y"]), 1),
+                        "basinX": bs["x"],
+                        "basinY": bs["y"],
+                    })
+                psock["waterSpouts"] = spouts
+            if wsock.get("well"):
+                psock["well"] = {**proj(wsock["well"]["world"]), "bobAmp": wsock["well"].get("bobAmp", 2.2)}
+            if wsock.get("paddock"):
+                pd = wsock["paddock"]
+                psock["paddock"] = {
+                    "corners": [proj(pt) for pt in pd["cornersWorld"]],
+                    "animalScale": pd["animalScale"],
+                    "baseCount": pd["baseCount"],
+                    "activeCount": pd["activeCount"],
+                }
+            if wsock.get("mineRail"):
+                mr = wsock["mineRail"]
+                op = proj(mr["outerWorld"])
+                ap = proj(mr["archWorld"])
+                fp = proj(mr["fireWorld"])
+                lp = proj(mr["lanternWorld"])
+                psock["mineRail"] = {
+                    "outerX": op["x"],
+                    "outerY": op["y"],
+                    "archX": ap["x"],
+                    "archY": ap["y"],
+                    "dir": mr["dir"],
+                    "fireX": fp["x"],
+                    "fireY": fp["y"],
+                    "lanternX": lp["x"],
+                    "lanternY": lp["y"],
+                }
             if wsock.get("banner"):
                 psock["banner"] = {**proj(wsock["banner"]["world"]), "scale": wsock["banner"]["scale"]}
             if wsock.get("door"):
@@ -151,7 +203,7 @@ def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dic
         bpy.data.objects.remove(cam, do_unlink=True)
 
         if mkind == "mill":
-            ms = cfg["sizes"]["millBlades"]
+            ms = get_size_cfg(cfg, "millBlades")
             mlw, mlh = int(ms["w"]), int(ms["h"])
             mcam = setup_dimetric_camera(scene, cfg, mlw, mlh, 0.5, 0.5)
             n_frames = int(mech.get("frames", 8))
@@ -171,7 +223,7 @@ def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dic
             bpy.data.objects.remove(mcam, do_unlink=True)
 
         elif mkind == "sawmill":
-            ms = cfg["sizes"]["sawBlade"]
+            ms = get_size_cfg(cfg, "sawBlade")
             mlw, mlh = int(ms["w"]), int(ms["h"])
             mcam = setup_dimetric_camera(scene, cfg, mlw, mlh, 0.5, 0.5)
             for i in range(int(mech.get("frames", 4))):
@@ -183,7 +235,7 @@ def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dic
             bpy.data.objects.remove(mcam, do_unlink=True)
 
         elif mkind == "bakery_oven":
-            ms = cfg["sizes"]["ovenFire"]
+            ms = get_size_cfg(cfg, "ovenFire")
             mlw, mlh = int(ms["w"]), int(ms["h"])
             mcam = setup_dimetric_camera(scene, cfg, mlw, mlh, 0.5, 0.5)
             for i in range(int(mech.get("frames", 4))):
@@ -193,6 +245,30 @@ def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dic
                 meta["frames"].append({"key": fk, "stage": "mechanism", "w": mlw, "h": mlh, "ax": 0.5, "ay": 0.5})
                 _clear_collection(col_f)
             bpy.data.objects.remove(mcam, do_unlink=True)
+
+        elif mkind == "mine":
+            fs = get_size_cfg(cfg, "mineFire")
+            flw, flh = int(fs["w"]), int(fs["h"])
+            mcam = setup_dimetric_camera(scene, cfg, flw, flh, 0.5, 0.5)
+            for i in range(int(mech.get("frames", 4))):
+                col_f = build_mine_fire(scene, mats, i)
+                fk = f"{spec['faction']}_mine_fire_{i}"
+                _render_frame(scene, comp["output_node"], out_dir, fk)
+                meta["frames"].append({"key": fk, "stage": "mechanism", "w": flw, "h": flh, "ax": 0.5, "ay": 0.5})
+                _clear_collection(col_f)
+            bpy.data.objects.remove(mcam, do_unlink=True)
+
+            cs = get_size_cfg(cfg, "mineCart")
+            clw, clh = int(cs["w"]), int(cs["h"])
+            cax, cay = float(EXTRA_ANCHORS["mineCart"]["x"]), float(EXTRA_ANCHORS["mineCart"]["y"])
+            ccam = setup_dimetric_camera(scene, cfg, clw, clh, cax, cay)
+            for i in range(2):
+                col_c = build_minecart(scene, mats, i)
+                fk = f"{spec['faction']}_minecart_{i}"
+                _render_frame(scene, comp["output_node"], out_dir, fk)
+                meta["frames"].append({"key": fk, "stage": "mechanism", "w": clw, "h": clh, "ax": cax, "ay": cay})
+                _clear_collection(col_c)
+            bpy.data.objects.remove(ccam, do_unlink=True)
 
     return meta
 
