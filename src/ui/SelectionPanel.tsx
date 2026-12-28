@@ -224,7 +224,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           const mv = b.mineVeins;
           const pct = mv.maxAmount > 0 ? Math.round((mv.remaining / mv.maxAmount) * 100) : 0;
           const barColor =
-            mv.resource === ResourceType.Gold
+            mv.resource === ResourceType.GoldOre
               ? '#f4c44e'
               : mv.resource === ResourceType.IronOre
                 ? '#89b4e8'
@@ -1128,7 +1128,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           : t('m.sel.veinSmall');
     const barColor = isDepleted
       ? '#7e848c'
-      : v.resource === ResourceType.Gold
+      : v.resource === ResourceType.GoldOre
         ? '#f4c44e'
         : v.resource === ResourceType.IronOre
           ? '#89b4e8'

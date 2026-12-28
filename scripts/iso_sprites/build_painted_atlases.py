@@ -1905,7 +1905,7 @@ def make_build_help_badge(kind: str) -> Image.Image:
 def _build_units_wares_and_badges() -> Dict[str, Image.Image]:
     frames: Dict[str, Image.Image] = {}
     for wkey in (
-        "wood", "planks", "stone", "coal", "ironore", "iron", "gold",
+        "wood", "planks", "stone", "coal", "ironore", "iron", "goldore", "gold",
         "grain", "flour", "bread", "fish", "livestock", "meat", "water", "beer",
         "grapes", "wine", "honey", "mead", "agave", "tequila", "tools", "weapons",
     ):

@@ -45,15 +45,15 @@ describe('Strict Building Input & Output Caps', () => {
     const economy = new Economy();
     const um = new UnitManager();
 
-    // Fill Gold storage to BASE_STORAGE so Economy.tick() keeps addResource(Gold) returning 0
+    // Fill Gold Ore storage to BASE_STORAGE so Economy.tick() keeps addResource(GoldOre) returning 0
     economy.storageCapacity = Economy.BASE_STORAGE;
-    economy.resources[ResourceType.Gold] = Economy.BASE_STORAGE;
-    expect(economy.addResource(ResourceType.Gold, 1, 1)).toBe(0);
+    economy.resources[ResourceType.GoldOre] = Economy.BASE_STORAGE;
+    expect(economy.addResource(ResourceType.GoldOre, 1, 1)).toBe(0);
 
     const mine = economy.tryPlaceBuilding(BuildingType.GoldMine, 12, 12, map, 1)!;
     mine.constructionProgress = 1.0;
     mine.isActive = true;
-    mine.inputBuffer[ResourceType.Fish] = 2; // GoldMine favorite food (+3 Gold/cycle)
+    mine.inputBuffer[ResourceType.Fish] = 2; // GoldMine favorite food (+3 Gold Ore/cycle)
 
     const drop = resolveDoorwayDropTile(map, mine.x, mine.y, true);
     const miner = um.spawnUnit(UnitKind.Settler, drop.x, drop.y);
@@ -79,16 +79,16 @@ describe('Strict Building Input & Output Caps', () => {
 
     // Reached exact cap (8/8) and stopped rather than overflowing to 19/8
     expect(economy.getBuildingOutputTotal(mine, drop.x, drop.y)).toBe(Economy.BUILDING_OUTPUT_LIMIT);
-    expect(mine.outputBuffer[ResourceType.Gold]).toBe(Economy.BUILDING_OUTPUT_LIMIT);
+    expect(mine.outputBuffer[ResourceType.GoldOre]).toBe(Economy.BUILDING_OUTPUT_LIMIT);
 
-    // Once global storage frees up, buffered Gold flushes cleanly without exceeding 8/8
+    // Once global storage frees up, buffered Gold Ore flushes cleanly without exceeding 8/8
     economy.storageCapacity = 200;
     economy.flushBuildingOutputBuffer(mine, drop.x, drop.y);
-    expect(mine.outputBuffer[ResourceType.Gold]).toBe(0);
+    expect(mine.outputBuffer[ResourceType.GoldOre]).toBe(0);
     expect(economy.getBuildingOutputTotal(mine, drop.x, drop.y)).toBe(Economy.BUILDING_OUTPUT_LIMIT);
   });
 
-  test('favorite-food GoldMine (+3 Gold/cycle) starting at 6/8 clamps cleanly at 8/8', () => {
+  test('favorite-food GoldMine (+3 Gold Ore/cycle) starting at 6/8 clamps cleanly at 8/8', () => {
     const map = makeMountainMap();
     const economy = new Economy();
     const um = new UnitManager();
@@ -101,21 +101,21 @@ describe('Strict Building Input & Output Caps', () => {
 
     const drop = resolveDoorwayDropTile(map, mine.x, mine.y, true);
     for (let i = 0; i < 6; i++) {
-      economy.logistics.spawnItem(ResourceType.Gold, drop.x, drop.y);
+      economy.logistics.spawnItem(ResourceType.GoldOre, drop.x, drop.y);
     }
 
     const miner = um.spawnUnit(UnitKind.Settler, drop.x, drop.y);
     miner.ownerId = 1;
     miner.assignedBuilding = mine.index;
     mine.assignedSettlers.push(miner.id);
-    // Simulate miner returning from an already-completed cycle with +3 Gold pending
+    // Simulate miner returning from an already-completed cycle with +3 Gold Ore pending
     miner.workPhase = 'depositing';
     miner.workTimer = 0;
-    miner.pendingWorkshopOutputs = [{ resource: ResourceType.Gold, amount: 3 }];
+    miner.pendingWorkshopOutputs = [{ resource: ResourceType.GoldOre, amount: 3 }];
 
     tickWorkerActivity(miner, mine, economy, map, [], 1, 'romans');
     expect(economy.getBuildingOutputTotal(mine, drop.x, drop.y)).toBe(Economy.BUILDING_OUTPUT_LIMIT);
-    expect(mine.outputBuffer[ResourceType.Gold]).toBe(0);
+    expect(mine.outputBuffer[ResourceType.GoldOre]).toBe(0);
   });
 
   test('workshop inputBuffer never exceeds 2/2 on concurrent carrier delivery or worker pause refund', () => {

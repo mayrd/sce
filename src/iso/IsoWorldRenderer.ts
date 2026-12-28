@@ -863,7 +863,7 @@ export class IsoWorldRenderer {
       const signKey =
         vein.remaining <= 0
           ? 'sign_empty'
-          : vein.resource === ResourceType.Gold
+          : vein.resource === ResourceType.GoldOre
             ? 'sign_gold'
             : vein.resource === ResourceType.IronOre
               ? 'sign_iron'
@@ -989,7 +989,7 @@ export class IsoWorldRenderer {
                 const ringCol =
                   mv.remaining <= 0
                     ? 0x7a8088
-                    : mv.resource === ResourceType.Gold
+                    : mv.resource === ResourceType.GoldOre
                       ? 0xf4c44e
                       : mv.resource === ResourceType.IronOre
                         ? 0x89b4e8

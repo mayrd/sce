@@ -273,6 +273,7 @@ export class IsoSpriteBank {
       case ResourceType.Coal: return 'ware_coal';
       case ResourceType.IronOre: return 'ware_ironore';
       case ResourceType.IronIngots: return 'ware_iron';
+      case ResourceType.GoldOre: return 'ware_goldore';
       case ResourceType.Gold: return 'ware_gold';
       case ResourceType.Grain: return 'ware_grain';
       case ResourceType.Flour: return 'ware_flour';

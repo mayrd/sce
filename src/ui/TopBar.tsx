@@ -13,6 +13,7 @@ const BASE_EXPANDED_RESOURCES: ResourceType[] = [
   ResourceType.Coal,
   ResourceType.IronOre,
   ResourceType.IronIngots,
+  ResourceType.GoldOre,
   ResourceType.Gold,
   ResourceType.Grain,
   ResourceType.Flour,

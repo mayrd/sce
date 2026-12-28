@@ -27,7 +27,7 @@ describe('MineCartActivity simulation state machine', () => {
   const mineCases: Array<{ kind: BuildingType; ore: ResourceType; label: string }> = [
     { kind: BuildingType.CoalMine, ore: ResourceType.Coal, label: 'CoalMine' },
     { kind: BuildingType.IronOreMine, ore: ResourceType.IronOre, label: 'IronOreMine' },
-    { kind: BuildingType.GoldMine, ore: ResourceType.Gold, label: 'GoldMine' },
+    { kind: BuildingType.GoldMine, ore: ResourceType.GoldOre, label: 'GoldMine' },
     { kind: BuildingType.SulfurMine, ore: ResourceType.Sulfur, label: 'SulfurMine' },
   ];
 

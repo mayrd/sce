@@ -81,7 +81,7 @@ describe('Settlers II Campaign — Chapter I (The Beginning)', () => {
     const veins = loop.geologist.getAllVeins();
     expect(veins.some((v) => v.x === 33 && v.y === 26 && v.resource === ResourceType.Coal)).toBe(true);
     expect(veins.some((v) => v.x === 35 && v.y === 26 && v.resource === ResourceType.IronOre)).toBe(true);
-    expect(veins.some((v) => v.x === 34 && v.y === 28 && v.resource === ResourceType.Gold)).toBe(true);
+    expect(veins.some((v) => v.x === 34 && v.y === 28 && v.resource === ResourceType.GoldOre)).toBe(true);
 
     // Must NOT win immediately even though there are 0 enemies
     expect(evaluateCampaignOutcome(loop, 1)).toBe('playing');

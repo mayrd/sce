@@ -216,7 +216,7 @@ describe('CouchMatchSetup (2–4 Players + AI + Teams)', () => {
         const near = veins.filter((v) => Math.hypot(v.x - mx, v.y - my) <= 3);
         expect(near.filter((v) => v.resource === ResourceType.Coal).length).toBeGreaterThanOrEqual(2);
         expect(near.filter((v) => v.resource === ResourceType.IronOre).length).toBeGreaterThanOrEqual(1);
-        expect(near.filter((v) => v.resource === ResourceType.Gold).length).toBeGreaterThanOrEqual(1);
+        expect(near.filter((v) => v.resource === ResourceType.GoldOre).length).toBeGreaterThanOrEqual(1);
       }
     }
   });

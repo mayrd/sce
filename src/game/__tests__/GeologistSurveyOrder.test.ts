@@ -123,7 +123,7 @@ describe('GeologistSystem & Mountain Exploration', () => {
     const sys = new GeologistSystem(map);
     sys.deserialize({
       veins: [
-        { x: 10, y: 10, resource: ResourceType.Gold, richness: 3, remaining: 60, maxAmount: 60, discovered: false },
+        { x: 10, y: 10, resource: ResourceType.GoldOre, richness: 3, remaining: 60, maxAmount: 60, discovered: false },
         { x: 12, y: 10, resource: ResourceType.Coal, richness: 2, remaining: 40, maxAmount: 40, discovered: true },
         { x: 14, y: 10, resource: ResourceType.IronOre, richness: 1, remaining: 20, maxAmount: 20, discovered: true },
       ],
@@ -155,7 +155,7 @@ describe('GeologistSystem & Mountain Exploration', () => {
   test('mineKindForMineral maps every mountain mineral to its dedicated mine building', () => {
     expect(mineKindForMineral(ResourceType.Coal)).toBe(BuildingType.CoalMine);
     expect(mineKindForMineral(ResourceType.IronOre)).toBe(BuildingType.IronOreMine);
-    expect(mineKindForMineral(ResourceType.Gold)).toBe(BuildingType.GoldMine);
+    expect(mineKindForMineral(ResourceType.GoldOre)).toBe(BuildingType.GoldMine);
     expect(mineKindForMineral(ResourceType.Sulfur)).toBe(BuildingType.SulfurMine);
   });
 
@@ -171,7 +171,7 @@ describe('GeologistSystem & Mountain Exploration', () => {
     expect(veins.length).toBeGreaterThan(100);
     const coalCount = veins.filter((v) => v.resource === ResourceType.Coal).length;
     const ironCount = veins.filter((v) => v.resource === ResourceType.IronOre).length;
-    const goldCount = veins.filter((v) => v.resource === ResourceType.Gold).length;
+    const goldCount = veins.filter((v) => v.resource === ResourceType.GoldOre).length;
     const sulfurCount = veins.filter((v) => v.resource === ResourceType.Sulfur).length;
 
     expect(sulfurCount).toBe(0);
@@ -180,7 +180,7 @@ describe('GeologistSystem & Mountain Exploration', () => {
     expect(goldCount).toBeGreaterThan(0);
   });
 
-  test('createCouchMatch guarantees at least 2 Coal, 1 Iron Ore, and 1 Gold vein on each seat ridge', () => {
+  test('createCouchMatch guarantees at least 2 Coal, 1 Iron Ore, and 1 Gold Ore vein on each seat ridge', () => {
     const { createCouchMatch, getSeatAnchors } = require('../CouchMatchSetup');
     const loop = createCouchMatch({
       width: 72,
@@ -204,7 +204,27 @@ describe('GeologistSystem & Mountain Exploration', () => {
       const near = allVeins.filter((v: { x: number; y: number }) => Math.hypot(v.x - mx, v.y - my) <= 3);
       expect(near.filter((v: { resource: ResourceType }) => v.resource === ResourceType.Coal).length).toBeGreaterThanOrEqual(2);
       expect(near.filter((v: { resource: ResourceType }) => v.resource === ResourceType.IronOre).length).toBeGreaterThanOrEqual(1);
-      expect(near.filter((v: { resource: ResourceType }) => v.resource === ResourceType.Gold).length).toBeGreaterThanOrEqual(1);
+      expect(near.filter((v: { resource: ResourceType }) => v.resource === ResourceType.GoldOre).length).toBeGreaterThanOrEqual(1);
     }
+  });
+
+  test('deserialize migrates legacy saved ResourceType.Gold veins to ResourceType.GoldOre', () => {
+    const map = new GameMap(16, 16);
+    const sys = new GeologistSystem(map);
+    sys.deserialize({
+      veins: [
+        {
+          x: 5,
+          y: 6,
+          resource: ResourceType.Gold as unknown as ResourceType.GoldOre,
+          richness: 2,
+          remaining: 30,
+          maxAmount: 40,
+          discovered: true,
+        },
+      ],
+    });
+    expect(sys.getAllVeins()[0].resource).toBe(ResourceType.GoldOre);
+    expect(sys.getMineBonusMultiplier(BuildingType.GoldMine, 5, 6)).toBe(1.5);
   });
 });

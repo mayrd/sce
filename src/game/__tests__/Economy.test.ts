@@ -415,7 +415,7 @@ describe('Economy — StorageYard capacity', () => {
     yard.inputBuffer[ResourceType.Stone] = 3;
 
     const inv = economy.getStorageInventory(yard.index);
-    expect(inv).toHaveLength(23);
+    expect(inv).toHaveLength(24);
     expect(inv.find(i => i.resource === ResourceType.Wood)).toEqual({
       resource: ResourceType.Wood,
       stored: 7,
@@ -423,7 +423,7 @@ describe('Economy — StorageYard capacity', () => {
     });
     expect(inv.find(i => i.resource === ResourceType.Stone)?.stored).toBe(3);
 
-    // Tick registers demands for all 23 allowed resources
+    // Tick registers demands for all 24 allowed resources
     economy.tick(1.0);
     expect(
       economy.logistics.getDemands().some(d => d.buildingIndex === yard.index && d.type === ResourceType.Wood),
@@ -449,7 +449,7 @@ describe('Economy — StorageYard capacity', () => {
 
     economy.setAllStorageResourcesAllowed(yard.index, true);
     economy.tick(1.0);
-    expect(economy.logistics.getDemands().filter(d => d.buildingIndex === yard.index)).toHaveLength(23);
+    expect(economy.logistics.getDemands().filter(d => d.buildingIndex === yard.index)).toHaveLength(24);
 
     // Save/load preserves storageAllowed settings
     economy.setStorageResourceAllowed(yard.index, ResourceType.Coal, false);
@@ -693,9 +693,9 @@ describe('Economy — deferred-material construction (Settlers IV)', () => {
     expect(yard.constructionProgress).toBe(1.0);
     expect(yard.isActive).toBe(true);
 
-    // Build materials were consumed — freshly built StorageYard must show 0 stored for all 23 goods
+    // Build materials were consumed — freshly built StorageYard must show 0 stored for all 24 goods
     const freshInv = economy.getStorageInventory(yard.index);
-    expect(freshInv).toHaveLength(23);
+    expect(freshInv).toHaveLength(24);
     expect(freshInv.every(e => e.stored === 0 && e.allowed)).toBe(true);
 
     // Subsequent deliveries appear accurately and decrement when dispatched
@@ -743,9 +743,9 @@ describe('Economy — deferred-material construction (Settlers IV)', () => {
     expect(yard.constructionProgress).toBe(1.0);
     expect(economy.storageCapacity).toBe(Economy.BASE_STORAGE + Economy.STORAGE_PER_YARD);
 
-    // Inventory exposes all 23 goods; allow/block filters and persistence work
+    // Inventory exposes all 24 goods; allow/block filters and persistence work
     const inv = economy.getStorageInventory(castle1.index);
-    expect(inv).toHaveLength(23);
+    expect(inv).toHaveLength(24);
     expect(inv.every(e => e.stored === 0 && e.allowed)).toBe(true);
 
     expect(economy.toggleStorageResourceAllowed(castle1.index, ResourceType.Coal)).toBe(false);

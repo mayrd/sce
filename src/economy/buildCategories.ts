@@ -253,7 +253,7 @@ export function getBuildChainGroups(
           id: 'mining',
           fallbackIcon: '⛏️',
           titleKey: 'm.build.chain.mining',
-          productResources: [ResourceType.Coal, ResourceType.IronOre, ResourceType.Gold],
+          productResources: [ResourceType.Coal, ResourceType.IronOre, ResourceType.GoldOre],
           layout: 'group',
           stages: [
             {
@@ -273,7 +273,7 @@ export function getBuildChainGroups(
                 {
                   kind: BuildingType.GoldMine,
                   icon: '✨',
-                  produces: [ResourceType.Gold],
+                  produces: [ResourceType.GoldOre],
                   requires: [ResourceType.Fish],
                 },
               ],
@@ -377,10 +377,10 @@ export function getBuildChainGroups(
             {
               joiner: 'plus',
               nodes: [
-                { kind: BuildingType.GoldMine, icon: '✨', produces: [ResourceType.Gold] },
+                { kind: BuildingType.GoldMine, icon: '✨', produces: [ResourceType.GoldOre] },
                 { kind: BuildingType.CoalMine, icon: '⚫', produces: [ResourceType.Coal] },
               ],
-              flowsToNext: [ResourceType.Gold, ResourceType.Coal],
+              flowsToNext: [ResourceType.GoldOre, ResourceType.Coal],
             },
             {
               nodes: [{ kind: BuildingType.GoldSmelter, icon: '🪙', produces: [ResourceType.Gold], isFinal: true }],

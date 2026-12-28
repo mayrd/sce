@@ -107,6 +107,16 @@ function renderResourceGlyph(resource: ResourceType) {
           <line x1="4.8" y1="9.2" x2="11.2" y2="9.2" stroke="#dce5ee" stroke-width="0.9" />
         </>
       );
+    case ResourceType.GoldOre:
+      return (
+        <>
+          <polygon points="2.4,12.2 2,7.4 5.5,3.5 11.4,4 14,8.5 12,12.5" fill="#6f6960" stroke="#3b352d" stroke-width="1" />
+          <polygon points="5.5,5.3 7.9,4.7 8.4,7.1 5.7,7.6" fill="#f2bf26" />
+          <polygon points="9.1,8.1 11.9,7.5 11.3,10.5 8.8,10.2" fill="#d99a16" />
+          <circle cx="5.2" cy="10" r="1.15" fill="#ffe98a" />
+          <path d="M6.4 5.7 L7.6 6.2 M9.8 8.6 L10.9 9.1" stroke="#fff6c2" stroke-width="0.7" stroke-linecap="round" />
+        </>
+      );
     case ResourceType.Gold:
       return (
         <>

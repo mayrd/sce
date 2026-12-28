@@ -192,10 +192,18 @@ describe('buildingInputs / buildingOutputs', () => {
     ]);
   });
 
-  test('Gold Smelter requires gold ore and coal', () => {
+  test('Gold Mine outputs gold ore and Gold Smelter requires gold ore and coal to produce gold bars', () => {
+    expect(resourceName(ResourceType.GoldOre)).toBe('Gold Ore');
+    expect(resourceName(ResourceType.Gold)).toBe('Gold Bars');
+    expect(buildingOutputs(BuildingType.GoldMine)).toEqual([
+      { resource: ResourceType.GoldOre, amount: 2 },
+    ]);
     expect(buildingInputs(BuildingType.GoldSmelter)).toEqual([
-      { resource: ResourceType.Gold, amount: 1 },
+      { resource: ResourceType.GoldOre, amount: 1 },
       { resource: ResourceType.Coal, amount: 1 },
+    ]);
+    expect(buildingOutputs(BuildingType.GoldSmelter)).toEqual([
+      { resource: ResourceType.Gold, amount: 1 },
     ]);
   });
 
