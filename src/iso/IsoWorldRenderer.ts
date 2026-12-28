@@ -15,6 +15,7 @@
 
 import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { GameLoop } from '../game/GameLoop';
+import { getBuildingVisualNation } from '../game/Economy';
 import { BuildingType, ResourceType } from '../economy/types';
 import { Terrain, UnitKind, UnitState } from '../game/types';
 import {
@@ -832,7 +833,7 @@ export class IsoWorldRenderer {
       .filter((b) => b.hp > 0)
       .map((b) => {
         const bPos = tileToIso(b.x, b.y, hf.getTileElevation(b.x, b.y));
-        const bNation = spriteNationKey(loop.seatNations[b.ownerId] ?? 'romans');
+        const bNation = spriteNationKey(getBuildingVisualNation(b, loop.seatNations));
         return {
           b,
           r: getBuildingFootprintRadius(b.kind),
@@ -958,7 +959,7 @@ export class IsoWorldRenderer {
       const pos = tileToIso(b.x, b.y, elev);
       const flagTile = resolveBuildingFlagTile(map, b);
       buildingFlagTiles.add(`${flagTile.x},${flagTile.y}`);
-      const seatNation = spriteNationKey(loop.seatNations[b.ownerId] ?? 'romans');
+      const seatNation = spriteNationKey(getBuildingVisualNation(b, loop.seatNations));
 
       const isSelected = overlay.selectedBuildingIndex === b.index;
       if (isSelected) {

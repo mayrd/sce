@@ -1074,6 +1074,7 @@ export class GameLoop {
         this.completedBuildingIds.add(buildingIndex);
         this.prevBuildingHp.set(buildingIndex, hp);
       },
+      this.seatNations,
     );
 
     if (staffingChanged || duelChanged) {
@@ -1457,6 +1458,9 @@ export class GameLoop {
     this.prevBuildingHp.clear();
     this.spawnedHousingBuildingIds.clear();
     for (const b of this.economy.buildings) {
+      if (b.visualNation) {
+        b.visualNation = normalizeCouchNation(b.visualNation);
+      }
       this.prevBuildingHp.set(b.index, b.hp);
       if (b.constructionProgress >= 1.0) {
         this.completedBuildingIds.add(b.index);

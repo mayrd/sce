@@ -892,6 +892,7 @@ export function tickTowerDuelsAndCapture(
   alertInbox: AlertInbox,
   localPlayerId: number,
   onBuildingCaptured?: (buildingIndex: number, hp: number) => void,
+  seatNations?: Readonly<Record<number, string>>,
 ): boolean {
   let territoryChanged = false;
   const alive = unitManager.getAliveUnits();
@@ -1269,6 +1270,12 @@ export function tickTowerDuelsAndCapture(
         }
       }
       b.assignedSettlers = [];
+      if (!b.visualNation) {
+        const prevNation = seatNations?.[prevOwner];
+        if (prevNation) {
+          b.visualNation = prevNation;
+        }
+      }
       b.ownerId = newOwner;
       b.hp = Math.max(Math.round(b.maxHp * 0.55), Math.round(b.hp));
 

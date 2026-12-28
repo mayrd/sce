@@ -74,6 +74,16 @@ export interface BuildingData {
   housingPendingSettlers?: number;
   /** Courtyard scatter cursor for emerging settlers from a housing building. */
   housingSpawnCursor?: number;
+  /** Original faction architectural style preserved across captures (e.g. 'romans', 'vikings'). */
+  visualNation?: string;
+}
+
+/** Resolve the architectural nation key for rendering/hit-testing a building (keeps original style after capture). */
+export function getBuildingVisualNation(
+  building: Pick<BuildingData, 'ownerId' | 'visualNation'>,
+  seatNations?: Readonly<Record<number, string>>,
+): string {
+  return building.visualNation || seatNations?.[building.ownerId] || 'romans';
 }
 
 /** All food types accepted by mines (Settlers IV flexible mine food rule). */
@@ -1308,6 +1318,7 @@ export class Economy {
         workCenterX: b.workCenterX,
         workCenterY: b.workCenterY,
         housingPendingSettlers: b.housingPendingSettlers,
+        visualNation: b.visualNation,
       })),
       logistics: this.logistics.getItems().map((it) => ({
         resource: it.type,
@@ -1422,6 +1433,10 @@ export class Economy {
           housingPendingSettlers:
             typeof b.housingPendingSettlers === 'number' && Number.isFinite(b.housingPendingSettlers)
               ? Math.max(0, Math.floor(b.housingPendingSettlers))
+              : undefined,
+          visualNation:
+            typeof b.visualNation === 'string' && b.visualNation.trim().length > 0
+              ? b.visualNation
               : undefined,
         };
       });

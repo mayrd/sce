@@ -2,7 +2,9 @@ import { BuildingType, RESOURCE_COUNT, ResourceType, buildingInputs, buildingOut
 import { GUARD_TOWER_INFLUENCE_RADIUS, getBuildingInfluenceRadius } from '../BuildCapabilities';
 import { createCampaignMatch } from '../CampaignMissions';
 import { createCouchMatch } from '../CouchMatchSetup';
-import type { BuildingData } from '../Economy';
+import { spriteNationKey } from '../../app/AssetManifest';
+import { buildingSpriteKey } from '../../iso/BuildingSilhouettes';
+import { getBuildingVisualNation, type BuildingData } from '../Economy';
 import { GameLoop } from '../GameLoop';
 import { Map as GameMap } from '../Map';
 import {
@@ -1041,5 +1043,71 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     );
     expect(resInRange.ok).toBe(true);
     expect(resInRange.dispatchedCount).toBe(2);
+  });
+
+  test('captured GuardTower and Fortress preserve original faction visualNation across repeated captures', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.seatNations = { 1: 'romans', 2: 'vikings', 3: 'egyptians', 4: 'greeks' };
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+    loop.diplomacy.setTeam(3, 3);
+
+    const romanTower = addBuilding(loop, BuildingType.GuardTower, 20, 20, 1);
+    const romanFortress = addBuilding(loop, BuildingType.Fortress, 30, 20, 1);
+    const vikingTower = addBuilding(loop, BuildingType.GuardTower, 10, 20, 2);
+
+    expect(romanTower.visualNation).toBeUndefined();
+    expect(romanFortress.visualNation).toBeUndefined();
+    expect(getBuildingVisualNation(romanTower, loop.seatNations)).toBe('romans');
+    expect(getBuildingVisualNation(romanFortress, loop.seatNations)).toBe('romans');
+    expect(
+      buildingSpriteKey(vikingTower.kind, spriteNationKey(getBuildingVisualNation(vikingTower, loop.seatNations))),
+    ).toBe('vikings_tower');
+
+    // Viking captures the undefended Roman GuardTower and Fortress
+    const vikingAtt1 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 21);
+    vikingAtt1.ownerId = 2;
+    vikingAtt1.assaultTargetBuildingIndex = romanTower.index;
+    const vikingAtt2 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 30, 21);
+    vikingAtt2.ownerId = 2;
+    vikingAtt2.assaultTargetBuildingIndex = romanFortress.index;
+
+    loop.tickPlayerDefenseAndHealing();
+
+    expect(romanTower.ownerId).toBe(2);
+    expect(romanTower.visualNation).toBe('romans');
+    expect(getBuildingVisualNation(romanTower, loop.seatNations)).toBe('romans');
+    expect(
+      buildingSpriteKey(romanTower.kind, spriteNationKey(getBuildingVisualNation(romanTower, loop.seatNations))),
+    ).toBe('romans_tower');
+
+    expect(romanFortress.ownerId).toBe(2);
+    expect(romanFortress.visualNation).toBe('romans');
+    expect(
+      buildingSpriteKey(romanFortress.kind, spriteNationKey(getBuildingVisualNation(romanFortress, loop.seatNations))),
+    ).toBe('romans_fortress');
+
+    // Clear Viking garrison and let Egyptian capture the same tower -> stays 'romans'
+    for (const uid of [...(romanTower.garrisonUnitIds ?? [])]) {
+      const u = loop.unitManager.getUnit(uid);
+      if (u) {
+        loop.economy.ungarrisonUnit(romanTower.index, uid);
+        u.ungarrison();
+        u.takeDamage(9999);
+      }
+    }
+    const egyptAtt = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 21);
+    egyptAtt.ownerId = 3;
+    egyptAtt.assaultTargetBuildingIndex = romanTower.index;
+
+    loop.tickPlayerDefenseAndHealing();
+
+    expect(romanTower.ownerId).toBe(3);
+    expect(romanTower.visualNation).toBe('romans');
+    expect(getBuildingVisualNation(romanTower, loop.seatNations)).toBe('romans');
+    expect(
+      buildingSpriteKey(romanTower.kind, spriteNationKey(getBuildingVisualNation(romanTower, loop.seatNations))),
+    ).toBe('romans_tower');
   });
 });
