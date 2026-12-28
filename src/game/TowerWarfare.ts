@@ -24,8 +24,11 @@ import type { UnitManager } from './UnitManager';
 import { UnitKind, UnitStance, UnitState } from './types';
 import { resolveDoorwayDropTile } from './WorkerActivity';
 import { findBuildingPerimeterTiles } from './BuildingSiege';
+import { GUARD_TOWER_INFLUENCE_RADIUS } from './BuildCapabilities';
 
-export const TOWER_ASSAULT_RANGE = 24;
+export const TOWER_ASSAULT_RANGE_IN_TOWER_RADII = 2.5;
+export const TOWER_ASSAULT_RANGE =
+  GUARD_TOWER_INFLUENCE_RADIUS * TOWER_ASSAULT_RANGE_IN_TOWER_RADII;
 export const DUEL_ENGAGE_DIST = 4.2;
 export const DUEL_STANDOFF_RADIUS = 3.0;
 export const MIN_MILITARY_GARRISON = 1;

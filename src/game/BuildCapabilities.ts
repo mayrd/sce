@@ -346,6 +346,9 @@ export function scanNearbyBuildSpots(
   return within.slice(0, maxSpots).map(({ x, y, cap }) => ({ x, y, cap }));
 }
 
+/** Territory / influence radius (in tiles) of a completed garrisoned GuardTower. */
+export const GUARD_TOWER_INFLUENCE_RADIUS = 10;
+
 /**
  * Return the gameplay work-area or territory influence radius (in tiles) for
  * rendering a live ground preview ring during placement or selection.
@@ -357,7 +360,7 @@ export function getBuildingInfluenceRadius(kind: BuildingType): number {
     case BuildingType.DarkFortress:
       return 14;
     case BuildingType.GuardTower:
-      return 10;
+      return GUARD_TOWER_INFLUENCE_RADIUS;
     case BuildingType.Woodcutter:
     case BuildingType.Forester:
     case BuildingType.DarkGarden:
