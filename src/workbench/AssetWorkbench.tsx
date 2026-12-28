@@ -62,7 +62,7 @@ export function AssetWorkbench() {
   const [producing, setProducing] = useState(true);
   const [showSockets, setShowSockets] = useState(true);
   const [colorId, setColorId] = useState(1);
-  const [zoom, setZoom] = useState(1.25);
+  const [zoom, setZoom] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 860 ? 0.85 : 1.25));
 
   const [rebuilding, setRebuilding] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
@@ -256,7 +256,8 @@ export function AssetWorkbench() {
     }
   };
 
-  const maxFrames = selected?.category === 'units'
+  const activeCategory = selected?.category ?? 'buildings';
+  const maxFrames = activeCategory === 'units'
     ? (action === 'walk' ? 12 : action === 'work' ? 8 : action === 'death' ? 6 : 4)
     : 8;
 
@@ -276,7 +277,7 @@ export function AssetWorkbench() {
               key={m}
               class={`wb-btn ${mode === m ? 'active' : ''}`}
               onClick={() => setMode(m)}
-              disabled={selected?.category === 'buildings' && (m === 'turntable' || m === 'colors10')}
+              disabled={activeCategory === 'buildings' && (m === 'turntable' || m === 'colors10')}
             >
               {m === 'single' ? 'Single' : m === 'compare' ? 'Before / After' : m === 'turntable' ? '8-Dir' : m === 'colors10' ? '10 Colors' : 'Diorama'}
             </button>
@@ -474,7 +475,7 @@ export function AssetWorkbench() {
           <option value={2}>2×</option>
         </select>
 
-        {selected?.category === 'buildings' ? (
+        {activeCategory === 'buildings' ? (
           <>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span>Build {constructionPct}%</span>

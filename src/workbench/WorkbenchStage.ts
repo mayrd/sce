@@ -52,6 +52,9 @@ export class WorkbenchStage {
   private state: WorkbenchStageState;
   private onFrameTick?: (frame: number) => void;
   private onZoomChange?: (zoom: number) => void;
+  private disposed = false;
+  private resizeObserver: ResizeObserver | null = null;
+  private cleanupPointer: (() => void) | null = null;
 
   constructor(
     initial: WorkbenchStageState,
@@ -72,8 +75,16 @@ export class WorkbenchStage {
       resolution: Math.min(2, window.devicePixelRatio || 1),
       autoDensity: true,
     });
-    this.app = app;
+    if (this.disposed) {
+      app.destroy(false, { children: true });
+      return;
+    }
     await this.sprites.load(['romans']);
+    if (this.disposed) {
+      app.destroy(false, { children: true });
+      return;
+    }
+    this.app = app;
 
     this.world.addChild(this.terrainLayer);
     this.world.addChild(this.contentLayer);
@@ -82,6 +93,15 @@ export class WorkbenchStage {
 
     this.buildTerrainGrid();
     this.bindPointer(canvas);
+    if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+      this.resizeObserver = new ResizeObserver(() => {
+        if (this.app && !this.disposed) {
+          this.app.resize();
+          this.redraw();
+        }
+      });
+      this.resizeObserver.observe(canvas.parentElement);
+    }
     this.redraw();
 
     app.ticker.add((ticker) => {
@@ -113,8 +133,12 @@ export class WorkbenchStage {
   }
 
   public setState(patch: Partial<WorkbenchStageState>): void {
+    const viewChanged =
+      (patch.mode !== undefined && patch.mode !== this.state.mode) ||
+      (patch.category !== undefined && patch.category !== this.state.category) ||
+      (patch.id !== undefined && patch.id !== this.state.id);
     Object.assign(this.state, patch);
-    if (patch.mode !== undefined || patch.category !== undefined) {
+    if (viewChanged) {
       this.panX = 0;
       this.panY = 24;
     }
@@ -127,30 +151,48 @@ export class WorkbenchStage {
   }
 
   public dispose(): void {
+    this.disposed = true;
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+    this.cleanupPointer?.();
+    this.cleanupPointer = null;
     this.app?.destroy(false, { children: true });
     this.app = null;
   }
 
   private bindPointer(canvas: HTMLCanvasElement): void {
-    canvas.addEventListener('pointerdown', (e) => {
+    this.cleanupPointer?.();
+    const onDown = (e: PointerEvent) => {
       this.dragging = true;
       this.lastPt = { x: e.clientX, y: e.clientY };
-    });
-    window.addEventListener('pointermove', (e) => {
+    };
+    const onMove = (e: PointerEvent) => {
       if (!this.dragging) return;
       this.panX += e.clientX - this.lastPt.x;
       this.panY += e.clientY - this.lastPt.y;
       this.lastPt = { x: e.clientX, y: e.clientY };
-    });
-    window.addEventListener('pointerup', () => {
+    };
+    const onUp = () => {
       this.dragging = false;
-    });
-    canvas.addEventListener('wheel', (e) => {
+    };
+    const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const next = Math.max(0.38, Math.min(2.6, this.state.zoom * (e.deltaY < 0 ? 1.12 : 0.9)));
       this.state.zoom = Math.round(next * 100) / 100;
       this.onZoomChange?.(this.state.zoom);
-    }, { passive: false });
+    };
+    canvas.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    this.cleanupPointer = () => {
+      canvas.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      canvas.removeEventListener('wheel', onWheel);
+    };
   }
 
   private buildTerrainGrid(): void {
