@@ -8,7 +8,7 @@
  * worker units (digger, carriers, builder) that pathfind to/from the site.
  */
 
-import { BuildingType, ResourceType, CostItem, buildCost, buildTime } from '../economy/types';
+import { BuildingType, ResourceType, CostItem, buildCost } from '../economy/types';
 import { BuildingData, Economy } from './Economy';
 import { UnitManager } from './UnitManager';
 import { UnitKind, UnitState } from './types';
@@ -629,16 +629,17 @@ export class ConstructionManager {
     builder.state = UnitState.Working;
     builder.path = null;
 
-    // Advance construction progress
-    const bt = buildTime(site.kind);
+    // Advance construction progress (every non-Castle building requires real build time)
+    const rawBt = economy.getBuildTime(site.kind);
+    const bt = site.kind === BuildingType.Castle ? rawBt : Math.max(20, rawBt);
     if (bt > 0) {
       building.constructionProgress += (1.0 / bt) * this.speedMultiplier;
     } else {
       building.constructionProgress = 1.0;
     }
 
-    // 6. Construction complete
-    if (building.constructionProgress >= 1.0) {
+    // 6. Construction complete (epsilon handles IEEE-754 sums like 30 * (1/30) = 0.9999999999999999)
+    if (building.constructionProgress >= 1.0 - 1e-6) {
       building.constructionProgress = 1.0;
       building.isActive = true;
       for (const cost of site.requiredMaterials) {

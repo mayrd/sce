@@ -127,7 +127,6 @@ export class WorkbenchStage {
   }
 
   public dispose(): void {
-    this.sprites.disposeSlices();
     this.app?.destroy(false, { children: true });
     this.app = null;
   }

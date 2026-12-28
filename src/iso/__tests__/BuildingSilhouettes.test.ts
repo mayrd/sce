@@ -126,45 +126,77 @@ describe('BuildingSilhouettes & Shape-Matched Progressive Construction', () => {
     expect(fallback.bands).toHaveLength(8);
   });
 
-  test('computeConstructionVisuals progresses monotonically from digging -> blueprint -> walls -> roof -> finished', () => {
+  test('computeConstructionVisuals progresses smoothly through painterly construct_0..3 stages into finished building', async () => {
+    const { getConstructionFactionTint } = await import('../BuildingSilhouettes');
     const castle = getBuildingSilhouette('romans_castle');
+    const tower = getBuildingSilhouette('romans_tower');
+    const woodcutter = getBuildingSilhouette('romans_woodcutter');
+    const smelter = getBuildingSilhouette('romans_smelter');
 
+    // Site scale adapts cleanly across building footprints
+    const sTower = computeConstructionVisuals(tower, 0.2).siteScale;
+    const sWood = computeConstructionVisuals(woodcutter, 0.2).siteScale;
+    const sSmelt = computeConstructionVisuals(smelter, 0.2).siteScale;
+    const sCastle = computeConstructionVisuals(castle, 0.2).siteScale;
+    expect(sTower).toBeLessThan(sWood);
+    expect(sWood).toBeLessThan(sSmelt);
+    expect(sSmelt).toBeLessThan(sCastle);
+
+    // Pre-build digging and materials show construct_0 with progress bar close above ground pad
     const dig = computeConstructionVisuals(castle, 0, 'digging', 0.4);
     expect(dig.stage).toBe('digging');
-    expect(dig.revealFrac).toBe(0);
-    expect(dig.groundPadAlpha).toBeGreaterThan(0.5);
-    expect(dig.blueprintAlpha).toBeGreaterThan(0.1);
-    expect(dig.scaffoldAlpha).toBe(0);
+    expect(dig.baseSpriteKey).toBe('construct_0');
+    expect(dig.finishedSpriteAlpha).toBe(0);
+    expect(dig.barRelY).toBeGreaterThan(dig.peakRelY);
 
     const mats = computeConstructionVisuals(castle, 0, 'materials', 1.0);
     expect(mats.stage).toBe('materials');
-    expect(mats.revealFrac).toBe(0);
-    expect(mats.scaffoldAlpha).toBeGreaterThan(0);
+    expect(mats.baseSpriteKey).toBe('construct_0');
+    expect(mats.baseSpriteAlpha).toBe(1);
+    expect(mats.nextSpriteKey).toBeNull();
+    expect(mats.finishedSpriteAlpha).toBe(0);
 
-    const checkpoints = [0.05, 0.25, 0.55, 0.78, 0.94, 1.0];
-    const states = checkpoints.map((p) => computeConstructionVisuals(castle, p, 'building', 1.0));
+    // Distinct stage checkpoints
+    const stFound = computeConstructionVisuals(smelter, 0.15, 'building', 1.0);
+    const stWalls = computeConstructionVisuals(smelter, 0.42, 'building', 1.0);
+    const stRoof = computeConstructionVisuals(smelter, 0.70, 'building', 1.0);
+    const stFin = computeConstructionVisuals(smelter, 0.90, 'building', 1.0);
+    const done = computeConstructionVisuals(smelter, 1.0, 'building', 1.0);
 
-    expect(states[0].stage).toBe('foundation');
-    expect(states[1].stage).toBe('walls');
-    expect(states[2].stage).toBe('walls');
-    expect(states[3].stage).toBe('roof');
-    expect(states[4].stage).toBe('finishing');
+    expect(stFound.stage).toBe('foundation');
+    expect(stFound.baseSpriteKey).toBe('construct_1');
+    expect(stWalls.stage).toBe('walls');
+    expect(stWalls.baseSpriteKey).toBe('construct_2');
+    expect(stRoof.stage).toBe('roof');
+    expect(stRoof.baseSpriteKey).toBe('construct_3');
+    expect(stFin.stage).toBe('finishing');
+    expect(stFin.finishedSpriteAlpha).toBeGreaterThan(0.2);
 
-    expect(states[0].roofPhase).toBe(false);
-    expect(states[3].roofPhase).toBe(true);
-
-    for (let i = 1; i < states.length; i++) {
-      expect(states[i].revealFrac).toBeGreaterThan(states[i - 1].revealFrac);
-      expect(states[i].cropTopPx).toBeLessThanOrEqual(states[i - 1].cropTopPx);
-      expect(states[i].buildLineRelY).toBeLessThanOrEqual(states[i - 1].buildLineRelY);
+    // Anti-ghosting coverage across all crossfade midpoints
+    for (const p of [0.05, 0.30, 0.60, 0.89]) {
+      const v = computeConstructionVisuals(smelter, p, 'building', 1.0);
+      const inA = Math.max(v.nextSpriteAlpha, v.finishedSpriteAlpha);
+      const combined = 1 - (1 - v.baseSpriteAlpha) * (1 - inA);
+      expect(combined).toBeGreaterThanOrEqual(0.90);
     }
 
-    const done = states[states.length - 1];
+    // Complete state cleanly hands off to finished sprite
     expect(done.revealFrac).toBe(1.0);
-    expect(done.cropTopPx).toBe(0);
-    expect(done.blueprintAlpha).toBe(0);
-    expect(done.scaffoldAlpha).toBe(0);
-    expect(done.groundPadAlpha).toBe(0);
+    expect(done.baseSpriteKey).toBeNull();
+    expect(done.nextSpriteKey).toBeNull();
+    expect(done.finishedSpriteAlpha).toBe(1);
     expect(done.builtTint).toBe(0xffffff);
+
+    // All 6 factions provide valid 24-bit tints
+    for (const nation of NATIONS) {
+      const tint = getConstructionFactionTint(nation);
+      expect(tint).toBeGreaterThanOrEqual(0);
+      expect(tint).toBeLessThanOrEqual(0xffffff);
+    }
+
+    // IsoWorldRenderer must no longer draw the old blue hologram or vertical slice
+    const worldSrc = fs.readFileSync(path.resolve(__dirname, '../IsoWorldRenderer.ts'), 'utf8');
+    expect(worldSrc).not.toMatch(/0x9fc4ea/);
+    expect(worldSrc).not.toMatch(/buildingConstructionSlice/);
   });
 });

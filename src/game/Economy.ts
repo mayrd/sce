@@ -943,7 +943,7 @@ export class Economy {
         const bt = this.getBuildTime(building.kind);
         if (bt > 0) {
           building.constructionProgress += (1.0 / bt) * speedMult;
-          if (building.constructionProgress >= 1.0) {
+          if (building.constructionProgress >= 1.0 - 1e-6) {
             building.constructionProgress = 1.0;
             building.isActive = true;
             this.constructionCompletions++;
@@ -1209,7 +1209,7 @@ export class Economy {
   // ── Nation.json Override Helpers ──────────────────────────────────
 
   /** Get buildTime from nation.json overrides or fallback to hardcoded defaults */
-  private getBuildTime(kind: BuildingType): number {
+  public getBuildTime(kind: BuildingType): number {
     if (this.nationManifest?.buildings?.overrides) {
       const buildingName = this.buildingTypeToName(kind);
       const override = this.nationManifest.buildings.overrides[buildingName];

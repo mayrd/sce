@@ -154,6 +154,99 @@ describe('ConstructionManager', () => {
       expect(building.isActive).toBe(true);
       expect(cm.sites.has(building.index)).toBe(false);
     });
+
+    it('should require full buildTime after all materials arrive for IronSmelter, GoldSmelter, CoalMine, SmallResidence, and StorageYard', () => {
+      const cases: Array<[BuildingType, number]> = [
+        [BuildingType.IronSmelter, 35],
+        [BuildingType.GoldSmelter, 35],
+        [BuildingType.CoalMine, 40],
+        [BuildingType.SmallResidence, 30],
+        [BuildingType.StorageYard, 30],
+      ];
+
+      for (const [kind, expectedTicks] of cases) {
+        const localMap = createTestMap(24, 24);
+        for (let y = 0; y < 24; y++) {
+          for (let x = 0; x < 24; x++) {
+            const tile = localMap.get(x, y)!;
+            tile.territory = 1;
+            tile.terrain = kind === BuildingType.CoalMine ? Terrain.Mountain : Terrain.Grass;
+            tile.elevation = 0;
+          }
+        }
+        const eco = new Economy();
+        const um = new UnitManager();
+        const mgr = new ConstructionManager();
+        const b = eco.tryPlaceBuilding(kind, 10, 10, localMap, 1)!;
+        expect(b).not.toBeNull();
+        const site = mgr.registerSite(b.index, b.kind, b.x, b.y, 1, localMap);
+        site.needsDigging = false;
+        site.phase = 'materials';
+        for (const cost of site.requiredMaterials) {
+          b.inputBuffer[cost.resource as number] = cost.amount;
+        }
+        const builder = addSettler(um, 10, 11);
+        builder.ownerId = 1;
+
+        // Tick 1: transitions materials -> building and assigns builder (does NOT finish immediately)
+        mgr.tick(um, eco, localMap);
+        expect(site.phase).toBe('building');
+        expect(b.constructionProgress).toBe(0);
+
+        // Move builder right onto its assigned adjacent tile and work 1 tick
+        if (site.builderAdjacentTile) {
+          builder.x = site.builderAdjacentTile.x;
+          builder.y = site.builderAdjacentTile.y;
+          builder.path = null;
+        }
+        mgr.tick(um, eco, localMap);
+        expect(b.constructionProgress).toBeGreaterThan(0);
+        expect(b.constructionProgress).toBeLessThan(1);
+        expect(site.phase).toBe('building');
+
+        // Advance remaining ticks until exact completion
+        for (let i = 1; i < expectedTicks - 1; i++) {
+          mgr.tick(um, eco, localMap);
+          expect(b.constructionProgress).toBeLessThan(1.0);
+        }
+        mgr.tick(um, eco, localMap);
+        expect(b.constructionProgress).toBe(1.0);
+        expect(b.isActive).toBe(true);
+        expect(mgr.sites.has(b.index)).toBe(false);
+      }
+
+      // Also verify nation manifest buildTime overrides are respected
+      const overrideEco = new Economy();
+      overrideEco.setNationManifest({
+        buildings: { overrides: { iron_smelter: { buildTime: 50 } } },
+      });
+      const overrideMap = createTestMap(20, 20);
+      for (let y = 0; y < 20; y++) {
+        for (let x = 0; x < 20; x++) {
+          const t = overrideMap.get(x, y)!;
+          t.territory = 1;
+          t.terrain = Terrain.Grass;
+          t.elevation = 0;
+        }
+      }
+      const um2 = new UnitManager();
+      const mgr2 = new ConstructionManager();
+      const sm = overrideEco.tryPlaceBuilding(BuildingType.IronSmelter, 10, 10, overrideMap, 1)!;
+      const site2 = mgr2.registerSite(sm.index, sm.kind, sm.x, sm.y, 1, overrideMap);
+      site2.phase = 'building';
+      const b2 = addSettler(um2, 10, 11);
+      b2.ownerId = 1;
+      mgr2.tick(um2, overrideEco, overrideMap);
+      if (site2.builderAdjacentTile) {
+        b2.x = site2.builderAdjacentTile.x;
+        b2.y = site2.builderAdjacentTile.y;
+        b2.path = null;
+      }
+      for (let i = 0; i < 35; i++) mgr2.tick(um2, overrideEco, overrideMap);
+      expect(sm.constructionProgress).toBeLessThan(1.0);
+      for (let i = 0; i < 15; i++) mgr2.tick(um2, overrideEco, overrideMap);
+      expect(sm.constructionProgress).toBe(1.0);
+    });
   });
 
   describe('digger assignment', () => {
