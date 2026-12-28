@@ -12,7 +12,7 @@ import { UnitManager } from '../UnitManager';
 import { WorkerAI } from '../WorkerAI';
 import { Map as GameMap } from '../Map';
 import { Terrain, UnitKind } from '../types';
-import { BuildingType, ResourceType } from '../../economy/types';
+import { ALL_RESOURCES, BuildingType, ResourceType } from '../../economy/types';
 
 /** Build a deterministic, fully-grass (buildable) map owned by player 1. */
 function makeBuildableMap(w: number, h: number, ownerId: number = 1): GameMap {
@@ -724,7 +724,8 @@ describe('Economy — deferred-material construction (Settlers IV)', () => {
     castle2.isActive = true;
 
     expect(economy.isStorageBuilding(BuildingType.Castle)).toBe(true);
-    expect(economy.getStorageBuildingCapacity(BuildingType.Castle)).toBe(Economy.CASTLE_STORAGE_CAPACITY);
+    expect(Economy.CASTLE_STORAGE_CAPACITY).toBe(200);
+    expect(economy.getStorageBuildingCapacity(BuildingType.Castle)).toBe(200);
     expect(economy.getBuildingInputCap(castle1, ResourceType.Wood)).toBe(Economy.CASTLE_STORAGE_CAPACITY);
 
     // 1 or 2 Castles must NOT inflate global storageCapacity beyond BASE_STORAGE (50)
@@ -789,5 +790,91 @@ describe('Economy — deferred-material construction (Settlers IV)', () => {
     expect(distantMatch).not.toBeNull();
     expect(distantMatch!.demand.buildingIndex).toBe(castle.index);
     expect(distantMatch!.item.type).toBe(ResourceType.Wood);
+  });
+
+  test('seedCastleStartingStock copies 1:1, is idempotent, respects cap, and stays synced with dispatch & removeResource', () => {
+    const map = makeBuildableMap(24, 24, 1);
+    const economy = new Economy();
+    economy.resources.fill(0);
+    economy.resources[ResourceType.Planks] = 4;
+    economy.resources[ResourceType.Stone] = 3;
+    economy.resources[ResourceType.Gold] = 5;
+    economy.resources[ResourceType.Wood] = 2;
+
+    const castle = economy.tryPlaceBuilding(BuildingType.Castle, 6, 6, map, 1)!;
+    castle.constructionProgress = 1.0;
+    castle.isActive = true;
+    castle.inputBuffer[ResourceType.Coal] = 9; // stale value must be cleared
+
+    expect(economy.seedCastleStartingStock(castle, 1)).toBe(14);
+    expect(castle.inputBuffer[ResourceType.Coal]).toBe(0);
+    for (const r of ALL_RESOURCES) {
+      expect(castle.inputBuffer[r]).toBe(economy.getResource(r, 1));
+    }
+    // Idempotent second call yields identical total
+    expect(economy.seedCastleStartingStock(castle, 1)).toBe(14);
+
+    // Direct removeResource decrements Castle inputBuffer; syncWarehouse=false leaves it untouched
+    expect(economy.removeResource(ResourceType.Gold, 2, 1)).toBe(true);
+    expect(economy.getResource(ResourceType.Gold, 1)).toBe(3);
+    expect(castle.inputBuffer[ResourceType.Gold]).toBe(3);
+
+    expect(economy.removeResource(ResourceType.Gold, 1, 1, false)).toBe(true);
+    expect(economy.getResource(ResourceType.Gold, 1)).toBe(2);
+    expect(castle.inputBuffer[ResourceType.Gold]).toBe(3);
+
+    // Non-Castle building returns 0 without mutating buffers
+    const yard = economy.tryPlaceBuilding(BuildingType.StorageYard, 12, 6, map, 1)!;
+    yard.constructionProgress = 1.0;
+    yard.isActive = true;
+    expect(economy.seedCastleStartingStock(yard, 1)).toBe(0);
+
+    // Respects CASTLE_STORAGE_CAPACITY cap (200)
+    economy.resources.fill(0);
+    economy.resources[ResourceType.Wood] = 150;
+    economy.resources[ResourceType.Stone] = 80;
+    expect(economy.seedCastleStartingStock(castle, 1)).toBe(Economy.CASTLE_STORAGE_CAPACITY);
+    const totalAfterCap = ALL_RESOURCES.reduce((s, r) => s + castle.inputBuffer[r], 0);
+    expect(totalAfterCap).toBe(Economy.CASTLE_STORAGE_CAPACITY);
+
+    // Deferred construction pulls crates from Castle without double-decrementing
+    economy.removeBuilding(yard.index);
+    for (let y = 0; y < 24; y++) {
+      for (let x = 0; x < 24; x++) {
+        map.get(x, y)!.elevation = 0;
+      }
+    }
+    economy.resources.fill(0);
+    economy.resources[ResourceType.Planks] = 3;
+    economy.resources[ResourceType.Stone] = 2;
+    economy.seedCastleStartingStock(castle, 1);
+
+    const hut = economy.tryPlaceBuilding(BuildingType.Woodcutter, 12, 10, map, 1)!;
+    const cm = new ConstructionManager();
+    cm.registerSite(hut.index, BuildingType.Woodcutter, hut.x, hut.y, 1, map);
+    const um = new UnitManager();
+    const c1 = um.spawnUnit(UnitKind.Settler, 7, 6);
+    c1.ownerId = 1;
+    const c2 = um.spawnUnit(UnitKind.Settler, 8, 6);
+    c2.ownerId = 1;
+    const workerAI = new WorkerAI(economy, um, map);
+
+    for (let i = 0; i < 400; i++) {
+      const activeIndices = new Set(cm.getActiveSites().map(s => s.buildingIndex));
+      economy.tick(1.0, activeIndices);
+      cm.tick(um, economy, map);
+      workerAI.tick();
+      workerAI.logisticsTick();
+      um.tick(map);
+      if (hut.constructionProgress >= 1.0) break;
+    }
+
+    // Woodcutter costs 2 Planks + 1 Stone -> exact deduction with 0 extra crates left on ground
+    expect(hut.constructionProgress).toBe(1.0);
+    expect(economy.getResource(ResourceType.Planks, 1)).toBe(1);
+    expect(castle.inputBuffer[ResourceType.Planks]).toBe(1);
+    expect(economy.getResource(ResourceType.Stone, 1)).toBe(1);
+    expect(castle.inputBuffer[ResourceType.Stone]).toBe(1);
+    expect(economy.logistics.getItems()).toHaveLength(0);
   });
 });

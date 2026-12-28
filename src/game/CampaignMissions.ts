@@ -16,7 +16,6 @@ import { BuildingType, RESOURCE_COUNT, ResourceType, maxHp, maxSettlers } from '
 import { Terrain, UnitKind, UnitStance } from './types';
 import { EnemyAI, EnemyAIBehaviorOptions } from './EnemyAI';
 import { spawnHQSpecialists } from './HQSpecialists';
-import { resolveBuildingFlagTile } from './WorkerActivity';
 
 export type CampaignMissionId = 'c1_beginning' | 'c2_neighbor_gate';
 
@@ -506,18 +505,13 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   const p1X = isCh1 ? 18 : 20;
   const p1Y = isCh1 ? 18 : 20;
   const p1Castle = addBuilding(eco, BuildingType.Castle, p1X, p1Y, 1);
+  eco.seedCastleStartingStock(p1Castle, 1);
   // S2×S4 hybrid warfare: all starting soldiers are stationed inside the Castle HQ (0 loose)
   garrisonSoldier(loop, p1Castle, UnitKind.Swordsman, 1, UnitStance.Defensive);
   garrisonSoldier(loop, p1Castle, UnitKind.Swordsman, 1, UnitStance.Defensive);
   garrisonSoldier(loop, p1Castle, UnitKind.Swordsman, 1, UnitStance.Defensive);
   garrisonSoldier(loop, p1Castle, UnitKind.Bowman, 1, UnitStance.Defensive);
   garrisonSoldier(loop, p1Castle, UnitKind.Bowman, 1, UnitStance.Defensive);
-
-  const p1CastleFlag = resolveBuildingFlagTile(map, p1Castle);
-  for (let i = 0; i < 2; i++) {
-    eco.logistics.spawnItem(ResourceType.Planks, p1CastleFlag.x, p1CastleFlag.y);
-    eco.logistics.spawnItem(ResourceType.Stone, p1CastleFlag.x, p1CastleFlag.y);
-  }
 
   if (isCh1) {
     // Guaranteed mineral veins on the central ridge (34, 26)
@@ -570,6 +564,7 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
     // Simple, non-attacking Viking neighbor (Player 2) holding the Ancient Portal Gate
     loop.diplomacy.setTeam(2, 2);
     const p2Castle = addBuilding(eco, BuildingType.Castle, 96, 96, 2);
+    eco.seedCastleStartingStock(p2Castle, 2);
     garrisonSoldier(loop, p2Castle, UnitKind.Swordsman, 2, UnitStance.StandGround);
     garrisonSoldier(loop, p2Castle, UnitKind.Swordsman, 2, UnitStance.StandGround);
     garrisonSoldier(loop, p2Castle, UnitKind.Bowman, 2, UnitStance.StandGround);

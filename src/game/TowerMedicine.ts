@@ -203,7 +203,7 @@ export function tickTowerMedicineHealing(
 
     // Consume 1 barrel from building buffer and sync owner stockpile
     b.inputBuffer[disc] = Math.max(0, b.inputBuffer[disc] - 1);
-    economy.removeResource(medicineRes, 1, b.ownerId);
+    economy.removeResource(medicineRes, 1, b.ownerId, false);
     barrelsConsumed++;
 
     let healPool = MEDICINE_HEAL_PER_BARREL;

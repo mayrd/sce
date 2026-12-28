@@ -319,9 +319,9 @@ export function promoteCastleSoldier(
     return { ok: false, reason: 'No matching soldier stationed in Castle' };
   }
 
-  economy.removeResource(ResourceType.Gold, cost.gold, ownerId);
+  economy.removeResource(ResourceType.Gold, cost.gold, ownerId, true, castle.index);
   if (cost.specialResource !== null && cost.specialAmount > 0) {
-    economy.removeResource(cost.specialResource, cost.specialAmount, ownerId);
+    economy.removeResource(cost.specialResource, cost.specialAmount, ownerId, true, castle.index);
   }
   target.rank = fromRank + 1;
   target.hp = target.getMaxHp();

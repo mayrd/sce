@@ -16,7 +16,6 @@ import { DifficultyLevel, EnemyAI } from './EnemyAI';
 import { applySeededMapVariation } from './VictoryConditions';
 import { spawnHQSpecialists } from './HQSpecialists';
 import { normalizePlayerColorId, type PlayerColorId } from '../app/AssetManifest';
-import { resolveBuildingFlagTile } from './WorkerActivity';
 
 export type SeatPlayerId = 1 | 2 | 3 | 4;
 export type CouchNation = 'romans' | 'vikings' | 'incas' | 'egyptians' | 'ottomans' | 'greeks';
@@ -398,6 +397,7 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
       seat.nation === 'incas' ? 8 : seat.nation === 'greeks' ? 6 : 4;
 
     const castle = addBuilding(eco, BuildingType.Castle, a.x, a.y, seat.playerId);
+    eco.seedCastleStartingStock(castle, seat.playerId);
     const castleStance = seat.kind === 'human' ? UnitStance.Defensive : UnitStance.StandGround;
     if (seat.kind === 'human') {
       garrisonStartingSoldier(loop, castle, UnitKind.Swordsman, seat.playerId, castleStance);
@@ -409,13 +409,6 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
       garrisonStartingSoldier(loop, castle, UnitKind.Swordsman, seat.playerId, castleStance);
       garrisonStartingSoldier(loop, castle, UnitKind.Swordsman, seat.playerId, castleStance);
       garrisonStartingSoldier(loop, castle, UnitKind.Bowman, seat.playerId, castleStance);
-    }
-
-    // Physical starting crates at the Castle front flag
-    const castleFlag = resolveBuildingFlagTile(map, castle);
-    for (let i = 0; i < 2; i++) {
-      eco.logistics.spawnItem(ResourceType.Planks, castleFlag.x, castleFlag.y);
-      eco.logistics.spawnItem(ResourceType.Stone, castleFlag.x, castleFlag.y);
     }
 
     if (seat.kind === 'human') {

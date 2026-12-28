@@ -170,7 +170,11 @@ export function tickDonkeyCarts(
     if (cart.carrying) {
       const nearHub = myHubs.find((h) => Math.hypot(h.x - cart.x, h.y - cart.y) <= 3.5);
       if (nearHub) {
-        economy.addResource(ResourceType.Gold, 2);
+        const owner = cart.ownerId || 1;
+        const added = economy.addResource(ResourceType.Gold, 2, owner);
+        if (added > 0) {
+          economy.depositIntoWarehouses(ResourceType.Gold, added, owner, nearHub.index);
+        }
         cart.carrying = null;
         deliveries++;
       }

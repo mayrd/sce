@@ -294,7 +294,7 @@ export function tickBarracksRecruitment(
           continue;
         }
         barracks.inputBuffer[wDisc] = Math.max(0, (barracks.inputBuffer[wDisc] ?? 0) - 1);
-        economy.removeResource(ResourceType.Weapons, 1, barracks.ownerId);
+        economy.removeResource(ResourceType.Weapons, 1, barracks.ownerId, false);
 
         u.recruitPhase = 'training';
         u.recruitTimer = BARRACKS_TRAINING_TICKS;

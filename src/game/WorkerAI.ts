@@ -198,7 +198,7 @@ export class WorkerAI {
           const amount = unit.carrying.amount;
           const accepted = this.economy.depositBuildingInput(building, res, amount);
           if (building.constructionProgress < 1.0 && building.constructionDeferredPayment && accepted > 0) {
-            this.economy.removeResource(res, accepted, building.ownerId);
+            this.economy.removeResource(res, accepted, building.ownerId, false);
           }
           const overflow = amount - accepted;
           if (overflow > 0) {
@@ -512,7 +512,7 @@ export class WorkerAI {
       const amount = unit.carrying.amount;
       const accepted = this.economy.depositBuildingInput(building, res, amount);
       if (building.constructionProgress < 1.0 && building.constructionDeferredPayment && accepted > 0) {
-        this.economy.removeResource(res, accepted, building.ownerId);
+        this.economy.removeResource(res, accepted, building.ownerId, false);
       }
       const overflow = amount - accepted;
       if (overflow > 0) {

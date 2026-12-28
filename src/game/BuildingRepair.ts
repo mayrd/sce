@@ -71,13 +71,13 @@ export function executeBuildingRepair(
 
   const cost = computeRepairCost(building);
   for (const c of cost) {
-    if (economy.getResource(c.resource) < c.amount) {
+    if (economy.getResource(c.resource, ownerId) < c.amount) {
       return { ok: false, healed: 0, cost, reason: 'Insufficient materials for repair' };
     }
   }
 
   for (const c of cost) {
-    economy.removeResource(c.resource, c.amount);
+    economy.removeResource(c.resource, c.amount, ownerId);
   }
 
   const healed = building.maxHp - building.hp;

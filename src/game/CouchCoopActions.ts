@@ -67,9 +67,14 @@ export function executeAllyResourceGift(
   }
   economy.removeResource(resource, amount, fromPlayerId);
   const added = economy.addResource(resource, amount, toPlayerId);
+  if (added > 0) {
+    economy.depositIntoWarehouses(resource, added, toPlayerId);
+  }
   if (added < amount) {
     // Recipient storage full: return the overflow to the sender so nothing is lost.
-    economy.addResource(resource, amount - added, fromPlayerId);
+    const returned = amount - added;
+    economy.addResource(resource, returned, fromPlayerId);
+    economy.depositIntoWarehouses(resource, returned, fromPlayerId);
   }
   if (added <= 0) {
     return { ok: false, transferred: 0, failCode: 'storage_full', reason: 'Ally storage is full' };
