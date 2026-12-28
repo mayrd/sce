@@ -35,6 +35,7 @@ from pipeline.schema import load_json, validate_building_spec, validate_pipeline
 from pipeline.sync_ts_specs import merge_building_sockets, write_v4_registry_ts
 
 SPECS_DIR = ROOT / "pipeline" / "specs"
+SPRITES_DIR = ROOT / "assets" / "sprites"
 BLENDER_ENTRY = ROOT / "pipeline" / "blender" / "render_entry.py"
 
 
@@ -106,6 +107,203 @@ def _run_blender_job(
     return meta, False
 
 
+def _expected_building_frame_keys(spec: Dict[str, Any]) -> List[Tuple[str, str]]:
+    fac = spec["faction"]
+    base = f"{fac}_{spec['id']}"
+    keys: List[Tuple[str, str]] = [
+        (base, "finished"),
+        (f"{base}_build_1", "build_1"),
+        (f"{base}_build_2", "build_2"),
+        (f"{base}_build_3", "build_3"),
+    ]
+    mech = spec.get("mechanism", {})
+    mkind = mech.get("kind", "none")
+    if mkind == "mill":
+        for i in range(int(mech.get("frames", 8))):
+            keys.append((f"{fac}_mill_blades_{i}", "mechanism"))
+            keys.append((f"{fac}_mill_shadow_{i}", "mechanism"))
+    elif mkind == "sawmill":
+        for i in range(int(mech.get("frames", 4))):
+            keys.append((f"{fac}_saw_{i}", "mechanism"))
+    elif mkind == "bakery_oven":
+        for i in range(int(mech.get("frames", 4))):
+            keys.append((f"{base}_fire_{i}", "mechanism"))
+    return keys
+
+
+def _expected_unit_frame_keys(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
+    fac = spec["faction"]
+    role = spec["role"]
+    out: List[Dict[str, Any]] = []
+    for act_name, act_cfg in spec["actions"].items():
+        n_frames = int(act_cfg["frames"])
+        for d in act_cfg["dirs"]:
+            for fi in range(n_frames):
+                out.append({
+                    "key": f"{fac}_{role}_{act_name}_{d}_{fi}",
+                    "action": act_name,
+                    "dir": d,
+                    "idx": fi,
+                })
+    return out
+
+
+def _get_existing_shard_frames(
+    kind: str,
+    fac: str,
+    existing_manifest: Dict[str, Any],
+    shard_cache: Dict[Tuple[str, str], Dict[str, Tuple[Dict[str, Any], Image.Image]]],
+) -> Dict[str, Tuple[Dict[str, Any], Image.Image]]:
+    ckey = (kind, fac)
+    if ckey in shard_cache:
+        return shard_cache[ckey]
+    frames_map: Dict[str, Tuple[Dict[str, Any], Image.Image]] = {}
+    f_entry = existing_manifest.get("factions", {}).get(fac, {})
+    shards_key = "buildingShards" if kind == "building" else "unitShards"
+    for sh in f_entry.get(shards_key, []):
+        pairs = [(sh.get("json"), sh.get("image"))]
+        if kind == "unit" and sh.get("tunicJson") and sh.get("tunicImage"):
+            pairs.append((sh.get("tunicJson"), sh.get("tunicImage")))
+        for j_rel, i_rel in pairs:
+            if not j_rel or not i_rel:
+                continue
+            jp = SPRITES_DIR / Path(j_rel).name
+            ip = SPRITES_DIR / Path(i_rel).name
+            if not jp.exists() or not ip.exists():
+                continue
+            data = json.loads(jp.read_text(encoding="utf-8"))
+            sheet = Image.open(ip).convert("RGBA")
+            for fk, fmeta in data.get("frames", {}).items():
+                frames_map[fk] = (fmeta, sheet)
+    shard_cache[ckey] = frames_map
+    return frames_map
+
+
+def _hydrate_asset_from_existing_atlases(
+    kind: str,
+    spec: Dict[str, Any],
+    cfg: Dict[str, Any],
+    cdir: Path,
+    digest: str,
+    existing_manifest: Dict[str, Any],
+    shard_cache: Dict[Tuple[str, str], Dict[str, Tuple[Dict[str, Any], Image.Image]]],
+) -> Optional[Dict[str, Any]]:
+    fac = spec["faction"]
+    scale = int(cfg["scale"])
+    frames_map = _get_existing_shard_frames(kind, fac, existing_manifest, shard_cache)
+    if not frames_map:
+        return None
+
+    proc_dir = cdir / "processed"
+    manifest_entries: List[Dict[str, Any]] = []
+    meta_frames: List[Dict[str, Any]] = []
+
+    if kind == "building":
+        expected = _expected_building_frame_keys(spec)
+        if any(fk not in frames_map for fk, _ in expected):
+            return None
+        base_key = f"{fac}_{spec['id']}"
+        size_cfg = cfg["sizes"][spec["sizeClass"]]
+        lw, lh = int(size_cfg["w"]), int(size_cfg["h"])
+        ax = float(cfg["anchors"]["building"]["x"])
+        ay = float(cfg["anchors"]["building"]["y"])
+        proc_dir.mkdir(parents=True, exist_ok=True)
+        for fk, stage in expected:
+            fmeta, sheet = frames_map[fk]
+            fr = fmeta["frame"]
+            crop = sheet.crop((fr["x"], fr["y"], fr["x"] + fr["w"], fr["y"] + fr["h"]))
+            crop.save(proc_dir / f"{fk}.png")
+            anc = fmeta.get("anchor", {"x": ax, "y": ay})
+            ss = fmeta.get("sourceSize", {"w": fr["w"], "h": fr["h"]})
+            sss = fmeta.get("spriteSourceSize", {"x": 0, "y": 0, "w": fr["w"], "h": fr["h"]})
+            manifest_entries.append({
+                "key": fk,
+                "ax": anc["x"],
+                "ay": anc["y"],
+                "sourceSize": ss,
+                "spriteSourceSize": sss,
+                "trimmed": bool(fmeta.get("trimmed", False)),
+            })
+            meta_frames.append({
+                "key": fk,
+                "stage": stage,
+                "w": int(round(ss["w"] / max(1, scale))),
+                "h": int(round(ss["h"] / max(1, scale))),
+                "ax": anc["x"],
+                "ay": anc["y"],
+            })
+        existing_b = existing_manifest.get("buildings", {}).get(base_key, {})
+        meta: Dict[str, Any] = {
+            "kind": "building",
+            "key": base_key,
+            "logicalW": lw,
+            "logicalH": lh,
+            "anchorX": ax,
+            "anchorY": ay,
+            "frames": meta_frames,
+            "sockets": existing_b.get("sockets", {}),
+        }
+    else:
+        expected_u = _expected_unit_frame_keys(spec)
+        if any(e["key"] not in frames_map or f"{e['key']}_tunic" not in frames_map for e in expected_u):
+            return None
+        base_key = f"{fac}_{spec['role']}"
+        size_cfg = cfg["sizes"]["unit"]
+        lw, lh = int(size_cfg["w"]), int(size_cfg["h"])
+        ax = float(cfg["anchors"]["unit"]["x"])
+        ay = float(cfg["anchors"]["unit"]["y"])
+        proc_dir.mkdir(parents=True, exist_ok=True)
+        for e in expected_u:
+            fk = e["key"]
+            fmeta, sheet = frames_map[fk]
+            tmeta, tsheet = frames_map[f"{fk}_tunic"]
+            fr = fmeta["frame"]
+            tfr = tmeta["frame"]
+            sheet.crop((fr["x"], fr["y"], fr["x"] + fr["w"], fr["y"] + fr["h"])).save(proc_dir / f"{fk}.png")
+            tsheet.crop((tfr["x"], tfr["y"], tfr["x"] + tfr["w"], tfr["y"] + tfr["h"])).save(proc_dir / f"{fk}_tunic.png")
+            anc = fmeta.get("anchor", {"x": ax, "y": ay})
+            ss = fmeta.get("sourceSize", {"w": fr["w"], "h": fr["h"]})
+            sss = fmeta.get("spriteSourceSize", {"x": 0, "y": 0, "w": fr["w"], "h": fr["h"]})
+            manifest_entries.append({
+                "key": fk,
+                "ax": anc["x"],
+                "ay": anc["y"],
+                "sourceSize": ss,
+                "spriteSourceSize": sss,
+                "trimmed": bool(fmeta.get("trimmed", False)),
+            })
+            meta_frames.append({
+                "key": fk,
+                "action": e["action"],
+                "dir": e["dir"],
+                "idx": e["idx"],
+                "w": lw,
+                "h": lh,
+                "ax": anc["x"],
+                "ay": anc["y"],
+            })
+        existing_u = existing_manifest.get("units", {}).get(base_key, {})
+        meta = {
+            "kind": "unit",
+            "key": base_key,
+            "logicalW": lw,
+            "logicalH": lh,
+            "anchorX": ax,
+            "anchorY": ay,
+            "frames": meta_frames,
+            "carryOffsets": existing_u.get("carryOffsets", {}),
+            "mouthOffset": existing_u.get("mouthOffset"),
+        }
+
+    (proc_dir / "frames.json").write_text(
+        json.dumps({"digest": f"hydrated:{digest}", "frames": manifest_entries}),
+        encoding="utf-8",
+    )
+    cdir.mkdir(parents=True, exist_ok=True)
+    (cdir / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return meta
+
+
 def _load_or_process_frames(
     cdir: Path,
     meta: Dict[str, Any],
@@ -119,7 +317,7 @@ def _load_or_process_frames(
     proc_meta_path = proc_dir / "frames.json"
     if not force_process and proc_meta_path.exists():
         saved = json.loads(proc_meta_path.read_text(encoding="utf-8"))
-        if saved.get("digest") == digest:
+        if saved.get("digest") in (digest, f"hydrated:{digest}"):
             loaded: List[Dict[str, Any]] = []
             all_ok = True
             for entry in saved.get("frames", []):
@@ -180,6 +378,16 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool) -> Dict[st
     sel_b, sel_u = _discover_specs(targets)
     sel_set = {p.resolve() for p in sel_b + sel_u}
 
+    manifest_path = SPRITES_DIR / "v4_manifest.json"
+    existing_manifest: Optional[Dict[str, Any]] = (
+        json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else None
+    )
+    shard_cache: Dict[Tuple[str, str], Dict[str, Tuple[Dict[str, Any], Image.Image]]] = {}
+
+    is_targeted = bool(targets) and existing_manifest is not None
+    touched_b_factions = {load_json(p)["faction"] for p in sel_b} if is_targeted else None
+    touched_u_factions = {load_json(p)["faction"] for p in sel_u} if is_targeted else None
+
     scale = int(cfg["scale"])
     ren_cfg = cfg["render"]
     atlas_cfg = cfg["atlas"]
@@ -197,12 +405,15 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool) -> Dict[st
         "units": {},
     }
 
+    all_factions = sorted({p.parent.name for p in all_b + all_u})
     for bfile in all_b:
         spec = load_json(bfile)
         errs = validate_building_spec(spec, str(bfile.relative_to(ROOT)))
         if errs:
             raise RuntimeError("\n".join(errs))
         fac = spec["faction"]
+        if touched_b_factions is not None and fac not in touched_b_factions:
+            continue
         fac_path = SPECS_DIR / "factions" / f"{fac}.json"
         fac_spec = load_json(fac_path)
         cdir = get_asset_cache_dir("buildings", fac, spec["id"])
@@ -212,6 +423,23 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool) -> Dict[st
         if not selected and (cdir / "metadata.json").exists():
             meta = json.loads((cdir / "metadata.json").read_text(encoding="utf-8"))
             cache_hits += 1
+        elif not selected and existing_manifest is not None:
+            hydrated = _hydrate_asset_from_existing_atlases(
+                "building", spec, cfg, cdir, digest, existing_manifest, shard_cache,
+            )
+            if hydrated is not None:
+                meta = hydrated
+                cache_hits += 1
+                print(f"  [hydrate] building {fac}/{spec['id']}", flush=True)
+            else:
+                print(f"[build] Rendering building {fac}/{spec['id']}...", flush=True)
+                meta, hit = _run_blender_job("building", spec, cfg_path, fac_path, cdir, False, digest)
+                if hit:
+                    cache_hits += 1
+                    print(f"  [cache hit] {fac}/{spec['id']}", flush=True)
+                else:
+                    rendered_assets += 1
+                    rerendered = True
         else:
             print(f"[build] Rendering building {fac}/{spec['id']}...", flush=True)
             meta, hit = _run_blender_job("building", spec, cfg_path, fac_path, cdir, force and selected, digest)
@@ -230,6 +458,8 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool) -> Dict[st
         if errs:
             raise RuntimeError("\n".join(errs))
         fac = spec["faction"]
+        if touched_u_factions is not None and fac not in touched_u_factions:
+            continue
         fac_path = SPECS_DIR / "factions" / f"{fac}.json"
         fac_spec = load_json(fac_path)
         cdir = get_asset_cache_dir("units", fac, spec["id"])
@@ -239,6 +469,23 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool) -> Dict[st
         if not selected and (cdir / "metadata.json").exists():
             meta = json.loads((cdir / "metadata.json").read_text(encoding="utf-8"))
             cache_hits += 1
+        elif not selected and existing_manifest is not None:
+            hydrated = _hydrate_asset_from_existing_atlases(
+                "unit", spec, cfg, cdir, digest, existing_manifest, shard_cache,
+            )
+            if hydrated is not None:
+                meta = hydrated
+                cache_hits += 1
+                print(f"  [hydrate] unit {fac}/{spec['id']}", flush=True)
+            else:
+                print(f"[build] Rendering unit {fac}/{spec['id']}...", flush=True)
+                meta, hit = _run_blender_job("unit", spec, cfg_path, fac_path, cdir, False, digest)
+                if hit:
+                    cache_hits += 1
+                    print(f"  [cache hit] {fac}/{spec['id']}", flush=True)
+                else:
+                    rendered_assets += 1
+                    rerendered = True
         else:
             print(f"[build] Rendering unit {fac}/{spec['id']}...", flush=True)
             meta, hit = _run_blender_job("unit", spec, cfg_path, fac_path, cdir, force and selected, digest)
@@ -251,37 +498,51 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool) -> Dict[st
         u_metas_by_fac.setdefault(fac, []).append((cdir, meta, digest, rerendered))
 
     # Step 2: Load cached/re-processed trimmed frames & pack sharded atlases
-    factions = sorted(set(b_metas_by_fac.keys()) | set(u_metas_by_fac.keys()))
+    factions = sorted(set(all_factions) | set((existing_manifest or {}).get("factions", {}).keys()))
     for fac in factions:
+        prev_fac = (existing_manifest or {}).get("factions", {}).get(fac, {})
         fac_entry: Dict[str, Any] = {"buildingShards": [], "unitShards": []}
-        b_items: List[Dict[str, Any]] = []
-        for cdir, meta, digest, rerendered in b_metas_by_fac.get(fac, []):
-            manifest["buildings"][meta["key"]] = {
-                "faction": fac,
-                "stages": [f["stage"] for f in meta["frames"] if f["stage"] in ("build_1", "build_2", "build_3")],
-                "sockets": meta.get("sockets", {}),
-            }
-            b_items.extend(_load_or_process_frames(cdir, meta, scale, ren_cfg, is_unit=False, digest=digest, force_process=rerendered))
-        if b_items:
-            fac_entry["buildingShards"] = pack_sharded_group(f"buildings_{fac}_v4", b_items, atlas_cfg, scale, with_tunic=False)
 
-        u_items: List[Dict[str, Any]] = []
-        for cdir, meta, digest, rerendered in u_metas_by_fac.get(fac, []):
-            acounts: Dict[str, int] = {}
-            for fr in meta["frames"]:
-                ac = fr["action"]
-                acounts[ac] = max(acounts.get(ac, 0), fr["idx"] + 1)
-            u_items.extend(_load_or_process_frames(cdir, meta, scale, ren_cfg, is_unit=True, digest=digest, force_process=rerendered))
-            parts = meta["key"].split("_", 1)
-            manifest["units"][meta["key"]] = {
-                "faction": fac,
-                "role": parts[1] if len(parts) > 1 else meta["key"],
-                "actionCounts": acounts,
-                "carryOffsets": meta.get("carryOffsets", {}),
-                "mouthOffset": meta.get("mouthOffset"),
-            }
-        if u_items:
-            fac_entry["unitShards"] = pack_sharded_group(f"units_{fac}_v4", u_items, atlas_cfg, scale, with_tunic=True)
+        if touched_b_factions is not None and fac not in touched_b_factions and existing_manifest is not None:
+            fac_entry["buildingShards"] = prev_fac.get("buildingShards", [])
+            for bk, binfo in existing_manifest.get("buildings", {}).items():
+                if binfo.get("faction") == fac:
+                    manifest["buildings"][bk] = binfo
+        else:
+            b_items: List[Dict[str, Any]] = []
+            for cdir, meta, digest, rerendered in b_metas_by_fac.get(fac, []):
+                manifest["buildings"][meta["key"]] = {
+                    "faction": fac,
+                    "stages": [f["stage"] for f in meta["frames"] if f["stage"] in ("build_1", "build_2", "build_3")],
+                    "sockets": meta.get("sockets", {}),
+                }
+                b_items.extend(_load_or_process_frames(cdir, meta, scale, ren_cfg, is_unit=False, digest=digest, force_process=rerendered))
+            if b_items:
+                fac_entry["buildingShards"] = pack_sharded_group(f"buildings_{fac}_v4", b_items, atlas_cfg, scale, with_tunic=False)
+
+        if touched_u_factions is not None and fac not in touched_u_factions and existing_manifest is not None:
+            fac_entry["unitShards"] = prev_fac.get("unitShards", [])
+            for uk, uinfo in existing_manifest.get("units", {}).items():
+                if uinfo.get("faction") == fac:
+                    manifest["units"][uk] = uinfo
+        else:
+            u_items: List[Dict[str, Any]] = []
+            for cdir, meta, digest, rerendered in u_metas_by_fac.get(fac, []):
+                acounts: Dict[str, int] = {}
+                for fr in meta["frames"]:
+                    ac = fr["action"]
+                    acounts[ac] = max(acounts.get(ac, 0), fr["idx"] + 1)
+                u_items.extend(_load_or_process_frames(cdir, meta, scale, ren_cfg, is_unit=True, digest=digest, force_process=rerendered))
+                parts = meta["key"].split("_", 1)
+                manifest["units"][meta["key"]] = {
+                    "faction": fac,
+                    "role": parts[1] if len(parts) > 1 else meta["key"],
+                    "actionCounts": acounts,
+                    "carryOffsets": meta.get("carryOffsets", {}),
+                    "mouthOffset": meta.get("mouthOffset"),
+                }
+            if u_items:
+                fac_entry["unitShards"] = pack_sharded_group(f"units_{fac}_v4", u_items, atlas_cfg, scale, with_tunic=True)
         manifest["factions"][fac] = fac_entry
 
     mpath = write_v4_manifest(manifest)
@@ -290,7 +551,7 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool) -> Dict[st
     elapsed = time.time() - t0
     print(f"[build] Complete in {elapsed:.1f}s (rendered={rendered_assets}, cacheHits={cache_hits}, socketsUpdated={updated_b})", flush=True)
     print(f"  manifest: {mpath.relative_to(ROOT)}", flush=True)
-    print(f"  registry: {rpath.relative_to(ROOT)}", flush=True)
+    print(f"  registry: {rpath.relative_to(ROOT) if rpath else 'skipped'}", flush=True)
 
     summary: Dict[str, Any] = {
         "ok": True,

@@ -76,6 +76,17 @@ The container also runs a zero-dependency **Model Context Protocol (MCP)** serve
 | `RELAY_URL` | `ws://127.0.0.1:8767` | Couch multiplayer WebSocket relay URL |
 | `MCP_MAX_SESSIONS` | `16` | Max concurrent MCP matches (1–128; oldest evicted when full) |
 
+### Asset Workbench (Docker)
+
+The container also bundles the **Studio Asset Pipeline v4 Workbench** (Blender 4.0 CPU Cycles + Python post-processor/packer/QA + Node API proxied under `/api/workbench/*`). Open `http://localhost:8766/?workbench=1` in your browser to inspect sprites, edit declarative specs, run QA, and trigger live Blender rebuilds with hot-reload.
+
+| Environment Variable | Default | Description |
+|---|---|---|
+| `WORKBENCH_ENABLED` | `false` | Set to `true` (or `1`/`yes`/`on`) to start `workbench-server.mjs` in Docker |
+| `WORKBENCH_PORT` | `8769` | Internal listen port & Caddy `/api/workbench/*` upstream port |
+
+To persist edited specs, custom `.glb` overrides, and render cache across container restarts, uncomment the optional `volumes:` block in `docker-compose.yml` (`/opt/sce/workbench/pipeline/specs`, `/opt/sce/workbench/art_src/meshes`, `/opt/sce/workbench/art_cache`).
+
 ---
 
 ## Local Development

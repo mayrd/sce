@@ -131,35 +131,57 @@ export class IsoSpriteBank {
 
   /** Hot-reload only the v4 sharded atlases for a faction (used by Browser Workbench after rebuild). */
   async reloadV4Faction(faction: SpriteBuildingNation, cacheBust: number): Promise<void> {
-    const manifestResp = await fetch(`/sprites/v4_manifest.json?v=wb-${cacheBust}`).catch(() => null);
-    let urls: string[] = [];
+    const bust = (u: string) => `${u}?v=wb-${cacheBust}`;
+    const manifestResp = await fetch(bust('/sprites/v4_manifest.json'), { cache: 'no-store' }).catch(() => null);
+    let pairs: { json: string; image: string }[] = [];
     if (manifestResp?.ok) {
       const manifest = (await manifestResp.json()) as {
-        factions?: Record<string, { buildingShards?: { json: string }[]; unitShards?: { json: string; tunicJson: string }[] }>;
+        factions?: Record<
+          string,
+          {
+            buildingShards?: { json: string; image: string }[];
+            unitShards?: { json: string; image: string; tunicJson: string; tunicImage: string }[];
+          }
+        >;
       };
       const fEntry = manifest.factions?.[faction];
       if (fEntry) {
         for (const sh of fEntry.buildingShards ?? []) {
-          urls.push(`${sh.json}?v=wb-${cacheBust}`);
+          pairs.push({ json: sh.json, image: sh.image });
         }
         for (const sh of fEntry.unitShards ?? []) {
-          urls.push(`${sh.json}?v=wb-${cacheBust}`, `${sh.tunicJson}?v=wb-${cacheBust}`);
+          pairs.push(
+            { json: sh.json, image: sh.image },
+            { json: sh.tunicJson, image: sh.tunicImage },
+          );
         }
       }
     }
-    if (urls.length === 0) {
-      urls = this.collectV4Urls(faction, cacheBust);
+    if (pairs.length === 0) {
+      pairs = [
+        ...(V4_FACTION_BUILDING_SHARDS[faction] ?? []).map((sh) => ({ json: sh.json, image: sh.image })),
+        ...(V4_FACTION_UNIT_SHARDS[faction] ?? []).flatMap((sh) => [
+          { json: sh.json, image: sh.image },
+          { json: sh.tunicJson, image: sh.tunicImage },
+        ]),
+      ];
     }
 
-    const sheets = await Promise.all(
-      urls.map(async (u) => {
-        try {
-          return await Assets.load<Spritesheet>({ src: u, loadParser: 'loadSpritesheet' });
-        } catch {
-          return await Assets.load<Spritesheet>(u).catch(() => null);
-        }
-      }),
-    );
+    const loadBustedSheet = async (jsonUrl: string, imageUrl: string): Promise<Spritesheet | null> => {
+      try {
+        const resp = await fetch(bust(jsonUrl), { cache: 'no-store' });
+        if (!resp.ok) return null;
+        const atlasJson = await resp.json();
+        const tex = await Assets.load<Texture>({ src: bust(imageUrl), loadParser: 'loadTextures' });
+        const sheet = new Spritesheet(tex, atlasJson);
+        await sheet.parse();
+        return sheet;
+      } catch {
+        return null;
+      }
+    };
+
+    const sheets = await Promise.all(pairs.map((p) => loadBustedSheet(p.json, p.image)));
     for (const sheet of sheets) {
       if (!sheet?.textures) continue;
       for (const [key, tex] of Object.entries(sheet.textures)) {

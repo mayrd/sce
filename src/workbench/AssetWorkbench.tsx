@@ -70,7 +70,10 @@ export function AssetWorkbench() {
 
   useEffect(() => {
     void fetch('/api/workbench/catalog')
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((data: CatalogPayload) => {
         setCatalog(data);
         const first = data.buildings.find((b) => b.id === 'mill') ?? data.buildings[0] ?? data.units[0] ?? null;
@@ -80,7 +83,12 @@ export function AssetWorkbench() {
           setRawJson(JSON.stringify(first.spec, null, 2));
         }
       })
-      .catch((err) => setStatusMsg(`Catalog API offline (${String(err)}) — dev server required for Save/Rebuild.`));
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        setStatusMsg(
+          `Workbench API offline (${msg}) — in Docker set WORKBENCH_ENABLED=true in docker-compose.yml (or run npm run dev locally) to enable live editing & Blender rendering.`,
+        );
+      });
   }, []);
 
   useEffect(() => {
@@ -208,6 +216,43 @@ export function AssetWorkbench() {
       setStatusMsg(`Failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setRebuilding(false);
+    }
+  };
+
+  const runQaNow = async () => {
+    setRebuilding(true);
+    setStatusMsg('Running automated QA suite...');
+    try {
+      const res = await fetch('/api/workbench/qa', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setStatusMsg(`QA error: ${data.error ?? `HTTP ${res.status}`}`);
+        return;
+      }
+      setLogs(data.logs ?? '');
+      setCatalog((prev) => (prev ? { ...prev, qaReport: data.qa ?? prev.qaReport } : prev));
+      setStatusMsg(data.qa?.ok ? 'QA PASS — All strict gates green' : `QA finished with ${data.qa?.errors?.length ?? 0} error(s)`);
+    } catch (err) {
+      setStatusMsg(`QA failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setRebuilding(false);
+    }
+  };
+
+  const exportJson = () => {
+    if (!selected) return;
+    try {
+      const payload = inspectorTab === 'json' ? JSON.parse(rawJson) : draftSpec;
+      const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${selected.faction}_${selected.id}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatusMsg(`Exported ${selected.faction}_${selected.id}.json`);
+    } catch (err) {
+      setStatusMsg(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
 
@@ -362,31 +407,48 @@ export function AssetWorkbench() {
           />
         )}
 
-        {inspectorTab === 'qa' && qa && (
+        {inspectorTab === 'qa' && (
           <div class="wb-qa-card">
-            <div class={qa.ok ? 'wb-qa-ok' : 'wb-qa-err'}>
-              {qa.ok ? 'PASS — All strict QA gates green' : `FAIL — ${qa.errors.length} error(s)`}
-            </div>
-            <div>Warnings: <span class="wb-qa-warn">{qa.warnings.length}</span></div>
-            {uMetric && (
-              <div style={{ marginTop: 6 }}>
-                <div>Foot error: {uMetric.footErrLogicalPx} px</div>
-                <div>Walk height CV: {uMetric.walkHeightCV}</div>
-                <div>Tunic coverage: {(uMetric.tunicCoverage * 100).toFixed(1)}%</div>
-                <div>Border clips: {uMetric.borderClips}</div>
-              </div>
+            {qa ? (
+              <>
+                <div class={qa.ok ? 'wb-qa-ok' : 'wb-qa-err'}>
+                  {qa.ok ? 'PASS — All strict QA gates green' : `FAIL — ${qa.errors.length} error(s)`}
+                </div>
+                <div>Warnings: <span class="wb-qa-warn">{qa.warnings.length}</span></div>
+                {uMetric && (
+                  <div style={{ marginTop: 6 }}>
+                    <div>Foot error: {uMetric.footErrLogicalPx} px</div>
+                    <div>Walk height CV: {uMetric.walkHeightCV}</div>
+                    <div>Tunic coverage: {(uMetric.tunicCoverage * 100).toFixed(1)}%</div>
+                    <div>Border clips: {uMetric.borderClips}</div>
+                  </div>
+                )}
+                <div class="wb-section-title">Atlas Shards</div>
+                {qa.shards.map((sh) => (
+                  <div key={sh.name}>
+                    {sh.name}: {(sh.bytes / 1024).toFixed(1)} KB ({sh.w}×{sh.h}, {sh.frames}f)
+                  </div>
+                ))}
+              </>
+            ) : (
+              <div>No QA report generated yet.</div>
             )}
-            <div class="wb-section-title">Atlas Shards</div>
-            {qa.shards.map((sh) => (
-              <div key={sh.name}>
-                {sh.name}: {(sh.bytes / 1024).toFixed(1)} KB ({sh.w}×{sh.h}, {sh.frames}f)
-              </div>
-            ))}
+            <button
+              class="wb-btn"
+              style={{ marginTop: 8, width: '100%' }}
+              disabled={rebuilding}
+              onClick={() => void runQaNow()}
+            >
+              {rebuilding ? 'Running...' : qa ? 'Re-run QA' : 'Run QA'}
+            </button>
           </div>
         )}
 
         <button class="wb-btn primary" disabled={rebuilding || !selected} onClick={() => void saveAndRebuild()}>
           {rebuilding ? 'Rendering...' : 'Speichern & Neu rendern'}
+        </button>
+        <button class="wb-btn" disabled={!selected} onClick={exportJson}>
+          Export JSON
         </button>
 
         {statusMsg && <div class="wb-qa-card">{statusMsg}</div>}
