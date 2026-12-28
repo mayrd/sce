@@ -1,0 +1,40 @@
+{
+  "id": "waterworks",
+  "faction": "romans",
+  "buildingType": "Waterworks",
+  "sizeClass": "small",
+  "footprintTiles": 2,
+  "archetype": "waterworks",
+  "customMesh": null,
+  "constructionStages": [
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseWidth": 0.98,
+    "baseDepth": 0.88,
+    "wallHeight": 0.6,
+    "roofHeight": 0.16,
+    "roofOverhang": 0.06,
+    "roofStyle": "flat_crenel",
+    "scaleMul": 1.0,
+    "hasDoorOpen": false,
+    "doorSide": "sw",
+    "chimney": false
+  },
+  "props": [
+    "aqueduct_arch",
+    "stone_basin",
+    "courtyard_well"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {
+    "waterSpouts": true,
+    "well": true,
+    "steam": true,
+    "door": true
+  }
+}

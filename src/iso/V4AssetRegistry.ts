@@ -30,19 +30,42 @@ export interface V4UnitShardEntry {
 
 export const V4_MIGRATED_BUILDINGS: ReadonlySet<string> = new Set([
   "romans_bakery",
+  "romans_barracks",
+  "romans_brewery",
+  "romans_butcher",
   "romans_castle",
+  "romans_decor_grand",
+  "romans_decor_medium",
+  "romans_decor_small",
   "romans_farm",
+  "romans_fisherman",
   "romans_forester",
+  "romans_fortress",
+  "romans_healer",
   "romans_mill",
+  "romans_mine",
+  "romans_ranch",
+  "romans_residence_m",
   "romans_residence_s",
   "romans_sawmill",
+  "romans_smelter",
   "romans_stonecutter",
+  "romans_storage",
+  "romans_toolsmith",
   "romans_tower",
+  "romans_vineyard",
+  "romans_waterworks",
+  "romans_weaponsmith",
+  "romans_winery",
   "romans_woodcutter",
 ]);
 
 export const V4_MIGRATED_UNITS: ReadonlySet<string> = new Set([
+  "romans_archer",
   "romans_builder",
+  "romans_farmer",
+  "romans_geologist",
+  "romans_miner",
   "romans_settler",
   "romans_settler_carry",
   "romans_swordsman",
@@ -53,6 +76,7 @@ export const V4_FACTION_BUILDING_SHARDS: Readonly<Record<string, readonly V4Buil
   romans: [
     { name: "buildings_romans_v4_0_atlas", json: "/sprites/buildings_romans_v4_0_atlas.json", image: "/sprites/buildings_romans_v4_0_atlas.webp" },
     { name: "buildings_romans_v4_1_atlas", json: "/sprites/buildings_romans_v4_1_atlas.json", image: "/sprites/buildings_romans_v4_1_atlas.webp" },
+    { name: "buildings_romans_v4_2_atlas", json: "/sprites/buildings_romans_v4_2_atlas.json", image: "/sprites/buildings_romans_v4_2_atlas.webp" },
   ],
 };
 
@@ -61,6 +85,8 @@ export const V4_FACTION_UNIT_SHARDS: Readonly<Record<string, readonly V4UnitShar
     { name: "units_romans_v4_0_atlas", json: "/sprites/units_romans_v4_0_atlas.json", image: "/sprites/units_romans_v4_0_atlas.webp", tunicJson: "/sprites/units_romans_v4_0_tunic_atlas.json", tunicImage: "/sprites/units_romans_v4_0_tunic_atlas.webp" },
     { name: "units_romans_v4_1_atlas", json: "/sprites/units_romans_v4_1_atlas.json", image: "/sprites/units_romans_v4_1_atlas.webp", tunicJson: "/sprites/units_romans_v4_1_tunic_atlas.json", tunicImage: "/sprites/units_romans_v4_1_tunic_atlas.webp" },
     { name: "units_romans_v4_2_atlas", json: "/sprites/units_romans_v4_2_atlas.json", image: "/sprites/units_romans_v4_2_atlas.webp", tunicJson: "/sprites/units_romans_v4_2_tunic_atlas.json", tunicImage: "/sprites/units_romans_v4_2_tunic_atlas.webp" },
+    { name: "units_romans_v4_3_atlas", json: "/sprites/units_romans_v4_3_atlas.json", image: "/sprites/units_romans_v4_3_atlas.webp", tunicJson: "/sprites/units_romans_v4_3_tunic_atlas.json", tunicImage: "/sprites/units_romans_v4_3_tunic_atlas.webp" },
+    { name: "units_romans_v4_4_atlas", json: "/sprites/units_romans_v4_4_atlas.json", image: "/sprites/units_romans_v4_4_atlas.webp", tunicJson: "/sprites/units_romans_v4_4_tunic_atlas.json", tunicImage: "/sprites/units_romans_v4_4_tunic_atlas.webp" },
   ],
 };
 
@@ -95,7 +121,35 @@ export const V4_CARRY_HAND_OFFSETS: Readonly<Record<string, Partial<Record<Canon
 };
 
 export const V4_UNIT_ACTION_COUNTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  "romans_archer": {
+    "walk": 12,
+    "work": 8,
+    "idle": 4,
+    "crouch": 4,
+    "death": 6
+  },
   "romans_builder": {
+    "walk": 12,
+    "work": 8,
+    "idle": 4,
+    "crouch": 4,
+    "death": 6
+  },
+  "romans_farmer": {
+    "walk": 12,
+    "work": 8,
+    "idle": 4,
+    "crouch": 4,
+    "death": 6
+  },
+  "romans_geologist": {
+    "walk": 12,
+    "work": 8,
+    "idle": 4,
+    "crouch": 4,
+    "death": 6
+  },
+  "romans_miner": {
     "walk": 12,
     "work": 8,
     "idle": 4,
@@ -136,6 +190,21 @@ export const V4_BUILDING_DOORS: Readonly<Record<string, { x: number; y: number; 
     "y": -2.46,
     "side": "sw"
   },
+  "romans_barracks": {
+    "x": -8.32,
+    "y": -5.24,
+    "side": "sw"
+  },
+  "romans_brewery": {
+    "x": -7.85,
+    "y": -2.13,
+    "side": "sw"
+  },
+  "romans_butcher": {
+    "x": -3.75,
+    "y": -0.35,
+    "side": "sw"
+  },
   "romans_castle": {
     "x": -34.85,
     "y": 8.01,
@@ -146,15 +215,45 @@ export const V4_BUILDING_DOORS: Readonly<Record<string, { x: number; y: number; 
     "y": -6.41,
     "side": "sw"
   },
+  "romans_fisherman": {
+    "x": -10.64,
+    "y": -5.47,
+    "side": "sw"
+  },
   "romans_forester": {
     "x": -9.74,
     "y": -5.92,
+    "side": "sw"
+  },
+  "romans_fortress": {
+    "x": -19.84,
+    "y": 0.51,
+    "side": "sw"
+  },
+  "romans_healer": {
+    "x": -7.78,
+    "y": -4.34,
     "side": "sw"
   },
   "romans_mill": {
     "x": 12.36,
     "y": -2.44,
     "side": "se"
+  },
+  "romans_mine": {
+    "x": -8.32,
+    "y": -4.46,
+    "side": "sw"
+  },
+  "romans_ranch": {
+    "x": -11.21,
+    "y": -9.27,
+    "side": "sw"
+  },
+  "romans_residence_m": {
+    "x": -10.79,
+    "y": -3.22,
+    "side": "sw"
   },
   "romans_residence_s": {
     "x": -9.6,
@@ -166,14 +265,49 @@ export const V4_BUILDING_DOORS: Readonly<Record<string, { x: number; y: number; 
     "y": -6.26,
     "side": "sw"
   },
+  "romans_smelter": {
+    "x": -15.49,
+    "y": -4.71,
+    "side": "sw"
+  },
   "romans_stonecutter": {
     "x": -15.01,
     "y": -6.48,
     "side": "sw"
   },
+  "romans_storage": {
+    "x": -17.41,
+    "y": -8.38,
+    "side": "sw"
+  },
+  "romans_toolsmith": {
+    "x": 0.38,
+    "y": 0.15,
+    "side": "sw"
+  },
   "romans_tower": {
     "x": -9.91,
     "y": -3.67,
+    "side": "sw"
+  },
+  "romans_vineyard": {
+    "x": -5.26,
+    "y": -10.07,
+    "side": "sw"
+  },
+  "romans_waterworks": {
+    "x": -9.6,
+    "y": -3.18,
+    "side": "sw"
+  },
+  "romans_weaponsmith": {
+    "x": -11.69,
+    "y": -4.69,
+    "side": "sw"
+  },
+  "romans_winery": {
+    "x": -10.83,
+    "y": -7.04,
     "side": "sw"
   },
   "romans_woodcutter": {

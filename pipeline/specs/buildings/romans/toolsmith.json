@@ -1,0 +1,40 @@
+{
+  "id": "toolsmith",
+  "faction": "romans",
+  "buildingType": "Toolsmith",
+  "sizeClass": "medium",
+  "footprintTiles": 2,
+  "archetype": "toolsmith",
+  "customMesh": null,
+  "constructionStages": [
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseWidth": 1.06,
+    "baseDepth": 0.92,
+    "wallHeight": 0.64,
+    "roofHeight": 0.36,
+    "roofOverhang": 0.1,
+    "roofStyle": "gable",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": true
+  },
+  "props": [
+    "anvil",
+    "quench_tub"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {
+    "chimneys": true,
+    "fires": true,
+    "steam": true,
+    "windows": true,
+    "door": true
+  }
+}

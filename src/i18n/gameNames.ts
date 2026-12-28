@@ -1138,7 +1138,7 @@ const SOLDIER_RANK_NAMES: Record<Locale, readonly [string, string, string, strin
 
 export function tSoldierRank(rank: number, locale: Locale = i18n.getLocale()): string {
   const idx = Math.max(0, Math.min(4, Math.floor(rank)));
-  return SOLDIER_RANK_NAMES[locale][idx];
+  return `${SOLDIER_RANK_NAMES[locale][idx]} (${idx + 1})`;
 }
 
 const SOLDIER_RANK_ABILITIES: Record<
