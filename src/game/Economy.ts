@@ -149,7 +149,7 @@ export class Economy {
   static readonly STORAGE_PER_YARD = 50;
   /** Settlers IV rule: max output items piled in front of a production building before it pauses. */
   static readonly BUILDING_OUTPUT_LIMIT = 8;
-  /** Max Wood logs buffered in a completed Sawmill's input storage (8 logs = 4 Plank cycles). */
+  /** Max Wood logs buffered in a completed Sawmill's input storage (8 logs = 8 Plank cycles). */
   static readonly SAWMILL_WOOD_INPUT_CAP = 8;
 
   constructor(logistics?: LogisticsManager) {

@@ -362,7 +362,7 @@ export interface ProdIO {
 export function buildingInputs(kind: BuildingType): ProdIO[] {
   switch (kind) {
     // ── Basic Economy ──
-    case BuildingType.Sawmill: return [{ resource: ResourceType.Wood, amount: 2 }];
+    case BuildingType.Sawmill: return [{ resource: ResourceType.Wood, amount: 1 }];
     // ── Food Production ──
     case BuildingType.Bakery: return [
       { resource: ResourceType.Flour, amount: 1 }, { resource: ResourceType.Water, amount: 1 },
@@ -432,7 +432,7 @@ export function buildingInputs(kind: BuildingType): ProdIO[] {
 export function buildingOutputs(kind: BuildingType): ProdIO[] {
   switch (kind) {
     // ── Basic Economy ──
-    case BuildingType.Sawmill: return [{ resource: ResourceType.Planks, amount: 1 }];
+    case BuildingType.Sawmill: return [{ resource: ResourceType.Planks, amount: 2 }];
     case BuildingType.Stonecutter: return [{ resource: ResourceType.Stone, amount: 1 }];
     case BuildingType.Mine: return [{ resource: ResourceType.IronOre, amount: 1 }];
     case BuildingType.Toolsmith: return [{ resource: ResourceType.Tools, amount: 1 }];

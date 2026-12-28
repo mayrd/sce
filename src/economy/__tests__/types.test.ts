@@ -129,8 +129,8 @@ describe('buildCost', () => {
 
 describe('buildingInputs / buildingOutputs', () => {
   test('Sawmill takes wood logs and produces planks', () => {
-    expect(buildingInputs(BuildingType.Sawmill)).toEqual([{ resource: ResourceType.Wood, amount: 2 }]);
-    expect(buildingOutputs(BuildingType.Sawmill)).toEqual([{ resource: ResourceType.Planks, amount: 1 }]);
+    expect(buildingInputs(BuildingType.Sawmill)).toEqual([{ resource: ResourceType.Wood, amount: 1 }]);
+    expect(buildingOutputs(BuildingType.Sawmill)).toEqual([{ resource: ResourceType.Planks, amount: 2 }]);
   });
 
   test('Woodcutter is a raw producer with no inputs', () => {

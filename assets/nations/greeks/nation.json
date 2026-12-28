@@ -275,13 +275,13 @@
         "inputs": [
           {
             "resource": "wood",
-            "amount": 2
+            "amount": 1
           }
         ],
         "outputs": [
           {
             "resource": "planks",
-            "amount": 1
+            "amount": 2
           }
         ],
         "productionInterval": 20,

@@ -59,11 +59,14 @@ describe('Settlers IV Gameplay & Mechanics Overhaul', () => {
     sawmill.assignedSettlers = [1];
     sawmill.inputBuffer[ResourceType.Wood] = 2;
 
+    const planksBefore = eco.resources[ResourceType.Planks];
     const interval = productionInterval(BuildingType.Sawmill);
     for (let i = 0; i < interval; i++) {
       eco.tick(1.0);
     }
-    expect(eco.resources[ResourceType.Wood]).toBe(8);
+    expect(eco.resources[ResourceType.Wood]).toBe(9);
+    expect(sawmill.inputBuffer[ResourceType.Wood]).toBe(1);
+    expect(eco.resources[ResourceType.Planks]).toBe(planksBefore + 2);
 
     // StorageYard crate dispatch decrements yard inputBuffer and spawns physical crate
     const yard = eco.tryPlaceBuilding(BuildingType.StorageYard, 10, 10, map, 1)!;

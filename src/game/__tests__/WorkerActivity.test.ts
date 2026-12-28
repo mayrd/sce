@@ -245,7 +245,7 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
     expect(sawCarryingPlanks).toBe(true);
     expect(sawDeposited).toBe(true);
     expect(sawEnteredAndClosed).toBe(true);
-    expect(economy.getResource(ResourceType.Planks)).toBe(planksBefore + 1);
+    expect(economy.getResource(ResourceType.Planks)).toBe(planksBefore + 2);
     expect(events.some((e) => e.type === 'work_chips' && e.kind === 'wood')).toBe(true);
     expect(events.some((e) => e.type === 'produce')).toBe(true);
   });
@@ -427,8 +427,8 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
     expect(stalledInfo!.nextReadySeconds).toBeNull();
     expect(stalledInfo!.inputs[0]).toMatchObject({ resource: ResourceType.Wood, stored: 0, capacity: Economy.SAWMILL_WOOD_INPUT_CAP });
 
-    // Deliver 2 wood (1 plank cycle requirement) and advance until worker picks it up into working phase (inputBuffer drops to 0 mid-cycle)
-    sawmill.inputBuffer[ResourceType.Wood] = 2;
+    // Deliver 1 wood (1 plank cycle requirement) and advance until worker picks it up into working phase (inputBuffer drops to 0 mid-cycle)
+    sawmill.inputBuffer[ResourceType.Wood] = 1;
     const events: WorkerVisualEvent[] = [];
     for (let t = 0; t < 40; t++) {
       tickWorkerActivity(unit, sawmill, economy, map, events, t);
@@ -981,5 +981,54 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
 
     expect(sawDeliveryCueAtFlag).toBe(true);
     expect(sawmill.inputBuffer[ResourceType.Wood]).toBeGreaterThanOrEqual(1);
+  });
+
+  test('worker-driven Sawmill cycle turns 1 Wood into 2 Planks at the drop tile', () => {
+    const map = createFlatGrassMap(28);
+    const economy = new Economy();
+    economy.resources[ResourceType.Wood] = 4;
+    const planksBefore = economy.getResource(ResourceType.Planks);
+
+    const sawmill = economy.tryPlaceBuilding(BuildingType.Sawmill, 10, 10, map, 1)!;
+    sawmill.constructionProgress = 1.0;
+    sawmill.isActive = true;
+    sawmill.inputBuffer[ResourceType.Wood] = 1;
+
+    const flagTile = resolveBuildingFlagTile(map, sawmill);
+    const um = new UnitManager();
+    const worker = um.spawnUnit(UnitKind.Settler, flagTile.x, flagTile.y);
+    worker.ownerId = 1;
+    worker.assignTo(sawmill.index);
+    worker.workPhase = 'inside';
+    worker.workTimer = 0;
+    sawmill.assignedSettlers.push(worker.id);
+
+    const events: WorkerVisualEvent[] = [];
+    let sawDepositing = false;
+    let finishedCycle = false;
+
+    for (let t = 0; t < 240; t++) {
+      um.tick(map);
+      tickWorkerActivity(worker, sawmill, economy, map, events, t, 'romans');
+      const phase: string = worker.workPhase;
+      if (phase === 'depositing') {
+        sawDepositing = true;
+      } else if (sawDepositing && (phase === 'inside' || phase === 'walking_to_door')) {
+        finishedCycle = true;
+        break;
+      }
+    }
+
+    expect(sawDepositing).toBe(true);
+    expect(finishedCycle).toBe(true);
+    expect(sawmill.inputBuffer[ResourceType.Wood]).toBe(0);
+    expect(economy.getResource(ResourceType.Wood)).toBe(3);
+    expect(economy.getResource(ResourceType.Planks)).toBe(planksBefore + 2);
+    const spawnedPlanks = economy.logistics.getItems().filter((i) => i.type === ResourceType.Planks);
+    expect(spawnedPlanks).toHaveLength(2);
+    for (const item of spawnedPlanks) {
+      expect(item.x).toBe(flagTile.x);
+      expect(item.y).toBe(flagTile.y);
+    }
   });
 });
