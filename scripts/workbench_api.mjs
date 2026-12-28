@@ -94,6 +94,7 @@ export function createWorkbenchMiddleware(options = {}) {
     try {
       // 0. Status
       if (req.method === 'GET' && urlPath === '/api/workbench/status') {
+        res.setHeader('Cache-Control', 'no-store');
         sendJson(res, 200, {
           ok: true,
           enabled: true,
@@ -257,11 +258,46 @@ export function createWorkbenchMiddleware(options = {}) {
   };
 }
 
+export function isWorkbenchEnabledInEnv(env = process.env, defaultEnabled = false) {
+  const raw = env?.WORKBENCH_ENABLED;
+  if (typeof raw !== 'string' || raw.trim() === '') return defaultEnabled;
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'true' || normalized === '1' || normalized === 'yes' || normalized === 'on') {
+    return true;
+  }
+  if (normalized === 'false' || normalized === '0' || normalized === 'no' || normalized === 'off') {
+    return false;
+  }
+  return defaultEnabled;
+}
+
+export function createDisabledWorkbenchStatusMiddleware() {
+  return (req, res, next) => {
+    const rawUrl = req.url || '';
+    const urlPath = rawUrl.split('?')[0];
+    if (req.method === 'GET' && urlPath === '/api/workbench/status') {
+      res.setHeader('Cache-Control', 'no-store');
+      sendJson(res, 200, { ok: true, enabled: false });
+      return;
+    }
+    if (typeof next === 'function') next();
+  };
+}
+
 export function workbenchApiPlugin(options = {}) {
   return {
     name: 'sce-workbench-api',
     configureServer(server) {
-      server.middlewares.use(createWorkbenchMiddleware(options));
+      const enabled = options.enabled ?? isWorkbenchEnabledInEnv(process.env, true);
+      server.middlewares.use(
+        enabled ? createWorkbenchMiddleware(options) : createDisabledWorkbenchStatusMiddleware(),
+      );
+    },
+    configurePreviewServer(server) {
+      const enabled = options.enabled ?? isWorkbenchEnabledInEnv(process.env, false);
+      server.middlewares.use(
+        enabled ? createWorkbenchMiddleware(options) : createDisabledWorkbenchStatusMiddleware(),
+      );
     },
   };
 }

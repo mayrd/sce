@@ -676,6 +676,21 @@ button:disabled {
   background: linear-gradient(180deg, rgba(90, 66, 43, 0.94) 0%, rgba(54, 39, 25, 0.96) 100%);
 }
 
+.m-menu-footer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(214, 165, 76, 0.2);
+}
+
+.m-workbench-btn {
+  text-decoration: none;
+}
+
+.m-workbench-btn:focus-visible {
+  outline: 2px solid var(--gold-strong);
+  outline-offset: 2px;
+}
+
 .m-secondary-btn.active {
   border-color: var(--panel-border-bright);
   color: var(--gold-strong);

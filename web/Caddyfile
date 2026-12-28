@@ -34,6 +34,17 @@
 		}
 	}
 
+	# Studio Asset Pipeline v4 status probe when WORKBENCH_ENABLED is not truthy (avoids 502s)
+	@workbench_disabled {
+		path /api/workbench/status
+		not vars {env.WORKBENCH_ENABLED} true 1 yes on TRUE YES ON
+	}
+	handle @workbench_disabled {
+		header Content-Type "application/json; charset=utf-8"
+		header Cache-Control "no-store"
+		respond `{"ok":true,"enabled":false}` 200
+	}
+
 	# Studio Asset Pipeline v4 Workbench API (enabled when WORKBENCH_ENABLED=true)
 	@workbench_api path /api/workbench /api/workbench/*
 	handle @workbench_api {
@@ -62,5 +73,17 @@
 		header @html Cache-Control "no-cache"
 
 		file_server
+	}
+
+	handle_errors {
+		@workbench_status_err {
+			path /api/workbench/status
+			vars {err.status_code} 502 503
+		}
+		handle @workbench_status_err {
+			header Content-Type "application/json; charset=utf-8"
+			header Cache-Control "no-store"
+			respond `{"ok":true,"enabled":false}` 200
+		}
 	}
 }

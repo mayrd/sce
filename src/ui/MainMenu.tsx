@@ -23,7 +23,9 @@ import {
   PlayIcon,
   SaveIcon,
   ScrollMapIcon,
+  WorkbenchIcon,
 } from './MenuIcons';
+import { WORKBENCH_ROUTE_PATH, probeWorkbenchEnabled } from '../workbench/workbenchRoute';
 import { useTranslation } from '../i18n/i18n';
 import type { TranslationKey } from '../i18n/translations';
 import { Locale } from '../i18n/types';
@@ -94,6 +96,20 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
     { playerId: 3, kind: 'ai', nation: 'incas', team: 2, colorId: 3, difficulty: 'normal' },
     { playerId: 4, kind: 'ai', nation: 'egyptians', team: 2, colorId: 4, difficulty: 'normal' },
   ]);
+
+  const [workbenchEnabled, setWorkbenchEnabled] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+    void probeWorkbenchEnabled(undefined, controller.signal).then((enabled) => {
+      if (!cancelled) setWorkbenchEnabled(enabled);
+    });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (state.mpRoom?.seats) {
@@ -722,6 +738,19 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {workbenchEnabled && !state.mpRoom && (
+          <div class="m-menu-footer">
+            <a
+              href={WORKBENCH_ROUTE_PATH}
+              class="m-secondary-btn m-workbench-btn"
+              data-testid="btn-open-workbench"
+            >
+              <WorkbenchIcon size={15} />
+              <span>{t('m.menu.workbench')}</span>
+            </a>
           </div>
         )}
       </div>

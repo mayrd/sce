@@ -335,3 +335,11 @@ export function BugIcon({ size = 15 }: IconProps) {
   );
 }
 
+export function WorkbenchIcon({ size = 15 }: IconProps) {
+  return (
+    <svg class="m-svg-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3 L20 7.5 V16.5 L12 21 L4 16.5 V7.5 Z" fill="currentColor" fill-opacity="0.14" />
+      <path d="M12 12 L20 7.5 M12 12 L4 7.5 M12 12 V21" />
+    </svg>
+  );
+}
