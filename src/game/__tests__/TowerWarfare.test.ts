@@ -1,7 +1,10 @@
 import { BuildingType, RESOURCE_COUNT, ResourceType, buildingInputs, buildingOutputs, garrisonRoleLimits } from '../../economy/types';
+import { GUARD_TOWER_INFLUENCE_RADIUS, getBuildingInfluenceRadius } from '../BuildCapabilities';
 import { createCampaignMatch } from '../CampaignMissions';
 import { createCouchMatch } from '../CouchMatchSetup';
-import type { BuildingData } from '../Economy';
+import { spriteNationKey } from '../../app/AssetManifest';
+import { buildingSpriteKey } from '../../iso/BuildingSilhouettes';
+import { getBuildingVisualNation, type BuildingData } from '../Economy';
 import { GameLoop } from '../GameLoop';
 import { Map as GameMap } from '../Map';
 import {
@@ -12,7 +15,10 @@ import {
   promoteCastleSoldier,
 } from '../SoldierRanks';
 import { ENEMY_ID, PLAYER_ID, createRomanSkirmish } from '../SkirmishSetup';
+import { TerritoryManager } from '../TerritoryManager';
 import {
+  TOWER_ASSAULT_RANGE,
+  TOWER_ASSAULT_RANGE_IN_TOWER_RADII,
   callCastleSoldierToTower,
   getBuildingGarrisonBreakdown,
   getTowerSoldierTransferLists,
@@ -22,7 +28,7 @@ import {
   setTowerGarrisonTarget,
   ungarrisonMilitaryBuilding,
 } from '../TowerWarfare';
-import { Terrain, UnitKind, UnitStance } from '../types';
+import { Terrain, UnitKind, UnitStance, UnitState } from '../types';
 import { collectLiveVisionCircles } from '../../iso/IsoFogMath';
 
 function makeFlatMap(w = 48, h = 48): GameMap {
@@ -125,20 +131,34 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     expect(hitVsGeneral.damage).toBeLessThan(22);
   });
 
-  test('promotes stationed soldiers strictly inside the starting Castle using Gold (0->3) and Gold + Wine for General (3->4)', () => {
+  test('promotes stationed soldiers strictly inside the starting Castle using Gold (0->3) and Gold + Wine for General (3->4) from the Castle warehouse', () => {
     const loop = new GameLoop(makeFlatMap(32, 32));
     const castle = addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    const yard = addBuilding(loop, BuildingType.StorageYard, 14, 10, 1);
     const tower = addBuilding(loop, BuildingType.GuardTower, 16, 10, 1);
     const castleSw = stationSoldier(loop, castle, UnitKind.Swordsman, 0);
     const towerSw = stationSoldier(loop, tower, UnitKind.Swordsman, 0);
 
-    // Fails inside a GuardTower even with plenty of Gold & Wine
+    // Fails inside a GuardTower even with plenty of Gold & Wine in Castle warehouse
     loop.economy.addResource(ResourceType.Gold, 15, 1);
     loop.economy.addResource(ResourceType.Wine, 2, 1);
+    loop.economy.depositBuildingInput(castle, ResourceType.Gold, 15);
+    loop.economy.depositBuildingInput(castle, ResourceType.Wine, 2);
     expect(promoteCastleSoldier(loop.economy, loop.unitManager, tower.index, 1, UnitKind.Swordsman, 0, 'romans').ok).toBe(false);
     expect(towerSw.rank).toBe(0);
 
-    // Ranks 0 -> 1 -> 2 -> 3 require ONLY Gold (even with 0 Wine)
+    // Fails when Gold exists only in global stock or inside a separate StorageYard (not Castle)
+    castle.inputBuffer[ResourceType.Gold] = 0;
+    castle.inputBuffer[ResourceType.Wine] = 0;
+    loop.economy.depositBuildingInput(yard, ResourceType.Gold, 5);
+    loop.economy.depositBuildingInput(yard, ResourceType.Wine, 2);
+    expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, 0, 'romans').ok).toBe(false);
+    expect(castleSw.rank).toBe(0);
+    expect(loop.economy.getWarehouseStored(yard, ResourceType.Gold)).toBe(5);
+    expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(15);
+
+    // Ranks 0 -> 1 -> 2 -> 3 require ONLY Gold physically stored in Castle (even with 0 Wine)
+    loop.economy.depositBuildingInput(castle, ResourceType.Gold, 15);
     loop.economy.removeResource(ResourceType.Wine, 2, 1);
     for (let r = 0; r < 3; r++) {
       const res = promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, r, 'romans');
@@ -146,25 +166,35 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
       expect(res.newRank).toBe(r + 1);
     }
     expect(castleSw.rank).toBe(3);
-    expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(9); // 15 - (1+2+3)
+    expect(loop.economy.getWarehouseStored(castle, ResourceType.Gold)).toBe(9); // 15 - (1+2+3)
+    expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(9);
+    expect(loop.economy.getWarehouseStored(yard, ResourceType.Gold)).toBe(5);
 
-    // Final rank 3 -> 4 (General) requires 4 Gold + 2 Wine for Romans
-    expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, 3, 'romans').ok).toBe(false);
+    // Final rank 3 -> 4 (General) fails if Wine is only in StorageYard / global stock
     loop.economy.addResource(ResourceType.Wine, 2, 1);
+    expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, 3, 'romans').ok).toBe(false);
+    expect(castleSw.rank).toBe(3);
+    expect(loop.economy.getWarehouseStored(castle, ResourceType.Gold)).toBe(9);
+
+    // Once 2 Wine is stored inside Castle warehouse, General promotion succeeds
+    loop.economy.depositBuildingInput(castle, ResourceType.Wine, 2);
     const finalRes = promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, 3, 'romans');
     expect(finalRes.ok).toBe(true);
     expect(finalRes.newRank).toBe(4);
     expect(castleSw.rank).toBe(4);
     expect(castleSw.hp).toBe(400);
-    expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(5); // 9 - 4
+    expect(loop.economy.getWarehouseStored(castle, ResourceType.Gold)).toBe(5); // 9 - 4
+    expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(5);
+    expect(loop.economy.getWarehouseStored(castle, ResourceType.Wine)).toBe(0);
     expect(loop.economy.getResource(ResourceType.Wine, 1)).toBe(0);
 
     // Cannot promote past Rank 4
     expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, 4, 'romans').ok).toBe(false);
 
-    // Rank 0 -> 1 still succeeds with 0 Wine/Beer as long as Gold is available
+    // Rank 0 -> 1 still succeeds with 0 Wine/Beer as long as Gold is in Castle warehouse
     stationSoldier(loop, castle, UnitKind.Bowman, 0);
     expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Bowman, 0, 'romans').ok).toBe(true);
+    expect(loop.economy.getWarehouseStored(castle, ResourceType.Gold)).toBe(4);
     expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(4);
   });
 
@@ -965,5 +995,256 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
         Math.hypot(c.x - lostTower.x, c.y - lostTower.y) <= c.radius,
     );
     expect(coversLostTower).toBe(false);
+  });
+
+  test('sets TOWER_ASSAULT_RANGE to exactly 2.5x GuardTower influence radius (25 tiles)', () => {
+    expect(TOWER_ASSAULT_RANGE_IN_TOWER_RADII).toBe(2.5);
+    expect(GUARD_TOWER_INFLUENCE_RADIUS).toBe(10);
+    expect(TOWER_ASSAULT_RANGE).toBe(GUARD_TOWER_INFLUENCE_RADIUS * 2.5);
+    expect(TOWER_ASSAULT_RANGE).toBe(TerritoryManager.TOWER_RADIUS * 2.5);
+    expect(TOWER_ASSAULT_RANGE).toBe(getBuildingInfluenceRadius(BuildingType.GuardTower) * 2.5);
+
+    const map = makeFlatMap(64, 64);
+    const loop = new GameLoop(map);
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const friendly = addBuilding(loop, BuildingType.GuardTower, 10, 20, 1);
+    stationSoldier(loop, friendly, UnitKind.Swordsman, 0);
+    stationSoldier(loop, friendly, UnitKind.Swordsman, 0);
+    stationSoldier(loop, friendly, UnitKind.Swordsman, 0);
+
+    // Distance 25 straight east: allowed
+    const enemyTowerAt25 = addBuilding(loop, BuildingType.GuardTower, 35, 20, ENEMY_ID);
+    stationSoldier(loop, enemyTowerAt25, UnitKind.Swordsman, 0);
+    const planStraight = planTowerAssault(
+      loop.economy,
+      loop.unitManager,
+      loop.diplomacy,
+      1,
+      enemyTowerAt25.index,
+    );
+    expect(planStraight.sourceTowerCount).toBe(1);
+    expect(planStraight.maxAttackers).toBe(2);
+
+    // Diagonal distance hypot(20, 15) = 25: allowed
+    const enemyFortressAtDiag25 = addBuilding(loop, BuildingType.Fortress, 30, 35, ENEMY_ID);
+    stationSoldier(loop, enemyFortressAtDiag25, UnitKind.Swordsman, 0);
+    const planDiag = planTowerAssault(
+      loop.economy,
+      loop.unitManager,
+      loop.diplomacy,
+      1,
+      enemyFortressAtDiag25.index,
+    );
+    expect(planDiag.sourceTowerCount).toBe(1);
+    expect(planDiag.maxAttackers).toBe(2);
+
+    // Distance 26 straight east: out of range
+    const enemyCastleAt26 = addBuilding(loop, BuildingType.Castle, 36, 20, ENEMY_ID);
+    const planOut = planTowerAssault(
+      loop.economy,
+      loop.unitManager,
+      loop.diplomacy,
+      1,
+      enemyCastleAt26.index,
+    );
+    expect(planOut.sourceTowerCount).toBe(0);
+    expect(planOut.maxAttackers).toBe(0);
+    expect(
+      launchTowerAssault(loop.economy, loop.unitManager, map, loop.diplomacy, 1, enemyCastleAt26.index, 2),
+    ).toEqual({ ok: false, dispatchedCount: 0, sourceTowerCount: 0 });
+
+    // Launch against distance 25 enemy tower succeeds
+    const resInRange = launchTowerAssault(
+      loop.economy,
+      loop.unitManager,
+      map,
+      loop.diplomacy,
+      1,
+      enemyTowerAt25.index,
+      2,
+    );
+    expect(resInRange.ok).toBe(true);
+    expect(resInRange.dispatchedCount).toBe(2);
+  });
+
+  test('captured GuardTower and Fortress preserve original faction visualNation across repeated captures', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.seatNations = { 1: 'romans', 2: 'vikings', 3: 'egyptians', 4: 'greeks' };
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+    loop.diplomacy.setTeam(3, 3);
+
+    const romanTower = addBuilding(loop, BuildingType.GuardTower, 20, 20, 1);
+    const romanFortress = addBuilding(loop, BuildingType.Fortress, 30, 20, 1);
+    const vikingTower = addBuilding(loop, BuildingType.GuardTower, 10, 20, 2);
+
+    expect(romanTower.visualNation).toBeUndefined();
+    expect(romanFortress.visualNation).toBeUndefined();
+    expect(getBuildingVisualNation(romanTower, loop.seatNations)).toBe('romans');
+    expect(getBuildingVisualNation(romanFortress, loop.seatNations)).toBe('romans');
+    expect(
+      buildingSpriteKey(vikingTower.kind, spriteNationKey(getBuildingVisualNation(vikingTower, loop.seatNations))),
+    ).toBe('vikings_tower');
+
+    // Viking captures the undefended Roman GuardTower and Fortress
+    const vikingAtt1 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 21);
+    vikingAtt1.ownerId = 2;
+    vikingAtt1.assaultTargetBuildingIndex = romanTower.index;
+    const vikingAtt2 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 30, 21);
+    vikingAtt2.ownerId = 2;
+    vikingAtt2.assaultTargetBuildingIndex = romanFortress.index;
+
+    loop.tickPlayerDefenseAndHealing();
+
+    expect(romanTower.ownerId).toBe(2);
+    expect(romanTower.visualNation).toBe('romans');
+    expect(getBuildingVisualNation(romanTower, loop.seatNations)).toBe('romans');
+    expect(
+      buildingSpriteKey(romanTower.kind, spriteNationKey(getBuildingVisualNation(romanTower, loop.seatNations))),
+    ).toBe('romans_tower');
+
+    expect(romanFortress.ownerId).toBe(2);
+    expect(romanFortress.visualNation).toBe('romans');
+    expect(
+      buildingSpriteKey(romanFortress.kind, spriteNationKey(getBuildingVisualNation(romanFortress, loop.seatNations))),
+    ).toBe('romans_fortress');
+
+    // Clear Viking garrison and let Egyptian capture the same tower -> stays 'romans'
+    for (const uid of [...(romanTower.garrisonUnitIds ?? [])]) {
+      const u = loop.unitManager.getUnit(uid);
+      if (u) {
+        loop.economy.ungarrisonUnit(romanTower.index, uid);
+        u.ungarrison();
+        u.takeDamage(9999);
+      }
+    }
+    const egyptAtt = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 21);
+    egyptAtt.ownerId = 3;
+    egyptAtt.assaultTargetBuildingIndex = romanTower.index;
+
+    loop.tickPlayerDefenseAndHealing();
+
+    expect(romanTower.ownerId).toBe(3);
+    expect(romanTower.visualNation).toBe('romans');
+    expect(getBuildingVisualNation(romanTower, loop.seatNations)).toBe('romans');
+    expect(
+      buildingSpriteKey(romanTower.kind, spriteNationKey(getBuildingVisualNation(romanTower, loop.seatNations))),
+    ).toBe('romans_tower');
+  });
+
+  test('lakeside tower assault rescues stranded water defender, captures & occupies tower, and returns excess attackers to source tower/Castle (Issue #275)', () => {
+    const map = makeFlatMap(48, 48);
+    // Lake directly south/southeast of enemy tower (26, 23), matching the Issue #275 shoreline geometry
+    for (let y = 24; y <= 26; y++) {
+      for (let x = 25; x <= 28; x++) {
+        map.get(x, y)!.terrain = Terrain.Water;
+      }
+    }
+
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const p1Castle = addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    for (let i = 0; i < 6; i++) stationSoldier(loop, p1Castle, UnitKind.Swordsman, 2);
+    for (let i = 0; i < 2; i++) stationSoldier(loop, p1Castle, UnitKind.Bowman, 0);
+
+    const p1Tower = addBuilding(loop, BuildingType.GuardTower, 18, 20, 1);
+    p1Tower.desiredSwordsmen = 3;
+    p1Tower.desiredBowmen = 2;
+    for (let i = 0; i < 3; i++) stationSoldier(loop, p1Tower, UnitKind.Swordsman, 2);
+    for (let i = 0; i < 2; i++) stationSoldier(loop, p1Tower, UnitKind.Bowman, 0);
+
+    const enemyTower = addBuilding(loop, BuildingType.GuardTower, 26, 23, 2);
+    stationSoldier(loop, enemyTower, UnitKind.Swordsman, 0);
+    stationSoldier(loop, enemyTower, UnitKind.Swordsman, 0);
+
+    // Pre-existing stranded enemy Swordsman dropped into Water at (27, 24)
+    const waterEnemy = loop.unitManager.spawnUnit(UnitKind.Swordsman, 27, 24);
+    waterEnemy.ownerId = 2;
+
+    // Seed a stale ID in enemyTower.garrisonUnitIds to ensure capture clears stale entries
+    enemyTower.garrisonUnitIds!.push(9999);
+
+    const assault = launchTowerAssault(
+      loop.economy,
+      loop.unitManager,
+      map,
+      loop.diplomacy,
+      1,
+      enemyTower.index,
+      8,
+    );
+    expect(assault.ok).toBe(true);
+    expect(assault.dispatchedCount).toBe(8);
+    expect(assault.sourceTowerCount).toBe(2);
+
+    // After first tick, stranded water enemy must be rescued onto dry land
+    loop.update(GameLoop.BASE_TICK_INTERVAL);
+    expect(map.get(Math.floor(waterEnemy.x), Math.floor(waterEnemy.y))?.terrain).not.toBe(Terrain.Water);
+
+    let captured = false;
+    for (let t = 0; t < 1600; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (enemyTower.ownerId === 1) captured = true;
+      const looseP1 = loop.unitManager
+        .getAliveUnits()
+        .filter((u) => u.ownerId === 1 && u.kind === UnitKind.Swordsman && !u.isGarrisoned());
+      if (captured && looseP1.length === 0) break;
+    }
+
+    expect(enemyTower.ownerId).toBe(1);
+    expect(getBuildingGarrisonBreakdown(enemyTower, loop.unitManager).swordsmen).toHaveLength(3);
+    expect(getBuildingGarrisonBreakdown(p1Tower, loop.unitManager).swordsmen).toHaveLength(3);
+
+    const remainingLooseP1 = loop.unitManager
+      .getAliveUnits()
+      .filter((u) => u.ownerId === 1 && u.kind === UnitKind.Swordsman && !u.isGarrisoned());
+    expect(remainingLooseP1).toHaveLength(0);
+  });
+
+  test('breaks unreachable Moving(pathLen=0) deadlock across an uncrossable river and captures undefended tower (Issue #275)', () => {
+    const map = makeFlatMap(40, 40);
+    // Uncrossable vertical water moat across x = 24
+    for (let y = 0; y < 40; y++) {
+      map.get(24, y)!.terrain = Terrain.Water;
+    }
+
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const enemyTower = addBuilding(loop, BuildingType.GuardTower, 21, 20, 2);
+    const attacker = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 20);
+    attacker.ownerId = 1;
+    attacker.assaultTargetBuildingIndex = enemyTower.index;
+
+    const isolatedEnemy = loop.unitManager.spawnUnit(UnitKind.Swordsman, 25, 20);
+    isolatedEnemy.ownerId = 2;
+
+    // Part A: manual chase across moat clears attackTargetId and returns to Idle instead of Moving with pathLen=0
+    attacker.attackTargetId = isolatedEnemy.id;
+    attacker.duelPartnerId = isolatedEnemy.id;
+    isolatedEnemy.attackTargetId = attacker.id;
+    isolatedEnemy.duelPartnerId = attacker.id;
+    loop.unitManager.tick(map);
+    expect(attacker.attackTargetId).toBeNull();
+    expect(attacker.duelPartnerId).toBeNull();
+    expect(attacker.state).toBe(UnitState.Idle);
+    expect(isolatedEnemy.attackTargetId).toBeNull();
+    expect(isolatedEnemy.duelPartnerId).toBeNull();
+
+    // Part B: undefended tower captures & occupies cleanly even with unreachable enemy within DUEL_ENGAGE_DIST across the moat
+    loop.tickPlayerDefenseAndHealing();
+    expect(enemyTower.ownerId).toBe(1);
+    expect(attacker.garrisonBuildingIndex).toBe(enemyTower.index);
+    expect(enemyTower.garrisonUnitIds).toContain(attacker.id);
   });
 });

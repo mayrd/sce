@@ -6,12 +6,12 @@
  *   Layer 0 (z 20.5): Windmill dynamic blade cast shadow
  *   Layer 2 (z 22–23): Calibrated doors, lit windows, banked/roaring hearths, mine tunnel fire
  *   Layer 3 (z 23.5–25): 8-frame iso windmill rotors, rolling mine carts + ore, saws/wheels,
- *                        waterworks streams, player-tinted fluttering banners
+ *                        waterworks streams
  *   Layer 4 (z 25.5–27.5): Multi-frame chimney smoke, steam, sparks, bees, roof birds, butterflies
  */
 
 import { Graphics, Sprite, Texture } from 'pixi.js';
-import { getPlayerColor, type SpriteBuildingNation } from '../app/AssetManifest';
+import { spriteNationKey, type SpriteBuildingNation } from '../app/AssetManifest';
 import { BuildingType, ResourceType, buildingInputs } from '../economy/types';
 import type { BuildingData } from '../game/Economy';
 import { MINE_FOODS, isFoodMine } from '../game/Economy';
@@ -23,7 +23,6 @@ import { isTowerBuilding } from '../game/TowerWarfare';
 import { getBuildingAnimSpec } from './BuildingAnimationSpecs';
 import {
   GROUND_WARE_SCALE,
-  computeBannerWaveFrame,
   computeFireFlicker,
   computeMineCartVisual,
   computeSmokePuffs,
@@ -70,7 +69,6 @@ export interface BuildingAnimContext {
     tint?: number,
     zBias?: number,
   ) => void;
-  shouldDisplayGarrisonBanner: (b: BuildingData) => boolean;
 }
 
 /** Reset every transform/visual property on pooled sprites to eliminate reuse artifacts. */
@@ -245,49 +243,41 @@ export class BuildingAnimRenderer {
       this.renderRanchLivestock(ctx, b, pos, animState, spec.paddock);
     }
 
-    // Animated player-tinted painterly banners
-    if (ctx.shouldDisplayGarrisonBanner(b)) {
-      const bv = computeBannerWaveFrame(wt, b.index);
-      const bnTex = ctx.sprites.get(bv.spriteKey);
-      const bnSp = ctx.worldPool.acquire(bnTex !== Texture.EMPTY ? bnTex : ctx.sprites.get('anim_banner_0'));
-      resetPooledSprite(bnSp);
-      bnSp.anchor.set(0.22, 0.90);
-      const bx = spec.banner?.x ?? 6;
-      const by =
-        spec.banner?.y ??
-        (b.kind === BuildingType.Castle || b.kind === BuildingType.Fortress ? -68 : -54);
-      bnSp.position.set(pos.x + bx, pos.y + by);
-      bnSp.skew.set(0, bv.skewY);
-      bnSp.scale.set((spec.banner?.scale ?? 0.95) * bv.scaleX, spec.banner?.scale ?? 0.95);
-      bnSp.tint = getPlayerColor(b.ownerId, loop.seatColors).num;
-      bnSp.zIndex = isoDepth(b.x, b.y, 26);
-    }
-
     // ── Layer 4a: Multi-Frame Painterly Chimney Smoke (ONLY where chimneys exist!) ─
     if (spec.chimneys && spec.chimneys.length > 0) {
       const isIdleResidence = animState.mechanismKind === 'residence';
-      const emitProducing = animState.isProducing || isIdleResidence;
-      const emitIdleWisp =
-        !emitProducing &&
-        idlePose.variant === 'chimney_wisp';
-      if (emitProducing || emitIdleWisp) {
-        const idleFade = emitIdleWisp ? Math.sin(idlePose.progress * Math.PI) : 1;
-        for (let ci = 0; ci < spec.chimneys.length; ci++) {
-          const ch = spec.chimneys[ci];
-          const puffs = computeSmokePuffs(wt, b.index + ci * 7, ch.style, emitProducing, idleFade);
-          for (let pi = 0; pi < puffs.length; pi++) {
-            const pf = puffs[pi];
-            const smTex = ctx.sprites.get(pf.spriteKey);
-            if (smTex === Texture.EMPTY) continue;
-            const smSp = ctx.worldPool.acquire(smTex);
-            resetPooledSprite(smSp);
-            smSp.anchor.set(0.5, 0.72);
-            smSp.position.set(pos.x + ch.x + pf.offsetX, pos.y + ch.y + pf.offsetY);
-            smSp.scale.set(ch.scale * pf.scale);
-            smSp.rotation = pf.rotationRad;
-            smSp.alpha = pf.alpha;
-            smSp.zIndex = isoDepth(b.x, b.y, 25.4 + pi * 0.08);
-          }
+      const isOccupiedActive =
+        b.isActive &&
+        !b.targetPaused &&
+        (b.assignedSettlers.length > 0 || (b.garrisonUnitIds?.length ?? 0) > 0);
+      for (let ci = 0; ci < spec.chimneys.length; ci++) {
+        const ch = spec.chimneys[ci];
+        const useActivePlume =
+          animState.isProducing ||
+          isIdleResidence ||
+          (isOccupiedActive && ch.style === 'light');
+        const useIdleWisp =
+          !useActivePlume && (isOccupiedActive || idlePose.variant === 'chimney_wisp');
+        if (!useActivePlume && !useIdleWisp) continue;
+        const idleFade = !useIdleWisp
+          ? 1
+          : isOccupiedActive
+            ? (idlePose.variant === 'chimney_wisp' ? 1.0 : 0.88)
+            : Math.sin(idlePose.progress * Math.PI) * 0.72;
+        const effScale = Math.max(0.58, ch.scale);
+        const puffs = computeSmokePuffs(wt, b.index + ci * 7, ch.style, useActivePlume, idleFade);
+        for (let pi = 0; pi < puffs.length; pi++) {
+          const pf = puffs[pi];
+          const smTex = ctx.sprites.get(pf.spriteKey);
+          if (smTex === Texture.EMPTY) continue;
+          const smSp = ctx.worldPool.acquire(smTex);
+          resetPooledSprite(smSp);
+          smSp.anchor.set(0.5, 0.72);
+          smSp.position.set(pos.x + ch.x + pf.offsetX, pos.y + ch.y + pf.offsetY);
+          smSp.scale.set(effScale * pf.scale);
+          smSp.rotation = pf.rotationRad;
+          smSp.alpha = pf.alpha;
+          smSp.zIndex = isoDepth(b.x, b.y, 25.4 + pi * 0.04);
         }
       }
     }
@@ -368,8 +358,8 @@ export class BuildingAnimRenderer {
       }
     }
 
-    // Selected active workshop progress bar
-    if (isSelected && animState.isProducing && animState.productionProgress > 0.02 && animState.mechanismKind !== 'residence') {
+    // Selected active workshop / residence progress bar
+    if (isSelected && animState.isProducing && animState.productionProgress > 0.02) {
       const bw = 34;
       const bx = pos.x - bw / 2;
       const by = pos.y + Math.min(-54, spec.roofRidgeY - 4);
@@ -636,22 +626,23 @@ export class BuildingAnimRenderer {
     nation: SpriteBuildingNation,
     flagTile: { x: number; y: number },
   ): void {
+    const ownerNation = spriteNationKey(loop.seatNations[b.ownerId] ?? nation);
     const inputKinds = isFoodMine(b.kind)
       ? MINE_FOODS
       : b.kind === BuildingType.Barracks
         ? [ResourceType.Weapons]
         : isTowerBuilding(b.kind)
-          ? [getMedicineResourceForNation(nation)]
+          ? [getMedicineResourceForNation(ownerNation)]
           : buildingInputs(b.kind).map((i) => i.resource);
     if (inputKinds.length === 0) return;
 
     const queuedInputs: ResourceType[] = [];
     for (const r of inputKinds) {
       const avail = b.inputBuffer[r as number] ?? 0;
-      for (let c = 0; c < avail && queuedInputs.length < 6; c++) {
+      for (let c = 0; c < avail && queuedInputs.length < 8; c++) {
         queuedInputs.push(r);
       }
-      if (queuedInputs.length >= 6) break;
+      if (queuedInputs.length >= 8) break;
     }
     if (queuedInputs.length === 0) return;
 

@@ -82,11 +82,12 @@ describe('Paused Production & Balanced Settler Logistics', () => {
     economy.addResource(ResourceType.Stone, 30);
     economy.addResource(ResourceType.Wood, 10);
 
-    // 1. Completed Sawmill needing 1 Wood (high Goods Distribution priority = 4)
+    // 1. Completed Sawmill needing 2 more Wood (high Goods Distribution priority = 4)
     const sawmill = economy.tryPlaceBuilding(BuildingType.Sawmill, 8, 8, map, 1)!;
     sawmill.constructionProgress = 1.0;
     sawmill.isActive = true;
     sawmill.assignedSettlers.push(999);
+    sawmill.inputBuffer[ResourceType.Wood] = Economy.SAWMILL_WOOD_INPUT_CAP - 2;
 
     // 2. Completed Bakery needing 1 Flour + 1 Water (priority = 3)
     const bakery = economy.tryPlaceBuilding(BuildingType.Bakery, 14, 8, map, 1)!;
@@ -120,7 +121,7 @@ describe('Paused Production & Balanced Settler Logistics', () => {
       carriers.push(c);
     }
 
-    // Run 1 tick: Economy registers Sawmill(prio 4, needs 2 Wood) + Bakery(prio 3, needs 1 Flour); ConstructionManager registers Stonecutter(isConstruction=true)
+    // Run 1 tick: Economy registers Sawmill(prio 4, needs 2 Wood to reach 8/8) + Bakery(prio 3, needs 1 Flour); ConstructionManager registers Stonecutter(isConstruction=true)
     const skip = new Set(cm.sites.keys());
     economy.tick(1.0, skip, (r, b) => (r === ResourceType.Wood && b === BuildingType.Sawmill ? 4 : 3));
     cm.tick(um, economy, map);
@@ -135,7 +136,7 @@ describe('Paused Production & Balanced Settler Logistics', () => {
 
     // Construction site (2 Planks + 1 Stone = 3 items) gets 3 carriers FIRST!
     expect(toConstruction.length).toBe(3);
-    // Sawmill needs 2 Wood -> at most 2 carriers sent (NEVER stampedes all 6 carriers!)
+    // Sawmill needs 2 Wood to hit 8/8 -> at most 2 carriers sent (NEVER stampedes all 6 carriers!)
     expect(toSawmill.length).toBe(2);
     // Remaining 6th carrier serves Bakery (Flour) instead of over-delivering Wood to Sawmill!
     expect(toBakery.length).toBe(1);
@@ -156,15 +157,16 @@ describe('Paused Production & Balanced Settler Logistics', () => {
     yard.constructionProgress = 1.0;
     yard.isActive = true;
 
-    // 4 loose Wood logs outside a Woodcutter at (6, 10)
-    for (let i = 0; i < 4; i++) {
+    // 10 loose Wood logs outside a Woodcutter near (6, 10)
+    for (let i = 0; i < 5; i++) {
       economy.logistics.spawnItem(ResourceType.Wood, 6, 10);
+      economy.logistics.spawnItem(ResourceType.Wood, 6, 9);
     }
 
     const um = new UnitManager();
     const carriers: Unit[] = [];
-    for (let i = 0; i < 4; i++) {
-      const c = um.spawnUnit(UnitKind.Settler, 7, 11 + i);
+    for (let i = 0; i < 10; i++) {
+      const c = um.spawnUnit(UnitKind.Settler, 7, 11 + (i % 4));
       c.ownerId = 1;
       carriers.push(c);
     }
@@ -176,8 +178,8 @@ describe('Paused Production & Balanced Settler Logistics', () => {
     const toSawmill = carriers.filter(c => c.logisticsTargetBuildingIndex === sawmill.index);
     const toYard = carriers.filter(c => c.logisticsTargetBuildingIndex === yard.index);
 
-    // Sawmill (Tier 2, 2-cycle buffer) gets 2 Wood FIRST; StorageYard (Tier 3) gets the remaining 2 surplus Wood
-    expect(toSawmill.length).toBe(2);
+    // Sawmill (Tier 2, cap 8) gets 8 Wood FIRST; StorageYard (Tier 3) gets the remaining 2 surplus Wood
+    expect(toSawmill.length).toBe(8);
     expect(toYard.length).toBe(2);
   });
 
@@ -387,12 +389,13 @@ describe('Paused Production & Balanced Settler Logistics', () => {
     sawmill.constructionProgress = 1.0;
     sawmill.isActive = true;
     sawmill.assignedSettlers.push(901);
+    sawmill.inputBuffer[ResourceType.Wood] = Economy.SAWMILL_WOOD_INPUT_CAP - 2;
 
     const yard = economy.tryPlaceBuilding(BuildingType.StorageYard, 22, 10, map, 1)!;
     yard.constructionProgress = 1.0;
     yard.isActive = true;
 
-    // 1. Loose Wood near Castle (10, 10): Sawmill (Tier 2, cap 2) MUST get first 2 logs before Castle (Tier 3)
+    // 1. Loose Wood near Castle (10, 10): Sawmill (Tier 2, 2 room left to reach 8) MUST get first 2 logs before Castle (Tier 3)
     for (let i = 0; i < 3; i++) {
       economy.logistics.spawnItem(ResourceType.Wood, 10, 10);
     }
@@ -423,7 +426,8 @@ describe('Paused Production & Balanced Settler Logistics', () => {
     expect(castle.inputBuffer[ResourceType.Wood]).toBeGreaterThanOrEqual(1);
 
     // 2. Nearest-warehouse routing: Wood at (26, 10) routes to closer StorageYard (22, 10)
-    sawmill.inputBuffer[ResourceType.Wood] = 2; // Sawmill full
+    sawmill.inputBuffer[ResourceType.Wood] = Economy.SAWMILL_WOOD_INPUT_CAP; // Sawmill full
+    sawmill.productionCounter = 0;
     economy.logistics.clearDemands();
     for (const it of [...economy.logistics.getItems()]) economy.logistics.removeItem(it.id);
     economy.logistics.spawnItem(ResourceType.Wood, 26, 10);

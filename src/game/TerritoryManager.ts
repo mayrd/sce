@@ -10,6 +10,7 @@ import { UnitManager } from './UnitManager';
 import { Economy } from './Economy';
 import { BuildingType } from '../economy/types';
 import { BorderPostManager } from './BorderPost';
+import { GUARD_TOWER_INFLUENCE_RADIUS } from './BuildCapabilities';
 
 export interface InfluenceSource {
   x: number;
@@ -28,7 +29,7 @@ export class TerritoryManager {
 
   // Influence radii
   private static readonly CLAIM_RADIUS = 5;
-  private static readonly TOWER_RADIUS = 10;
+  public static readonly TOWER_RADIUS = GUARD_TOWER_INFLUENCE_RADIUS;
   private static readonly CASTLE_RADIUS = 15;
 
   constructor(map: GameMap, unitManager: UnitManager, economy: Economy) {

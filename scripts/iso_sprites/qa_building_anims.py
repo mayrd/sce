@@ -263,16 +263,6 @@ def render_building_state(
                 0.5, 0.08, 0.42, sy, 0.88,
             )
 
-    # Layer 3: Banner
-    if bkey == "castle":
-        bn = spec.get("banner", {"x": 6, "y": -68, "scale": 1.0})
-        composite_sprite(
-            canvas, get_sprite(atlases, faction, f"banner_cloth_{frame_idx % 4}"),
-            ox + bn["x"] * 2, oy + bn["y"] * 2,
-            0.22, 0.90, bn.get("scale", 0.95), bn.get("scale", 0.95),
-            1.0, tint=(230, 82, 72),
-        )
-
     # Layer 4a: Chimney smoke
     if spec.get("chimneys"):
         emit_full = producing or bkey == "residence_s"

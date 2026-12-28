@@ -84,6 +84,9 @@ export function registerBarracksWeaponDemands(
     if (b.hp <= 0 || b.constructionProgress < 1.0 || b.destructionTimer !== null || !b.isActive) {
       continue;
     }
+    if (!economy.isBuildingConnectedToCastle(b)) {
+      continue;
+    }
     const room = economy.getRemainingInputRoom(b, ResourceType.Weapons);
     if (room <= 0) continue;
     const basePrio = priorityResolver
@@ -194,7 +197,8 @@ export function orderBarracksRecruit(
     barracks.kind !== BuildingType.Barracks ||
     barracks.constructionProgress < 1.0 ||
     barracks.hp <= 0 ||
-    barracks.destructionTimer !== null
+    barracks.destructionTimer !== null ||
+    !economy.isBuildingConnectedToCastle(barracks)
   ) {
     return { ok: false, reason: 'invalid_barracks' };
   }
@@ -275,7 +279,8 @@ export function tickBarracksRecruitment(
       barracks.hp <= 0 ||
       barracks.destructionTimer !== null ||
       barracks.ownerId !== u.ownerId ||
-      barracks.constructionProgress < 1.0
+      barracks.constructionProgress < 1.0 ||
+      !economy.isBuildingConnectedToCastle(barracks)
     ) {
       clearBarracksRecruit(u);
       u.state = UnitState.Idle;
@@ -294,7 +299,7 @@ export function tickBarracksRecruitment(
           continue;
         }
         barracks.inputBuffer[wDisc] = Math.max(0, (barracks.inputBuffer[wDisc] ?? 0) - 1);
-        economy.removeResource(ResourceType.Weapons, 1, barracks.ownerId);
+        economy.removeResource(ResourceType.Weapons, 1, barracks.ownerId, false);
 
         u.recruitPhase = 'training';
         u.recruitTimer = BARRACKS_TRAINING_TICKS;

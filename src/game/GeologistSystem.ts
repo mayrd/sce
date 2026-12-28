@@ -16,7 +16,7 @@ import { Pathfinder } from './Pathfinder';
 export type MineralType =
   | ResourceType.Coal
   | ResourceType.IronOre
-  | ResourceType.Gold
+  | ResourceType.GoldOre
   | ResourceType.Sulfur;
 
 export interface MineralVein {
@@ -72,7 +72,7 @@ function wantedResourceForMine(kind: BuildingType): MineralType | 'any' | null {
     case BuildingType.IronOreMine:
       return ResourceType.IronOre;
     case BuildingType.GoldMine:
-      return ResourceType.Gold;
+      return ResourceType.GoldOre;
     case BuildingType.SulfurMine:
       return ResourceType.Sulfur;
     case BuildingType.Mine:
@@ -89,7 +89,7 @@ export function mineKindForMineral(resource: MineralType): BuildingType {
       return BuildingType.CoalMine;
     case ResourceType.IronOre:
       return BuildingType.IronOreMine;
-    case ResourceType.Gold:
+    case ResourceType.GoldOre:
       return BuildingType.GoldMine;
     case ResourceType.Sulfur:
       return BuildingType.SulfurMine;
@@ -98,14 +98,14 @@ export function mineKindForMineral(resource: MineralType): BuildingType {
 
 /**
  * Pick a procedural mountain mineral using Settlers IV-balanced weights:
- * 50% Coal (needed by both smelters & smithies), 30% Iron Ore, 20% Gold.
+ * 50% Coal (needed by both smelters & smithies), 30% Iron Ore, 20% Gold Ore.
  * Sulfur is intentionally omitted from procedural generation because no Sulfur
  * Mine is exposed in the build menu; `ensureVein()` still supports it.
  */
 export function pickProceduralMineral(roll: number): MineralType {
   if (roll < 0.5) return ResourceType.Coal;
   if (roll < 0.8) return ResourceType.IronOre;
-  return ResourceType.Gold;
+  return ResourceType.GoldOre;
 }
 
 export class GeologistSystem {
@@ -550,10 +550,12 @@ export class GeologistSystem {
       const richness = Math.max(1, Math.min(3, Math.round(Number(v.richness) || 1)));
       const maxAmount = Number(v.maxAmount) > 0 ? Math.round(Number(v.maxAmount)) : richness * 20;
       const remaining = Math.max(0, Math.min(maxAmount, Math.round(Number(v.remaining ?? maxAmount))));
+      const res =
+        (v.resource as ResourceType) === ResourceType.Gold ? ResourceType.GoldOre : v.resource;
       return {
         x: Math.round(Number(v.x) || 0),
         y: Math.round(Number(v.y) || 0),
-        resource: v.resource,
+        resource: res,
         richness,
         remaining,
         maxAmount,

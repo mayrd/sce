@@ -5,8 +5,9 @@
  * Fully migrated from engine/src/lib.rs game loop logic.
  */
 
-import { Economy } from './Economy';
+import { Economy, type BuildingData } from './Economy';
 import { UnitManager } from './UnitManager';
+import type { Unit } from './Unit';
 import { Map as GameMap } from './Map';
 import { Nation } from './Nation';
 import type { CouchNation } from './CouchMatchSetup';
@@ -16,6 +17,11 @@ import { WorkerAI } from './WorkerAI';
 import { CombatAI } from './CombatAI';
 import { Pathfinder } from './Pathfinder';
 import { TerritoryManager } from './TerritoryManager';
+import {
+  computeCastleConnectedBuildings,
+  syncTerritoryTakeover,
+  type TerritoryTakeoverResult,
+} from './TerritoryTakeover';
 import { SaveData, SaveExtras, SaveManager } from '../core/SaveManager';
 import { ViewCuller } from '../core/ViewCuller';
 import { ConstructionManager, type PauseConstructionResult } from './ConstructionManager';
@@ -34,6 +40,7 @@ import { getBuildingFootprintRadius } from './BuildCapabilities';
 import { findBuildingPerimeterTiles, getBuildingSiegeRange, SiegeHitEvent, tickBuildingSiege } from './BuildingSiege';
 import {
   hasDefendingSwordsmen,
+  isMilitaryGarrisonBuilding,
   isTowerBuilding,
   tickTowerArcherFire,
   tickTowerDuelsAndCapture,
@@ -55,6 +62,7 @@ import {
   computeOwnerHousingCap,
   isActiveHousingBuilding,
   syncSettlementHousing,
+  type HousingSyncMode,
   type HousingSyncResult,
 } from './HousingSystem';
 
@@ -129,6 +137,39 @@ export class GameLoop {
   private trackedEnemyUnits = new Set<number>();
   private autoGarrisonPausedUntil = new Map<number, number>();
   private spawnedHousingBuildingIds = new Set<number>();
+  private spottedRaidKeys = new Set<string>();
+  private castleConnectedIds: Set<number> | null = null;
+  private lastConnectedBuildingCount = -1;
+
+  /** Check whether `building` has a walkable friendly/allied land path to its owner's Castle. */
+  public isBuildingConnectedToCastle(building: BuildingData): boolean {
+    const count = this.economy?.buildings?.length ?? 0;
+    if (this.castleConnectedIds === null || count !== this.lastConnectedBuildingCount) {
+      this.castleConnectedIds = computeCastleConnectedBuildings(this.economy, this.map, this.diplomacy);
+      this.lastConnectedBuildingCount = count;
+    }
+    return this.castleConnectedIds.has(building.index);
+  }
+
+  /** Sync hostile territory takeovers for non-military buildings, workers, and ground wares. */
+  public syncTerritoryOwnership(): TerritoryTakeoverResult {
+    const res = syncTerritoryTakeover({
+      map: this.map,
+      economy: this.economy,
+      unitManager: this.unitManager,
+      diplomacy: this.diplomacy,
+      constructionManager: this.constructionManager,
+      seatNations: this.seatNations,
+      onBuildingTakenOver: (b) => {
+        this.completedBuildingIds.add(b.index);
+        this.prevBuildingHp.set(b.index, b.hp);
+        this.spawnedHousingBuildingIds.delete(b.index);
+      },
+    });
+    this.castleConnectedIds = computeCastleConnectedBuildings(this.economy, this.map, this.diplomacy);
+    this.lastConnectedBuildingCount = this.economy?.buildings?.length ?? 0;
+    return res;
+  }
 
   /** Temporarily suppress auto-garrison for a building (e.g. after manually deploying soldiers). */
   pauseAutoGarrisonForBuilding(buildingIndex: number, ticks = 75): void {
@@ -235,6 +276,7 @@ export class GameLoop {
       return count;
     };
     this.economy.buildingFlagResolver = (b) => resolveBuildingFlagTile(this.map, b);
+    this.economy.buildingConnectedResolver = (b) => this.isBuildingConnectedToCastle(b);
   }
 
   /** Sync impassable building footprints (and optional Ancient Portal Gate) into the map obstacle sets. */
@@ -444,28 +486,8 @@ export class GameLoop {
     for (const ai of ais) {
       ai.tick();
       if (typeof ai.consumeRaidEvents === 'function') {
-        for (const raid of ai.consumeRaidEvents()) {
-          this.alertInbox.push(
-            {
-              category: 'warfare',
-              code: 'enemy_raid',
-              params: { count: raid.count },
-              title: 'Incoming Enemy Raid!',
-              detail: `${raid.count} enemy raiders spotted marching toward your settlement.`,
-              x: Math.round(raid.fromX),
-              y: Math.round(raid.fromY),
-              tick: this.state.ticks,
-              dedupeKey: `enemy-raid-${ai.ownerId}`,
-            },
-            180,
-          );
-          this.combatVisualEvents.push({
-            type: 'raid_warning',
-            x: raid.fromX,
-            y: raid.fromY,
-            ownerId: ai.ownerId,
-          });
-        }
+        // Drain queued AI dispatch records; player alerts fire only once raiders are visible & targeting a local tower.
+        ai.consumeRaidEvents();
       }
     }
     // Diplomacy tick (ceasefire countdown & allied Gold dividends)
@@ -496,9 +518,12 @@ export class GameLoop {
     this.syncHousingPopulation();
     this.tickSettlementAlerts();
 
-    // Update territory (only on full ticks for performance)
+    // Update territory on full ticks/showFullMap; always seed ownership/connectivity on tick 1
     if (isFullTick || this.state.showFullMap) {
       this.territoryManager.updateTerritory();
+    }
+    if (this.state.ticks === 1 || isFullTick || this.state.showFullMap) {
+      this.syncTerritoryOwnership();
     }
     if (this.portalGate) {
       this.portalGate.ownerId = this.map.get(this.portalGate.x, this.portalGate.y)?.territory ?? 0;
@@ -514,8 +539,166 @@ export class GameLoop {
       this.updateVisibilityCulled();
     }
 
+    // Emit enemy raid alerts only once hostile raiders are visible and targeting a local tower/garrison building
+    this.tickVisibleRaidAlerts();
+
     // Track cumulative match statistics & rolling timeline
     this.tickMatchStats();
+  }
+
+  /** True when tile (x, y) is currently visible to the local player (including off-camera allied vision). */
+  public isPositionVisibleToLocalPlayer(x: number, y: number): boolean {
+    if (this.state.showFullMap) return true;
+    const tx = Math.round(x);
+    const ty = Math.round(y);
+    if ((this.map.get(tx, ty)?.visibility ?? 0) > 0) return true;
+
+    // Mirror updateVisibility() radii so off-camera GuardTowers/Castles/Scouts spot raiders on culled ticks.
+    if (typeof this.economy?.getCompleteBuildings === 'function') {
+      for (const building of this.economy.getCompleteBuildings()) {
+        if (!this.canSeeOwner(building.ownerId)) continue;
+        const isMajor =
+          building.kind === BuildingType.Castle ||
+          building.kind === BuildingType.Fortress ||
+          building.kind === BuildingType.GuardTower;
+        const radius = isMajor ? 14 : 9;
+        if (Math.hypot(tx - building.x, ty - building.y) < radius) return true;
+      }
+    }
+    if (typeof this.unitManager?.getAliveUnits === 'function') {
+      for (const unit of this.unitManager.getAliveUnits()) {
+        if (!this.canSeeOwner(unit.ownerId) || unit.isInsideBuilding || unit.isGarrisoned()) continue;
+        const radius = unit.kind === UnitKind.Scout ? SCOUT_VISION_RADIUS : 7;
+        if (Math.hypot(tx - Math.floor(unit.x), ty - Math.floor(unit.y)) < radius) return true;
+      }
+    }
+    return false;
+  }
+
+  private getTargetedLocalMilitaryBuilding(u: Unit): BuildingData | null {
+    for (const idx of [u.assaultTargetBuildingIndex, u.attackBuildingIndex]) {
+      if (idx === null) continue;
+      const b = this.economy.getBuilding(idx);
+      if (
+        b &&
+        b.ownerId === this.localPlayerId &&
+        b.hp > 0 &&
+        b.destructionTimer === null &&
+        isMilitaryGarrisonBuilding(b.kind)
+      ) {
+        return b;
+      }
+    }
+    return null;
+  }
+
+  private seedSpottedRaidKeys(): void {
+    this.spottedRaidKeys.clear();
+    if (!Array.isArray(this.economy?.buildings) || typeof this.unitManager?.getAliveUnits !== 'function') return;
+    for (const u of this.unitManager.getAliveUnits()) {
+      if (
+        !u.canFight() ||
+        u.isGarrisoned() ||
+        u.isInsideBuilding ||
+        u.ownerId === this.localPlayerId ||
+        !this.diplomacy.isHostile(this.localPlayerId, u.ownerId)
+      ) {
+        continue;
+      }
+      const targetB = this.getTargetedLocalMilitaryBuilding(u);
+      if (!targetB || !this.isPositionVisibleToLocalPlayer(u.x, u.y)) continue;
+      this.spottedRaidKeys.add(`${u.id}:${targetB.index}`);
+    }
+  }
+
+  /** Alert the local player only once a hostile combat soldier is visible and targeting a local tower/military building. */
+  private tickVisibleRaidAlerts(): void {
+    if (!Array.isArray(this.economy?.buildings) || typeof this.unitManager?.getAliveUnits !== 'function') return;
+
+    const activeTargetByUnit = new Map<number, BuildingData>();
+    const visibleGroups = new Map<string, { attackerOwnerId: number; targetB: BuildingData; raiders: Unit[] }>();
+
+    for (const u of this.unitManager.getAliveUnits()) {
+      if (
+        !u.canFight() ||
+        u.isGarrisoned() ||
+        u.isInsideBuilding ||
+        u.ownerId === this.localPlayerId ||
+        !this.diplomacy.isHostile(this.localPlayerId, u.ownerId)
+      ) {
+        continue;
+      }
+      const targetB = this.getTargetedLocalMilitaryBuilding(u);
+      if (!targetB) continue;
+      activeTargetByUnit.set(u.id, targetB);
+      if (!this.isPositionVisibleToLocalPlayer(u.x, u.y)) continue;
+
+      const groupKey = `${u.ownerId}:${targetB.index}`;
+      let group = visibleGroups.get(groupKey);
+      if (!group) {
+        group = { attackerOwnerId: u.ownerId, targetB, raiders: [] };
+        visibleGroups.set(groupKey, group);
+      }
+      group.raiders.push(u);
+    }
+
+    for (const key of this.spottedRaidKeys) {
+      const sep = key.indexOf(':');
+      const uid = Number(key.slice(0, sep));
+      const bidx = Number(key.slice(sep + 1));
+      if (activeTargetByUnit.get(uid)?.index !== bidx) {
+        this.spottedRaidKeys.delete(key);
+      }
+    }
+
+    for (const group of visibleGroups.values()) {
+      const hasUnspotted = group.raiders.some(
+        (r) => !this.spottedRaidKeys.has(`${r.id}:${group.targetB.index}`),
+      );
+      if (!hasUnspotted) continue;
+
+      for (const r of group.raiders) {
+        this.spottedRaidKeys.add(`${r.id}:${group.targetB.index}`);
+      }
+
+      let lead = group.raiders[0];
+      let bestDist = Math.hypot(lead.x - group.targetB.x, lead.y - group.targetB.y);
+      for (let i = 1; i < group.raiders.length; i++) {
+        const r = group.raiders[i];
+        const d = Math.hypot(r.x - group.targetB.x, r.y - group.targetB.y);
+        if (d < bestDist) {
+          bestDist = d;
+          lead = r;
+        }
+      }
+
+      const count = group.raiders.length;
+      const pushed = this.alertInbox.push(
+        {
+          category: 'warfare',
+          code: 'enemy_raid',
+          params: { count, buildingKind: group.targetB.kind },
+          title: 'Incoming Enemy Raid!',
+          detail:
+            count === 1
+              ? '1 enemy raider spotted marching toward your settlement.'
+              : `${count} enemy raiders spotted marching toward your settlement.`,
+          x: Math.round(lead.x),
+          y: Math.round(lead.y),
+          tick: this.state.ticks,
+          dedupeKey: `enemy-raid-${group.attackerOwnerId}-${group.targetB.index}`,
+        },
+        180,
+      );
+      if (pushed) {
+        this.combatVisualEvents.push({
+          type: 'raid_warning',
+          x: lead.x,
+          y: lead.y,
+          ownerId: group.attackerOwnerId,
+        });
+      }
+    }
   }
 
   /** Emit deduplicated jump-to-location alerts for local player completions, attacks, and stalled workshops. */
@@ -729,9 +912,13 @@ export class GameLoop {
     }
   }
 
-  /** Total settlement housing capacity (Castle 28 + completed Residences). */
+  /** Total settlement housing capacity (Castle 28 + completed Castle-connected Residences). */
   getHousingCap(ownerId = 1): number {
-    return computeOwnerHousingCap(this.economy?.buildings, ownerId);
+    return computeOwnerHousingCap(
+      this.economy?.buildings,
+      ownerId,
+      (b) => this.isBuildingConnectedToCastle(b),
+    );
   }
 
   /** Count unassigned civilian settlers (available for hauling, construction, or staffing buildings). */
@@ -869,6 +1056,7 @@ export class GameLoop {
 
     if (territoryChanged) {
       this.territoryManager.updateTerritory();
+      this.syncTerritoryOwnership();
       this.refreshVisibility();
     }
   }
@@ -932,16 +1120,18 @@ export class GameLoop {
         this.completedBuildingIds.add(buildingIndex);
         this.prevBuildingHp.set(buildingIndex, hp);
       },
+      this.seatNations,
     );
 
     if (staffingChanged || duelChanged) {
       this.territoryManager.updateTerritory();
+      this.syncTerritoryOwnership();
       this.refreshVisibility();
     }
   }
 
-  /** Immediately synchronize every non-AI owner with active housing so population === housingCap 1:1. */
-  public syncHousingPopulation(): HousingSyncResult {
+  /** Synchronize every non-AI owner with active Castle-connected housing so population converges 1:1 to housingCap. */
+  public syncHousingPopulation(mode: HousingSyncMode = 'gradual'): HousingSyncResult {
     const aiOwners = new Set<number>(this.aiControllers.map((ai) => ai.ownerId));
     return syncSettlementHousing(
       this.economy,
@@ -950,6 +1140,11 @@ export class GameLoop {
       this.constructionManager,
       aiOwners,
       this.spawnedHousingBuildingIds,
+      {
+        mode,
+        nationResolver: (ownerId) => this.seatNations[ownerId] ?? 'romans',
+        isConnected: (b) => this.isBuildingConnectedToCastle(b),
+      },
     );
   }
 
@@ -1311,6 +1506,9 @@ export class GameLoop {
     this.prevBuildingHp.clear();
     this.spawnedHousingBuildingIds.clear();
     for (const b of this.economy.buildings) {
+      if (b.visualNation) {
+        b.visualNation = normalizeCouchNation(b.visualNation);
+      }
       this.prevBuildingHp.set(b.index, b.hp);
       if (b.constructionProgress >= 1.0) {
         this.completedBuildingIds.add(b.index);
@@ -1319,7 +1517,7 @@ export class GameLoop {
         this.spawnedHousingBuildingIds.add(b.index);
       }
     }
-    this.syncHousingPopulation();
+    this.syncHousingPopulation('trim_only');
     this.tickAccumulator = 0;
 
     // Ensure building blockers, territory & visibility are immediately coherent on frame 1 after load
@@ -1330,6 +1528,7 @@ export class GameLoop {
     } else {
       this.refreshVisibility();
     }
+    this.seedSpottedRaidKeys();
   }
 
   load(slot = 0): boolean {

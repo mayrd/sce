@@ -19,6 +19,7 @@ export interface MinimapVeinMarker {
 /** Return high-contrast minimap marker color for a mineral resource. */
 export function getVeinMarkerColor(resource: ResourceType): string {
   switch (resource) {
+    case ResourceType.GoldOre:
     case ResourceType.Gold:
       return '#ffd54f';
     case ResourceType.IronOre:

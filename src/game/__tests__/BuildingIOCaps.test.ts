@@ -45,15 +45,15 @@ describe('Strict Building Input & Output Caps', () => {
     const economy = new Economy();
     const um = new UnitManager();
 
-    // Fill Gold storage to BASE_STORAGE so Economy.tick() keeps addResource(Gold) returning 0
+    // Fill Gold Ore storage to BASE_STORAGE so Economy.tick() keeps addResource(GoldOre) returning 0
     economy.storageCapacity = Economy.BASE_STORAGE;
-    economy.resources[ResourceType.Gold] = Economy.BASE_STORAGE;
-    expect(economy.addResource(ResourceType.Gold, 1, 1)).toBe(0);
+    economy.resources[ResourceType.GoldOre] = Economy.BASE_STORAGE;
+    expect(economy.addResource(ResourceType.GoldOre, 1, 1)).toBe(0);
 
     const mine = economy.tryPlaceBuilding(BuildingType.GoldMine, 12, 12, map, 1)!;
     mine.constructionProgress = 1.0;
     mine.isActive = true;
-    mine.inputBuffer[ResourceType.Fish] = 2; // GoldMine favorite food (+3 Gold/cycle)
+    mine.inputBuffer[ResourceType.Fish] = 2; // GoldMine favorite food (+3 Gold Ore/cycle)
 
     const drop = resolveDoorwayDropTile(map, mine.x, mine.y, true);
     const miner = um.spawnUnit(UnitKind.Settler, drop.x, drop.y);
@@ -79,16 +79,16 @@ describe('Strict Building Input & Output Caps', () => {
 
     // Reached exact cap (8/8) and stopped rather than overflowing to 19/8
     expect(economy.getBuildingOutputTotal(mine, drop.x, drop.y)).toBe(Economy.BUILDING_OUTPUT_LIMIT);
-    expect(mine.outputBuffer[ResourceType.Gold]).toBe(Economy.BUILDING_OUTPUT_LIMIT);
+    expect(mine.outputBuffer[ResourceType.GoldOre]).toBe(Economy.BUILDING_OUTPUT_LIMIT);
 
-    // Once global storage frees up, buffered Gold flushes cleanly without exceeding 8/8
+    // Once global storage frees up, buffered Gold Ore flushes cleanly without exceeding 8/8
     economy.storageCapacity = 200;
     economy.flushBuildingOutputBuffer(mine, drop.x, drop.y);
-    expect(mine.outputBuffer[ResourceType.Gold]).toBe(0);
+    expect(mine.outputBuffer[ResourceType.GoldOre]).toBe(0);
     expect(economy.getBuildingOutputTotal(mine, drop.x, drop.y)).toBe(Economy.BUILDING_OUTPUT_LIMIT);
   });
 
-  test('favorite-food GoldMine (+3 Gold/cycle) starting at 6/8 clamps cleanly at 8/8', () => {
+  test('favorite-food GoldMine (+3 Gold Ore/cycle) starting at 6/8 clamps cleanly at 8/8', () => {
     const map = makeMountainMap();
     const economy = new Economy();
     const um = new UnitManager();
@@ -101,21 +101,21 @@ describe('Strict Building Input & Output Caps', () => {
 
     const drop = resolveDoorwayDropTile(map, mine.x, mine.y, true);
     for (let i = 0; i < 6; i++) {
-      economy.logistics.spawnItem(ResourceType.Gold, drop.x, drop.y);
+      economy.logistics.spawnItem(ResourceType.GoldOre, drop.x, drop.y);
     }
 
     const miner = um.spawnUnit(UnitKind.Settler, drop.x, drop.y);
     miner.ownerId = 1;
     miner.assignedBuilding = mine.index;
     mine.assignedSettlers.push(miner.id);
-    // Simulate miner returning from an already-completed cycle with +3 Gold pending
+    // Simulate miner returning from an already-completed cycle with +3 Gold Ore pending
     miner.workPhase = 'depositing';
     miner.workTimer = 0;
-    miner.pendingWorkshopOutputs = [{ resource: ResourceType.Gold, amount: 3 }];
+    miner.pendingWorkshopOutputs = [{ resource: ResourceType.GoldOre, amount: 3 }];
 
     tickWorkerActivity(miner, mine, economy, map, [], 1, 'romans');
     expect(economy.getBuildingOutputTotal(mine, drop.x, drop.y)).toBe(Economy.BUILDING_OUTPUT_LIMIT);
-    expect(mine.outputBuffer[ResourceType.Gold]).toBe(0);
+    expect(mine.outputBuffer[ResourceType.GoldOre]).toBe(0);
   });
 
   test('workshop inputBuffer never exceeds 2/2 on concurrent carrier delivery or worker pause refund', () => {
@@ -124,12 +124,113 @@ describe('Strict Building Input & Output Caps', () => {
     const um = new UnitManager();
     const ai = new WorkerAI(economy, um, map);
 
+    const butcher = economy.tryPlaceBuilding(BuildingType.Butcher, 10, 10, map, 1)!;
+    butcher.constructionProgress = 1.0;
+    butcher.isActive = true;
+    butcher.inputBuffer[ResourceType.Livestock] = 2;
+
+    // Two carriers arriving simultaneously with Livestock while Butcher is already 2/2
+    for (let i = 0; i < 2; i++) {
+      const c = um.spawnUnit(UnitKind.Settler, butcher.x, butcher.y + 1);
+      c.ownerId = 1;
+      c.carrying = { resource: ResourceType.Livestock, amount: 1 };
+      c.logisticsTargetBuildingIndex = butcher.index;
+      c.state = UnitState.Idle;
+    }
+
+    ai.logisticsTick();
+    expect(butcher.inputBuffer[ResourceType.Livestock]).toBe(2);
+    // Both overflow Livestock must be dropped safely unreserved on the ground (zero loss)
+    expect(economy.logistics.getItems().filter((i) => i.type === ResourceType.Livestock)).toHaveLength(2);
+
+    // Worker pause refund while inputBuffer is already 2/2 must NOT push it to 3/2
+    const worker = um.spawnUnit(UnitKind.Settler, butcher.x, butcher.y + 1);
+    worker.ownerId = 1;
+    worker.assignedBuilding = butcher.index;
+    worker.workPhase = 'working';
+    worker.pendingWorkshopInputs = [{ resource: ResourceType.Livestock, amount: 1 }];
+    butcher.assignedSettlers.push(worker.id);
+    butcher.isActive = false; // pause
+
+    tickWorkerActivity(worker, butcher, economy, map, [], 1, 'romans');
+    expect(butcher.inputBuffer[ResourceType.Livestock]).toBe(2);
+    expect(economy.logistics.getItems().filter((i) => i.type === ResourceType.Livestock)).toHaveLength(3);
+  });
+
+  test('Sawmill accepts up to 8 Wood in inputBuffer, demands up to 8, clamps overflow, and reports capacity 8 in UI', () => {
+    const map = makeGrassMap();
+    const economy = new Economy();
+    const um = new UnitManager();
+    const ai = new WorkerAI(economy, um, map);
+
     const sawmill = economy.tryPlaceBuilding(BuildingType.Sawmill, 10, 10, map, 1)!;
+    // Under construction: input caps remain build costs (4 Planks, 2 Stone, 0 Wood)
+    expect(economy.getBuildingInputCap(sawmill, ResourceType.Planks)).toBe(4);
+    expect(economy.getBuildingInputCap(sawmill, ResourceType.Stone)).toBe(2);
+    expect(economy.getBuildingInputCap(sawmill, ResourceType.Wood)).toBe(0);
+
     sawmill.constructionProgress = 1.0;
     sawmill.isActive = true;
-    sawmill.inputBuffer[ResourceType.Wood] = 2;
+    expect(economy.getBuildingInputCap(sawmill, ResourceType.Wood)).toBe(Economy.SAWMILL_WOOD_INPUT_CAP);
+    expect(Economy.SAWMILL_WOOD_INPUT_CAP).toBe(8);
+    expect(economy.getBuildingInputCap(sawmill, ResourceType.Planks)).toBe(0);
 
-    // Two carriers arriving simultaneously with Wood while Sawmill is already 2/2
+    // Empty Sawmill registers Wood demand for full 8 logs
+    economy.tick(1.0);
+    const emptyDemand = economy.logistics.getDemands().find(
+      (d) => d.buildingIndex === sawmill.index && d.type === ResourceType.Wood,
+    );
+    expect(emptyDemand?.amount).toBe(8);
+
+    // Partially stocked (3/8) registers demand for remaining 5 logs
+    sawmill.inputBuffer[ResourceType.Wood] = 3;
+    economy.tick(1.0);
+    const partialDemand = economy.logistics.getDemands().find(
+      (d) => d.buildingIndex === sawmill.index && d.type === ResourceType.Wood,
+    );
+    expect(partialDemand?.amount).toBe(5);
+
+    // UI telemetry reflects 3/8 (matches simulation cap 1:1)
+    const info = computeBuildingProductionInfo(sawmill, economy, map, [], 'working', 0.4)!;
+    expect(info.inputs).toHaveLength(1);
+    expect(info.inputs[0]).toMatchObject({ resource: ResourceType.Wood, stored: 3, capacity: 8 });
+
+    // Spawn 7 more Wood logs and 7 idle carriers: stored + enRoute must never exceed 8
+    for (let i = 0; i < 7; i++) {
+      economy.logistics.spawnItem(ResourceType.Wood, 8 + (i % 4), 12);
+      const c = um.spawnUnit(UnitKind.Settler, 8 + (i % 4), 13);
+      c.ownerId = 1;
+      c.state = UnitState.Idle;
+    }
+
+    for (let t = 0; t < 80; t++) {
+      economy.tick(1.0);
+      um.tick(map);
+      ai.logisticsTick();
+      const stored = sawmill.inputBuffer[ResourceType.Wood] ?? 0;
+      expect(stored).toBeLessThanOrEqual(8);
+      const enRoute = um.units.filter((u) => {
+        if (u.logisticsTargetBuildingIndex !== sawmill.index) return false;
+        if (u.carrying) return u.carrying.resource === ResourceType.Wood;
+        if (u.logisticsTargetItemId !== null) {
+          const it = economy.logistics.getItems().find((item) => item.id === u.logisticsTargetItemId);
+          return it?.type === ResourceType.Wood;
+        }
+        return false;
+      }).length;
+      expect(stored + enRoute).toBeLessThanOrEqual(8);
+    }
+    expect(sawmill.inputBuffer[ResourceType.Wood]).toBe(8);
+    expect(
+      economy.logistics.getDemands().some(
+        (d) => d.buildingIndex === sawmill.index && d.type === ResourceType.Wood,
+      ),
+    ).toBe(false);
+
+    // Clear remaining unreserved ground Wood so overflow checks are exact
+    for (const it of [...economy.logistics.getItems()]) economy.logistics.removeItem(it.id);
+
+    // Concurrent carrier delivery while Sawmill is already 8/8 must drop overflow safely on the ground
     for (let i = 0; i < 2; i++) {
       const c = um.spawnUnit(UnitKind.Settler, sawmill.x, sawmill.y + 1);
       c.ownerId = 1;
@@ -137,23 +238,21 @@ describe('Strict Building Input & Output Caps', () => {
       c.logisticsTargetBuildingIndex = sawmill.index;
       c.state = UnitState.Idle;
     }
-
     ai.logisticsTick();
-    expect(sawmill.inputBuffer[ResourceType.Wood]).toBe(2);
-    // Both overflow logs must be dropped safely unreserved on the ground (zero loss)
+    expect(sawmill.inputBuffer[ResourceType.Wood]).toBe(8);
     expect(economy.logistics.getItems().filter((i) => i.type === ResourceType.Wood)).toHaveLength(2);
 
-    // Worker pause refund while inputBuffer is already 2/2 must NOT push it to 3/2
+    // Worker pause refund while inputBuffer is already 8/8 must NOT push it to 9/8
     const worker = um.spawnUnit(UnitKind.Settler, sawmill.x, sawmill.y + 1);
     worker.ownerId = 1;
     worker.assignedBuilding = sawmill.index;
     worker.workPhase = 'working';
     worker.pendingWorkshopInputs = [{ resource: ResourceType.Wood, amount: 1 }];
     sawmill.assignedSettlers.push(worker.id);
-    sawmill.isActive = false; // pause
+    sawmill.isActive = false;
 
     tickWorkerActivity(worker, sawmill, economy, map, [], 1, 'romans');
-    expect(sawmill.inputBuffer[ResourceType.Wood]).toBe(2);
+    expect(sawmill.inputBuffer[ResourceType.Wood]).toBe(8);
     expect(economy.logistics.getItems().filter((i) => i.type === ResourceType.Wood)).toHaveLength(3);
   });
 

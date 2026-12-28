@@ -473,8 +473,7 @@ describe('Widelands-inspired gameplay systems', () => {
       expect(hasBuildingCorridorClearance(14, 11, [coalMine!], BuildingType.Woodcutter)).toBe(true);
     });
 
-    it('ties Castle/Tower/Fortress faction banners and Castle status to garrison count', async () => {
-      const { shouldDisplayGarrisonBanner } = await import('../BuildCapabilities');
+    it('ties Castle status to garrison count', () => {
       const castleEmpty = {
         kind: BuildingType.Castle,
         constructionProgress: 1.0,
@@ -483,34 +482,10 @@ describe('Widelands-inspired gameplay systems', () => {
         inputBuffer: [],
         garrisonUnitIds: [] as number[],
       };
-      expect(shouldDisplayGarrisonBanner(castleEmpty)).toBe(false);
       expect(evaluateBuildingStatus(castleEmpty, 0)).toBe('no_garrison');
 
       const castleOccupied = { ...castleEmpty, garrisonUnitIds: [101] };
-      expect(shouldDisplayGarrisonBanner(castleOccupied)).toBe(true);
       expect(evaluateBuildingStatus(castleOccupied, 0)).toBe('working');
-
-      expect(
-        shouldDisplayGarrisonBanner({
-          kind: BuildingType.GuardTower,
-          constructionProgress: 1.0,
-          garrisonUnitIds: [],
-        }),
-      ).toBe(false);
-      expect(
-        shouldDisplayGarrisonBanner({
-          kind: BuildingType.GuardTower,
-          constructionProgress: 1.0,
-          garrisonUnitIds: [7],
-        }),
-      ).toBe(true);
-      expect(
-        shouldDisplayGarrisonBanner({
-          kind: BuildingType.Barracks,
-          constructionProgress: 1.0,
-          garrisonUnitIds: [],
-        }),
-      ).toBe(true);
     });
   });
 });

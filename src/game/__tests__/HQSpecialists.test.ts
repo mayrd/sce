@@ -9,6 +9,7 @@ import {
   dispatchGeologistToMountain,
   dispatchScoutToBorderStone,
   findHQSpecialist,
+  findNextScoutTarget,
   getHQSpecialistStatus,
   recallSpecialistToCastle,
   spawnHQSpecialists,
@@ -18,7 +19,7 @@ import { Map as GameMap } from '../Map';
 import { createRomanSkirmish } from '../SkirmishSetup';
 import { Terrain, UnitKind, UnitState } from '../types';
 
-function makeFlatLoop(width = 44, height = 44): GameLoop {
+function makeFlatLoop(width = 44, height = 44, exploredExtent = 18): GameLoop {
   const map = new GameMap(width, height);
   const loop = new GameLoop(map);
   loop.disableEnemyAI = true;
@@ -28,14 +29,14 @@ function makeFlatLoop(width = 44, height = 44): GameLoop {
       if (tile) {
         tile.terrain = Terrain.Grass;
         tile.elevation = 0;
-        tile.territory = x < 18 && y < 18 ? 1 : 0;
-        tile.visibility = x < 18 && y < 18 ? 1.0 : 0;
+        tile.territory = x < exploredExtent && y < exploredExtent ? 1 : 0;
+        tile.visibility = x < exploredExtent && y < exploredExtent ? 1.0 : 0;
       }
     }
   }
   const sources: Array<{ x: number; y: number; radius: number }> = [];
-  for (let y = 0; y <= 18; y += 6) {
-    for (let x = 0; x <= 18; x += 6) {
+  for (let y = 0; y <= exploredExtent; y += 6) {
+    for (let x = 0; x <= exploredExtent; x += 6) {
       sources.push({ x, y, radius: 6 });
     }
   }
@@ -88,22 +89,42 @@ describe('HQSpecialists (Settlers II-style Castle Geologist & Scout)', () => {
   });
 
   test('Scout walks slowly, rejects already-explored areas, only targets unexplored tiles in radius, and returns home', () => {
-    const loop = makeFlatLoop(44, 44);
+    expect(SCOUT_EXPLORE_RADIUS).toBe(20);
+
+    // Targeted boundary check: distance 16 (>10, <=20) IS included; distance 22 (>20) is excluded
+    const probeMap = new GameMap(64, 64);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        const tile = probeMap.get(x, y)!;
+        tile.terrain = Terrain.Grass;
+        tile.elevation = 0;
+        const isExplored = !((x === 36 && y === 20) || (x === 42 && y === 20));
+        probeMap.explored[y][x] = isExplored;
+        tile.visibility = isExplored ? 1.0 : 0;
+      }
+    }
+    expect(countUnexploredInRadius(probeMap, 20, 20)).toBe(1);
+    expect(findNextScoutTarget(probeMap, 20, 20, 20, 20)).toEqual({ x: 36, y: 20 });
+    probeMap.explored[20][36] = true;
+    expect(countUnexploredInRadius(probeMap, 20, 20)).toBe(0);
+    expect(findNextScoutTarget(probeMap, 20, 20, 20, 20)).toBeNull();
+
+    const loop = makeFlatLoop(64, 64, 30);
     const castle = loop.economy.buildings[0];
     const { scout } = spawnHQSpecialists(loop, castle, 1);
     expect(scout.getSpeed()).toBeLessThan(0.7);
 
-    // Fully explored interior border check -> rejected
+    // Fully explored interior border check -> rejected (8 + 20 = 28 <= 30)
     const insideReject = dispatchScoutToBorderStone(loop, 1, 8, 8);
     expect(insideReject.ok).toBe(false);
     expect(insideReject.reason).toBe('already_explored');
     expect(scout.isInsideBuilding).toBe(true);
 
-    // Border stone right beside fog edge at (25, 17) (ensure it's within radius 10 of unexplored tiles)
-    const beforeUnexplored = countUnexploredInRadius(loop.map, 22, 22, SCOUT_EXPLORE_RADIUS);
+    // Border stone right beside fog edge at (30, 30) (within radius 20 of unexplored tiles)
+    const beforeUnexplored = countUnexploredInRadius(loop.map, 30, 30, SCOUT_EXPLORE_RADIUS);
     expect(beforeUnexplored).toBeGreaterThan(0);
 
-    const dispatch = dispatchScoutToBorderStone(loop, 1, 22, 22);
+    const dispatch = dispatchScoutToBorderStone(loop, 1, 30, 30);
     expect(dispatch.ok).toBe(true);
     expect(scout.isInsideBuilding).toBe(false);
     expect(getHQSpecialistStatus(loop.unitManager, 1, UnitKind.Scout)).toBe('active');
@@ -122,14 +143,14 @@ describe('HQSpecialists (Settlers II-style Castle Geologist & Scout)', () => {
     };
     const startExplored = countExplored();
 
-    for (let i = 0; i < 450; i++) {
+    for (let i = 0; i < 850; i++) {
       loop.update(0.4);
       if (
         scout.specialistMission === 'working' &&
         scout.targetX !== null &&
         scout.targetY !== null
       ) {
-        const dist = Math.hypot(scout.targetX - 22, scout.targetY - 22);
+        const dist = Math.hypot(scout.targetX - 30, scout.targetY - 30);
         expect(dist).toBeLessThanOrEqual(SCOUT_EXPLORE_RADIUS + 0.5);
         sawUnexploredTarget = true;
       }
@@ -143,7 +164,7 @@ describe('HQSpecialists (Settlers II-style Castle Geologist & Scout)', () => {
     if (!scout.isInsideBuilding) {
       recallSpecialistToCastle(loop, scout);
       expect(getHQSpecialistStatus(loop.unitManager, 1, UnitKind.Scout)).toBe('returning');
-      for (let i = 0; i < 500 && !scout.isInsideBuilding; i++) {
+      for (let i = 0; i < 850 && !scout.isInsideBuilding; i++) {
         loop.update(0.4);
       }
     }

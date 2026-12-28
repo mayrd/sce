@@ -135,7 +135,8 @@ describe('IsoHitTest — exact visual isometric picking', () => {
     const site = makeBuilding(5, 20, 20, BuildingType.Sawmill, 0.25);
     expect(isPointInBuildingSilhouette({ x: site.worldX, y: site.worldY }, site, 2)).toBe(true);
     expect(isPointInBuildingSilhouette({ x: site.worldX, y: site.worldY - 2 }, site, 2)).toBe(true);
-    expect(isPointInBuildingSilhouette({ x: site.worldX, y: site.worldY - 40 }, site, 2)).toBe(false);
+    expect(isPointInBuildingSilhouette({ x: site.worldX, y: site.worldY - 60 }, site, 2)).toBe(false);
+    expect(isPointInBuildingSilhouette({ x: site.worldX + 80, y: site.worldY }, site, 2)).toBe(false);
   });
 
   test('clicking a mineral vein signpost selects the vein and touch slop helps small targets only', () => {

@@ -15,6 +15,7 @@
 
 import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { GameLoop } from '../game/GameLoop';
+import { getBuildingVisualNation } from '../game/Economy';
 import { BuildingType, ResourceType } from '../economy/types';
 import { Terrain, UnitKind, UnitState } from '../game/types';
 import {
@@ -108,7 +109,7 @@ import {
   buildingSpriteKey,
   computeConstructionVisuals,
   getBuildingSilhouette,
-  sampleSilhouetteSpan,
+  getConstructionFactionTint,
 } from './BuildingSilhouettes';
 import { isPointInBuildingSilhouette } from './IsoHitTest';
 import {
@@ -120,7 +121,6 @@ import {
   isMineBuilding,
   isBuildingCompatibleWithTile,
   hasDecorationBuildingClearance,
-  shouldDisplayGarrisonBanner,
 } from '../game/BuildCapabilities';
 import { DecorationTier } from '../game/Decorations';
 import {
@@ -833,7 +833,7 @@ export class IsoWorldRenderer {
       .filter((b) => b.hp > 0)
       .map((b) => {
         const bPos = tileToIso(b.x, b.y, hf.getTileElevation(b.x, b.y));
-        const bNation = spriteNationKey(loop.seatNations[b.ownerId] ?? 'romans');
+        const bNation = spriteNationKey(getBuildingVisualNation(b, loop.seatNations));
         return {
           b,
           r: getBuildingFootprintRadius(b.kind),
@@ -863,7 +863,7 @@ export class IsoWorldRenderer {
       const signKey =
         vein.remaining <= 0
           ? 'sign_empty'
-          : vein.resource === ResourceType.Gold
+          : vein.resource === ResourceType.GoldOre
             ? 'sign_gold'
             : vein.resource === ResourceType.IronOre
               ? 'sign_iron'
@@ -959,7 +959,7 @@ export class IsoWorldRenderer {
       const pos = tileToIso(b.x, b.y, elev);
       const flagTile = resolveBuildingFlagTile(map, b);
       buildingFlagTiles.add(`${flagTile.x},${flagTile.y}`);
-      const seatNation = spriteNationKey(loop.seatNations[b.ownerId] ?? 'romans');
+      const seatNation = spriteNationKey(getBuildingVisualNation(b, loop.seatNations));
 
       const isSelected = overlay.selectedBuildingIndex === b.index;
       if (isSelected) {
@@ -989,7 +989,7 @@ export class IsoWorldRenderer {
                 const ringCol =
                   mv.remaining <= 0
                     ? 0x7a8088
-                    : mv.resource === ResourceType.Gold
+                    : mv.resource === ResourceType.GoldOre
                       ? 0xf4c44e
                       : mv.resource === ResourceType.IronOre
                         ? 0x89b4e8
@@ -1045,7 +1045,6 @@ export class IsoWorldRenderer {
             drawWorkshopFleck: (x, y, color, seed) => this.drawWorkshopFleck(x, y, color, seed),
             drawFlickerGlow: (bx, by, gx, gy, baseScale, baseAlpha, seed, tint, zBias) =>
               this.drawFlickerGlow(bx, by, gx, gy, baseScale, baseAlpha, seed, tint, zBias),
-            shouldDisplayGarrisonBanner: (bd) => shouldDisplayGarrisonBanner(bd),
           },
           b,
           pos,
@@ -2924,41 +2923,57 @@ export class IsoWorldRenderer {
       site?.diggingProgress,
     );
 
-    // 1. Scaled ground excavation pad (`construct_0`) matching this building's footprint width
-    if (vis.groundPadAlpha > 0.02) {
-      const padSp = this.worldPool.acquire(this.sprites.get('construct_0'));
-      padSp.anchor.set(0.5, 0.78);
-      padSp.position.set(pos.x, pos.y);
-      padSp.scale.set(vis.groundPadScaleX, vis.groundPadScaleY);
-      padSp.alpha = vis.groundPadAlpha;
-      padSp.tint = visible ? 0xffffff : 0x9aa8b8;
-      padSp.zIndex = isoDepth(b.x, b.y, 20.4);
-    }
+    const resetSp = (sp: Sprite): void => {
+      sp.rotation = 0;
+      sp.skew.set(0, 0);
+      sp.alpha = 1;
+      sp.tint = 0xffffff;
+      sp.scale.set(1, 1);
+      sp.anchor.set(0.5, 0.78);
+    };
 
-    // 2. Faint architectural silhouette blueprint using the target building's own finished sprite
-    const targetTex = this.sprites.get(bKey);
-    if (vis.blueprintAlpha > 0.02 && targetTex !== Texture.EMPTY) {
-      const ghostSp = this.worldPool.acquire(targetTex);
-      ghostSp.anchor.set(0.5, 0.78);
-      ghostSp.position.set(pos.x, pos.y);
-      ghostSp.alpha = vis.blueprintAlpha;
-      ghostSp.tint = visible ? 0x9fc4ea : 0x6b829c;
-      ghostSp.zIndex = isoDepth(b.x, b.y, 20.7);
-    }
-
-    // 3. Bottom-up progressive masonry/roof slice of the finished building
-    if (vis.revealFrac > 0.005) {
-      const sliceTex = this.sprites.buildingConstructionSlice(bKey, vis.cropTopPx);
-      if (sliceTex !== Texture.EMPTY) {
-        const bSp = this.worldPool.acquire(sliceTex);
-        bSp.anchor.set(0.5, 0.78);
-        bSp.position.set(pos.x, pos.y);
-        bSp.tint = visible ? vis.builtTint : 0x9aa8b8;
-        bSp.zIndex = isoDepth(b.x, b.y, 21);
+    // 1. Hand-painted construction stage sprites (`construct_0..3`) crossfading smoothly into target building
+    const stageTint = visible ? getConstructionFactionTint(seatNation) : 0x9aa8b8;
+    if (vis.baseSpriteKey && vis.baseSpriteAlpha > 0.01) {
+      const baseTex = this.sprites.get(vis.baseSpriteKey);
+      if (baseTex !== Texture.EMPTY) {
+        const sp = this.worldPool.acquire(baseTex);
+        resetSp(sp);
+        sp.position.set(pos.x, pos.y);
+        sp.scale.set(vis.siteScale, vis.siteScale);
+        sp.alpha = vis.baseSpriteAlpha;
+        sp.tint = stageTint;
+        sp.zIndex = isoDepth(b.x, b.y, 20.8);
       }
     }
 
-    // 4. Delivered construction materials (planks / stone crates) stacked on left side of front flag
+    if (vis.nextSpriteKey && vis.nextSpriteAlpha > 0.01) {
+      const nextTex = this.sprites.get(vis.nextSpriteKey);
+      if (nextTex !== Texture.EMPTY) {
+        const sp = this.worldPool.acquire(nextTex);
+        resetSp(sp);
+        sp.position.set(pos.x, pos.y);
+        sp.scale.set(vis.siteScale, vis.siteScale * vis.incomingScaleY);
+        sp.alpha = vis.nextSpriteAlpha;
+        sp.tint = stageTint;
+        sp.zIndex = isoDepth(b.x, b.y, 21.0);
+      }
+    }
+
+    if (vis.finishedSpriteAlpha > 0.01) {
+      const targetTex = this.sprites.get(bKey);
+      if (targetTex !== Texture.EMPTY) {
+        const sp = this.worldPool.acquire(targetTex);
+        resetSp(sp);
+        sp.position.set(pos.x, pos.y);
+        sp.scale.set(1, vis.incomingScaleY);
+        sp.alpha = vis.finishedSpriteAlpha;
+        sp.tint = visible ? vis.builtTint : 0x9aa8b8;
+        sp.zIndex = isoDepth(b.x, b.y, 21.1);
+      }
+    }
+
+    // 2. Delivered construction materials (planks / stone crates) stacked on left side of front flag
     if (site) {
       const hf = getTerrainHeightfield(loop.map);
       const flagPos = tileToIso(flagTile.x, flagTile.y, hf.getElevationAt(flagTile.x, flagTile.y));
@@ -2978,6 +2993,7 @@ export class IsoWorldRenderer {
       for (let idx = 0; idx < queued.length; idx++) {
         const slot = getFlagInputWareSlotOffset(idx);
         const wSp = this.worldPool.acquire(this.sprites.get(this.sprites.wareKey(queued[idx])));
+        resetSp(wSp);
         wSp.anchor.set(0.5, 0.7);
         wSp.position.set(flagPos.x + slot.ox, flagPos.y + slot.oy);
         wSp.scale.set(GROUND_WARE_SCALE);
@@ -2986,160 +3002,43 @@ export class IsoWorldRenderer {
       }
     }
 
-    // 5. Silhouette-fitted survey stakes, scaffolding poles, deck, ladder & active crest / roof rafters
-    const sGfx = this.doorPool.acquire();
-    sGfx.zIndex = isoDepth(b.x, b.y, 21.5);
-    const timberCol = visible ? 0x8b5d33 : 0x5c4024;
-    const timberLight = visible ? 0xba8852 : 0x7c5b37;
-    const timberDark = visible ? 0x4b2f19 : 0x332012;
-    const masonryCol = visible ? 0xb8ad9c : 0x7b7469;
-
-    const baseY = pos.y + vis.baseRelY * 0.28 + 3;
-    if (vis.groundPadAlpha > 0.15) {
-      const stakePts: Array<[number, number]> = [
-        [pos.x + vis.baseLeftX * 0.85, baseY - 3],
-        [pos.x, baseY + 5],
-        [pos.x + vis.baseRightX * 0.85, baseY - 3],
-      ];
-      sGfx
-        .moveTo(stakePts[0][0], stakePts[0][1] - 4)
-        .lineTo(stakePts[1][0], stakePts[1][1] - 4)
-        .lineTo(stakePts[2][0], stakePts[2][1] - 4)
-        .stroke({ color: 0xe3cc97, width: 0.9, alpha: 0.55 * vis.groundPadAlpha });
-      for (const [sx, sy] of stakePts) {
-        sGfx
-          .rect(sx - 1, sy - 6, 2, 7)
-          .fill({ color: timberDark, alpha: 0.9 * vis.groundPadAlpha });
-        sGfx
-          .rect(sx - 0.8, sy - 6.5, 1.6, 1.5)
-          .fill({ color: timberLight, alpha: 0.9 * vis.groundPadAlpha });
-      }
-    }
-
-    const deckY = pos.y + vis.buildLineRelY;
-    const deckL = pos.x + vis.activeLeftX - 3;
-    const deckR = pos.x + vis.activeRightX + 3;
-    if (vis.scaffoldAlpha > 0.03) {
-      const sa = vis.scaffoldAlpha;
-      const f0 = 0.08;
-      const f1 = Math.min(0.88, Math.max(0.28, vis.revealFrac + 0.16));
-      const tiers = 3;
-      const leftPts: Array<{ x: number; y: number }> = [];
-      const rightPts: Array<{ x: number; y: number }> = [];
-      for (let i = 0; i <= tiers; i++) {
-        const f = f0 + ((f1 - f0) * i) / tiers;
-        const sp = sampleSilhouetteSpan(sil, f);
-        leftPts.push({ x: pos.x + sp.leftX - 2.5, y: pos.y + sp.relY });
-        rightPts.push({ x: pos.x + sp.rightX + 2.5, y: pos.y + sp.relY });
-      }
-
-      for (let i = 0; i < tiers; i++) {
-        sGfx
-          .moveTo(leftPts[i].x, leftPts[i].y)
-          .lineTo(leftPts[i + 1].x, leftPts[i + 1].y)
-          .moveTo(rightPts[i].x, rightPts[i].y)
-          .lineTo(rightPts[i + 1].x, rightPts[i + 1].y)
-          .stroke({ color: timberCol, width: 1.9, alpha: 0.92 * sa });
-        if (i < tiers - 1) {
-          sGfx
-            .moveTo(leftPts[i].x, leftPts[i].y)
-            .lineTo(rightPts[i + 1].x, rightPts[i + 1].y)
-            .stroke({ color: timberDark, width: 0.9, alpha: 0.42 * sa });
-        }
-        sGfx
-          .moveTo(leftPts[i + 1].x, leftPts[i + 1].y)
-          .lineTo(rightPts[i + 1].x, rightPts[i + 1].y)
-          .stroke({ color: timberLight, width: 1.25, alpha: 0.72 * sa });
-      }
-
-      // Active plank deck & leaning front ladder
-      sGfx
-        .roundRect(deckL, deckY - 1.2, Math.max(8, deckR - deckL), 2.8, 1)
-        .fill({ color: timberLight, alpha: 0.88 * sa })
-        .stroke({ color: timberDark, width: 0.8, alpha: 0.78 * sa });
-
-      const ladBX = pos.x + vis.baseRightX * 0.48;
-      const ladBY = baseY + 1;
-      const ladTX = pos.x + vis.activeRightX * 0.44;
-      const ladTY = deckY - 1;
-      const ladOff = 3.2;
-      sGfx
-        .moveTo(ladBX - ladOff, ladBY)
-        .lineTo(ladTX - ladOff, ladTY)
-        .moveTo(ladBX + ladOff, ladBY)
-        .lineTo(ladTX + ladOff, ladTY)
-        .stroke({ color: timberCol, width: 1.35, alpha: 0.92 * sa });
-      const rungs = 5;
-      for (let r = 1; r <= rungs; r++) {
-        const rt = r / (rungs + 1);
-        const rx = ladBX + (ladTX - ladBX) * rt;
-        const ry = ladBY + (ladTY - ladBY) * rt;
-        sGfx
-          .moveTo(rx - ladOff, ry)
-          .lineTo(rx + ladOff, ry)
-          .stroke({ color: timberLight, width: 1.0, alpha: 0.88 * sa });
-      }
-
-      if (!vis.roofPhase && vis.revealFrac > 0.04) {
-        const spanW = Math.max(10, vis.activeRightX - vis.activeLeftX);
-        const blocks = Math.max(3, Math.min(7, Math.floor(spanW / 14)));
-        const stepW = spanW / blocks;
-        for (let bi = 0; bi < blocks; bi++) {
-          if ((bi + b.index) % 2 === 0) continue;
-          const bx = pos.x + vis.activeLeftX + bi * stepW + 1;
-          const bw = Math.max(4, stepW - 2.5);
-          sGfx
-            .rect(bx, deckY - 3.6, bw, 3.2)
-            .fill({ color: masonryCol, alpha: 0.9 * sa })
-            .stroke({ color: timberDark, width: 0.7, alpha: 0.65 * sa });
-        }
-      } else if (vis.roofPhase && vis.revealFrac < 0.97) {
-        const peakSpan = sampleSilhouetteSpan(sil, 0.96);
-        const peakX = pos.x + (peakSpan.leftX + peakSpan.rightX) * 0.5;
-        const peakY = pos.y + vis.peakRelY;
-        sGfx
-          .moveTo(deckL + 2, deckY)
-          .lineTo(peakX, peakY)
-          .lineTo(deckR - 2, deckY)
-          .stroke({ color: timberLight, width: 1.75, alpha: 0.92 * sa });
-        for (const frac of [0.33, 0.67]) {
-          const rx = deckL + 2 + (deckR - deckL - 4) * frac;
-          sGfx
-            .moveTo(rx, deckY)
-            .lineTo(peakX, peakY)
-            .stroke({ color: timberCol, width: 1.15, alpha: 0.78 * sa });
-        }
-        sGfx
-          .moveTo((deckL + 2 + peakX) * 0.5, (deckY + peakY) * 0.5)
-          .lineTo((deckR - 2 + peakX) * 0.5, (deckY + peakY) * 0.5)
-          .stroke({ color: timberLight, width: 1.15, alpha: 0.8 * sa });
-      }
-    }
-
-    // 6. Active site dust / hammer sparks + peak-aligned progress bar
+    // 3. Soft painterly dust puffs & sawdust/mortar flecks (no vector scaffolding)
     const isBuildPaused = Boolean(b.constructionPaused);
-    if (!isBuildPaused && animState.isProducing) {
-      const midActiveX = pos.x + (vis.activeLeftX + vis.activeRightX) * 0.5;
-      if (vis.stage === 'digging') {
+    if (!isBuildPaused && (animState.isProducing || vis.transitionDust > 0.05)) {
+      const dustTint = vis.stage === 'digging' ? 0xd5be96 : 0xe8dcc2;
+      const baseAlpha = animState.isProducing ? 0.30 : 0.12;
+      for (let pi = 0; pi < 3; pi++) {
+        const phase = (this.wallElapsed * 0.58 + pi * 0.33 + b.index * 0.19) % 1;
+        const frame = Math.min(3, Math.floor(phase * 4));
+        const dTex = this.sprites.get(`smoke_wisp_${frame}`);
+        if (dTex === Texture.EMPTY) continue;
+        const spreadX = (pi - 1) * 14 * vis.siteScale + Math.sin(this.wallElapsed * 1.9 + b.index + pi * 2.1) * 4;
+        const dSp = this.worldPool.acquire(dTex);
+        resetSp(dSp);
+        dSp.anchor.set(0.5, 0.72);
+        dSp.position.set(pos.x + spreadX, pos.y + vis.workZoneRelY - phase * 11);
+        dSp.scale.set((0.48 + phase * 0.34) * vis.siteScale);
+        dSp.tint = visible ? dustTint : 0x9aa8b8;
+        dSp.alpha = Math.min(0.62, (baseAlpha + vis.transitionDust * 0.36) * Math.sin(phase * Math.PI));
+        dSp.zIndex = isoDepth(b.x, b.y, 22.0 + pi * 0.05);
+      }
+      if (animState.isProducing) {
+        const fleckColor = vis.stage === 'digging' ? 0xc4b08b : 0xf2d99a;
+        const swayX = Math.sin(this.simElapsed * 5.2 + b.index) * 10 * vis.siteScale;
+        this.drawWorkshopFleck(pos.x + swayX, pos.y + vis.workZoneRelY, fleckColor, b.index);
         this.drawWorkshopFleck(
-          midActiveX + Math.sin(this.simElapsed * 6 + b.index) * 8,
-          pos.y + 1,
-          0xc4b08b,
-          b.index,
-        );
-      } else {
-        this.drawWorkshopFleck(
-          midActiveX + Math.cos(this.simElapsed * 5.5 + b.index) * 8,
-          deckY - 1,
-          0xf7d26c,
-          b.index,
+          pos.x - swayX * 0.65,
+          pos.y + vis.workZoneRelY + 4,
+          0xe6d3aa,
+          b.index + 7,
         );
       }
     }
 
+    // 4. Stage-tracking progress bar & pause pill
     const barW = 36;
     const barX = pos.x - barW / 2;
-    const barY = pos.y + Math.min(-34, vis.peakRelY - 8);
+    const barY = pos.y + vis.barRelY;
     if (isBuildPaused) {
       const pillW = 14;
       const pillH = 12;
@@ -3307,7 +3206,6 @@ export class IsoWorldRenderer {
     this.fogOverlay?.dispose();
     this.fogOverlay = null;
     this.roundedTiles.dispose();
-    this.sprites.disposeSlices();
     this.destroyApp();
   }
 }
