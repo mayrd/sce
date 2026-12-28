@@ -790,4 +790,87 @@ describe('Economy — deferred-material construction (Settlers IV)', () => {
     expect(distantMatch!.demand.buildingIndex).toBe(castle.index);
     expect(distantMatch!.item.type).toBe(ResourceType.Wood);
   });
+
+  test('getWarehouseStored & consumeFromWarehouse deduct atomically from the target warehouse only', () => {
+    const map = makeBuildableMap(24, 24, 1);
+    const economy = new Economy();
+    economy.resources.fill(0);
+
+    const castle = economy.tryPlaceBuilding(BuildingType.Castle, 10, 10, map, 1)!;
+    const yard = economy.tryPlaceBuilding(BuildingType.StorageYard, 14, 10, map, 1)!;
+    const barracks = economy.tryPlaceBuilding(BuildingType.Barracks, 18, 10, map, 1)!;
+    castle.constructionProgress = 1.0;
+    yard.constructionProgress = 1.0;
+    barracks.constructionProgress = 1.0;
+
+    economy.addResource(ResourceType.Gold, 6, 1);
+    economy.depositBuildingInput(castle, ResourceType.Gold, 2);
+    economy.depositBuildingInput(yard, ResourceType.Gold, 4);
+
+    expect(economy.getWarehouseStored(castle, ResourceType.Gold)).toBe(2);
+    expect(economy.getWarehouseStored(yard, ResourceType.Gold)).toBe(4);
+    expect(economy.getWarehouseStored(barracks, ResourceType.Gold)).toBe(0);
+
+    // Rejects overdraw without touching Castle, StorageYard, or global stock
+    expect(economy.consumeFromWarehouse(castle, ResourceType.Gold, 3)).toBe(false);
+    expect(economy.getWarehouseStored(castle, ResourceType.Gold)).toBe(2);
+    expect(economy.getWarehouseStored(yard, ResourceType.Gold)).toBe(4);
+    expect(economy.getResource(ResourceType.Gold, 1)).toBe(6);
+
+    // Zero-cost consume is a no-op success; non-warehouse fails
+    expect(economy.consumeFromWarehouse(castle, ResourceType.Gold, 0)).toBe(true);
+    expect(economy.consumeFromWarehouse(barracks, ResourceType.Gold, 1)).toBe(false);
+
+    // Valid consume decrements Castle + global stock while keeping StorageYard untouched
+    expect(economy.consumeFromWarehouse(castle, ResourceType.Gold, 2)).toBe(true);
+    expect(economy.getWarehouseStored(castle, ResourceType.Gold)).toBe(0);
+    expect(economy.getWarehouseStored(yard, ResourceType.Gold)).toBe(4);
+    expect(economy.getResource(ResourceType.Gold, 1)).toBe(4);
+  });
+
+  test('routes Gold and faction drinks to Castle warehouse ahead of a closer StorageYard (unless blocked in Castle)', () => {
+    const map = makeBuildableMap(32, 32, 1);
+    const economy = new Economy();
+    economy.resources.fill(0);
+
+    const castle = economy.tryPlaceBuilding(BuildingType.Castle, 6, 10, map, 1)!;
+    const yard = economy.tryPlaceBuilding(BuildingType.StorageYard, 14, 10, map, 1)!;
+    castle.constructionProgress = 1.0;
+    castle.isActive = true;
+    yard.constructionProgress = 1.0;
+    yard.isActive = true;
+
+    economy.tick(1.0);
+    // Gold crate placed closer to StorageYard (dist 4) than Castle (dist 12)
+    economy.logistics.spawnItem(ResourceType.Gold, 18, 10);
+    const goldMatch = economy.logistics.matchDemand();
+    expect(goldMatch).not.toBeNull();
+    expect(goldMatch!.demand.buildingIndex).toBe(castle.index);
+    expect(goldMatch!.demand.priority).toBe(4);
+
+    // Wine crate also prioritizes Castle ahead of closer StorageYard
+    economy.logistics.removeItem(goldMatch!.item.id);
+    economy.logistics.spawnItem(ResourceType.Wine, 18, 10);
+    const wineMatch = economy.logistics.matchDemand();
+    expect(wineMatch).not.toBeNull();
+    expect(wineMatch!.demand.buildingIndex).toBe(castle.index);
+    expect(wineMatch!.demand.priority).toBe(4);
+
+    // Non-promotion Wood crate still goes to the closer StorageYard
+    economy.logistics.removeItem(wineMatch!.item.id);
+    economy.logistics.spawnItem(ResourceType.Wood, 18, 10);
+    const woodMatch = economy.logistics.matchDemand();
+    expect(woodMatch).not.toBeNull();
+    expect(woodMatch!.demand.buildingIndex).toBe(yard.index);
+    expect(woodMatch!.demand.priority).toBe(3);
+
+    // When Gold is blocked in the Castle, Gold falls back to StorageYard
+    economy.logistics.removeItem(woodMatch!.item.id);
+    economy.setStorageResourceAllowed(castle.index, ResourceType.Gold, false);
+    economy.tick(1.0);
+    economy.logistics.spawnItem(ResourceType.Gold, 18, 10);
+    const fallbackMatch = economy.logistics.matchDemand();
+    expect(fallbackMatch).not.toBeNull();
+    expect(fallbackMatch!.demand.buildingIndex).toBe(yard.index);
+  });
 });

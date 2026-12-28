@@ -398,6 +398,9 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
       seat.nation === 'incas' ? 8 : seat.nation === 'greeks' ? 6 : 4;
 
     const castle = addBuilding(eco, BuildingType.Castle, a.x, a.y, seat.playerId);
+    if (stock[ResourceType.Gold] > 0) {
+      eco.depositBuildingInput(castle, ResourceType.Gold, stock[ResourceType.Gold]);
+    }
     const castleStance = seat.kind === 'human' ? UnitStance.Defensive : UnitStance.StandGround;
     if (seat.kind === 'human') {
       garrisonStartingSoldier(loop, castle, UnitKind.Swordsman, seat.playerId, castleStance);

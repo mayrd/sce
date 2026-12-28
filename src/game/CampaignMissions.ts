@@ -506,6 +506,9 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   const p1X = isCh1 ? 18 : 20;
   const p1Y = isCh1 ? 18 : 20;
   const p1Castle = addBuilding(eco, BuildingType.Castle, p1X, p1Y, 1);
+  if (stock1[ResourceType.Gold] > 0) {
+    eco.depositBuildingInput(p1Castle, ResourceType.Gold, stock1[ResourceType.Gold]);
+  }
   // S2×S4 hybrid warfare: all starting soldiers are stationed inside the Castle HQ (0 loose)
   garrisonSoldier(loop, p1Castle, UnitKind.Swordsman, 1, UnitStance.Defensive);
   garrisonSoldier(loop, p1Castle, UnitKind.Swordsman, 1, UnitStance.Defensive);

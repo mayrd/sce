@@ -112,6 +112,8 @@ export interface SelectedBuildingSnapshot {
   hasCastleSpace: boolean;
   towerMedicine: TowerMedicineStatus | null;
   castlePromotionGroups: CastlePromotionGroup[];
+  castleGoldStored: number;
+  castleDrinkStored: number;
   assaultPlan: TowerAssaultSummary | null;
   workArea: { x: number; y: number } | null;
   status: BuildingHealthStatus;

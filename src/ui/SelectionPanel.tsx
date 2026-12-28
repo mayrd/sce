@@ -298,22 +298,34 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           <div class="m-prod-card m-war-card" data-testid="castle-promotion-card">
             <div class="m-prod-top">
               <span class="m-prod-lbl">{t('m.castle.promoTitle')}</span>
-              <span class="m-war-stock">
-                <span class="m-prod-chip">
+              <span class="m-war-stock" title={t('m.castle.promoStockHint')}>
+                <span class="m-prod-chip" data-testid="castle-promo-gold">
                   <ResourceIcon resource={ResourceType.Gold} size={13} />
-                  <b>{state.resources[ResourceType.Gold] ?? 0}</b>
+                  <b>{b.castleGoldStored}</b>
                 </span>
                 {(() => {
                   const drinkRes = getMedicineResourceForNation(state.nation);
                   return (
-                    <span class="m-prod-chip">
+                    <span class="m-prod-chip" data-testid="castle-promo-drink">
                       <ResourceIcon resource={drinkRes} size={13} />
-                      <b>{state.resources[drinkRes] ?? 0}</b>
+                      <b>{b.castleDrinkStored}</b>
                     </span>
                   );
                 })()}
               </span>
             </div>
+            {(() => {
+              const drinkRes = getMedicineResourceForNation(state.nation);
+              const needsExternal =
+                b.castlePromotionGroups.some((g) => g.nextRank !== null && !g.canAfford) &&
+                ((state.resources[ResourceType.Gold] ?? 0) > b.castleGoldStored ||
+                  (state.resources[drinkRes] ?? 0) > b.castleDrinkStored);
+              return needsExternal ? (
+                <div class="m-vein-hint" data-testid="castle-promo-warehouse-hint">
+                  {t('m.castle.promoStockHint')}
+                </div>
+              ) : null;
+            })()}
             {b.castlePromotionGroups.length === 0 ? (
               <div class="m-vein-hint">{t('m.castle.noSoldiers')}</div>
             ) : (

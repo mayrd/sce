@@ -145,6 +145,12 @@ export function createRomanSkirmish(config: SkirmishConfig = DEFAULT_CONFIG): Ga
   const px = Math.floor(map.width * 0.28);
   const py = Math.floor(map.height * 0.28);
   const p1Castle = addCompletedBuilding(eco, BuildingType.Castle, px, py, PLAYER_ID);
+  if (eco.resources[ResourceType.Gold] > 0) {
+    eco.depositBuildingInput(p1Castle, ResourceType.Gold, eco.resources[ResourceType.Gold]);
+  }
+  if (eco.resources[ResourceType.Mead] > 0) {
+    eco.depositBuildingInput(p1Castle, ResourceType.Mead, eco.resources[ResourceType.Mead]);
+  }
 
   // Starting Castle garrison (3 Swordsmen + 2 Bowmen = 5; 0 loose soldiers on meadow)
   for (const kind of [

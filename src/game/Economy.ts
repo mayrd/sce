@@ -600,6 +600,34 @@ export class Economy {
     }));
   }
 
+  /** Return how many units of `resource` are physically stored inside a warehouse (`inputBuffer`). */
+  getWarehouseStored(building: BuildingData, resource: ResourceType): number {
+    if (!this.isStorageBuilding(building.kind)) return 0;
+    return Math.max(0, building.inputBuffer[resource as number] ?? 0);
+  }
+
+  /**
+   * Consume `amount` units of `resource` directly from a specific warehouse's physical
+   * inventory (`building.inputBuffer`) and decrement the owner's global stockpile in sync
+   * without withdrawing from other warehouses.
+   */
+  consumeFromWarehouse(
+    building: BuildingData,
+    resource: ResourceType,
+    amount: number,
+  ): boolean {
+    const need = Math.max(0, Math.floor(amount));
+    if (need === 0) return true;
+    if (!this.isStorageBuilding(building.kind)) return false;
+    const disc = resource as number;
+    const stored = building.inputBuffer[disc] ?? 0;
+    if (stored < need) return false;
+    building.inputBuffer[disc] = stored - need;
+    const stock = this.getStockpile(building.ownerId);
+    stock[disc] = Math.max(0, (stock[disc] ?? 0) - need);
+    return true;
+  }
+
   /** Register warehouse positions (Castle/StorageYard/Storehouse) for priority routing when complete */
   registerStorageYards(): void {
     for (const building of this.buildings) {
@@ -625,8 +653,15 @@ export class Economy {
         // Castles (3x3 footprint, arrivalDist = 3.4) use minItemDistSq = 13 so carriers never
         // loop starting crates beside the Castle or freshly dispatched perimeter crates.
         const minItemDistSq = building.kind === BuildingType.Castle ? 13 : 9;
+        const isCastle = building.kind === BuildingType.Castle;
         for (const r of ALL_RESOURCES) {
           if (building.storageAllowed?.[r] === false) continue;
+          const isCastlePromoGood =
+            isCastle &&
+            (r === ResourceType.Gold ||
+              r === ResourceType.Wine ||
+              r === ResourceType.Mead ||
+              r === ResourceType.Tequila);
           this.logistics.registerDemand(
             building.index,
             r,
@@ -635,6 +670,7 @@ export class Economy {
             building.y,
             true, // isStorageYard = true
             minItemDistSq,
+            isCastlePromoGood ? 4 : 3,
           );
         }
       }

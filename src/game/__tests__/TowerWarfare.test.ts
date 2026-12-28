@@ -125,20 +125,34 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     expect(hitVsGeneral.damage).toBeLessThan(22);
   });
 
-  test('promotes stationed soldiers strictly inside the starting Castle using Gold (0->3) and Gold + Wine for General (3->4)', () => {
+  test('promotes stationed soldiers strictly inside the starting Castle using Gold (0->3) and Gold + Wine for General (3->4) from the Castle warehouse', () => {
     const loop = new GameLoop(makeFlatMap(32, 32));
     const castle = addBuilding(loop, BuildingType.Castle, 10, 10, 1);
+    const yard = addBuilding(loop, BuildingType.StorageYard, 14, 10, 1);
     const tower = addBuilding(loop, BuildingType.GuardTower, 16, 10, 1);
     const castleSw = stationSoldier(loop, castle, UnitKind.Swordsman, 0);
     const towerSw = stationSoldier(loop, tower, UnitKind.Swordsman, 0);
 
-    // Fails inside a GuardTower even with plenty of Gold & Wine
+    // Fails inside a GuardTower even with plenty of Gold & Wine in Castle warehouse
     loop.economy.addResource(ResourceType.Gold, 15, 1);
     loop.economy.addResource(ResourceType.Wine, 2, 1);
+    loop.economy.depositBuildingInput(castle, ResourceType.Gold, 15);
+    loop.economy.depositBuildingInput(castle, ResourceType.Wine, 2);
     expect(promoteCastleSoldier(loop.economy, loop.unitManager, tower.index, 1, UnitKind.Swordsman, 0, 'romans').ok).toBe(false);
     expect(towerSw.rank).toBe(0);
 
-    // Ranks 0 -> 1 -> 2 -> 3 require ONLY Gold (even with 0 Wine)
+    // Fails when Gold exists only in global stock or inside a separate StorageYard (not Castle)
+    castle.inputBuffer[ResourceType.Gold] = 0;
+    castle.inputBuffer[ResourceType.Wine] = 0;
+    loop.economy.depositBuildingInput(yard, ResourceType.Gold, 5);
+    loop.economy.depositBuildingInput(yard, ResourceType.Wine, 2);
+    expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, 0, 'romans').ok).toBe(false);
+    expect(castleSw.rank).toBe(0);
+    expect(loop.economy.getWarehouseStored(yard, ResourceType.Gold)).toBe(5);
+    expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(15);
+
+    // Ranks 0 -> 1 -> 2 -> 3 require ONLY Gold physically stored in Castle (even with 0 Wine)
+    loop.economy.depositBuildingInput(castle, ResourceType.Gold, 15);
     loop.economy.removeResource(ResourceType.Wine, 2, 1);
     for (let r = 0; r < 3; r++) {
       const res = promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, r, 'romans');
@@ -146,25 +160,35 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
       expect(res.newRank).toBe(r + 1);
     }
     expect(castleSw.rank).toBe(3);
-    expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(9); // 15 - (1+2+3)
+    expect(loop.economy.getWarehouseStored(castle, ResourceType.Gold)).toBe(9); // 15 - (1+2+3)
+    expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(9);
+    expect(loop.economy.getWarehouseStored(yard, ResourceType.Gold)).toBe(5);
 
-    // Final rank 3 -> 4 (General) requires 4 Gold + 2 Wine for Romans
-    expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, 3, 'romans').ok).toBe(false);
+    // Final rank 3 -> 4 (General) fails if Wine is only in StorageYard / global stock
     loop.economy.addResource(ResourceType.Wine, 2, 1);
+    expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, 3, 'romans').ok).toBe(false);
+    expect(castleSw.rank).toBe(3);
+    expect(loop.economy.getWarehouseStored(castle, ResourceType.Gold)).toBe(9);
+
+    // Once 2 Wine is stored inside Castle warehouse, General promotion succeeds
+    loop.economy.depositBuildingInput(castle, ResourceType.Wine, 2);
     const finalRes = promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, 3, 'romans');
     expect(finalRes.ok).toBe(true);
     expect(finalRes.newRank).toBe(4);
     expect(castleSw.rank).toBe(4);
     expect(castleSw.hp).toBe(400);
-    expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(5); // 9 - 4
+    expect(loop.economy.getWarehouseStored(castle, ResourceType.Gold)).toBe(5); // 9 - 4
+    expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(5);
+    expect(loop.economy.getWarehouseStored(castle, ResourceType.Wine)).toBe(0);
     expect(loop.economy.getResource(ResourceType.Wine, 1)).toBe(0);
 
     // Cannot promote past Rank 4
     expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Swordsman, 4, 'romans').ok).toBe(false);
 
-    // Rank 0 -> 1 still succeeds with 0 Wine/Beer as long as Gold is available
+    // Rank 0 -> 1 still succeeds with 0 Wine/Beer as long as Gold is in Castle warehouse
     stationSoldier(loop, castle, UnitKind.Bowman, 0);
     expect(promoteCastleSoldier(loop.economy, loop.unitManager, castle.index, 1, UnitKind.Bowman, 0, 'romans').ok).toBe(true);
+    expect(loop.economy.getWarehouseStored(castle, ResourceType.Gold)).toBe(4);
     expect(loop.economy.getResource(ResourceType.Gold, 1)).toBe(4);
   });
 
