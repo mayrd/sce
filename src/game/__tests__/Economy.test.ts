@@ -371,12 +371,15 @@ describe('Economy — StorageYard capacity', () => {
     expect(economy.storageCapacity).toBe(50);
   });
 
-  test('StorageYard increases capacity to 100 after tick', () => {
+  test('StorageYard increases capacity to 100 after buildTime ticks', () => {
     const economy = new Economy();
     const map = makeBuildableMap(10, 10, 1);
-    // StorageYard builds instantly (buildTime=0 in types.ts)
-    economy.tryPlaceBuilding(BuildingType.StorageYard, 3, 3, map, 1)!;
-    economy.tick(1.0); // triggers recalculation
+    const yard = economy.tryPlaceBuilding(BuildingType.StorageYard, 3, 3, map, 1)!;
+    economy.tick(1.0);
+    expect(yard.constructionProgress).toBeLessThan(1.0);
+    expect(economy.storageCapacity).toBe(Economy.BASE_STORAGE);
+    for (let i = 0; i < 30; i++) economy.tick(1.0);
+    expect(yard.constructionProgress).toBe(1.0);
     expect(economy.storageCapacity).toBe(Economy.BASE_STORAGE + Economy.STORAGE_PER_YARD);
   });
 
@@ -385,7 +388,7 @@ describe('Economy — StorageYard capacity', () => {
     const map = makeBuildableMap(10, 10, 1);
     economy.tryPlaceBuilding(BuildingType.StorageYard, 3, 3, map, 1)!;
     economy.tryPlaceBuilding(BuildingType.StorageYard, 8, 3, map, 1)!;
-    economy.tick(1.0);
+    for (let i = 0; i < 30; i++) economy.tick(1.0);
     expect(economy.storageCapacity).toBe(Economy.BASE_STORAGE + 2 * Economy.STORAGE_PER_YARD);
   });
 
@@ -394,7 +397,7 @@ describe('Economy — StorageYard capacity', () => {
     const map = makeBuildableMap(10, 10, 1);
     // One StorageYard → cap = 50 + 50 = 100
     economy.tryPlaceBuilding(BuildingType.StorageYard, 3, 3, map, 1)!;
-    economy.tick(1.0);
+    for (let i = 0; i < 30; i++) economy.tick(1.0);
 
     economy.addResource(ResourceType.Gold, 90);
     const added = economy.addResource(ResourceType.Gold, 20);
@@ -406,6 +409,8 @@ describe('Economy — StorageYard capacity', () => {
     const economy = new Economy();
     const map = makeBuildableMap(10, 10, 1);
     const yard = economy.tryPlaceBuilding(BuildingType.StorageYard, 3, 3, map, 1)!;
+    yard.constructionProgress = 1.0;
+    yard.isActive = true;
     yard.inputBuffer[ResourceType.Wood] = 7;
     yard.inputBuffer[ResourceType.Stone] = 3;
 
@@ -731,9 +736,10 @@ describe('Economy — deferred-material construction (Settlers IV)', () => {
     economy.tick(1.0);
     expect(economy.storageCapacity).toBe(Economy.BASE_STORAGE);
 
-    // Adding a StorageYard still raises global storageCapacity by STORAGE_PER_YARD
-    economy.tryPlaceBuilding(BuildingType.StorageYard, 12, 6, map, 1)!;
-    economy.tick(1.0);
+    // Adding a StorageYard still raises global storageCapacity by STORAGE_PER_YARD once built
+    const yard = economy.tryPlaceBuilding(BuildingType.StorageYard, 12, 6, map, 1)!;
+    for (let i = 0; i < 30; i++) economy.tick(1.0);
+    expect(yard.constructionProgress).toBe(1.0);
     expect(economy.storageCapacity).toBe(Economy.BASE_STORAGE + Economy.STORAGE_PER_YARD);
 
     // Inventory exposes all 23 goods; allow/block filters and persistence work

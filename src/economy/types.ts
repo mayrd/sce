@@ -586,50 +586,100 @@ export function requiresSettler(kind: BuildingType): boolean {
   );
 }
 
-/** Ticks to construct this building */
+/** Ticks to construct this building (all non-Castle buildings require non-zero build time). */
 export function buildTime(kind: BuildingType): number {
   switch (kind) {
     case BuildingType.Castle: return 0;
-    case BuildingType.Storehouse: return 50;
     case BuildingType.Farm:
     case BuildingType.Fisherman:
     case BuildingType.Woodcutter:
       return 20;
+    case BuildingType.Waterworks:
+    case BuildingType.DarkGarden:
+      return 25;
     case BuildingType.Stonecutter:
     case BuildingType.Sawmill:
-      return 30;
-    case BuildingType.Mine: return 40;
-    case BuildingType.Toolsmith:
-    case BuildingType.Bakery:
-      return 35;
-    case BuildingType.Brewery:
-    case BuildingType.Winery:
-      return 32;
     case BuildingType.Butcher:
+    case BuildingType.Slaughterhouse:
     case BuildingType.Mill:
     case BuildingType.SheepRanch:
     case BuildingType.PigRanch:
     case BuildingType.GoatRanch:
     case BuildingType.GooseRanch:
     case BuildingType.DonkeyRanch:
+    case BuildingType.RoadLayer:
+    case BuildingType.MushroomFarm:
+    case BuildingType.Forester:
+    case BuildingType.Healer:
+    case BuildingType.StorageYard:
+    case BuildingType.SmallResidence:
+    case BuildingType.Vineyard:
+    case BuildingType.Apiary:
+    case BuildingType.MeadMaker:
+    case BuildingType.AgaveFarm:
+    case BuildingType.Distillery:
+    case BuildingType.OilPress:
+    case BuildingType.PowderMill:
+    case BuildingType.TrojanFarm:
       return 30;
-    case BuildingType.Weaponsmith: return 50;
-    case BuildingType.Waterworks: return 25;
-    case BuildingType.Smelter: return 35;
-    case BuildingType.Barracks: return 40;
-    case BuildingType.GuardTower: return 40;
-    case BuildingType.Fortress: return 80;
-    case BuildingType.SiegeWorkshop: return 60;
-    case BuildingType.Shipyard: return 50;
-    case BuildingType.RoadLayer: return 30;
-    case BuildingType.DarkTemple: return 50;
-    case BuildingType.DarkGarden: return 25;
-    case BuildingType.MushroomFarm: return 30;
-    case BuildingType.SanctuaryOfMorbus: return 45;
-    case BuildingType.SanctuaryOfPestilence: return 45;
-    case BuildingType.DarkFortress: return 80;
-    case BuildingType.DemonGate: return 60;
-    default: return 0;
+    case BuildingType.Brewery:
+    case BuildingType.Winery:
+      return 32;
+    case BuildingType.Toolsmith:
+    case BuildingType.Bakery:
+    case BuildingType.Smelter:
+    case BuildingType.IronSmelter:
+    case BuildingType.GoldSmelter:
+    case BuildingType.SmallTemple:
+    case BuildingType.TempleOfBacchus:
+      return 35;
+    case BuildingType.Mine:
+    case BuildingType.GoldMine:
+    case BuildingType.CoalMine:
+    case BuildingType.IronOreMine:
+    case BuildingType.SulfurMine:
+    case BuildingType.Barracks:
+    case BuildingType.GuardTower:
+    case BuildingType.MediumResidence:
+    case BuildingType.Marketplace:
+    case BuildingType.LandingDock:
+    case BuildingType.WeaponFoundry:
+    case BuildingType.TempleOfChac:
+    case BuildingType.Runestone:
+      return 40;
+    case BuildingType.SanctuaryOfMorbus:
+    case BuildingType.SanctuaryOfPestilence:
+      return 45;
+    case BuildingType.Storehouse:
+    case BuildingType.Weaponsmith:
+    case BuildingType.Shipyard:
+    case BuildingType.DarkTemple:
+    case BuildingType.LargeResidence:
+    case BuildingType.MeadHall:
+    case BuildingType.OracleOfApollo:
+    case BuildingType.SanctuaryOfMinerva:
+    case BuildingType.SanctuaryOfVulcan:
+    case BuildingType.SanctuaryOfOdin:
+    case BuildingType.SanctuaryOfThor:
+    case BuildingType.SanctuaryOfFreya:
+    case BuildingType.SanctuaryOfKukulkan:
+    case BuildingType.SanctuaryOfQuetzalcoatl:
+    case BuildingType.SanctuaryOfHuitzilopochtli:
+    case BuildingType.SanctuaryOfArtemis:
+    case BuildingType.SanctuaryOfPoseidon:
+    case BuildingType.SanctuaryOfApollo:
+      return 50;
+    case BuildingType.SiegeWorkshop:
+    case BuildingType.DemonGate:
+    case BuildingType.LargeTemple:
+    case BuildingType.Colosseum:
+    case BuildingType.Observatory:
+    case BuildingType.Amphitheater:
+      return 60;
+    case BuildingType.Fortress:
+    case BuildingType.DarkFortress:
+      return 80;
+    default: return 30;
   }
 }
 

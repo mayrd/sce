@@ -5,7 +5,7 @@
  * (BuildingType, ResourceType, UnitKind, Terrain) to exact atlas texture keys.
  */
 
-import { Assets, Rectangle, Spritesheet, Texture } from 'pixi.js';
+import { Assets, Spritesheet, Texture } from 'pixi.js';
 import {
   FACTION_BUILDING_ATLASES,
   FACTION_UNIT_ATLASES,
@@ -31,7 +31,6 @@ import { resolveUnitSpriteKey, type CanonicalWalkDir } from './IsoAnimationMath'
 
 export class IsoSpriteBank {
   private textures = new Map<string, Texture>();
-  private sliceCache = new Map<string, Texture>();
   private loaded = false;
   private loadedFactions = new Set<SpriteBuildingNation>();
 
@@ -132,54 +131,6 @@ export class IsoSpriteBank {
     return buildingSpriteKey(kind, nation);
   }
 
-  /**
-   * Return a cached vertical slice of a finished building texture clipped from `cropTopPx`
-   * down to the sprite bottom, preserving `orig` anchor alignment so construction grows
-   * upward inside the target building's exact footprint and silhouette.
-   */
-  buildingConstructionSlice(key: string, cropTopPx: number): Texture {
-    const baseTex = this.get(key);
-    if (baseTex === Texture.EMPTY || !baseTex.source) return baseTex;
-
-    const orig = baseTex.orig;
-    const frame = baseTex.frame;
-    const maxTop = Math.max(0, orig.height - 2);
-    // Quantize to 0.5px increments (1 physical px at @2x retina) for stable cache hits
-    const qTop = Math.round(Math.max(0, Math.min(maxTop, cropTopPx)) * 2) / 2;
-    if (qTop <= 0.5) return baseTex;
-
-    const cacheKey = `${key}:s${qTop}`;
-    const cached = this.sliceCache.get(cacheKey);
-    if (cached) return cached;
-
-    const trim = baseTex.trim ?? new Rectangle(0, 0, frame.width, frame.height);
-    const frameTopInOrig = trim.y;
-    const frameBottomInOrig = trim.y + frame.height;
-    const visTop = Math.max(qTop, frameTopInOrig);
-    const visH = frameBottomInOrig - visTop;
-    if (visH <= 0.5) {
-      return Texture.EMPTY;
-    }
-
-    const offsetFromFrameTop = visTop - frameTopInOrig;
-    const slice = new Texture({
-      source: baseTex.source,
-      frame: new Rectangle(frame.x, frame.y + offsetFromFrameTop, frame.width, visH),
-      orig: new Rectangle(0, 0, orig.width, orig.height),
-      trim: new Rectangle(trim.x, visTop, frame.width, visH),
-    });
-    this.sliceCache.set(cacheKey, slice);
-    return slice;
-  }
-
-  /** Destroy derived vertical slice textures without destroying shared atlas TextureSources. */
-  disposeSlices(): void {
-    for (const tex of this.sliceCache.values()) {
-      tex.destroy(false);
-    }
-    this.sliceCache.clear();
-  }
-
   /** Map BuildingType + faction + constructionProgress to sprite texture. */
   buildingTexture(
     kind: BuildingType,
@@ -190,10 +141,14 @@ export class IsoSpriteBank {
     if (constructionProgress < 1.0) {
       const sil = getBuildingSilhouette(key);
       const vis = computeConstructionVisuals(sil, constructionProgress);
-      if (vis.revealFrac <= 0) {
-        return this.get('construct_0');
+      if (vis.finishedSpriteAlpha >= 0.5) {
+        return this.get(key);
       }
-      return this.buildingConstructionSlice(key, vis.cropTopPx);
+      const stageKey =
+        vis.nextSpriteAlpha >= 0.5 && vis.nextSpriteKey
+          ? vis.nextSpriteKey
+          : (vis.baseSpriteKey ?? 'construct_0');
+      return this.get(stageKey);
     }
     return this.get(key);
   }
