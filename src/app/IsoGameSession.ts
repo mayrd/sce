@@ -10,7 +10,7 @@
  */
 
 import { GameLoop } from '../game/GameLoop';
-import { Economy } from '../game/Economy';
+import { Economy, getBuildingVisualNation } from '../game/Economy';
 import { WildlifeSim } from '../game/WildlifeSim';
 import {
   CouchMatchConfig,
@@ -290,7 +290,12 @@ export class IsoGameSession {
 
   async start(): Promise<void> {
     const activeFactions = [
-      ...new Set(Object.values(this.loop.seatNations).map((n) => spriteNationKey(n))),
+      ...new Set([
+        ...Object.values(this.loop.seatNations).map((n) => spriteNationKey(n)),
+        ...this.loop.economy.buildings
+          .filter((b) => Boolean(b.visualNation))
+          .map((b) => spriteNationKey(b.visualNation!)),
+      ]),
     ];
     await this.renderer.init(this.canvas, activeFactions);
     if (this.disposed) return;
@@ -1846,7 +1851,7 @@ export class IsoGameSession {
         continue;
       }
       const pos = tileToIso(b.x, b.y, hf.getTileElevation(b.x, b.y));
-      const seatNation = spriteNationKey(this.loop.seatNations[b.ownerId] ?? 'romans');
+      const seatNation = spriteNationKey(getBuildingVisualNation(b, this.loop.seatNations));
       const silhouette = getBuildingSilhouette(buildingSpriteKey(b.kind, seatNation));
       buildings.push({
         index: b.index,

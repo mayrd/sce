@@ -11,7 +11,7 @@
  */
 
 import { Graphics, Sprite, Texture } from 'pixi.js';
-import { getPlayerColor, type SpriteBuildingNation } from '../app/AssetManifest';
+import { getPlayerColor, spriteNationKey, type SpriteBuildingNation } from '../app/AssetManifest';
 import { BuildingType, ResourceType, buildingInputs } from '../economy/types';
 import type { BuildingData } from '../game/Economy';
 import { MINE_FOODS, isFoodMine } from '../game/Economy';
@@ -633,12 +633,13 @@ export class BuildingAnimRenderer {
     nation: SpriteBuildingNation,
     flagTile: { x: number; y: number },
   ): void {
+    const ownerNation = spriteNationKey(loop.seatNations[b.ownerId] ?? nation);
     const inputKinds = isFoodMine(b.kind)
       ? MINE_FOODS
       : b.kind === BuildingType.Barracks
         ? [ResourceType.Weapons]
         : isTowerBuilding(b.kind)
-          ? [getMedicineResourceForNation(nation)]
+          ? [getMedicineResourceForNation(ownerNation)]
           : buildingInputs(b.kind).map((i) => i.resource);
     if (inputKinds.length === 0) return;
 

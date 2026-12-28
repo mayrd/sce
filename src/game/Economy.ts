@@ -70,6 +70,16 @@ export interface BuildingData {
   mineCartProgress?: number;
   /** Resource type currently heaped in the mine cart (null when empty). */
   mineCartOre?: ResourceType | null;
+  /** Original faction architectural style preserved across captures (e.g. 'romans', 'vikings'). */
+  visualNation?: string;
+}
+
+/** Resolve the architectural nation key for rendering/hit-testing a building (keeps original style after capture). */
+export function getBuildingVisualNation(
+  building: Pick<BuildingData, 'ownerId' | 'visualNation'>,
+  seatNations: Readonly<Record<number, string>>,
+): string {
+  return building.visualNation ?? seatNations[building.ownerId] ?? 'romans';
 }
 
 /** All food types accepted by mines (Settlers IV flexible mine food rule). */
@@ -1175,6 +1185,7 @@ export class Economy {
         constructionPaused: Boolean(b.constructionPaused),
         workCenterX: b.workCenterX,
         workCenterY: b.workCenterY,
+        visualNation: b.visualNation,
       })),
       logistics: this.logistics.getItems().map((it) => ({
         resource: it.type,
@@ -1286,6 +1297,10 @@ export class Economy {
             ? b.constructionDeferredPayment
             : undefined,
           constructionPaused: Boolean(b.constructionPaused),
+          visualNation:
+            typeof b.visualNation === 'string' && b.visualNation.trim().length > 0
+              ? b.visualNation
+              : undefined,
         };
       });
 

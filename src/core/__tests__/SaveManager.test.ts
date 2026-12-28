@@ -370,6 +370,11 @@ describe('SaveManager', () => {
       site.deliveredMaterials[EconResource.Planks] = 2;
       site.phase = 'materials';
 
+      const capturedTower = loop.economy.tryPlaceBuilding(BuildingType.GuardTower, 8, 8, loop.map, 1)!;
+      capturedTower.constructionProgress = 1.0;
+      capturedTower.isActive = true;
+      capturedTower.visualNation = 'romans';
+
       loop.economy.logistics.spawnItem(EconResource.Wood, 10, 10);
       loop.map.computeVisibility([{ x: 12, y: 12, radius: 5 }]);
       expect(loop.map.isExplored(12, 12)).toBe(true);
@@ -389,15 +394,21 @@ describe('SaveManager', () => {
       const restoredWc = loop2.economy.buildings.find((b) => b.kind === BuildingType.Woodcutter)!;
       expect(restoredWc.workCenterX).toBe(15);
       expect(restoredWc.workCenterY).toBe(14);
+      const restoredTower = loop2.economy.buildings.find((b) => b.kind === BuildingType.GuardTower)!;
+      expect(restoredTower.visualNation).toBe('romans');
       const restoredSite = loop2.constructionManager.sites.get(restoredWc.index);
       expect(restoredSite).toBeDefined();
       expect(restoredSite!.deliveredMaterials[EconResource.Planks]).toBe(2);
       expect(loop2.economy.logistics.getItems().some((it) => it.type === EconResource.Wood)).toBe(true);
 
-      // Legacy 'mayans' save migration -> 'incas' and missing seatColors defaults to 1..4
+      // Legacy 'mayans' save migration -> 'incas' (including captured building visualNation) and missing seatColors defaults to 1..4
       const raw = SaveManager.load(0)!;
       (raw as { nation: string; seatNations?: Record<number, string> }).nation = 'mayans';
       (raw as { seatNations?: Record<number, string> }).seatNations = { 1: 'mayans', 2: 'ottomans' };
+      const rawTower = (
+        raw.economy as { buildings: Array<{ kind: number; visualNation?: string }> }
+      ).buildings.find((b) => b.kind === BuildingType.GuardTower)!;
+      rawTower.visualNation = 'mayans';
       delete (raw as { seatColors?: Record<number, number> }).seatColors;
       localStorage.setItem('s4wn_save_slot_1', JSON.stringify(raw));
       const migrated = new GameLoop(new Map(16, 16));
@@ -405,6 +416,8 @@ describe('SaveManager', () => {
       expect(migrated.seatNations[1]).toBe('incas');
       expect(migrated.seatNations[2]).toBe('ottomans');
       expect(migrated.seatColors).toEqual({ 1: 1, 2: 2, 3: 3, 4: 4 });
+      const migratedTower = migrated.economy.buildings.find((b) => b.kind === BuildingType.GuardTower)!;
+      expect(migratedTower.visualNation).toBe('incas');
     });
   });
 });
