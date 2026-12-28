@@ -4,7 +4,6 @@ import { BuildingType, ResourceType } from '../economy/types';
 import { hasOutdoorWorkArea } from '../game/BuildCapabilities';
 import { mineKindForMineral } from '../game/GeologistSystem';
 import { buildingHousingCapacity, isResidenceBuilding } from '../game/HousingSystem';
-import { getMedicineResourceForNation } from '../game/TowerMedicine';
 import { isMilitaryGarrisonBuilding, isTowerBuilding } from '../game/TowerWarfare';
 import { UnitKind } from '../game/types';
 import { useTranslation } from '../i18n/i18n';
@@ -17,6 +16,7 @@ import {
   tSoldierRankAbility,
   tUnitActivity,
 } from '../i18n/gameNames';
+import { CastleMilitaryPanel } from './CastleMilitaryPanel';
 import { ResourceIcon, SettlerIcon } from './ResourceIcon';
 import { RankBadge } from './MenuIcons';
 
@@ -25,6 +25,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
   const [confirmDemolish, setConfirmDemolish] = useState(false);
   const [attackCount, setAttackCount] = useState(1);
   const [reserveFilter, setReserveFilter] = useState<'all' | 'swordsman' | 'bowman'>('all');
+  const [castleTab, setCastleTab] = useState<'storage' | 'military'>('storage');
 
   const b = state.selectedBuilding;
   const u = state.selectedUnits;
@@ -34,6 +35,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
   useEffect(() => {
     setConfirmDemolish(false);
     setReserveFilter('all');
+    setCastleTab('storage');
     if (b?.assaultPlan && b.assaultPlan.maxAttackers > 0) {
       setAttackCount(b.assaultPlan.maxAttackers);
     } else {
@@ -65,7 +67,6 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
     const hpPct = Math.round((b.hp / Math.max(1, b.maxHp)) * 100);
     const storageInv = isOwn && isComplete ? b.storageInventory : null;
     const totalStored = storageInv ? storageInv.reduce((sum, e) => sum + e.stored, 0) : 0;
-    const stockedEntries = storageInv ? storageInv.filter((e) => e.stored > 0) : [];
     const prod = isOwn ? b.production : null;
     const prodStateLabel = prod
       ? prod.activityState === 'producing'
@@ -122,6 +123,37 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
             </small>
           )}
         </div>
+
+        {isCastle && (
+          <div class="m-castle-tabs" role="tablist" data-testid="castle-tabs">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={castleTab === 'storage'}
+              class={`m-castle-tab-btn ${castleTab === 'storage' ? 'active' : ''}`}
+              data-testid="btn-castle-tab-storage"
+              onClick={() => setCastleTab('storage')}
+            >
+              <span>📦 {t('m.castle.tabStorage')}</span>
+              <small class="m-castle-tab-count">
+                {totalStored}/{b.storageCapacity}
+              </small>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={castleTab === 'military'}
+              class={`m-castle-tab-btn ${castleTab === 'military' ? 'active' : ''}`}
+              data-testid="btn-castle-tab-military"
+              onClick={() => setCastleTab('military')}
+            >
+              <span>⚔️ {t('m.castle.tabMilitary')}</span>
+              <small class="m-castle-tab-count">
+                {b.garrisonCount}/{b.garrisonCap}
+              </small>
+            </button>
+          </div>
+        )}
 
         {!isComplete && isOwn && b.constructionMaterials.length > 0 && (
           <div class="m-prod-card" data-testid="construction-materials">
@@ -274,7 +306,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           );
         })()}
 
-        {housingBonus > 0 && (
+        {housingBonus > 0 && (!isCastle || castleTab === 'storage') && (
           <div class="m-prod-card" data-testid="housing-info">
             <div class="m-prod-top">
               <span class="m-prod-lbl">{t('sel.housingTitle')}</span>
@@ -319,91 +351,11 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           </div>
         )}
 
-        {isCastle && (
-          <div class="m-prod-card m-war-card" data-testid="castle-promotion-card">
-            <div class="m-prod-top">
-              <span class="m-prod-lbl">{t('m.castle.promoTitle')}</span>
-              <span class="m-war-stock" title={t('m.castle.promoStockHint')}>
-                <span class="m-prod-chip" data-testid="castle-promo-gold">
-                  <ResourceIcon resource={ResourceType.Gold} size={13} />
-                  <b>{b.castleGoldStored}</b>
-                </span>
-                {(() => {
-                  const drinkRes = getMedicineResourceForNation(state.nation);
-                  return (
-                    <span class="m-prod-chip" data-testid="castle-promo-drink">
-                      <ResourceIcon resource={drinkRes} size={13} />
-                      <b>{b.castleDrinkStored}</b>
-                    </span>
-                  );
-                })()}
-              </span>
-            </div>
-            {(() => {
-              const drinkRes = getMedicineResourceForNation(state.nation);
-              const needsExternal =
-                b.castlePromotionGroups.some((g) => g.nextRank !== null && !g.canAfford) &&
-                ((state.resources[ResourceType.Gold] ?? 0) > b.castleGoldStored ||
-                  (state.resources[drinkRes] ?? 0) > b.castleDrinkStored);
-              return needsExternal ? (
-                <div class="m-vein-hint" data-testid="castle-promo-warehouse-hint">
-                  {t('m.castle.promoStockHint')}
-                </div>
-              ) : null;
-            })()}
-            {b.castlePromotionGroups.length === 0 ? (
-              <div class="m-vein-hint">{t('m.castle.noSoldiers')}</div>
-            ) : (
-              <div class="m-promo-list">
-                {b.castlePromotionGroups.map((g) => {
-                  const isMax = g.nextRank === null;
-                  const roleLabel = g.kind === 'swordsman' ? '⚔️' : '🏹';
-                  const unitKind = g.kind === 'swordsman' ? UnitKind.Swordsman : UnitKind.Bowman;
-                  return (
-                    <div class="m-promo-row" key={`${g.kind}-${g.rank}`}>
-                      <div class="m-promo-info">
-                        <RankBadge rank={g.rank} size={22} />
-                        <div>
-                          <div class="m-promo-title">
-                            {roleLabel} {tSoldierRank(g.rank, locale)}{' '}
-                            <small class="m-muted">×{g.count}</small>
-                          </div>
-                          <div class="m-promo-sub">
-                            {tSoldierRankAbility(g.rank, unitKind, locale)}
-                          </div>
-                        </div>
-                      </div>
-                      {isMax ? (
-                        <span class="m-promo-max">{t('m.castle.maxRank')}</span>
-                      ) : (
-                        <button
-                          type="button"
-                          class="m-action-btn primary m-promo-btn"
-                          data-testid={`btn-promote-${g.kind}-${g.rank}`}
-                          disabled={!g.canAfford}
-                          onClick={() => store.commands.promoteCastleSoldier(g.kind, g.rank)}
-                        >
-                          ↑{' '}
-                          <ResourceIcon resource={ResourceType.Gold} size={12} />
-                          {g.goldCost}
-                          {g.specialResource !== null && g.specialCost > 0 && (
-                            <>
-                              {' '}
-                              <ResourceIcon resource={g.specialResource} size={12} />
-                              {g.specialCost}
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+        {isCastle && castleTab === 'military' && (
+          <CastleMilitaryPanel building={b} state={state} store={store} />
         )}
 
-        {storageInv && (
+        {storageInv && (!isCastle || castleTab === 'storage') && (
           <div class="m-prod-card m-storage-card" data-testid="storage-inventory-card">
             <div class="m-storage-head">
               <div class="m-storage-head-info">
@@ -433,21 +385,6 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                 </button>
               </div>
             </div>
-            {stockedEntries.length > 0 && (
-              <div class="m-storage-stocked" data-testid="storage-stocked-chips">
-                {stockedEntries.map((entry) => (
-                  <span
-                    key={entry.resource}
-                    class="m-prod-chip m-storage-stocked-chip"
-                    title={tResourceName(entry.resource, locale)}
-                  >
-                    <ResourceIcon resource={entry.resource} size={13} />
-                    <span>{tResourceName(entry.resource, locale)}</span>
-                    <b>{entry.stored}</b>
-                  </span>
-                ))}
-              </div>
-            )}
             <div class="m-vein-hint">{t('sel.storageHint')}</div>
             <div class="m-storage-grid" data-testid="storage-inventory-grid">
               {storageInv.map((entry) => (
