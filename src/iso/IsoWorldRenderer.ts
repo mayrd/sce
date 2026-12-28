@@ -77,6 +77,8 @@ import { IsoCamera } from './IsoCamera';
 import { getRoundedTerritoryBorders } from './IsoBorderStones';
 import { ISO_CIRCLE_RX_PER_TILE, ISO_CIRCLE_RY_PER_TILE } from './IsoFogMath';
 import { IsoFogOverlay } from './IsoFogOverlay';
+import { IsoBuildingGroundCache } from './IsoBuildingGroundCache';
+import { computeBuildingGroundBlend } from './IsoBuildingGroundMath';
 import { IsoRoundedTileCache } from './IsoRoundedTileCache';
 import {
   biomePrefixForTerrain,
@@ -312,6 +314,7 @@ export class IsoWorldRenderer {
   private worldRoot = new Container();
   private terrainLayer = new Container();
   private blendLayer = new Container();
+  private buildingGroundLayer = new Container();
   private roadLayer = new Container();
   private roadGfx = new Graphics();
   private borderGfx = new Graphics();
@@ -322,9 +325,11 @@ export class IsoWorldRenderer {
   private fxGfx = new Graphics();
   private fogOverlay: IsoFogOverlay | null = null;
   private roundedTiles = new IsoRoundedTileCache();
+  private buildingGrounds = new IsoBuildingGroundCache();
 
   private terrainPool: SpritePool;
   private blendPool: SpritePool;
+  private buildingGroundPool: SpritePool;
   private roadPool: SpritePool;
   private helpPool: SpritePool;
   private worldPool: SpritePool;
@@ -355,6 +360,7 @@ export class IsoWorldRenderer {
     this.app = new Application();
     this.terrainPool = new SpritePool(this.terrainLayer);
     this.blendPool = new SpritePool(this.blendLayer);
+    this.buildingGroundPool = new SpritePool(this.buildingGroundLayer);
     this.roadLayer.addChild(this.roadGfx);
     this.roadPool = new SpritePool(this.roadLayer);
     this.helpPool = new SpritePool(this.helpLayer);
@@ -362,6 +368,7 @@ export class IsoWorldRenderer {
     this.doorPool = new GraphicsPool(this.worldLayer);
     this.terrainLayer.sortableChildren = true;
     this.blendLayer.sortableChildren = true;
+    this.buildingGroundLayer.sortableChildren = true;
     this.worldLayer.sortableChildren = true;
   }
 
@@ -426,6 +433,7 @@ export class IsoWorldRenderer {
     this.worldRoot.addChild(
       this.terrainLayer,
       this.blendLayer,
+      this.buildingGroundLayer,
       this.roadLayer,
       this.borderGfx,
       this.overlayGfx,
@@ -483,6 +491,7 @@ export class IsoWorldRenderer {
 
     this.terrainPool.beginFrame();
     this.blendPool.beginFrame();
+    this.buildingGroundPool.beginFrame();
     this.roadPool.beginFrame();
     this.helpPool.beginFrame();
     this.worldPool.beginFrame();
@@ -960,6 +969,30 @@ export class IsoWorldRenderer {
       const flagTile = resolveBuildingFlagTile(map, b);
       buildingFlagTiles.add(`${flagTile.x},${flagTile.y}`);
       const seatNation = spriteNationKey(getBuildingVisualNation(b, loop.seatNations));
+
+      // Soft biome-matched organic ground-transition apron beneath every building (v4 & legacy @2x)
+      const groundSil = getBuildingSilhouette(buildingSpriteKey(b.kind, seatNation));
+      const groundSpec = computeBuildingGroundBlend(
+        b.kind,
+        tile?.terrain,
+        b.constructionProgress,
+        b.index,
+        b.x,
+        b.y,
+        visible,
+        groundSil,
+      );
+      const groundSp = this.buildingGroundPool.acquire(
+        this.buildingGrounds.getApron(groundSpec.biome, groundSpec.variant),
+      );
+      groundSp.rotation = 0;
+      groundSp.skew.set(0, 0);
+      groundSp.tint = 0xffffff;
+      groundSp.anchor.set(0.5, 0.54);
+      groundSp.position.set(pos.x + groundSpec.offsetX, pos.y + groundSpec.offsetY);
+      groundSp.scale.set(groundSpec.flipX ? -groundSpec.scaleX : groundSpec.scaleX, groundSpec.scaleY);
+      groundSp.alpha = groundSpec.alpha;
+      groundSp.zIndex = isoDepth(b.x, b.y, 0);
 
       const isSelected = overlay.selectedBuildingIndex === b.index;
       if (isSelected) {
@@ -1927,6 +1960,7 @@ export class IsoWorldRenderer {
 
     this.terrainPool.endFrame();
     this.blendPool.endFrame();
+    this.buildingGroundPool.endFrame();
     this.roadPool.endFrame();
     this.helpPool.endFrame();
     this.worldPool.endFrame();
@@ -3208,6 +3242,7 @@ export class IsoWorldRenderer {
     this.fogOverlay?.dispose();
     this.fogOverlay = null;
     this.roundedTiles.dispose();
+    this.buildingGrounds.dispose();
     this.destroyApp();
   }
 }

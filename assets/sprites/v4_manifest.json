@@ -8,19 +8,19 @@
           "name": "buildings_romans_v4_0_atlas",
           "json": "/sprites/buildings_romans_v4_0_atlas.json",
           "image": "/sprites/buildings_romans_v4_0_atlas.webp",
-          "bytes": 848486,
+          "bytes": 876474,
           "quality": 88,
           "width": 2016,
-          "height": 2004,
+          "height": 2000,
           "frameCount": 55
         },
         {
           "name": "buildings_romans_v4_1_atlas",
           "json": "/sprites/buildings_romans_v4_1_atlas.json",
           "image": "/sprites/buildings_romans_v4_1_atlas.webp",
-          "bytes": 92786,
+          "bytes": 101566,
           "quality": 88,
-          "width": 1972,
+          "width": 1988,
           "height": 324,
           "frameCount": 9
         }

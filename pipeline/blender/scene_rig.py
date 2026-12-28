@@ -40,7 +40,7 @@ def reset_scene() -> bpy.types.Scene:
     scene.cycles.diffuse_bounces = 2
     scene.cycles.glossy_bounces = 1
     scene.cycles.transmission_bounces = 0
-    scene.cycles.transparent_max_bounces = 4
+    scene.cycles.transparent_max_bounces = 8
     scene.cycles.sample_clamp_indirect = 4.0
     scene.cycles.seed = 0
     scene.cycles.use_animated_seed = False
@@ -199,10 +199,11 @@ def setup_passes_and_compositor(
     vl.use_pass_normal = True
 
     existing = {a.name for a in vl.aovs}
-    if "PlayerMask" not in existing:
-        aov = vl.aovs.add()
-        aov.name = "PlayerMask"
-        aov.type = "VALUE"
+    for aov_name in ("PlayerMask", "GroundMask"):
+        if aov_name not in existing:
+            aov = vl.aovs.add()
+            aov.name = aov_name
+            aov.type = "VALUE"
 
     scene.use_nodes = True
     nt = scene.node_tree
@@ -250,6 +251,7 @@ def setup_passes_and_compositor(
         (f"{frame_prefix}_mask_", "BW"),
         (f"{frame_prefix}_depth_", "BW"),
         (f"{frame_prefix}_normal_", "RGB"),
+        (f"{frame_prefix}_ground_", "BW"),
     ]
     for i, (slot_path, mode) in enumerate(specs):
         fo.file_slots.new(slot_path)
@@ -263,6 +265,7 @@ def setup_passes_and_compositor(
     nt.links.new(rl.outputs["PlayerMask"], fo.inputs[1])
     nt.links.new(depth_map.outputs["Value"], fo.inputs[2])
     nt.links.new(norm_add.outputs["Image"], fo.inputs[3])
+    nt.links.new(rl.outputs["GroundMask"], fo.inputs[4])
 
     comp = nt.nodes.new("CompositorNodeComposite")
     comp.location = (280, 220)
@@ -277,6 +280,7 @@ def set_output_prefix(output_node: bpy.types.Node, prefix: str) -> None:
     output_node.file_slots[1].path = f"{prefix}_mask_"
     output_node.file_slots[2].path = f"{prefix}_depth_"
     output_node.file_slots[3].path = f"{prefix}_normal_"
+    output_node.file_slots[4].path = f"{prefix}_ground_"
 
 
 def project_world_to_logical_px(
