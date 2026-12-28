@@ -1,0 +1,33 @@
+{
+  "id": "bakery",
+  "faction": "romans",
+  "buildingType": "Bakery",
+  "sizeClass": "medium",
+  "footprintTiles": 2,
+  "archetype": "bakery",
+  "customMesh": null,
+  "constructionStages": [1, 2, 3],
+  "params": {
+    "baseWidth": 1.08,
+    "baseDepth": 0.92,
+    "wallHeight": 0.64,
+    "roofHeight": 0.39,
+    "roofOverhang": 0.11,
+    "roofStyle": "gable",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": true
+  },
+  "props": ["bread_oven", "bread_awning", "firewood_rack"],
+  "mechanism": {
+    "kind": "bakery_oven",
+    "frames": 4
+  },
+  "sockets": {
+    "chimneys": true,
+    "fires": true,
+    "door": true,
+    "windows": true
+  }
+}

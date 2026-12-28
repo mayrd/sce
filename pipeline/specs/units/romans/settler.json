@@ -1,0 +1,31 @@
+{
+  "id": "settler",
+  "faction": "romans",
+  "role": "settler",
+  "customMesh": null,
+  "proportions": {
+    "heightScale": 1.0,
+    "headScale": 1.05,
+    "shoulderWidth": 1.0,
+    "strideScale": 1.0,
+    "bobScale": 1.0,
+    "swingScale": 1.0
+  },
+  "outfit": {
+    "bodyStyle": "tunic",
+    "headgear": "hair_short",
+    "hairColor": "hairDark",
+    "beard": false,
+    "apron": false,
+    "armor": "none",
+    "tool": "none",
+    "shield": "none",
+    "pouch": true
+  },
+  "actions": {
+    "walk": { "frames": 12, "dirs": ["s", "se", "e", "ne", "n"] },
+    "idle": { "frames": 4, "dirs": ["se", "ne"] },
+    "crouch": { "frames": 4, "dirs": ["se", "ne"] },
+    "death": { "frames": 6, "dirs": ["se", "ne"] }
+  }
+}

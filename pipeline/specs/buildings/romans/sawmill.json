@@ -1,0 +1,34 @@
+{
+  "id": "sawmill",
+  "faction": "romans",
+  "buildingType": "Sawmill",
+  "sizeClass": "medium",
+  "footprintTiles": 2,
+  "archetype": "sawmill",
+  "customMesh": null,
+  "constructionStages": [1, 2, 3],
+  "params": {
+    "baseWidth": 1.16,
+    "baseDepth": 0.96,
+    "wallHeight": 0.68,
+    "roofHeight": 0.42,
+    "roofOverhang": 0.12,
+    "roofStyle": "gable",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": true
+  },
+  "props": ["planks_stack", "log_stack", "workbench"],
+  "mechanism": {
+    "kind": "sawmill",
+    "sawKind": "circular",
+    "frames": 4
+  },
+  "sockets": {
+    "chimneys": true,
+    "door": true,
+    "windows": true,
+    "saw": true
+  }
+}

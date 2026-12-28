@@ -1,8 +1,10 @@
 /**
- * S4WN v3 — PixiJS Isometric Sprite Bank
+ * S4WN v3/v4 — PixiJS Isometric Sprite Bank
  *
- * Loads our 4 crisp @2x WebP/JSON sprite atlases and maps simulation enums
- * (BuildingType, ResourceType, UnitKind, Terrain) to exact atlas texture keys.
+ * Loads `@2x` legacy painterly WebP/JSON sprite atlases and seamlessly overlays
+ * Studio Pipeline v4 `@3x` sharded 3D-to-2D atlases for migrated buildings and
+ * settlers, while keeping legacy textures accessible for Before/After Workbench
+ * comparisons and instant hot-reload.
  */
 
 import { Assets, Rectangle, Spritesheet, Texture } from 'pixi.js';
@@ -27,10 +29,15 @@ import {
   factionBorderStoneSpriteKey,
   factionBorderStoneTintKey,
 } from './IsoBorderStones';
-import { resolveUnitSpriteKey, type CanonicalWalkDir } from './IsoAnimationMath';
+import { resolveSettlerRole, resolveUnitSpriteKey, type CanonicalWalkDir } from './IsoAnimationMath';
+import {
+  V4_FACTION_BUILDING_SHARDS,
+  V4_FACTION_UNIT_SHARDS,
+} from './V4AssetRegistry';
 
 export class IsoSpriteBank {
   private textures = new Map<string, Texture>();
+  private legacyTextures = new Map<string, Texture>();
   private sliceCache = new Map<string, Texture>();
   private loaded = false;
   private loadedFactions = new Set<SpriteBuildingNation>();
@@ -52,6 +59,7 @@ export class IsoSpriteBank {
         if (!sheet?.textures) continue;
         for (const [key, tex] of Object.entries(sheet.textures)) {
           this.textures.set(key, tex);
+          this.legacyTextures.set(key, tex);
         }
       }
       this.loaded = true;
@@ -59,45 +67,126 @@ export class IsoSpriteBank {
     await this.loadFactions(factions ?? SPRITE_BUILDING_NATIONS);
   }
 
-  /** Lazily load building & bespoke unit sprite atlases for only the requested factions. */
+  /** Lazily load legacy building & unit atlases, then overlay v4 3D sharded atlases if present. */
   async loadFactions(factions: readonly SpriteBuildingNation[]): Promise<void> {
     const missing = [...new Set(factions)].filter((f) => !this.loadedFactions.has(f));
     if (missing.length === 0) return;
 
     await Promise.all(
       missing.map(async (f) => {
-        const urls = [versionedAssetUrl(FACTION_BUILDING_ATLASES[f].json)];
+        const legacyUrls = [versionedAssetUrl(FACTION_BUILDING_ATLASES[f].json)];
         const unitPack = FACTION_UNIT_ATLASES[f];
         if (unitPack) {
-          urls.push(
+          legacyUrls.push(
             versionedAssetUrl(unitPack.json),
             versionedAssetUrl(unitPack.tunicJson),
             versionedAssetUrl(unitPack.walkJson),
             versionedAssetUrl(unitPack.walkTunicJson),
           );
         }
-        const sheets = await Promise.all(
-          urls.map((u) => Assets.load<Spritesheet>(u).catch(() => null)),
+        const legacySheets = await Promise.all(
+          legacyUrls.map((u) => Assets.load<Spritesheet>(u).catch(() => null)),
         );
         let ok = false;
-        for (const sheet of sheets) {
+        for (const sheet of legacySheets) {
           if (!sheet?.textures) continue;
           ok = true;
           for (const [key, tex] of Object.entries(sheet.textures)) {
             this.textures.set(key, tex);
+            this.legacyTextures.set(key, tex);
           }
         }
+
+        // Overlay Studio Pipeline v4 @3x sharded atlases seamlessly
+        const v4Urls = this.collectV4Urls(f, null);
+        if (v4Urls.length > 0) {
+          const v4Sheets = await Promise.all(
+            v4Urls.map((u) => Assets.load<Spritesheet>(u).catch(() => null)),
+          );
+          for (const sheet of v4Sheets) {
+            if (!sheet?.textures) continue;
+            ok = true;
+            for (const [key, tex] of Object.entries(sheet.textures)) {
+              this.textures.set(key, tex);
+            }
+          }
+        }
+
         if (ok) this.loadedFactions.add(f);
       }),
     );
+  }
+
+  private collectV4Urls(f: SpriteBuildingNation, cacheBust: number | null): string[] {
+    const ver = (u: string) => (cacheBust !== null ? `${u}?v=wb-${cacheBust}` : versionedAssetUrl(u));
+    const out: string[] = [];
+    for (const sh of V4_FACTION_BUILDING_SHARDS[f] ?? []) {
+      out.push(ver(sh.json));
+    }
+    for (const sh of V4_FACTION_UNIT_SHARDS[f] ?? []) {
+      out.push(ver(sh.json), ver(sh.tunicJson));
+    }
+    return out;
+  }
+
+  /** Hot-reload only the v4 sharded atlases for a faction (used by Browser Workbench after rebuild). */
+  async reloadV4Faction(faction: SpriteBuildingNation, cacheBust: number): Promise<void> {
+    const manifestResp = await fetch(`/sprites/v4_manifest.json?v=wb-${cacheBust}`).catch(() => null);
+    let urls: string[] = [];
+    if (manifestResp?.ok) {
+      const manifest = (await manifestResp.json()) as {
+        factions?: Record<string, { buildingShards?: { json: string }[]; unitShards?: { json: string; tunicJson: string }[] }>;
+      };
+      const fEntry = manifest.factions?.[faction];
+      if (fEntry) {
+        for (const sh of fEntry.buildingShards ?? []) {
+          urls.push(`${sh.json}?v=wb-${cacheBust}`);
+        }
+        for (const sh of fEntry.unitShards ?? []) {
+          urls.push(`${sh.json}?v=wb-${cacheBust}`, `${sh.tunicJson}?v=wb-${cacheBust}`);
+        }
+      }
+    }
+    if (urls.length === 0) {
+      urls = this.collectV4Urls(faction, cacheBust);
+    }
+
+    const sheets = await Promise.all(
+      urls.map(async (u) => {
+        try {
+          return await Assets.load<Spritesheet>({ src: u, loadParser: 'loadSpritesheet' });
+        } catch {
+          return await Assets.load<Spritesheet>(u).catch(() => null);
+        }
+      }),
+    );
+    for (const sheet of sheets) {
+      if (!sheet?.textures) continue;
+      for (const [key, tex] of Object.entries(sheet.textures)) {
+        this.textures.set(key, tex);
+      }
+    }
+    this.disposeSlices();
   }
 
   get(key: string): Texture {
     return this.textures.get(key) ?? Texture.EMPTY;
   }
 
+  /** Return preserved legacy painted texture (pre-v4 overlay) for Workbench Before/After views. */
+  getLegacy(key: string): Texture {
+    return this.legacyTextures.get(key) ?? this.textures.get(key) ?? Texture.EMPTY;
+  }
+
   has(key: string): boolean {
     return this.textures.has(key);
+  }
+
+  /** Return true if a v4 overlay replaced the legacy sprite for this key. */
+  hasV4Override(key: string): boolean {
+    const cur = this.textures.get(key);
+    const leg = this.legacyTextures.get(key);
+    return cur !== undefined && cur !== leg;
   }
 
   /** Map terrain type + tile coordinate modulo grid + water animation frame to atlas key. */
@@ -133,9 +222,31 @@ export class IsoSpriteBank {
   }
 
   /**
+   * Return authentic 3D-rendered construction stage sprite (`_build_1..3`) when
+   * available for migrated v4 buildings, or `null` to fall back to vertical slicing.
+   */
+  buildingConstructionStageTexture(
+    kind: BuildingType,
+    nation: SpriteBuildingNation,
+    progress: number,
+    phase?: string,
+  ): Texture | null {
+    const key = this.buildingKey(kind, nation);
+    if (!this.has(`${key}_build_1`)) return null;
+    if (progress >= 1.0) return this.get(key);
+    if (phase === 'digging' || phase === 'materials' || progress < 0.35) {
+      return this.get(`${key}_build_1`);
+    }
+    if (progress < 0.70) {
+      return this.has(`${key}_build_2`) ? this.get(`${key}_build_2`) : this.get(`${key}_build_1`);
+    }
+    return this.has(`${key}_build_3`) ? this.get(`${key}_build_3`) : this.get(`${key}_build_2`);
+  }
+
+  /**
    * Return a cached vertical slice of a finished building texture clipped from `cropTopPx`
-   * down to the sprite bottom, preserving `orig` anchor alignment so construction grows
-   * upward inside the target building's exact footprint and silhouette.
+   * down to the sprite bottom, preserving `orig` anchor alignment so legacy construction
+   * grows upward inside the target building's exact footprint and silhouette.
    */
   buildingConstructionSlice(key: string, cropTopPx: number): Texture {
     const baseTex = this.get(key);
@@ -144,7 +255,6 @@ export class IsoSpriteBank {
     const orig = baseTex.orig;
     const frame = baseTex.frame;
     const maxTop = Math.max(0, orig.height - 2);
-    // Quantize to 0.5px increments (1 physical px at @2x retina) for stable cache hits
     const qTop = Math.round(Math.max(0, Math.min(maxTop, cropTopPx)) * 2) / 2;
     if (qTop <= 0.5) return baseTex;
 
@@ -188,6 +298,8 @@ export class IsoSpriteBank {
   ): Texture {
     const key = this.buildingKey(kind, nation);
     if (constructionProgress < 1.0) {
+      const stageTex = this.buildingConstructionStageTexture(kind, nation, constructionProgress);
+      if (stageTex) return stageTex;
       const sil = getBuildingSilhouette(key);
       const vis = computeConstructionVisuals(sil, constructionProgress);
       if (vis.revealFrac <= 0) {
@@ -228,7 +340,44 @@ export class IsoSpriteBank {
     }
   }
 
-  /** Choose 8-direction animated settler/soldier walk or idle/crouch/work texture (faction-aware with legacy fallback). */
+  private resolveV4UnitKey(
+    nation: SpriteBuildingNation | undefined,
+    kind: UnitKind,
+    state: UnitState,
+    carrying: boolean,
+    workTool: string | null | undefined,
+    isBackFacing: boolean,
+    idleFrame: number,
+    workFrame: number,
+    crouchFrame: number | null,
+    actionDir4?: 'se' | 'ne',
+    isDying?: boolean,
+    deathFrame?: number,
+  ): string | null {
+    if (!nation) return null;
+    const role = resolveSettlerRole(kind, carrying, workTool);
+    const dir4: 'se' | 'ne' = actionDir4 ?? (isBackFacing ? 'ne' : 'se');
+
+    if (isDying && deathFrame !== undefined) {
+      const dk = `${nation}_${role}_death_${dir4}_${deathFrame}`;
+      if (this.has(dk)) return dk;
+    }
+    if (crouchFrame !== null && crouchFrame !== undefined) {
+      const ck = `${nation}_${role}_crouch_${dir4}_${crouchFrame}`;
+      if (this.has(ck)) return ck;
+    }
+    if (state === UnitState.Working || state === UnitState.Fighting) {
+      const wk = `${nation}_${role}_work_${dir4}_${workFrame}`;
+      if (this.has(wk)) return wk;
+    }
+    if (state === UnitState.Idle && !isDying && (crouchFrame === null || crouchFrame === undefined)) {
+      const ik = `${nation}_${role}_idle_${dir4}_${idleFrame}`;
+      if (this.has(ik)) return ik;
+    }
+    return null;
+  }
+
+  /** Choose 8-direction animated settler/soldier walk or v4 directional idle/crouch/work/death texture. */
   unitTexture(
     kind: UnitKind,
     state: UnitState,
@@ -241,38 +390,26 @@ export class IsoSpriteBank {
     crouchFrame: number | null = null,
     walkDir?: CanonicalWalkDir | null,
     nation?: SpriteBuildingNation,
+    actionDir4?: 'se' | 'ne',
+    isDying = false,
+    deathFrame?: number,
   ): Texture {
+    const v4Key = this.resolveV4UnitKey(
+      nation, kind, state, carrying, workTool, isBackFacing,
+      idleFrame, workFrame, crouchFrame, actionDir4, isDying, deathFrame,
+    );
+    if (v4Key) return this.get(v4Key);
+
     const key = resolveUnitSpriteKey(
-      kind,
-      state,
-      carrying,
-      workTool,
-      isBackFacing,
-      walkFrame,
-      idleFrame,
-      workFrame,
-      crouchFrame,
-      walkDir,
+      kind, state, carrying, workTool, isBackFacing,
+      walkFrame, idleFrame, workFrame, crouchFrame, walkDir,
     );
     const fallbackWalk = resolveUnitSpriteKey(
-      kind,
-      state,
-      carrying,
-      workTool,
-      isBackFacing,
-      walkFrame,
-      idleFrame,
-      workFrame,
-      crouchFrame,
+      kind, state, carrying, workTool, isBackFacing,
+      walkFrame, idleFrame, workFrame, crouchFrame,
     );
     const idleFallback = resolveUnitSpriteKey(
-      kind,
-      UnitState.Idle,
-      carrying,
-      workTool,
-      isBackFacing,
-      0,
-      idleFrame,
+      kind, UnitState.Idle, carrying, workTool, isBackFacing, 0, idleFrame % 2,
     );
     if (nation) {
       const p = `${nation}_`;
@@ -290,7 +427,7 @@ export class IsoSpriteBank {
     return this.get(idleFallback);
   }
 
-  /** Matching grayscale shaded tunic overlay (`{key}_tunic`) tinted with the owning player's color (faction-aware with romans fallback). */
+  /** Matching grayscale shaded tunic overlay (`{key}_tunic`) tinted with the owning player's color. */
   unitTunicTexture(
     kind: UnitKind,
     state: UnitState,
@@ -303,38 +440,26 @@ export class IsoSpriteBank {
     crouchFrame: number | null = null,
     walkDir?: CanonicalWalkDir | null,
     nation?: SpriteBuildingNation,
+    actionDir4?: 'se' | 'ne',
+    isDying = false,
+    deathFrame?: number,
   ): Texture {
+    const v4Key = this.resolveV4UnitKey(
+      nation, kind, state, carrying, workTool, isBackFacing,
+      idleFrame, workFrame, crouchFrame, actionDir4, isDying, deathFrame,
+    );
+    if (v4Key && this.has(`${v4Key}_tunic`)) return this.get(`${v4Key}_tunic`);
+
     const key = `${resolveUnitSpriteKey(
-      kind,
-      state,
-      carrying,
-      workTool,
-      isBackFacing,
-      walkFrame,
-      idleFrame,
-      workFrame,
-      crouchFrame,
-      walkDir,
+      kind, state, carrying, workTool, isBackFacing,
+      walkFrame, idleFrame, workFrame, crouchFrame, walkDir,
     )}_tunic`;
     const fallbackWalk = `${resolveUnitSpriteKey(
-      kind,
-      state,
-      carrying,
-      workTool,
-      isBackFacing,
-      walkFrame,
-      idleFrame,
-      workFrame,
-      crouchFrame,
+      kind, state, carrying, workTool, isBackFacing,
+      walkFrame, idleFrame, workFrame, crouchFrame,
     )}_tunic`;
     const idleFallback = `${resolveUnitSpriteKey(
-      kind,
-      UnitState.Idle,
-      carrying,
-      workTool,
-      isBackFacing,
-      0,
-      idleFrame,
+      kind, UnitState.Idle, carrying, workTool, isBackFacing, 0, idleFrame % 2,
     )}_tunic`;
     if (nation) {
       const p = `${nation}_`;
@@ -352,7 +477,7 @@ export class IsoSpriteBank {
     return this.get(idleFallback);
   }
 
-  /** Hand-painted Settlers IV Grenzstein base texture (faction-specific when nation is given, colorId 1..10 fallback otherwise). */
+  /** Hand-painted Settlers IV Grenzstein base texture. */
   borderStoneTexture(ownerId: number, variant: number, nation?: SpriteBuildingNation): Texture {
     if (nation) {
       const key = factionBorderStoneSpriteKey(nation, variant);

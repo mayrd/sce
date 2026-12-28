@@ -1,0 +1,29 @@
+{
+  "id": "residence_s",
+  "faction": "romans",
+  "buildingType": "ResidenceSmall",
+  "sizeClass": "small",
+  "footprintTiles": 2,
+  "archetype": "residence_s",
+  "customMesh": null,
+  "constructionStages": [1, 2, 3],
+  "params": {
+    "baseWidth": 0.98,
+    "baseDepth": 0.88,
+    "wallHeight": 0.62,
+    "roofHeight": 0.40,
+    "roofOverhang": 0.11,
+    "roofStyle": "gable",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": true
+  },
+  "props": ["flower_boxes", "water_barrel"],
+  "mechanism": { "kind": "none" },
+  "sockets": {
+    "chimneys": true,
+    "door": true,
+    "windows": true
+  }
+}

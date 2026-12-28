@@ -1,0 +1,61 @@
+{
+  "pipelineVersion": "4.0.0",
+  "scale": 3,
+  "camera": {
+    "rotXDeg": 60.0,
+    "rotYDeg": 0.0,
+    "rotZDeg": 45.0,
+    "logicalTileW": 64,
+    "logicalTileH": 32
+  },
+  "lighting": {
+    "sunColor": [1.0, 0.93, 0.79],
+    "sunEnergy": 3.35,
+    "sunAngleDeg": 8.0,
+    "sunRotDeg": [50.0, 0.0, -48.0],
+    "skyColor": [0.64, 0.79, 0.97],
+    "skyEnergy": 0.72,
+    "bounceColor": [0.88, 0.68, 0.45],
+    "bounceEnergy": 0.36,
+    "aoCreviceHex": "#3E2618",
+    "aoStrength": 0.50,
+    "aoDistance": 0.52
+  },
+  "render": {
+    "buildingSamples": 32,
+    "unitSamples": 18,
+    "mechanismSamples": 20,
+    "supersample": 1.35,
+    "adaptiveThreshold": 0.030,
+    "maxBounces": 3,
+    "diffuseBounces": 2,
+    "glossyBounces": 1,
+    "useDenoising": true,
+    "contourColor": [44, 29, 19],
+    "silhouetteInkAlpha": 0.56,
+    "creaseInkAlpha": 0.24,
+    "warmSaturation": 1.07,
+    "warmContrast": 1.04
+  },
+  "sizes": {
+    "large": { "w": 148, "h": 138 },
+    "medium": { "w": 120, "h": 114 },
+    "small": { "w": 106, "h": 101 },
+    "unit": { "w": 56, "h": 60 },
+    "millBlades": { "w": 92, "h": 92 },
+    "sawBlade": { "w": 30, "h": 26 },
+    "ovenFire": { "w": 28, "h": 28 }
+  },
+  "anchors": {
+    "building": { "x": 0.5, "y": 0.78 },
+    "unit": { "x": 0.5, "y": 0.89 },
+    "mechanism": { "x": 0.5, "y": 0.5 }
+  },
+  "atlas": {
+    "maxSheetWidth": 2048,
+    "maxSheetHeight": 2048,
+    "maxSheetBytes": 1454080,
+    "padding": 4,
+    "webpQualities": [88, 84, 80, 76, 72, 68]
+  }
+}

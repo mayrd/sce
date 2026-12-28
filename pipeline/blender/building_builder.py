@@ -1,0 +1,623 @@
+"""
+Studio Asset Pipeline v4 — Parametric Roman Building Builder + .glb Slot + 3D Stages
+
+Builds all 10 Roman Starter-Village archetypes with rich Mediterranean detail,
+supports drop-in `.glb` mesh overrides, creates 4 authentic 3D construction
+stages (1..3 + finished), and renders isolated 3D animated mechanisms
+(windmill sails + shadow, sawmill circular saw, bakery fire, open doorway).
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import bpy
+from mathutils import Vector
+
+from building_primitives import (
+    add_banner_pole,
+    add_barrel,
+    add_box,
+    add_bread_oven,
+    add_chimney,
+    add_chopping_block,
+    add_crenel_ring,
+    add_cyl,
+    add_door,
+    add_farm_cart,
+    add_flour_sacks,
+    add_flower_box,
+    add_gable_roof,
+    add_hay_bale,
+    add_hip_roof,
+    add_jib_crane,
+    add_log_stack,
+    add_nursery_beds,
+    add_planks_stack,
+    add_sphere,
+    add_stone_blocks,
+    add_timber_frame,
+    add_window,
+    add_yard_pad,
+    link_obj,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _get_or_create_col(name: str, scene: bpy.types.Scene) -> bpy.types.Collection:
+    col = bpy.data.collections.new(name)
+    scene.collection.children.link(col)
+    return col
+
+
+def _auto_fit_glb(
+    glb_path: Path,
+    col: bpy.types.Collection,
+    target_footprint: float,
+    mats,
+) -> Dict[str, Any]:
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=str(glb_path))
+    imported = [o for o in bpy.data.objects if o not in before]
+    for obj in imported:
+        link_obj(obj, col)
+
+    meshes = [o for o in imported if o.type == "MESH"]
+    bpy.context.view_layer.update()
+    if meshes:
+        min_v = Vector((1e9, 1e9, 1e9))
+        max_v = Vector((-1e9, -1e9, -1e9))
+        for m in meshes:
+            for corner in m.bound_box:
+                wc = m.matrix_world @ Vector(corner)
+                min_v.x, min_v.y, min_v.z = min(min_v.x, wc.x), min(min_v.y, wc.y), min(min_v.z, wc.z)
+                max_v.x, max_v.y, max_v.z = max(max_v.x, wc.x), max(max_v.y, wc.y), max(max_v.z, wc.z)
+        span = max(0.01, max(max_v.x - min_v.x, max_v.y - min_v.y))
+        scale = (target_footprint * 0.62) / span
+        cx, cy = (min_v.x + max_v.x) * 0.5, (min_v.y + max_v.y) * 0.5
+        for o in imported:
+            if o.parent is None:
+                o.location.x = (o.location.x - cx) * scale
+                o.location.y = (o.location.y - cy) * scale
+                o.location.z = (o.location.z - min_v.z) * scale
+                o.scale *= scale
+    bpy.context.view_layer.update()
+    mats.enhance_imported_glb(imported)
+
+    sockets: Dict[str, Any] = {"chimneys": [], "fires": [], "windows": [], "roofRidgeZ": 1.2}
+    for o in imported:
+        nm = o.name.lower()
+        p = tuple(o.matrix_world.translation)
+        if nm.startswith("socket_chimney"):
+            sockets["chimneys"].append({"world": p, "style": "warm", "scale": 0.52})
+        elif nm.startswith("socket_fire"):
+            sockets["fires"].append({"world": p, "kind": "oven", "scale": 0.55})
+        elif nm.startswith("socket_window"):
+            sockets["windows"].append({"world": p, "scale": 0.45})
+        elif nm.startswith("socket_banner"):
+            sockets["banner"] = {"world": p, "scale": 0.95}
+        elif nm.startswith("socket_mill_hub"):
+            sockets["millHub"] = {"world": p, "facing": "sw"}
+        elif nm.startswith("socket_saw"):
+            sockets["saw"] = {"world": p, "kind": "circular"}
+    return sockets
+
+
+def build_roman_building(
+    scene: bpy.types.Scene,
+    spec: Dict[str, Any],
+    mats,
+    stage: str = "finished",
+) -> Tuple[bpy.types.Collection, Dict[str, Any]]:
+    """
+    Build a Roman building at `stage` in {'finished', 'build_1', 'build_2', 'build_3'}.
+    Returns `(collection, world_sockets)`.
+    """
+    col = _get_or_create_col(f"B_{spec['id']}_{stage}", scene)
+    p = spec["params"]
+    scale_mul = float(p.get("scaleMul", 1.0))
+    w = float(p["baseWidth"]) * scale_mul
+    d = float(p["baseDepth"]) * scale_mul
+    wh = float(p["wallHeight"]) * scale_mul
+    rh = float(p["roofHeight"]) * scale_mul
+    ov = float(p.get("roofOverhang", 0.10)) * scale_mul
+    arch = spec["archetype"]
+
+    # Check drop-in .glb override slot
+    custom_rel = spec.get("customMesh") or f"art_src/meshes/{spec['faction']}/{spec['id']}.glb"
+    glb_path = ROOT / custom_rel
+    if stage == "finished" and glb_path.exists():
+        sockets = _auto_fit_glb(glb_path, col, float(spec["footprintTiles"]), mats)
+        return col, sockets
+
+    # Shared Roman painterly PBR material set
+    m_roof = mats.textured("roof", uv_scale=1.6, bump_strength=0.72)
+    m_plaster = mats.textured("plaster", uv_scale=1.2, bump_strength=0.32)
+    m_stone = mats.textured("stone", uv_scale=1.35, bump_strength=0.68)
+    m_cobble = mats.textured("cobble", uv_scale=1.2, bump_strength=0.62)
+    m_timber = mats.textured("timber", uv_scale=1.4, bump_strength=0.55)
+    m_planks = mats.textured("planks", uv_scale=1.4, bump_strength=0.52)
+    m_thatch = mats.textured("thatch", uv_scale=1.5, bump_strength=0.65)
+    m_iron = mats.textured("iron", uv_scale=1.8, metallic=0.82, bump_strength=0.35)
+    m_canvas = mats.textured("canvas", uv_scale=1.6, bump_strength=0.25)
+    m_brick = mats.solid("brick", mats.color("brick"), roughness=0.82)
+    m_dark = mats.solid("dark_void", (0.08, 0.05, 0.03), roughness=0.95)
+    m_win = mats.solid("window_warm", mats.color("windowWarm"), roughness=0.35, emission=1.15)
+    m_fire = mats.solid("oven_fire", (1.0, 0.48, 0.08), roughness=0.4, emission=3.8)
+    m_fol = mats.solid("foliage", mats.color("foliage"), roughness=0.82)
+    m_fred = mats.solid("fl_red", mats.color("flowerRed"), roughness=0.75)
+    m_fyel = mats.solid("fl_yel", mats.color("flowerYellow"), roughness=0.75)
+    m_earth = mats.solid("earth", mats.color("earth"), roughness=0.94)
+    m_gold = mats.solid("gold", mats.color("gold"), roughness=0.30, metallic=0.88)
+
+    sockets: Dict[str, Any] = {
+        "chimneys": [],
+        "fires": [],
+        "windows": [],
+        "roofRidgeZ": wh + rh + 0.14,
+        "door": None,
+        "banner": None,
+        "millHub": None,
+        "saw": None,
+    }
+
+    # Authentic 3D Construction Stages (1 = foundation, 2 = timber frame & scaffold, 3 = roof trusses)
+    if stage in ("build_1", "build_2", "build_3"):
+        _build_construction_stage(col, w, d, wh, rh, stage, m_cobble, m_stone, m_plaster, m_timber, m_planks, m_roof, m_earth)
+        return col, sockets
+
+    # Build finished archetype
+    if arch == "castle":
+        _build_castle(col, w, d, wh, rh, ov, p, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_dark, m_win, m_fire, m_gold, m_fol, m_fred, m_fyel)
+    elif arch == "residence_s":
+        _build_residence_s(col, w, d, wh, rh, ov, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_brick, m_iron, m_dark, m_win, m_fol, m_fred, m_fyel)
+    elif arch == "woodcutter":
+        _build_woodcutter(col, w, d, wh, rh, ov, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_brick, m_iron, m_dark, m_win)
+    elif arch == "forester":
+        _build_forester(col, w, d, wh, rh, ov, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_brick, m_iron, m_dark, m_win, m_earth, m_fol)
+    elif arch == "sawmill":
+        _build_sawmill(col, w, d, wh, rh, ov, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_brick, m_iron, m_dark, m_win)
+    elif arch == "stonecutter":
+        _build_stonecutter(col, w, d, wh, rh, ov, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_iron, m_dark, m_win)
+    elif arch == "farm":
+        _build_farm(col, w, d, wh, rh, ov, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_thatch, m_brick, m_iron, m_dark, m_win)
+    elif arch == "mill":
+        _build_mill(col, w, d, wh, rh, p, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_canvas, m_iron, m_dark, m_win)
+    elif arch == "bakery":
+        _build_bakery(col, w, d, wh, rh, ov, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_brick, m_canvas, m_dark, m_win, m_fire)
+    elif arch == "tower":
+        _build_tower(col, w, d, wh, rh, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_dark, m_win, m_fire, m_gold)
+    else:
+        raise ValueError(f"Unknown Roman building archetype: {arch}")
+
+    return col, sockets
+
+
+def _build_construction_stage(col, w, d, wh, rh, stage, m_cobble, m_stone, m_plaster, m_timber, m_planks, m_roof, m_earth):
+    # Graded earth & cobblestone pad
+    add_box(col, "DigPad", (w + 0.44, d + 0.44, 0.045), (0.0, 0.0, 0.018), m_earth, bevel=0.018)
+    add_box(col, "FoundPad", (w + 0.16, d + 0.16, 0.07), (0.0, 0.0, 0.035), m_stone, bevel=0.016)
+    # Corner wooden stakes
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            add_cyl(col, f"Stake_{sx}_{sy}", 0.025, 0.022, 0.28, (sx * (w * 0.56), sy * (d * 0.56), 0.14), m_timber, verts=8)
+    # Delivered planks & stone pile in front courtyard
+    add_planks_stack(col, "SitePlanks", (-w * 0.28, -d * 0.62, 0.03), m_planks)
+    add_stone_blocks(col, "SiteStone", (w * 0.20, -d * 0.60, 0.03), m_stone)
+
+    if stage == "build_1":
+        # Low perimeter foundation wall courses
+        add_box(col, "WallLow_S", (w, 0.12, 0.16), (0.0, -d * 0.44, 0.12), m_stone, bevel=0.012)
+        add_box(col, "WallLow_N", (w, 0.12, 0.18), (0.0, d * 0.44, 0.13), m_stone, bevel=0.012)
+        add_box(col, "WallLow_E", (0.12, d, 0.18), (w * 0.44, 0.0, 0.13), m_stone, bevel=0.012)
+        add_box(col, "WallLow_W", (0.12, d, 0.16), (-w * 0.44, 0.0, 0.12), m_stone, bevel=0.012)
+        return
+
+    # Stage 2+: Rising waist-high masonry + full timber skeleton frame + scaffolding
+    half_h = wh * (0.48 if stage == "build_2" else 0.96)
+    add_box(col, "WallRise", (w * 0.96, d * 0.96, half_h), (0.0, 0.0, 0.07 + half_h * 0.5), m_stone if stage == "build_2" else m_plaster, bevel=0.014)
+    add_timber_frame(col, "Skeleton", w, d, wh, 0.07, 0.0, 0.0, m_timber, mid_beam=True)
+
+    # Scaffolding poles & plank deck along -Y and +X
+    sc_h = wh * (0.85 if stage == "build_2" else 1.18)
+    for i in range(3):
+        px = -w * 0.42 + i * (w * 0.42)
+        add_cyl(col, f"ScafP_{i}", 0.022, 0.022, sc_h, (px, -d * 0.58, sc_h * 0.5), m_timber, verts=8)
+    add_box(col, "ScafDeck", (w * 0.98, 0.14, 0.032), (0.0, -d * 0.55, sc_h * 0.62), m_planks, bevel=0.004)
+    # Ladder leaning onto scaffold
+    for sx in (-0.07, 0.07):
+        add_box(col, f"LadRail_{sx}", (0.025, 0.025, sc_h * 0.85), (w * 0.25 + sx, -d * 0.65, sc_h * 0.36), m_timber, rot=(math.radians(-18.0), 0.0, 0.0), bevel=0.003)
+    for r in range(5):
+        rz = 0.10 + r * (sc_h * 0.13)
+        ry = -d * 0.72 + r * 0.042
+        add_box(col, f"LadRung_{r}", (0.16, 0.02, 0.02), (w * 0.25, ry, rz), m_planks, bevel=0.002)
+
+    if stage == "build_3":
+        # Exposed roof trusses + half-laid terracotta roof
+        for i in range(4):
+            rx = -w * 0.42 + i * (w * 0.28)
+            add_box(col, f"TrussL_{i}", (0.045, d * 0.62, 0.045), (rx, -d * 0.26, wh + 0.07 + rh * 0.46), m_timber, rot=(math.radians(34.0), 0.0, 0.0), bevel=0.004)
+            add_box(col, f"TrussR_{i}", (0.045, d * 0.62, 0.045), (rx, d * 0.26, wh + 0.07 + rh * 0.46), m_timber, rot=(math.radians(-34.0), 0.0, 0.0), bevel=0.004)
+        add_box(col, "TrussRidge", (w * 1.02, 0.06, 0.06), (0.0, 0.0, wh + 0.07 + rh * 0.90), m_timber, bevel=0.006)
+        # Half-completed terracotta roof on the back slope
+        add_box(col, "HalfRoof", (w * 0.56, d * 0.66, 0.05), (-w * 0.22, d * 0.24, wh + 0.09 + rh * 0.48), m_roof, rot=(math.radians(-34.0), 0.0, 0.0), bevel=0.008)
+
+
+def _build_castle(col, w, d, wh, rh, ov, p, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_dark, m_win, m_fire, m_gold, m_fol, m_fred, m_fyel):
+    add_yard_pad(col, w + 0.48, d + 0.48, m_cobble, m_stone)
+    # Outer curtain walls + battered stone plinth
+    add_box(col, "Plinth", (w + 0.14, d + 0.14, 0.18), (0.0, 0.0, 0.11), m_stone, bevel=0.025)
+    add_box(col, "Curtain", (w, d, wh * 0.72), (0.0, 0.0, 0.16 + wh * 0.36), m_stone, bevel=0.02)
+    add_crenel_ring(col, "CurtainCren", w + 0.04, d + 0.04, 0.16 + wh * 0.72, 0.0, 0.0, m_stone, merlon_h=0.11, merlon_w=0.13)
+
+    # Central elevated Roman Donjon keep
+    kh = float(p.get("keepHeight", 1.48))
+    kw, kd = w * 0.56, d * 0.54
+    add_box(col, "Keep", (kw, kd, kh), (-0.02, 0.04, 0.14 + kh * 0.5), m_plaster, bevel=0.022)
+    add_timber_frame(col, "KeepTrim", kw, kd, 0.40, 0.14 + kh - 0.40, -0.02, 0.04, m_stone, mid_beam=False)
+    add_hip_roof(col, "KeepRoof", kw + 0.08, kd + 0.08, rh * 1.15, ov, 0.14 + kh, -0.02, 0.04, m_roof, m_timber)
+    sockets["roofRidgeZ"] = 0.14 + kh + rh * 1.15
+
+    # 4 corner stone turrets with terracotta pyramidal caps
+    tr = float(p.get("turretRadius", 0.24))
+    th = float(p.get("turretHeight", 1.25))
+    for i, (sx, sy) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
+        tx, ty = sx * (w * 0.52), sy * (d * 0.52)
+        add_cyl(col, f"Turret_{i}", tr * 1.06, tr * 0.96, th, (tx, ty, 0.10 + th * 0.5), m_stone, verts=12)
+        add_cyl(col, f"TurretBand_{i}", tr * 1.12, tr * 1.12, 0.08, (tx, ty, 0.10 + th), m_stone, verts=12)
+        add_cyl(col, f"TurretCap_{i}", tr * 1.22, 0.02, rh * 0.92, (tx, ty, 0.10 + th + 0.04 + rh * 0.46), m_roof, verts=12)
+        add_sphere(col, f"TurretFin_{i}", 0.03, (tx, ty, 0.10 + th + 0.04 + rh * 0.93), m_gold)
+
+    # Grand gatehouse arch & double timber doors on -Y face
+    add_box(col, "Gatehouse", (0.58, 0.28, wh * 0.92), (0.0, -d * 0.52, 0.10 + wh * 0.46), m_stone, bevel=0.02)
+    add_door(col, "MainGate", (0.0, -d * 0.66, 0.05), "sw", m_stone, m_planks, m_dark, w=0.34, h=0.46, is_open=False)
+    sockets["door"] = {"world": (0.0, -d * 0.66, 0.24), "side": "sw"}
+
+    # Warm lit windows + flower boxes + banner + braziers
+    for wx in (-0.24, 0.22):
+        add_window(col, f"KeepW_{wx}", (wx, 0.04 - kd * 0.5, 0.14 + kh * 0.66), "sw", m_stone, m_win, w=0.14, h=0.18)
+        sockets["windows"].append({"world": (wx, 0.04 - kd * 0.5, 0.14 + kh * 0.66), "scale": 0.45})
+    add_window(col, "KeepE_0", (-0.02 + kw * 0.5, 0.04, 0.14 + kh * 0.66), "se", m_stone, m_win, w=0.15, h=0.18)
+    sockets["windows"].append({"world": (-0.02 + kw * 0.5, 0.04, 0.14 + kh * 0.66), "scale": 0.45})
+
+    add_flower_box(col, "CastFl_0", (-0.36, -d * 0.54, 0.26), m_planks, m_fol, m_fred, m_fyel, "sw")
+    add_flower_box(col, "CastFl_1", (0.36, -d * 0.54, 0.26), m_planks, m_fol, m_fred, m_fyel, "sw")
+    bpos = add_banner_pole(col, "CastBanner", (0.0, 0.04, 0.14 + kh + rh * 1.05), m_timber, m_gold)
+    sockets["banner"] = {"world": bpos, "scale": 1.0}
+    for sx in (-0.30, 0.30):
+        fpos = (sx, -d * 0.68, 0.54)
+        add_cyl(col, f"Braz_{sx}", 0.045, 0.032, 0.09, fpos, m_stone, verts=8)
+        add_sphere(col, f"BrazF_{sx}", 0.035, (sx, -d * 0.68, 0.60), m_fire)
+        sockets["fires"].append({"world": (sx, -d * 0.68, 0.60), "kind": "brazier", "scale": 0.42, "idleEmbers": True})
+
+
+def _build_residence_s(col, w, d, wh, rh, ov, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_brick, m_iron, m_dark, m_win, m_fol, m_fred, m_fyel):
+    add_yard_pad(col, w + 0.42, d + 0.42, m_cobble, m_stone)
+    add_box(col, "Plinth", (w + 0.08, d + 0.08, 0.13), (0.0, 0.0, 0.09), m_stone, bevel=0.018)
+    add_box(col, "Body", (w, d, wh), (0.0, 0.0, 0.15 + wh * 0.5), m_plaster, bevel=0.018)
+    add_timber_frame(col, "Frame", w, d, wh, 0.15, 0.0, 0.0, m_timber)
+    add_gable_roof(col, "Roof", w, d, rh, ov, 0.15 + wh, 0.0, 0.0, m_roof, m_timber, m_plaster, ridge_axis="x")
+    sockets["roofRidgeZ"] = 0.15 + wh + rh + 0.08
+
+    cpos = add_chimney(col, "Chimney", (-w * 0.28, d * 0.18, 0.15 + wh + rh * 0.35), 0.42, m_stone, m_brick)
+    sockets["chimneys"].append({"world": cpos, "style": "light", "scale": 0.46})
+
+    add_door(col, "Door", (0.14, -d * 0.5, 0.05), "sw", m_timber, m_planks, m_dark, w=0.22, h=0.35)
+    sockets["door"] = {"world": (0.14, -d * 0.5, 0.22), "side": "sw"}
+    add_window(col, "Win_SW", (-0.22, -d * 0.5, 0.15 + wh * 0.56), "sw", m_timber, m_win, m_planks, w=0.17, h=0.17)
+    add_window(col, "Win_SE", (w * 0.5, 0.04, 0.15 + wh * 0.56), "se", m_timber, m_win, m_planks, w=0.17, h=0.17)
+    sockets["windows"].extend([
+        {"world": (-0.22, -d * 0.5, 0.15 + wh * 0.56), "scale": 0.44},
+        {"world": (w * 0.5, 0.04, 0.15 + wh * 0.56), "scale": 0.44},
+    ])
+    add_flower_box(col, "FlBox", (-0.22, -d * 0.55, 0.15 + wh * 0.34), m_planks, m_fol, m_fred, m_fyel, "sw")
+    add_barrel(col, "Barrel", (w * 0.56, -d * 0.32, 0.04), m_planks, m_iron)
+
+
+def _build_woodcutter(col, w, d, wh, rh, ov, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_brick, m_iron, m_dark, m_win):
+    add_yard_pad(col, w + 0.52, d + 0.48, m_cobble, m_stone)
+    add_box(col, "Plinth", (w + 0.06, d + 0.06, 0.12), (-0.08, 0.06, 0.08), m_stone, bevel=0.016)
+    add_box(col, "Body", (w * 0.88, d * 0.90, wh), (-0.08, 0.06, 0.14 + wh * 0.5), m_plaster, bevel=0.016)
+    add_timber_frame(col, "Frame", w * 0.88, d * 0.90, wh, 0.14, -0.08, 0.06, m_timber)
+    add_gable_roof(col, "Roof", w * 0.88, d * 0.90, rh, ov, 0.14 + wh, -0.08, 0.06, m_roof, m_timber, m_planks, ridge_axis="x")
+    sockets["roofRidgeZ"] = 0.14 + wh + rh + 0.08
+
+    cpos = add_chimney(col, "Chimney", (-0.30, 0.18, 0.14 + wh + rh * 0.30), 0.40, m_stone, m_brick)
+    sockets["chimneys"].append({"world": cpos, "style": "light", "scale": 0.48})
+
+    # Timber lean-to shed on +X side protecting stacked firewood
+    add_box(col, "ShedRoof", (0.38, 0.56, 0.045), (0.44, 0.06, 0.48), m_roof, rot=(0.0, math.radians(24.0), 0.0), bevel=0.008)
+    for sy in (-0.20, 0.30):
+        add_box(col, f"ShedPost_{sy}", (0.045, 0.045, 0.44), (0.58, sy, 0.24), m_timber, bevel=0.004)
+    add_log_stack(col, "Logs", (0.46, 0.06, 0.04), m_timber, m_planks, count=6)
+    add_chopping_block(col, "ChopBlock", (-0.02, -0.50, 0.04), m_timber, m_planks, m_iron)
+    add_barrel(col, "Barrel", (-0.44, -0.42, 0.04), m_planks, m_iron, scale=0.92)
+
+    add_door(col, "Door", (-0.08, 0.06 - d * 0.45, 0.05), "sw", m_timber, m_planks, m_dark, w=0.22, h=0.34)
+    sockets["door"] = {"world": (-0.08, 0.06 - d * 0.45, 0.21), "side": "sw"}
+    add_window(col, "Win_SW", (-0.30, 0.06 - d * 0.45, 0.14 + wh * 0.58), "sw", m_timber, m_win, w=0.14, h=0.15)
+    sockets["windows"].append({"world": (-0.30, 0.06 - d * 0.45, 0.14 + wh * 0.58), "scale": 0.42})
+
+
+def _build_forester(col, w, d, wh, rh, ov, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_brick, m_iron, m_dark, m_win, m_earth, m_fol):
+    add_yard_pad(col, w + 0.58, d + 0.54, m_cobble, m_stone)
+    add_box(col, "Plinth", (w * 0.88 + 0.06, d * 0.88 + 0.06, 0.11), (-0.12, 0.10, 0.08), m_stone, bevel=0.015)
+    add_box(col, "Body", (w * 0.84, d * 0.84, wh), (-0.12, 0.10, 0.13 + wh * 0.5), m_plaster, bevel=0.015)
+    add_timber_frame(col, "Frame", w * 0.84, d * 0.84, wh, 0.13, -0.12, 0.10, m_timber)
+    add_hip_roof(col, "Roof", w * 0.84, d * 0.84, rh, ov, 0.13 + wh, -0.12, 0.10, m_roof, m_timber)
+    sockets["roofRidgeZ"] = 0.13 + wh + rh + 0.08
+
+    cpos = add_chimney(col, "Chimney", (-0.28, 0.22, 0.13 + wh + rh * 0.28), 0.36, m_stone, m_brick)
+    sockets["chimneys"].append({"world": cpos, "style": "light", "scale": 0.45})
+
+    add_nursery_beds(col, "Nursery", (0.28, -0.34, 0.04), m_planks, m_earth, m_fol)
+    add_barrel(col, "WaterBarrel", (-0.42, -0.34, 0.04), m_planks, m_iron)
+    add_door(col, "Door", (-0.12, 0.10 - d * 0.42, 0.05), "sw", m_timber, m_planks, m_dark, w=0.22, h=0.33)
+    sockets["door"] = {"world": (-0.12, 0.10 - d * 0.42, 0.21), "side": "sw"}
+    add_window(col, "Win_SE", (-0.12 + w * 0.42, 0.10, 0.13 + wh * 0.55), "se", m_timber, m_win, w=0.14, h=0.15)
+    sockets["windows"].append({"world": (-0.12 + w * 0.42, 0.10, 0.13 + wh * 0.55), "scale": 0.42})
+
+
+def _build_sawmill(col, w, d, wh, rh, ov, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_brick, m_iron, m_dark, m_win):
+    add_yard_pad(col, w + 0.48, d + 0.48, m_cobble, m_stone)
+    # Main plaster workshop wing (-X)
+    mw, md = w * 0.54, d * 0.88
+    add_box(col, "Plinth", (w + 0.06, d + 0.06, 0.12), (0.0, 0.0, 0.08), m_stone, bevel=0.016)
+    add_box(col, "MainHouse", (mw, md, wh), (-w * 0.22, 0.02, 0.14 + wh * 0.5), m_plaster, bevel=0.016)
+    add_timber_frame(col, "Frame", mw, md, wh, 0.14, -w * 0.22, 0.02, m_timber)
+    add_gable_roof(col, "Roof", mw, md, rh, ov, 0.14 + wh, -w * 0.22, 0.02, m_roof, m_timber, m_plaster, ridge_axis="y")
+    sockets["roofRidgeZ"] = 0.14 + wh + rh + 0.08
+
+    cpos = add_chimney(col, "Chimney", (-w * 0.34, 0.22, 0.14 + wh + rh * 0.32), 0.42, m_stone, m_brick)
+    sockets["chimneys"].append({"world": cpos, "style": "warm", "scale": 0.52})
+
+    # Open-sided timber sawing bay (+X) with saw carriage deck
+    bx = w * 0.28
+    add_box(col, "BayRoof", (0.58, d * 0.92, 0.055), (bx + 0.04, 0.02, wh + 0.12), m_roof, rot=(0.0, math.radians(20.0), 0.0), bevel=0.01)
+    for sy in (-d * 0.40, d * 0.40):
+        add_box(col, f"BayPost_{sy}", (0.06, 0.06, wh - 0.06), (bx + 0.26, sy, 0.14 + (wh - 0.06) * 0.5), m_timber, bevel=0.006)
+    add_box(col, "SawBench", (0.44, 0.52, 0.16), (bx, 0.02, 0.22), m_timber, bevel=0.008)
+    add_cyl(col, "SawLog", 0.068, 0.065, 0.50, (bx, -0.02, 0.35), m_planks, verts=12, rot=(math.pi * 0.5, 0.0, 0.0))
+    # Socket where the isolated 3D spinning circular saw blade sits!
+    sockets["saw"] = {"world": (bx + 0.02, -0.06, 0.38), "kind": "circular"}
+
+    add_planks_stack(col, "MilledPlanks", (bx + 0.02, -0.58, 0.04), m_planks)
+    add_log_stack(col, "RawLogs", (-w * 0.34, -0.56, 0.04), m_timber, m_planks, count=3)
+
+    add_door(col, "Door", (-w * 0.22, 0.02 - md * 0.5, 0.05), "sw", m_timber, m_planks, m_dark, w=0.24, h=0.35)
+    sockets["door"] = {"world": (-w * 0.22, 0.02 - md * 0.5, 0.22), "side": "sw"}
+    add_window(col, "Win_SW", (-w * 0.36, 0.02 - md * 0.5, 0.14 + wh * 0.58), "sw", m_timber, m_win, w=0.14, h=0.16)
+    sockets["windows"].append({"world": (-w * 0.36, 0.02 - md * 0.5, 0.14 + wh * 0.58), "scale": 0.45})
+
+
+def _build_stonecutter(col, w, d, wh, rh, ov, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_iron, m_dark, m_win):
+    add_yard_pad(col, w + 0.54, d + 0.48, m_cobble, m_stone)
+    add_box(col, "Plinth", (w * 0.78 + 0.06, d * 0.88 + 0.06, 0.13), (-0.18, 0.08, 0.08), m_stone, bevel=0.016)
+    add_box(col, "Hut", (w * 0.74, d * 0.82, wh), (-0.18, 0.08, 0.14 + wh * 0.5), m_stone, bevel=0.016)
+    add_box(col, "LeanRoof", (w * 0.88, d * 0.96, 0.06), (-0.18, 0.08, 0.14 + wh + 0.08), m_roof, rot=(math.radians(22.0), 0.0, 0.0), bevel=0.012)
+    sockets["roofRidgeZ"] = 0.14 + wh + rh * 0.7
+
+    add_jib_crane(col, "Crane", (0.20, 0.14, 0.04), m_timber, m_iron, m_stone)
+    add_stone_blocks(col, "Blocks", (0.20, -0.34, 0.04), m_stone)
+    add_box(col, "Workbench", (0.34, 0.18, 0.16), (-0.28, -0.44, 0.12), m_timber, bevel=0.008)
+    add_door(col, "Door", (-0.18, 0.08 - d * 0.41, 0.05), "sw", m_timber, m_planks, m_dark, w=0.22, h=0.33)
+    sockets["door"] = {"world": (-0.18, 0.08 - d * 0.41, 0.21), "side": "sw"}
+    add_window(col, "Win_SE", (-0.18 + w * 0.37, 0.08, 0.14 + wh * 0.56), "se", m_timber, m_win, w=0.14, h=0.14)
+    sockets["windows"].append({"world": (-0.18 + w * 0.37, 0.08, 0.14 + wh * 0.56), "scale": 0.42})
+
+
+def _build_farm(col, w, d, wh, rh, ov, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_thatch, m_brick, m_iron, m_dark, m_win):
+    add_yard_pad(col, w + 0.50, d + 0.46, m_cobble, m_stone)
+    # Main farmhouse wing
+    add_box(col, "Plinth", (w * 0.58 + 0.08, d * 0.88 + 0.08, 0.12), (-0.22, 0.06, 0.08), m_stone, bevel=0.016)
+    add_box(col, "House", (w * 0.56, d * 0.82, wh), (-0.22, 0.06, 0.14 + wh * 0.5), m_plaster, bevel=0.018)
+    add_timber_frame(col, "HouseFr", w * 0.56, d * 0.82, wh, 0.14, -0.22, 0.06, m_timber)
+    add_gable_roof(col, "HouseRoof", w * 0.56, d * 0.82, rh, ov, 0.14 + wh, -0.22, 0.06, m_roof, m_timber, m_plaster, ridge_axis="y")
+    sockets["roofRidgeZ"] = 0.14 + wh + rh + 0.10
+
+    cpos = add_chimney(col, "Chimney", (-0.36, 0.24, 0.14 + wh + rh * 0.30), 0.40, m_stone, m_brick)
+    sockets["chimneys"].append({"world": cpos, "style": "light", "scale": 0.46})
+
+    # Timber barn wing on +X side
+    bw, bd, bh = w * 0.46, d * 0.72, wh * 0.86
+    add_box(col, "Barn", (bw, bd, bh), (0.32, 0.12, 0.12 + bh * 0.5), m_planks, bevel=0.016)
+    add_gable_roof(col, "BarnRoof", bw, bd, rh * 0.78, ov * 0.85, 0.12 + bh, 0.32, 0.12, m_thatch, m_timber, m_planks, ridge_axis="x")
+    add_door(col, "BarnDoor", (0.32, 0.12 - bd * 0.5, 0.05), "sw", m_timber, m_planks, m_dark, w=0.28, h=0.38)
+    add_door(col, "HouseDoor", (-0.22, 0.06 - d * 0.41, 0.05), "sw", m_timber, m_planks, m_dark, w=0.20, h=0.34)
+    sockets["door"] = {"world": (-0.22, 0.06 - d * 0.41, 0.22), "side": "sw"}
+
+    add_farm_cart(col, "Cart", (0.28, -0.52, 0.04), m_planks, m_timber, m_thatch)
+    add_hay_bale(col, "Hay0", (-0.42, -0.50, 0.04), m_thatch, 1.05)
+    add_hay_bale(col, "Hay1", (-0.18, -0.56, 0.04), m_thatch, 0.92)
+    add_barrel(col, "Barrel", (0.58, -0.22, 0.04), m_planks, m_iron, 0.9)
+    add_window(col, "Win_H", (-0.38, 0.06 - d * 0.41, 0.14 + wh * 0.58), "sw", m_timber, m_win, w=0.14, h=0.15)
+    sockets["windows"].append({"world": (-0.38, 0.06 - d * 0.41, 0.14 + wh * 0.58), "scale": 0.42})
+
+
+def _build_mill(col, w, d, wh, rh, p, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_canvas, m_iron, m_dark, m_win):
+    """Tapered Roman stone & plaster windmill facing SW (-Y) with isolated 3D sails & shadow."""
+    add_yard_pad(col, w + 0.36, d + 0.36, m_cobble, m_stone)
+    rb = float(p.get("towerRadiusBottom", 0.42))
+    rt = float(p.get("towerRadiusTop", 0.25))
+    # Stepped stone masonry plinth + ashlar lower drum + plastered upper tower
+    add_cyl(col, "MillPlinth", rb * 1.16, rb * 1.09, 0.20, (0.0, 0.0, 0.11), m_stone, verts=16)
+    add_cyl(col, "MillStoneBase", rb * 1.02, rb * 0.89, wh * 0.46, (0.0, 0.0, 0.20 + wh * 0.23), m_stone, verts=16)
+    add_cyl(col, "MillMidRing", rb * 0.94, rb * 0.92, 0.07, (0.0, 0.0, 0.20 + wh * 0.46), m_timber, verts=16)
+    add_cyl(col, "MillTower", rb * 0.88, rt, wh * 0.56, (0.0, 0.0, 0.20 + wh * 0.72), m_plaster, verts=16)
+    # Stone collar ring + timber eaves brackets + conical terracotta cap
+    add_cyl(col, "MillCollar", rt * 1.18, rt * 1.16, 0.09, (0.0, 0.0, 0.20 + wh), m_timber, verts=16)
+    for bi in range(6):
+        ang = bi * (math.pi / 3.0)
+        bx, by = math.cos(ang) * (rt * 1.02), math.sin(ang) * (rt * 1.02)
+        add_box(col, f"MillBrk_{bi}", (0.05, 0.05, 0.16), (bx, by, 0.20 + wh - 0.09), m_timber, bevel=0.004)
+    add_cyl(col, "MillCap", rt * 1.32, 0.03, rh, (0.0, 0.0, 0.22 + wh + 0.03 + rh * 0.5), m_roof, verts=16)
+    sockets["roofRidgeZ"] = 0.22 + wh + rh + 0.06
+
+    # Axle boss protruding SW (-Y)
+    hub_y = -(rt + 0.14)
+    hub_z = 0.20 + wh - 0.04
+    add_cyl(col, "MillAxle", 0.065, 0.055, 0.24, (0.0, hub_y + 0.08, hub_z), m_timber, verts=10, rot=(math.pi * 0.5, 0.0, 0.0))
+    add_sphere(col, "MillHubCap", 0.072, (0.0, hub_y - 0.02, hub_z), m_iron)
+    sockets["millHub"] = {"world": (0.0, hub_y - 0.03, hub_z), "facing": "sw"}
+
+    # Arched doorway facing SE (+X) clear of spinning SW sails
+    add_door(col, "Door", (rb * 0.92, 0.0, 0.05), "se", m_timber, m_planks, m_dark, w=0.22, h=0.35)
+    sockets["door"] = {"world": (rb * 0.92, 0.0, 0.22), "side": "se"}
+    add_window(col, "Win_SE", (rb * 0.72, 0.0, 0.20 + wh * 0.62), "se", m_timber, m_win, m_planks, w=0.13, h=0.15)
+    sockets["windows"].append({"world": (rb * 0.72, 0.0, 0.20 + wh * 0.62), "scale": 0.38})
+
+    # Flour sacks & barrel
+    add_flour_sacks(col, "Sacks", (0.44, -0.32, 0.04), m_canvas)
+    add_barrel(col, "Barrel", (-0.42, 0.22, 0.04), m_planks, m_iron, 0.95)
+
+
+def _build_bakery(col, w, d, wh, rh, ov, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_brick, m_canvas, m_dark, m_win, m_fire):
+    add_yard_pad(col, w + 0.46, d + 0.46, m_cobble, m_stone)
+    add_box(col, "Plinth", (w + 0.08, d + 0.08, 0.12), (-0.06, 0.04, 0.08), m_stone, bevel=0.016)
+    add_box(col, "Body", (w * 0.86, d * 0.88, wh), (-0.08, 0.06, 0.14 + wh * 0.5), m_plaster, bevel=0.018)
+    add_timber_frame(col, "Frame", w * 0.86, d * 0.88, wh, 0.14, -0.08, 0.06, m_timber)
+    add_gable_roof(col, "Roof", w * 0.86, d * 0.88, rh, ov, 0.14 + wh, -0.08, 0.06, m_roof, m_timber, m_plaster, ridge_axis="x")
+    sockets["roofRidgeZ"] = 0.14 + wh + rh + 0.10
+
+    # Tall brick bakehouse chimney
+    cpos = add_chimney(col, "Chimney", (0.28, 0.16, 0.14 + wh + rh * 0.22), 0.52, m_stone, m_brick)
+    sockets["chimneys"].append({"world": cpos, "style": "warm", "scale": 0.56})
+
+    # Signature Roman domed brick exterior bread oven!
+    fpos = add_bread_oven(col, "Oven", (0.42, -0.14, 0.04), m_brick, m_stone, m_dark, m_fire)
+    sockets["fires"].append({"world": fpos, "kind": "oven", "scale": 0.54, "idleEmbers": True})
+
+    # Striped linen bread awning over front counter
+    add_box(col, "Awning", (0.42, 0.20, 0.025), (-0.24, -d * 0.50, 0.44), m_canvas, rot=(math.radians(24.0), 0.0, 0.0), bevel=0.005)
+    add_box(col, "Counter", (0.38, 0.16, 0.18), (-0.24, -d * 0.48, 0.13), m_planks, bevel=0.006)
+    add_door(col, "Door", (0.04, 0.06 - d * 0.44, 0.05), "sw", m_timber, m_planks, m_dark, w=0.22, h=0.35)
+    sockets["door"] = {"world": (0.04, 0.06 - d * 0.44, 0.22), "side": "sw"}
+    add_window(col, "Win_SW", (-0.24, 0.06 - d * 0.44, 0.14 + wh * 0.64), "sw", m_timber, m_win, w=0.14, h=0.14)
+    sockets["windows"].append({"world": (-0.24, 0.06 - d * 0.44, 0.14 + wh * 0.64), "scale": 0.44})
+
+
+def _build_tower(col, w, d, wh, rh, sockets, m_stone, m_plaster, m_roof, m_cobble, m_timber, m_planks, m_dark, m_win, m_fire, m_gold):
+    add_yard_pad(col, w + 0.36, d + 0.36, m_cobble, m_stone)
+    # Battered Roman watchtower plinth + tall stone shaft
+    add_cyl(col, "Base", w * 0.66, w * 0.54, 0.30, (0.0, 0.0, 0.18), m_stone, verts=4, rot=(0.0, 0.0, math.pi * 0.25), smooth=False)
+    tw, td = w * 0.72, d * 0.72
+    add_box(col, "Shaft", (tw, td, wh - 0.18), (0.0, 0.0, 0.28 + (wh - 0.18) * 0.5), m_stone, bevel=0.022)
+    # Overhanging timber hoarding + stone parapet + crenellations
+    pw, pd = tw + 0.20, td + 0.20
+    pz = 0.28 + wh - 0.18
+    add_box(col, "Parapet", (pw, pd, 0.22), (0.0, 0.0, pz + 0.11), m_stone, bevel=0.018)
+    add_timber_frame(col, "Hoard", pw * 0.96, pd * 0.96, 0.20, pz - 0.14, 0.0, 0.0, m_timber, mid_beam=False)
+    add_crenel_ring(col, "TowerCren", pw, pd, pz + 0.22, 0.0, 0.0, m_stone, merlon_h=0.14, merlon_w=0.14)
+    # Warm turret roof shelter inside parapet
+    add_hip_roof(col, "CapRoof", tw * 0.76, td * 0.76, rh, 0.04, pz + 0.20, 0.0, 0.0, m_roof, m_timber)
+    sockets["roofRidgeZ"] = pz + 0.22 + rh
+
+    bpos = add_banner_pole(col, "TowerBanner", (0.0, 0.0, pz + 0.20 + rh * 0.85), m_timber, m_gold)
+    sockets["banner"] = {"world": bpos, "scale": 0.92}
+
+    add_door(col, "Door", (0.0, -td * 0.5, 0.05), "sw", m_stone, m_planks, m_dark, w=0.22, h=0.36)
+    sockets["door"] = {"world": (0.0, -td * 0.5, 0.22), "side": "sw"}
+    add_window(col, "Slit_SW", (0.0, -td * 0.5, 0.78), "sw", m_stone, m_win, w=0.10, h=0.22)
+    add_window(col, "Slit_SE", (tw * 0.5, 0.0, 0.78), "se", m_stone, m_win, w=0.10, h=0.22)
+    sockets["windows"].extend([
+        {"world": (0.0, -td * 0.5, 0.78), "scale": 0.36},
+        {"world": (tw * 0.5, 0.0, 0.78), "scale": 0.36},
+    ])
+    tpos = (0.24, -td * 0.52, 0.50)
+    add_cyl(col, "TorchSconce", 0.025, 0.018, 0.14, tpos, m_timber, verts=6)
+    add_sphere(col, "TorchFlame", 0.032, (0.24, -td * 0.52, 0.58), m_fire)
+    sockets["fires"].append({"world": (0.24, -td * 0.52, 0.58), "kind": "torch", "scale": 0.36, "idleEmbers": True})
+
+
+def build_mill_sail_rotor(
+    scene: bpy.types.Scene,
+    spec: Dict[str, Any],
+    mats,
+    angle_rad: float,
+    shadow_mode: bool = False,
+) -> bpy.types.Collection:
+    """Build 3D SW-facing Roman windmill sails rotating around Y axis at origin."""
+    col = _get_or_create_col("MillRotor", scene)
+    p = spec["params"]
+    sail_len = float(p.get("sailLength", 0.72))
+    m_timber = mats.textured("timber", uv_scale=1.6, bump_strength=0.5)
+    m_canvas = mats.textured("canvas", uv_scale=1.6, bump_strength=0.25)
+    m_iron = mats.textured("iron", uv_scale=1.8, metallic=0.82, bump_strength=0.3)
+
+    pivot = bpy.data.objects.new("SailPivot", None)
+    pivot.location = (0.0, 0.0, 0.0)
+    pivot.rotation_euler = (0.0, angle_rad, 0.0)
+    col.objects.link(pivot)
+
+    if shadow_mode:
+        # Render only shadow cast onto a transparent shadow-catcher wall plane behind blades
+        plane = add_box(col, "ShadowWall", (2.4, 0.02, 2.4), (0.0, 0.36, 0.0), m_canvas, bevel=0.0)
+        plane.is_shadow_catcher = True
+
+    hub = add_cyl(col, "RotorHub", 0.068, 0.068, 0.14, (0.0, 0.0, 0.0), m_iron, verts=12, rot=(math.pi * 0.5, 0.0, 0.0))
+    hub.parent = pivot
+    if shadow_mode:
+        hub.visible_camera = False
+
+    for i in range(4):
+        ang = i * (math.pi * 0.5)
+        arm = bpy.data.objects.new(f"Arm_{i}", None)
+        arm.parent = pivot
+        arm.rotation_euler = (0.0, ang, 0.0)
+        col.objects.link(arm)
+        spar = add_box(col, f"Spar_{i}", (0.045, 0.045, sail_len), (0.0, 0.0, sail_len * 0.5), m_timber, bevel=0.005)
+        spar.parent = arm
+        cloth = add_box(
+            col, f"Sail_{i}", (0.17, 0.018, sail_len * 0.72),
+            (0.095, -0.012, sail_len * 0.58), m_canvas,
+            rot=(0.0, 0.0, math.radians(-12.0)), bevel=0.003,
+        )
+        cloth.parent = arm
+        # Lattice battens across sail
+        for b in range(4):
+            bz = sail_len * (0.28 + b * 0.20)
+            bat = add_box(col, f"Bat_{i}_{b}", (0.19, 0.028, 0.022), (0.09, -0.005, bz), m_timber, bevel=0.002)
+            bat.parent = arm
+        if shadow_mode:
+            for obj in (spar, cloth):
+                obj.visible_camera = False
+            for child in arm.children:
+                child.visible_camera = False
+    return col
+
+
+def build_saw_mechanism(scene: bpy.types.Scene, mats, frame_idx: int) -> bpy.types.Collection:
+    """Build 3D spinning circular saw blade with teeth and sawdust motion."""
+    col = _get_or_create_col(f"Saw_{frame_idx}", scene)
+    m_iron = mats.textured("iron", uv_scale=2.0, metallic=0.88, bump_strength=0.25)
+    m_timber = mats.textured("timber", uv_scale=1.6)
+    m_gold = mats.solid("saw_dust", (0.94, 0.76, 0.42), roughness=0.9)
+
+    ang = frame_idx * (math.pi / 12.0)
+    disc = add_cyl(col, "SawDisc", 0.16, 0.16, 0.024, (0.0, 0.0, 0.0), m_iron, verts=24, rot=(math.pi * 0.5, ang, 0.0))
+    hub = add_cyl(col, "SawHub", 0.038, 0.038, 0.055, (0.0, 0.0, 0.0), m_timber, verts=10, rot=(math.pi * 0.5, 0.0, 0.0))
+    for i in range(12):
+        ta = ang + i * (math.pi * 2.0 / 12.0)
+        tx = math.cos(ta) * 0.172
+        tz = math.sin(ta) * 0.172
+        add_box(col, f"Tooth_{i}", (0.04, 0.02, 0.025), (tx, 0.0, tz), m_iron, rot=(0.0, -ta + 0.4, 0.0), bevel=0.0)
+    # Subtle animated sawdust sparks at cut edge
+    for s in range(3):
+        p = ((frame_idx * 0.27 + s * 0.33) % 1.0)
+        add_sphere(col, f"Dust_{s}", 0.018 * (1.0 - p * 0.4), (0.08 + p * 0.08, -0.05, 0.04 + math.sin(p * math.pi) * 0.08), m_gold)
+    return col
+
+
+def build_oven_fire(scene: bpy.types.Scene, mats, frame_idx: int) -> bpy.types.Collection:
+    col = _get_or_create_col(f"Fire_{frame_idx}", scene)
+    m_core = mats.solid("f_core", (1.0, 0.88, 0.32), roughness=0.4, emission=5.0)
+    m_mid = mats.solid("f_mid", (1.0, 0.44, 0.08), roughness=0.4, emission=3.6)
+    phase = frame_idx * (math.pi * 0.5)
+    for i in range(3):
+        dx = (i - 1) * 0.042 + math.sin(phase + i * 1.9) * 0.012
+        h = 0.085 + 0.032 * math.sin(phase + i * 2.1)
+        add_sphere(col, f"Tongue_{i}", 0.046, (dx, 0.0, h * 0.45), m_mid if i != 1 else m_core, scale=(0.8, 0.7, h / 0.055))
+    return col

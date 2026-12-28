@@ -197,12 +197,15 @@ export class BuildingAnimRenderer {
             : animState.isProducing;
         if (!fireActive && !fs.idleEmbers) continue;
         const fv = computeFireFlicker(wt, b.index + i * 3.7, fs.kind, fireActive);
-        const fTex = ctx.sprites.get(fv.spriteKey);
+        const bSpecificFireKey = `${seatNation}_${ctx.sprites.buildingSuffix(b.kind)}_fire_${((Math.floor(wt * 6.5 + b.index) % 4) + 4) % 4}`;
+        const fTex = ctx.sprites.has(bSpecificFireKey)
+          ? ctx.sprites.get(bSpecificFireKey)
+          : ctx.sprites.get(fv.spriteKey);
         if (fTex !== Texture.EMPTY) {
           const fSp = ctx.worldPool.acquire(fTex);
           resetPooledSprite(fSp);
-          fSp.anchor.set(0.5, 0.78);
-          fSp.position.set(pos.x + fs.x, pos.y + fs.y + 4);
+          fSp.anchor.set(0.5, ctx.sprites.has(bSpecificFireKey) ? 0.5 : 0.78);
+          fSp.position.set(pos.x + fs.x, pos.y + fs.y + (ctx.sprites.has(bSpecificFireKey) ? 0 : 4));
           fSp.scale.set(fs.scale * fv.scale);
           fSp.alpha = fv.alpha;
           fSp.zIndex = isoDepth(b.x, b.y, 23.2 + i * 0.05);

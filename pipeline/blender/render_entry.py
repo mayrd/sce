@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""
+Studio Asset Pipeline v4 — Headless Blender 4.0 Render Job Entrypoint
+
+Invoked as:
+  blender --background --python pipeline/blender/render_entry.py -- --job /path/to/job.json
+
+Renders all frames of a building (finished + 3D construction stages + isolated
+mechanisms) or unit action inside a single persistent Cycles process, emitting
+raw multi-pass PNGs (`beauty`, `mask`, `depth`, `normal`) + `metadata.json`
+containing exact 3D-projected logical pixel sockets.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Any, Dict
+
+import bpy
+
+THIS_DIR = Path(__file__).resolve().parent
+if str(THIS_DIR) not in sys.path:
+    sys.path.insert(0, str(THIS_DIR))
+
+from building_builder import (
+    build_mill_sail_rotor,
+    build_oven_fire,
+    build_roman_building,
+    build_saw_mechanism,
+)
+from materials import MaterialLibrary
+from scene_rig import (
+    add_shadow_catcher_plane,
+    configure_render_quality,
+    project_world_to_logical_px,
+    reset_scene,
+    set_output_prefix,
+    setup_dimetric_camera,
+    setup_lighting_and_world,
+    setup_passes_and_compositor,
+    verify_projection_math,
+)
+from settler_anims import apply_settler_pose
+from settler_builder import build_roman_settler
+
+DIR_YAW_DEG = {
+    "s": 0.0,
+    "se": 45.0,
+    "e": 90.0,
+    "ne": 135.0,
+    "n": 180.0,
+}
+
+
+def _rename_blender_output(out_dir: Path, prefix: str, frame_num: int) -> None:
+    suffix = f"{frame_num:04d}.png"
+    for pass_name in ("beauty", "mask", "depth", "normal"):
+        src = out_dir / f"{prefix}_{pass_name}_{suffix}"
+        dst = out_dir / f"{prefix}_{pass_name}.png"
+        if src.exists():
+            src.replace(dst)
+
+
+def _render_frame(scene: bpy.types.Scene, out_node, out_dir: Path, prefix: str) -> None:
+    set_output_prefix(out_node, prefix)
+    scene.frame_set(1)
+    bpy.ops.render.render(write_still=False)
+    _rename_blender_output(out_dir, prefix, 1)
+
+
+def _clear_collection(col: bpy.types.Collection) -> None:
+    for obj in list(col.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.collections.remove(col)
+
+
+def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dict[str, Any]) -> Dict[str, Any]:
+    spec = job["spec"]
+    out_dir = Path(job["outDir"])
+    size_cfg = cfg["sizes"][spec["sizeClass"]]
+    lw, lh = int(size_cfg["w"]), int(size_cfg["h"])
+    ax, ay = float(cfg["anchors"]["building"]["x"]), float(cfg["anchors"]["building"]["y"])
+
+    scene = reset_scene()
+    configure_render_quality(scene, cfg, int(cfg["render"]["buildingSamples"]))
+    cam = setup_dimetric_camera(scene, cfg, lw, lh, ax, ay)
+    verify_projection_math(scene, cam, lw, lh, ax, ay)
+    setup_lighting_and_world(scene, cfg)
+    add_shadow_catcher_plane(scene, size=3.4, z=0.0, circular=False)
+    comp = setup_passes_and_compositor(scene, out_dir, "init")
+    mats = MaterialLibrary(faction_spec, cfg["lighting"])
+
+    stages = job.get("stages", ["finished", "build_1", "build_2", "build_3"])
+    base_key = f"{spec['faction']}_{spec['id']}"
+    meta: Dict[str, Any] = {
+        "kind": "building",
+        "key": base_key,
+        "logicalW": lw,
+        "logicalH": lh,
+        "anchorX": ax,
+        "anchorY": ay,
+        "frames": [],
+        "sockets": {},
+    }
+
+    for st in stages:
+        col, wsock = build_roman_building(scene, spec, mats, stage=st)
+        frame_key = base_key if st == "finished" else f"{base_key}_{st}"
+        _render_frame(scene, comp["output_node"], out_dir, frame_key)
+        meta["frames"].append({"key": frame_key, "stage": st, "w": lw, "h": lh, "ax": ax, "ay": ay})
+
+        if st == "finished":
+            proj = lambda pt: project_world_to_logical_px(scene, cam, pt, lw, lh, ax, ay)
+            ridge = proj((0.0, 0.0, float(wsock.get("roofRidgeZ", 1.2))))
+            psock: Dict[str, Any] = {"roofRidgeY": round(ridge["y"], 1)}
+            if wsock.get("chimneys"):
+                psock["chimneys"] = [{**proj(c["world"]), "style": c["style"], "scale": c["scale"]} for c in wsock["chimneys"]]
+            if wsock.get("fires"):
+                psock["fires"] = [
+                    {**proj(f["world"]), "kind": f["kind"], "scale": f["scale"], **({"idleEmbers": True} if f.get("idleEmbers") else {})}
+                    for f in wsock["fires"]
+                ]
+            if wsock.get("windows"):
+                psock["windows"] = [{**proj(wi["world"]), "scale": wi["scale"]} for wi in wsock["windows"]]
+            if wsock.get("banner"):
+                psock["banner"] = {**proj(wsock["banner"]["world"]), "scale": wsock["banner"]["scale"]}
+            if wsock.get("door"):
+                psock["door"] = {**proj(wsock["door"]["world"]), "side": wsock["door"]["side"]}
+            if wsock.get("millHub"):
+                mh = proj(wsock["millHub"]["world"])
+                psock["millHub"] = {
+                    "x": mh["x"], "y": mh["y"], "facing": wsock["millHub"]["facing"],
+                    "shadowX": round(mh["x"] + 9.0, 1), "shadowY": round(mh["y"] + 12.0, 1),
+                }
+            if wsock.get("saw"):
+                sv = proj(wsock["saw"]["world"])
+                psock["saw"] = {"x": sv["x"], "y": sv["y"], "kind": wsock["saw"]["kind"], "scale": 1.0}
+            meta["sockets"] = psock
+        _clear_collection(col)
+
+    # Isolated 3D mechanisms (rendered at dedicated centered mechanism camera)
+    mech = spec.get("mechanism", {})
+    mkind = mech.get("kind", "none")
+    if job.get("renderMechanisms", True) and mkind != "none":
+        configure_render_quality(scene, cfg, int(cfg["render"]["mechanismSamples"]))
+        bpy.data.objects.remove(bpy.data.objects["ShadowCatcher"], do_unlink=True)
+        bpy.data.objects.remove(cam, do_unlink=True)
+
+        if mkind == "mill":
+            ms = cfg["sizes"]["millBlades"]
+            mlw, mlh = int(ms["w"]), int(ms["h"])
+            mcam = setup_dimetric_camera(scene, cfg, mlw, mlh, 0.5, 0.5)
+            n_frames = int(mech.get("frames", 8))
+            for i in range(n_frames):
+                ang = i * (math.pi / 2.0 / n_frames) * 2.0  # crisp periodic 90 deg rotation across 8 frames
+                col_b = build_mill_sail_rotor(scene, spec, mats, ang, shadow_mode=False)
+                fk_b = f"{spec['faction']}_mill_blades_{i}"
+                _render_frame(scene, comp["output_node"], out_dir, fk_b)
+                meta["frames"].append({"key": fk_b, "stage": "mechanism", "w": mlw, "h": mlh, "ax": 0.5, "ay": 0.5})
+                _clear_collection(col_b)
+
+                col_s = build_mill_sail_rotor(scene, spec, mats, ang, shadow_mode=True)
+                fk_s = f"{spec['faction']}_mill_shadow_{i}"
+                _render_frame(scene, comp["output_node"], out_dir, fk_s)
+                meta["frames"].append({"key": fk_s, "stage": "mechanism", "w": mlw, "h": mlh, "ax": 0.5, "ay": 0.5})
+                _clear_collection(col_s)
+            bpy.data.objects.remove(mcam, do_unlink=True)
+
+        elif mkind == "sawmill":
+            ms = cfg["sizes"]["sawBlade"]
+            mlw, mlh = int(ms["w"]), int(ms["h"])
+            mcam = setup_dimetric_camera(scene, cfg, mlw, mlh, 0.5, 0.5)
+            for i in range(int(mech.get("frames", 4))):
+                col_s = build_saw_mechanism(scene, mats, i)
+                fk = f"{spec['faction']}_saw_{i}"
+                _render_frame(scene, comp["output_node"], out_dir, fk)
+                meta["frames"].append({"key": fk, "stage": "mechanism", "w": mlw, "h": mlh, "ax": 0.5, "ay": 0.5})
+                _clear_collection(col_s)
+            bpy.data.objects.remove(mcam, do_unlink=True)
+
+        elif mkind == "bakery_oven":
+            ms = cfg["sizes"]["ovenFire"]
+            mlw, mlh = int(ms["w"]), int(ms["h"])
+            mcam = setup_dimetric_camera(scene, cfg, mlw, mlh, 0.5, 0.5)
+            for i in range(int(mech.get("frames", 4))):
+                col_f = build_oven_fire(scene, mats, i)
+                fk = f"{base_key}_fire_{i}"
+                _render_frame(scene, comp["output_node"], out_dir, fk)
+                meta["frames"].append({"key": fk, "stage": "mechanism", "w": mlw, "h": mlh, "ax": 0.5, "ay": 0.5})
+                _clear_collection(col_f)
+            bpy.data.objects.remove(mcam, do_unlink=True)
+
+    return meta
+
+
+def run_unit_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dict[str, Any]) -> Dict[str, Any]:
+    spec = job["spec"]
+    out_dir = Path(job["outDir"])
+    size_cfg = cfg["sizes"]["unit"]
+    lw, lh = int(size_cfg["w"]), int(size_cfg["h"])
+    ax, ay = float(cfg["anchors"]["unit"]["x"]), float(cfg["anchors"]["unit"]["y"])
+
+    scene = reset_scene()
+    configure_render_quality(scene, cfg, int(cfg["render"]["unitSamples"]))
+    cam = setup_dimetric_camera(scene, cfg, lw, lh, ax, ay)
+    verify_projection_math(scene, cam, lw, lh, ax, ay)
+    setup_lighting_and_world(scene, cfg)
+    add_shadow_catcher_plane(scene, size=0.42, z=0.0, circular=True)
+    comp = setup_passes_and_compositor(scene, out_dir, "init")
+    mats = MaterialLibrary(faction_spec, cfg["lighting"])
+
+    rig = build_roman_settler(scene, spec, mats)
+    pivot = rig["pivot"]
+    arm = rig["armature"]
+
+    actions_filter = job.get("actions")
+    role = spec["role"]
+    faction = spec["faction"]
+    meta: Dict[str, Any] = {
+        "kind": "unit",
+        "key": f"{faction}_{role}",
+        "logicalW": lw,
+        "logicalH": lh,
+        "anchorX": ax,
+        "anchorY": ay,
+        "frames": [],
+        "carryOffsets": {},
+        "mouthOffset": None,
+    }
+
+    for act_name, act_cfg in spec["actions"].items():
+        if actions_filter and act_name not in actions_filter:
+            continue
+        anim_id = act_cfg.get("anim", act_name)
+        n_frames = int(act_cfg["frames"])
+        for d in act_cfg["dirs"]:
+            # Character default faces -Y (SW). Yaw rotates around world +Z:
+            # Blender cam looks along (-0.612, 0.612, -0.5) so facing cam = yaw +45°!
+            # Map canonical dirs {s, se, e, ne, n} cleanly around camera:
+            cam_facing_yaw = 45.0
+            yaw = math.radians(cam_facing_yaw + DIR_YAW_DEG[d])
+            pivot.rotation_euler = (0.0, 0.0, yaw)
+
+            for fi in range(n_frames):
+                if arm is not None:
+                    apply_settler_pose(arm, anim_id, fi, n_frames, spec["proportions"])
+                fk = f"{faction}_{role}_{act_name}_{d}_{fi}"
+                _render_frame(scene, comp["output_node"], out_dir, fk)
+                meta["frames"].append({
+                    "key": fk,
+                    "action": act_name,
+                    "dir": d,
+                    "idx": fi,
+                    "w": lw,
+                    "h": lh,
+                    "ax": ax,
+                    "ay": ay,
+                })
+                if fi == 0 and act_name == "walk" and not rig["custom"]:
+                    bpy.context.view_layer.update()
+                    cs = rig["carry_socket"].matrix_world.translation
+                    pt = project_world_to_logical_px(scene, cam, tuple(cs), lw, lh, ax, ay)
+                    meta["carryOffsets"][d] = {
+                        "x": pt["x"],
+                        "y": pt["y"],
+                        "inFront": d in ("s", "se", "e"),
+                    }
+                    if d == "s":
+                        ms = rig["mouth_socket"].matrix_world.translation
+                        meta["mouthOffset"] = project_world_to_logical_px(scene, cam, tuple(ms), lw, lh, ax, ay)
+    return meta
+
+
+def main() -> None:
+    argv = sys.argv
+    if "--" in argv:
+        argv = argv[argv.index("--") + 1 :]
+    else:
+        argv = []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--job", required=True, help="Path to render job JSON")
+    args = parser.parse_args(argv)
+
+    with open(args.job, "r", encoding="utf-8") as f:
+        job = json.load(f)
+    with open(job["configPath"], "r", encoding="utf-8") as f:
+        cfg = json.load(f)
+    with open(job["factionPath"], "r", encoding="utf-8") as f:
+        faction_spec = json.load(f)
+
+    if job["kind"] == "building":
+        meta = run_building_job(job, cfg, faction_spec)
+    elif job["kind"] == "unit":
+        meta = run_unit_job(job, cfg, faction_spec)
+    else:
+        raise ValueError(f"Unknown job kind: {job['kind']}")
+
+    out_meta = Path(job["outDir"]) / "metadata.json"
+    out_meta.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_meta, "w", encoding="utf-8") as f:
+        json.dump(meta, f, indent=2)
+    print(f"[blender] Rendered {len(meta['frames'])} frame(s) -> {out_meta}")
+
+
+if __name__ == "__main__":
+    main()

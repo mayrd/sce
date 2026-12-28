@@ -1,0 +1,28 @@
+{
+  "id": "stonecutter",
+  "faction": "romans",
+  "buildingType": "Stonecutter",
+  "sizeClass": "small",
+  "footprintTiles": 2,
+  "archetype": "stonecutter",
+  "customMesh": null,
+  "constructionStages": [1, 2, 3],
+  "params": {
+    "baseWidth": 1.06,
+    "baseDepth": 0.90,
+    "wallHeight": 0.60,
+    "roofHeight": 0.35,
+    "roofOverhang": 0.09,
+    "roofStyle": "lean_to",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": false
+  },
+  "props": ["jib_crane", "stone_blocks", "rubble_pile", "workbench"],
+  "mechanism": { "kind": "none" },
+  "sockets": {
+    "door": true,
+    "windows": true
+  }
+}

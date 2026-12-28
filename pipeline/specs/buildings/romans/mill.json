@@ -1,0 +1,35 @@
+{
+  "id": "mill",
+  "faction": "romans",
+  "buildingType": "Mill",
+  "sizeClass": "medium",
+  "footprintTiles": 2,
+  "archetype": "mill",
+  "customMesh": null,
+  "constructionStages": [1, 2, 3],
+  "params": {
+    "baseWidth": 0.96,
+    "baseDepth": 0.96,
+    "wallHeight": 1.24,
+    "roofHeight": 0.42,
+    "roofOverhang": 0.08,
+    "roofStyle": "cone",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "se",
+    "towerRadiusBottom": 0.42,
+    "towerRadiusTop": 0.25,
+    "sailLength": 0.72
+  },
+  "props": ["flour_sacks", "hoist_arm", "water_barrel"],
+  "mechanism": {
+    "kind": "mill",
+    "facing": "sw",
+    "frames": 8
+  },
+  "sockets": {
+    "door": true,
+    "windows": true,
+    "millHub": true
+  }
+}

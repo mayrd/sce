@@ -1,0 +1,32 @@
+{
+  "id": "settler_carry",
+  "faction": "romans",
+  "role": "settler_carry",
+  "customMesh": null,
+  "proportions": {
+    "heightScale": 1.0,
+    "headScale": 1.05,
+    "shoulderWidth": 1.02,
+    "strideScale": 0.92,
+    "bobScale": 0.85,
+    "swingScale": 0.4
+  },
+  "outfit": {
+    "bodyStyle": "tunic",
+    "headgear": "hair_short",
+    "hairColor": "hairAuburn",
+    "beard": false,
+    "apron": false,
+    "armor": "none",
+    "tool": "none",
+    "shield": "none",
+    "carryPose": true,
+    "pouch": true
+  },
+  "actions": {
+    "walk": { "frames": 12, "dirs": ["s", "se", "e", "ne", "n"], "anim": "carry" },
+    "idle": { "frames": 4, "dirs": ["se", "ne"], "anim": "carry_idle" },
+    "crouch": { "frames": 4, "dirs": ["se", "ne"] },
+    "death": { "frames": 6, "dirs": ["se", "ne"] }
+  }
+}

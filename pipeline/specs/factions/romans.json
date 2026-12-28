@@ -1,0 +1,42 @@
+{
+  "id": "romans",
+  "name": "Romans",
+  "materials": {
+    "roof": "roman_terracotta_roof",
+    "plaster": "roman_plaster_warm",
+    "stone": "roman_stone_ashlar",
+    "cobble": "roman_cobble_yard",
+    "timber": "timber_dark_oak",
+    "planks": "timber_planks_warm",
+    "thatch": "thatch_golden",
+    "iron": "iron_forged",
+    "canvas": "cloth_canvas_sail",
+    "tunic": "cloth_player_tunic"
+  },
+  "colors": {
+    "skin": [0.92, 0.74, 0.58],
+    "skinShadow": [0.76, 0.52, 0.39],
+    "hairDark": [0.24, 0.16, 0.10],
+    "hairAuburn": [0.46, 0.24, 0.12],
+    "leather": [0.44, 0.26, 0.13],
+    "leatherDark": [0.27, 0.16, 0.08],
+    "bronze": [0.79, 0.56, 0.26],
+    "gold": [0.92, 0.73, 0.28],
+    "steel": [0.68, 0.71, 0.75],
+    "foliage": [0.30, 0.52, 0.20],
+    "foliageDark": [0.18, 0.35, 0.13],
+    "flowerRed": [0.84, 0.26, 0.20],
+    "flowerYellow": [0.96, 0.78, 0.22],
+    "bread": [0.78, 0.50, 0.20],
+    "earth": [0.44, 0.31, 0.19],
+    "water": [0.24, 0.56, 0.72],
+    "windowWarm": [1.0, 0.80, 0.42],
+    "windowDark": [0.22, 0.25, 0.30],
+    "brick": [0.68, 0.32, 0.22]
+  },
+  "defaults": {
+    "roofPitchScale": 1.0,
+    "timberFraming": true,
+    "archDoors": true
+  }
+}

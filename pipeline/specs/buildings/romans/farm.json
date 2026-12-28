@@ -1,0 +1,29 @@
+{
+  "id": "farm",
+  "faction": "romans",
+  "buildingType": "Farm",
+  "sizeClass": "medium",
+  "footprintTiles": 2,
+  "archetype": "farm",
+  "customMesh": null,
+  "constructionStages": [1, 2, 3],
+  "params": {
+    "baseWidth": 1.18,
+    "baseDepth": 1.02,
+    "wallHeight": 0.64,
+    "roofHeight": 0.42,
+    "roofOverhang": 0.11,
+    "roofStyle": "gable",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": true
+  },
+  "props": ["hay_bales", "farm_cart", "water_barrel"],
+  "mechanism": { "kind": "none" },
+  "sockets": {
+    "chimneys": true,
+    "door": true,
+    "windows": true
+  }
+}

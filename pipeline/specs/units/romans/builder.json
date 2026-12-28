@@ -1,0 +1,33 @@
+{
+  "id": "builder",
+  "faction": "romans",
+  "role": "builder",
+  "customMesh": null,
+  "proportions": {
+    "heightScale": 1.0,
+    "headScale": 1.05,
+    "shoulderWidth": 1.06,
+    "strideScale": 0.98,
+    "bobScale": 1.0,
+    "swingScale": 1.1
+  },
+  "outfit": {
+    "bodyStyle": "tunic",
+    "headgear": "mason_cap",
+    "capColor": [0.58, 0.44, 0.28],
+    "hairColor": "hairDark",
+    "beard": false,
+    "apron": true,
+    "armor": "none",
+    "tool": "mallet",
+    "shield": "none",
+    "pouch": true
+  },
+  "actions": {
+    "walk": { "frames": 12, "dirs": ["s", "se", "e", "ne", "n"] },
+    "work": { "frames": 8, "dirs": ["se", "ne"], "anim": "hammer" },
+    "idle": { "frames": 4, "dirs": ["se", "ne"] },
+    "crouch": { "frames": 4, "dirs": ["se", "ne"] },
+    "death": { "frames": 6, "dirs": ["se", "ne"] }
+  }
+}
