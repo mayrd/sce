@@ -1,13 +1,12 @@
-import { useState } from 'preact/hooks';
 import { BuildSubTab, GameStore, GameStoreState } from '../app/GameStore';
-import { BuildingType, ResourceType, buildCost } from '../economy/types';
 import {
-  BUILD_SUBTAB_ORDER,
-  BuildChainGroup,
-  BuildChainNode,
-  getBuildChainGroups,
-  getBuildMenuItems,
-} from '../economy/buildCategories';
+  BuildingType,
+  ResourceType,
+  buildCost,
+  buildingInputs,
+  buildingOutputs,
+} from '../economy/types';
+import { BUILD_SUBTAB_ORDER, getBuildMenuItems } from '../economy/buildCategories';
 import { getDecorationsForNation } from '../game/Decorations';
 import { getBuildingUnlockStage } from '../game/CampaignMissions';
 import { buildingHousingCapacity } from '../game/HousingSystem';
@@ -32,7 +31,6 @@ const SUBTABS: Array<{ id: BuildSubTab; labelKey: TranslationKey }> = BUILD_SUBT
 export function BuildPanel({ state, store }: { state: GameStoreState; store: GameStore }) {
   const { locale, t } = useTranslation();
   const sub = state.buildSubTab;
-  const [selectedChainId, setSelectedChainId] = useState<string | null>(null);
 
   const unlockedSet =
     state.campaign && state.campaign.unlockedBuildings !== null
@@ -49,125 +47,19 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
     return getBuildMenuItems(id, state.nation).every((item) => !unlockedSet.has(item.kind));
   };
 
-  const isChainLocked = (chain: BuildChainGroup) => {
-    if (!unlockedSet) return false;
-    return chain.stages.every((stage) =>
-      stage.nodes.every((node) => !unlockedSet.has(node.kind)),
-    );
-  };
-
-  const getChainTitle = (chain: BuildChainGroup): string => {
-    if (chain.titleKey) {
-      return t(chain.titleKey as TranslationKey);
-    }
-    if (chain.productResources && chain.productResources.length > 0) {
-      return chain.productResources.map((r) => tResourceName(r, locale)).join(' & ');
-    }
-    return chain.id;
-  };
-
-  const chains = sub === 'decor' ? [] : getBuildChainGroups(sub, state.nation);
-  const showChainFilter =
-    chains.length > 1 && chains.some((chain) => chain.layout === 'chain');
-  const activeChainId =
-    selectedChainId && chains.some((c) => c.id === selectedChainId) ? selectedChainId : null;
-  const visibleChains = activeChainId
-    ? chains.filter((c) => c.id === activeChainId)
-    : chains;
-
+  const list = sub === 'decor' ? [] : getBuildMenuItems(sub, state.nation);
   const decorList = getDecorationsForNation(state.nation);
 
-  // Track rendered BuildingType IDs so shared buildings (e.g. Farm/Waterworks/CoalMine)
-  // never emit duplicate `data-testid="build-btn-<kind>"` attributes inside the same view.
-  const seenKinds = new Set<BuildingType>();
-
-  const renderNodeCard = (node: BuildChainNode, chainId: string) => {
-    const isPrimary = !seenKinds.has(node.kind);
-    seenKinds.add(node.kind);
-    const locked = isBuildingLocked(node.kind);
-    const unlockStage =
-      locked && state.campaign
-        ? getBuildingUnlockStage(node.kind, state.campaign.missionId)
-        : 1;
-    const costs = buildCost(node.kind);
-    const housingBonus = buildingHousingCapacity(node.kind);
-    const count = state.buildingCounts[node.kind] ?? 0;
-
-    return (
-      <button
-        type="button"
-        key={`${chainId}-${node.kind}`}
-        class={`m-build-card ${locked ? 'locked' : ''} ${node.isFinal && !locked ? 'is-final' : ''}`}
-        data-testid={isPrimary ? `build-btn-${node.kind}` : `build-btn-${node.kind}-${chainId}`}
-        data-building-kind={node.kind}
-        data-locked={locked ? 'true' : 'false'}
-        onClick={() => {
-          if (locked) {
-            store.showToast(t('m.campaign.lockedToast', { stage: unlockStage }));
-          } else {
-            store.commands.startPlaceBuilding(node.kind);
-          }
-        }}
-      >
-        <div class="m-build-head">
-          <span class="m-build-emoji">{locked ? '🔒' : node.icon}</span>
-          <span class="m-build-name">{tBuildingName(node.kind, locale)}</span>
-          {count > 0 && (
-            <span
-              class="m-build-count"
-              data-testid={isPrimary ? `build-count-${node.kind}` : undefined}
-            >
-              ×{count}
-            </span>
-          )}
-          {!locked && node.produces && node.produces.length > 0 && (
-            <span class="m-build-out-icons" aria-hidden="true">
-              {node.produces.map((res) => (
-                <ResourceIcon key={res} resource={res} size={12} />
-              ))}
-            </span>
-          )}
-        </div>
-        {locked ? (
-          <div class="m-cost-row">
-            <span class="m-lock-chip">
-              {t('m.campaign.lockedStage', { stage: unlockStage })}
-            </span>
-          </div>
-        ) : (
-          <div class="m-cost-row">
-            {costs.map((c) => {
-              const missing = (state.resources[c.resource] ?? 0) < c.amount;
-              return (
-                <span
-                  class={`m-cost-chip ${missing ? 'missing' : ''}`}
-                  key={c.resource}
-                >
-                  <ResourceIcon resource={c.resource} size={12} />
-                  <span>{c.amount}</span>
-                </span>
-              );
-            })}
-            {housingBonus > 0 && (
-              <span
-                class="m-cost-chip m-housing-chip"
-                data-testid={isPrimary ? `build-housing-${node.kind}` : undefined}
-              >
-                <SettlerIcon size={12} />
-                <span>+{housingBonus}</span>
-              </span>
-            )}
-            {node.requires && node.requires.length > 0 && (
-              <span class="m-cost-chip m-req-chip" aria-hidden="true">
-                {node.requires.map((res) => (
-                  <ResourceIcon key={res} resource={res} size={11} />
-                ))}
-              </span>
-            )}
-          </div>
-        )}
-      </button>
-    );
+  const formatChainHint = (kind: BuildingType): string => {
+    const inputs = buildingInputs(kind).map((io) => tResourceName(io.resource, locale));
+    const outputs = buildingOutputs(kind).map((io) => tResourceName(io.resource, locale));
+    if (inputs.length > 0 && outputs.length > 0) {
+      return ` (${inputs.join(' + ')} → ${outputs.join(', ')})`;
+    }
+    if (outputs.length > 0) {
+      return ` (→ ${outputs.join(', ')})`;
+    }
+    return '';
   };
 
   return (
@@ -181,10 +73,7 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
               key={tab.id}
               class={`m-pill-tab ${sub === tab.id ? 'active' : ''} ${locked ? 'locked' : ''}`}
               data-testid={`build-subtab-${tab.id}`}
-              onClick={() => {
-                setSelectedChainId(null);
-                store.update({ buildSubTab: tab.id });
-              }}
+              onClick={() => store.update({ buildSubTab: tab.id })}
             >
               {locked ? '🔒 ' : ''}
               {t(tab.labelKey)}
@@ -194,136 +83,104 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
       </div>
 
       {sub !== 'decor' ? (
-        <>
-          {showChainFilter && (
-            <div class="m-chain-filter-bar" data-testid="chain-filter-bar">
+        <div class="m-build-grid">
+          {list.map((opt) => {
+            const locked = isBuildingLocked(opt.kind);
+            const unlockStage =
+              locked && state.campaign
+                ? getBuildingUnlockStage(opt.kind, state.campaign.missionId)
+                : 1;
+            const costs = buildCost(opt.kind);
+            const housingBonus = buildingHousingCapacity(opt.kind);
+            const status = state.buildingStatusCounts[opt.kind];
+            const built = status?.built ?? 0;
+            const constructing = status?.constructing ?? 0;
+            const name = tBuildingName(opt.kind, locale);
+            const countLabel =
+              constructing > 0
+                ? t('m.build.countBuiltAndBuilding', { built, building: constructing })
+                : t('m.build.countBuilt', { built });
+            const cardTitle = locked
+              ? `${name} — ${t('m.campaign.lockedStage', { stage: unlockStage })}`
+              : `${name} — ${countLabel}${formatChainHint(opt.kind)}`;
+
+            return (
               <button
                 type="button"
-                class={`m-chain-filter-pill ${activeChainId === null ? 'active' : ''}`}
-                data-testid="chain-filter-all"
-                onClick={() => setSelectedChainId(null)}
+                key={opt.kind}
+                class={`m-build-card ${locked ? 'locked' : ''}`}
+                data-testid={`build-btn-${opt.kind}`}
+                data-building-kind={opt.kind}
+                data-locked={locked ? 'true' : 'false'}
+                title={cardTitle}
+                onClick={() => {
+                  if (locked) {
+                    store.showToast(t('m.campaign.lockedToast', { stage: unlockStage }));
+                  } else {
+                    store.commands.startPlaceBuilding(opt.kind);
+                  }
+                }}
               >
-                {t('m.build.chain.all')}
-              </button>
-              {chains.map((chain) => {
-                const locked = isChainLocked(chain);
-                const useFallbackIcon = Boolean(chain.titleKey && chain.fallbackIcon);
-                return (
-                  <button
-                    type="button"
-                    key={chain.id}
-                    class={`m-chain-filter-pill ${activeChainId === chain.id ? 'active' : ''} ${locked ? 'locked' : ''}`}
-                    data-testid={`chain-filter-${chain.id}`}
-                    onClick={() =>
-                      setSelectedChainId(activeChainId === chain.id ? null : chain.id)
-                    }
-                  >
-                    {locked ? (
-                      <span aria-hidden="true">🔒</span>
-                    ) : useFallbackIcon ? (
-                      <span aria-hidden="true">{chain.fallbackIcon}</span>
-                    ) : (
-                      chain.productResources?.map((res) => (
-                        <ResourceIcon key={res} resource={res} size={13} />
-                      ))
-                    )}
-                    <span>{getChainTitle(chain)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <div class="m-chain-list">
-            {visibleChains.map((chain) => (
-              <div
-                key={chain.id}
-                class={`m-chain-card ${chain.layout === 'group' ? 'is-group' : 'is-chain'}`}
-                data-testid={`build-chain-${chain.id}`}
-              >
-                <div class="m-chain-header">
-                  <div class="m-chain-title">
-                    {chain.productResources && chain.productResources.length > 0 ? (
-                      <span class="m-chain-title-icons" aria-hidden="true">
-                        {chain.productResources.map((res) => (
-                          <ResourceIcon key={res} resource={res} size={15} />
-                        ))}
-                      </span>
-                    ) : (
-                      chain.fallbackIcon && (
-                        <span class="m-chain-title-emoji" aria-hidden="true">
-                          {chain.fallbackIcon}
-                        </span>
-                      )
-                    )}
-                    <span>{getChainTitle(chain)}</span>
-                  </div>
-                  {chain.subtitleKey && (
-                    <span class="m-chain-subtitle">
-                      {t(chain.subtitleKey as TranslationKey)}
-                    </span>
-                  )}
+                <div class="m-build-head">
+                  <span class="m-build-emoji">{locked ? '🔒' : opt.icon}</span>
+                  <span class="m-build-name">{name}</span>
                 </div>
-
-                {chain.layout === 'group' ? (
-                  <div class="m-build-grid">
-                    {chain.stages[0]?.nodes.map((node) => renderNodeCard(node, chain.id))}
+                {locked ? (
+                  <div class="m-cost-row">
+                    <span class="m-lock-chip">
+                      {t('m.campaign.lockedStage', { stage: unlockStage })}
+                    </span>
                   </div>
                 ) : (
-                  <div class="m-chain-stages">
-                    {chain.stages.map((stage, stageIdx) => {
-                      const hasNext = stageIdx < chain.stages.length - 1;
-                      const isPairJoin =
-                        stage.nodes.length === 2 &&
-                        (stage.joiner === 'amp' || stage.joiner === 'plus');
+                  <div class="m-cost-row">
+                    {costs.map((c) => {
+                      const missing = (state.resources[c.resource] ?? 0) < c.amount;
                       return (
-                        <div key={`${chain.id}-stage-${stageIdx}`} class="m-chain-stage-wrap">
-                          <div
-                            class={
-                              stage.nodes.length === 1
-                                ? 'm-chain-stage-single'
-                                : isPairJoin
-                                  ? 'm-chain-stage-pair'
-                                  : 'm-build-grid'
-                            }
-                          >
-                            {isPairJoin ? (
-                              <>
-                                {renderNodeCard(stage.nodes[0], chain.id)}
-                                <span class="m-chain-op" aria-hidden="true">
-                                  {stage.joiner === 'amp' ? '&' : '+'}
-                                </span>
-                                {renderNodeCard(stage.nodes[1], chain.id)}
-                              </>
-                            ) : (
-                              stage.nodes.map((node) => renderNodeCard(node, chain.id))
-                            )}
-                          </div>
-
-                          {hasNext && (
-                            <div class="m-chain-connector" aria-hidden="true">
-                              <span class="m-chain-arrow">↓</span>
-                              {stage.flowsToNext && stage.flowsToNext.length > 0 && (
-                                <div class="m-chain-ware-row">
-                                  {stage.flowsToNext.map((res) => (
-                                    <span class="m-chain-ware-pill" key={res}>
-                                      <ResourceIcon resource={res} size={11} />
-                                      <span>{tResourceName(res, locale)}</span>
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
+                        <span
+                          class={`m-cost-chip ${missing ? 'missing' : ''}`}
+                          key={c.resource}
+                        >
+                          <ResourceIcon resource={c.resource} size={12} />
+                          <span>{c.amount}</span>
+                        </span>
                       );
                     })}
+                    {housingBonus > 0 && (
+                      <span
+                        class="m-cost-chip m-housing-chip"
+                        data-testid={`build-housing-${opt.kind}`}
+                      >
+                        <SettlerIcon size={11} />
+                        <span>+{housingBonus}</span>
+                      </span>
+                    )}
+                    <span
+                      class="m-build-counts"
+                      data-testid={`build-counts-${opt.kind}`}
+                      title={countLabel}
+                      aria-label={countLabel}
+                    >
+                      <span
+                        class={`m-build-count ${built > 0 ? 'has-built' : 'is-zero'}`}
+                        data-testid={`build-count-${opt.kind}`}
+                      >
+                        {built}
+                      </span>
+                      {constructing > 0 && (
+                        <span
+                          class="m-build-constructing"
+                          data-testid={`build-constructing-${opt.kind}`}
+                        >
+                          +{constructing}
+                        </span>
+                      )}
+                    </span>
                   </div>
                 )}
-              </div>
-            ))}
-          </div>
-        </>
+              </button>
+            );
+          })}
+        </div>
       ) : (
         <div class="m-build-grid">
           {decorList.map((d) => {
@@ -332,12 +189,16 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
               (state.resources[ResourceType.Planks] ?? 0) >= d.cost.planks &&
               (state.resources[ResourceType.Stone] ?? 0) >= d.cost.stone &&
               (state.resources[ResourceType.Gold] ?? 0) >= d.cost.gold;
+            const built = state.decorationCounts[d.tier] ?? 0;
+            const countLabel = t('m.build.countBuilt', { built });
+            const decorName = d.names[locale] ?? d.names.en;
             return (
               <button
                 type="button"
                 key={d.tier}
                 class={`m-build-card ${decorLocked ? 'locked' : ok ? '' : 'dim'}`}
                 data-locked={decorLocked ? 'true' : 'false'}
+                title={decorLocked ? decorName : `${decorName} — ${countLabel}`}
                 onClick={() => {
                   if (decorLocked) {
                     store.showToast(t('m.campaign.lockedToast', { stage: 5 }));
@@ -356,7 +217,7 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
                           ? '⛲'
                           : '🏛️'}
                   </span>
-                  <span class="m-build-name">{d.names[locale] ?? d.names.en}</span>
+                  <span class="m-build-name">{decorName}</span>
                 </div>
                 {decorLocked ? (
                   <div class="m-cost-row">
@@ -372,6 +233,19 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
                     <span class="m-cost-chip">
                       <ResourceIcon resource={ResourceType.Gold} size={12} />
                       {d.cost.gold}
+                    </span>
+                    <span
+                      class="m-build-counts"
+                      data-testid={`decor-counts-${d.tier}`}
+                      title={countLabel}
+                      aria-label={countLabel}
+                    >
+                      <span
+                        class={`m-build-count ${built > 0 ? 'has-built' : 'is-zero'}`}
+                        data-testid={`decor-count-${d.tier}`}
+                      >
+                        {built}
+                      </span>
                     </span>
                   </div>
                 )}

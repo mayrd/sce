@@ -7,7 +7,9 @@ import { BuildingHealthStatus } from '../BuildCapabilities';
 import { BuildingType } from '../../economy/types';
 import {
   countBuildingIssues,
+  countBuildingStatusByKind,
   countBuildingsByKind,
+  countDecorationsByTier,
   filterBuildingOverview,
   isIssueStatus,
 } from '../OverviewFilter';
@@ -57,5 +59,32 @@ describe('OverviewFilter', () => {
     expect(counts[BuildingType.Sawmill]).toBe(1);
     expect(counts[BuildingType.Castle]).toBe(1);
     expect(counts[BuildingType.Barracks]).toBeUndefined();
+  });
+
+  it('tallies built and under-construction buildings per BuildingType', () => {
+    expect(countBuildingStatusByKind([])).toEqual({});
+
+    const counts = countBuildingStatusByKind([
+      { kind: BuildingType.Woodcutter, constructionProgress: 1.0 },
+      { kind: BuildingType.Woodcutter, constructionProgress: 0 },
+      { kind: BuildingType.Woodcutter, constructionProgress: 0.5 },
+      { kind: BuildingType.Sawmill, constructionProgress: 1.2 },
+      { kind: BuildingType.Barracks, constructionProgress: 0.99 },
+    ]);
+
+    expect(counts[BuildingType.Woodcutter]).toEqual({ built: 1, constructing: 2 });
+    expect(counts[BuildingType.Sawmill]).toEqual({ built: 1, constructing: 0 });
+    expect(counts[BuildingType.Barracks]).toEqual({ built: 0, constructing: 1 });
+    expect(counts[BuildingType.GuardTower]).toBeUndefined();
+  });
+
+  it('tallies placed decorations by tier', () => {
+    expect(countDecorationsByTier([])).toEqual({});
+    const counts = countDecorationsByTier([
+      { tier: 'small' },
+      { tier: 'grand' },
+      { tier: 'small' },
+    ]);
+    expect(counts).toEqual({ small: 2, grand: 1 });
   });
 });

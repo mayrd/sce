@@ -29,6 +29,7 @@ import type { HQSpecialistStatus } from '../game/HQSpecialists';
 import type { TowerSoldierItem } from '../game/TowerWarfare';
 import type { TowerMedicineStatus } from '../game/TowerMedicine';
 import type { PlayerColorId } from './AssetManifest';
+import type { BuildingKindCount } from '../game/OverviewFilter';
 
 export type { TowerSoldierItem, TowerMedicineStatus };
 
@@ -199,6 +200,8 @@ export interface GameStoreState {
   // Resources (local player's stockpile)
   resources: number[];
   buildingCounts: Partial<Record<BuildingType, number>>;
+  buildingStatusCounts: Partial<Record<BuildingType, BuildingKindCount>>;
+  decorationCounts: Partial<Record<DecorationTier, number>>;
   resourceDrawerOpen: boolean;
 
   // Navigation & interaction modes
@@ -382,6 +385,8 @@ export class GameStore {
       outcome: 'playing',
       resources: new Array(RESOURCE_COUNT).fill(0),
       buildingCounts: {},
+      buildingStatusCounts: {},
+      decorationCounts: {},
       resourceDrawerOpen: false,
       activeTab: 'none',
       buildSubTab: 'raw',
