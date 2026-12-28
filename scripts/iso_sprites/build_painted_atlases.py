@@ -1192,7 +1192,89 @@ MEDIUM_BUILDINGS = {
 }
 
 
-def fit_building_to_frame(cut_path: Path, fw: int, fh: int, anchor_y: float = 0.78) -> Image.Image:
+def _feather_building_ground_rim(
+    img: Image.Image,
+    anchor_y: float = 0.78,
+    feather_px: float = 10.0,
+) -> Image.Image:
+    """Softly feather ONLY the lower earth/grass skirt of painted @2x buildings into terrain."""
+    if feather_px <= 0.5:
+        return img
+    arr = np.asarray(img).astype(np.float32)
+    h, w, _ = arr.shape
+    r = arr[..., 0] / 255.0
+    g = arr[..., 1] / 255.0
+    b = arr[..., 2] / 255.0
+    a = arr[..., 3] / 255.0
+    opaque = a > 0.12
+    if not opaque.any():
+        return img
+
+    # Euclidean distance inward from transparent cutout boundary
+    d_bg = ndimage.distance_transform_edt(opaque).astype(np.float32)
+
+    # Per-column lowest opaque pixel (bottom-facing isometric ground diamond skirt)
+    ys_idx = np.arange(h, dtype=np.float32)[:, None]
+    xs_idx = np.arange(w, dtype=np.float32)[None, :]
+    y_bot = np.where(opaque, ys_idx, -1.0).max(axis=0)
+    has_col = y_bot >= 0
+    dist_above_bot = np.where(has_col[None, :], y_bot[None, :] - ys_idx, 999.0)
+
+    # Smooth vertical protection: roofs, walls, gables & towers above ground plane stay 100% crisp
+    # Skirt band = bottom 18px above column base, OR earthy/grassy/neutral pixels near lower corners
+    bot_band = np.clip((18.0 - dist_above_bot) / 10.0, 0.0, 1.0)
+    lower_cutoff = h * (anchor_y - 0.10)
+    lower_zone = np.clip((ys_idx - lower_cutoff) / max(8.0, h * 0.12), 0.0, 1.0)
+
+    # Bright terracotta roofs or stark white sunlit walls are excluded from side-corner feathering
+    sat = np.maximum(np.maximum(r, g), b) - np.minimum(np.minimum(r, g), b)
+    lum = 0.299 * r + 0.587 * g + 0.114 * b
+    is_terracotta = (r - g > 0.20) & (r - b > 0.28)
+    is_bright_wall = (lum > 0.72) & (sat < 0.18)
+    ground_color_ok = (~is_terracotta) & (~is_bright_wall)
+
+    # Outer left/right ground corner margin where isometric dirt diamonds extend sideways
+    cx = w * 0.5
+    side_dist = np.abs(xs_idx - cx) / max(1.0, cx)
+    corner_band = lower_zone * np.clip((side_dist - 0.34) / 0.28, 0.0, 1.0) * ground_color_ok.astype(np.float32)
+
+    rim_zone = np.maximum(bot_band, corner_band)
+    # Never feather the interior center of the courtyard or upper structures
+    near_edge = (d_bg < feather_px * 1.38).astype(np.float32)
+    active = rim_zone * near_edge
+    if not (active > 0.01).any():
+        return img
+
+    # Deterministic multi-frequency spatial noise modulating feather width (0.68..1.32)
+    n1 = np.sin(xs_idx * 0.19 + ys_idx * 0.13) * np.cos(xs_idx * 0.11 - ys_idx * 0.23)
+    n2 = np.sin(xs_idx * 0.43 - ys_idx * 0.37) * 0.45
+    local_feather = np.maximum(2.0, feather_px * (1.0 + 0.22 * n1 + 0.10 * n2))
+
+    t = np.clip(d_bg / local_feather, 0.0, 1.0)
+    smooth_a = t * t * (3.0 - 2.0 * t)
+    new_a = a * (1.0 - rim_zone + rim_zone * smooth_a)
+
+    # Subtle warm earth-olive tint softening on outermost translucent 0..3px rim to kill bright cutout halos
+    outer_rim = np.clip((3.2 - d_bg) / 3.2, 0.0, 1.0) * rim_zone * (opaque.astype(np.float32))
+    tint_w = outer_rim * 0.34
+    target_r = lum * 0.88 + 0.06
+    target_g = lum * 0.94 + 0.05
+    target_b = lum * 0.56 + 0.02
+    out_r = r * (1.0 - tint_w) + target_r * tint_w
+    out_g = g * (1.0 - tint_w) + target_g * tint_w
+    out_b = b * (1.0 - tint_w) + target_b * tint_w
+
+    out = np.dstack([out_r, out_g, out_b, new_a]) * 255.0
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA")
+
+
+def fit_building_to_frame(
+    cut_path: Path,
+    fw: int,
+    fh: int,
+    anchor_y: float = 0.78,
+    ground_feather_px: float | None = None,
+) -> Image.Image:
     im = Image.open(cut_path).convert("RGBA")
     s = min((fw - 8) / im.width, (fh - 12) / im.height)
     sw = max(1, int(round(im.width * s)))
@@ -1206,7 +1288,8 @@ def fit_building_to_frame(cut_path: Path, fw: int, fh: int, anchor_y: float = 0.
 
     canvas = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
     canvas.paste(resized, (paste_x, paste_y))
-    return canvas
+    fp = (5.0 if anchor_y >= 0.795 else 10.0) if ground_feather_px is None else ground_feather_px
+    return _feather_building_ground_rim(canvas, anchor_y=anchor_y, feather_px=fp)
 
 
 def _neutralize_pink_soil_fringe(img: Image.Image, edge_only: bool = False) -> Image.Image:

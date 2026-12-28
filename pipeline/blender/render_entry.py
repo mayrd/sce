@@ -65,7 +65,7 @@ DIR_YAW_DEG = {
 
 def _rename_blender_output(out_dir: Path, prefix: str, frame_num: int) -> None:
     suffix = f"{frame_num:04d}.png"
-    for pass_name in ("beauty", "mask", "depth", "normal"):
+    for pass_name in ("beauty", "mask", "depth", "normal", "ground"):
         src = out_dir / f"{prefix}_{pass_name}_{suffix}"
         dst = out_dir / f"{prefix}_{pass_name}.png"
         if src.exists():
