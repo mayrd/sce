@@ -851,7 +851,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('prod-info')).toBeVisible();
     await expect(page.getByTestId('prod-state')).toContainText(/Producing/);
     await expect(page.getByTestId('prod-eta')).toContainText(/Next:\s*\d+s/);
-    await expect(page.getByTestId('prod-inputs')).toContainText(/\d+\/2/);
+    await expect(page.getByTestId('prod-inputs')).toContainText(/\d+\/8/);
+    await expect(page.getByTestId('prod-input-0')).toContainText(/\d+\/8/);
     await expect(page.getByTestId('prod-outputs')).toContainText(/\d+\/8/);
     await expect(page.getByTestId('btn-work-area')).toBeHidden();
 

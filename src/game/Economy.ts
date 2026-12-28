@@ -132,6 +132,8 @@ export class Economy {
   static readonly STORAGE_PER_YARD = 50;
   /** Settlers IV rule: max output items piled in front of a production building before it pauses. */
   static readonly BUILDING_OUTPUT_LIMIT = 8;
+  /** Max Wood logs buffered in a completed Sawmill's input storage (8 logs = 4 Plank cycles). */
+  static readonly SAWMILL_WOOD_INPUT_CAP = 8;
 
   constructor(logistics?: LogisticsManager) {
     // Default starting resources (overridden by nation.json via applyStartingResources)
@@ -662,6 +664,9 @@ export class Economy {
     if (building.kind === BuildingType.Barracks) {
       return resource === ResourceType.Weapons ? BARRACKS_WEAPON_CAPACITY : 0;
     }
+    if (building.kind === BuildingType.Sawmill) {
+      return resource === ResourceType.Wood ? Economy.SAWMILL_WOOD_INPUT_CAP : 0;
+    }
     if (isFoodMine(building.kind)) {
       return MINE_FOODS.includes(resource) ? 2 : 0;
     }
@@ -865,7 +870,7 @@ export class Economy {
       }
       building.targetPaused = false;
 
-      // Register missing input demands on EVERY tick (up to a 2-cycle buffer) so carriers
+      // Register missing input demands on EVERY tick (up to each building's input cap) so carriers
       // immediately haul upstream outputs (e.g., Woodcutter -> Sawmill, Farm -> Mill)
       // even while the workshop's worker is still walking over.
       const inputs = this.getBuildingInputs(building.kind);

@@ -1166,13 +1166,13 @@ describe('IsoAnimationMath', () => {
     const inputCoords = new Set<string>();
     const outputCoords = new Set<string>();
 
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       const s = getFlagInputWareSlotOffset(i);
       expect(s.ox).toBeLessThan(0);
       expect(s.oy).toBeGreaterThanOrEqual(-3);
       inputCoords.add(`${s.ox},${s.oy}`);
     }
-    expect(inputCoords.size).toBe(6);
+    expect(inputCoords.size).toBe(8);
 
     for (let i = 0; i < 8; i++) {
       const s = getFlagOutputWareSlotOffset(i);
@@ -1184,7 +1184,7 @@ describe('IsoAnimationMath', () => {
 
     // Out-of-range indices clamp cleanly
     expect(getFlagInputWareSlotOffset(-2)).toEqual(getFlagInputWareSlotOffset(0));
-    expect(getFlagInputWareSlotOffset(99)).toEqual(getFlagInputWareSlotOffset(5));
+    expect(getFlagInputWareSlotOffset(99)).toEqual(getFlagInputWareSlotOffset(7));
     expect(getFlagOutputWareSlotOffset(-1)).toEqual(getFlagOutputWareSlotOffset(0));
     expect(getFlagOutputWareSlotOffset(99)).toEqual(getFlagOutputWareSlotOffset(7));
   });

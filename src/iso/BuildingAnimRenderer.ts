@@ -645,10 +645,10 @@ export class BuildingAnimRenderer {
     const queuedInputs: ResourceType[] = [];
     for (const r of inputKinds) {
       const avail = b.inputBuffer[r as number] ?? 0;
-      for (let c = 0; c < avail && queuedInputs.length < 6; c++) {
+      for (let c = 0; c < avail && queuedInputs.length < 8; c++) {
         queuedInputs.push(r);
       }
-      if (queuedInputs.length >= 6) break;
+      if (queuedInputs.length >= 8) break;
     }
     if (queuedInputs.length === 0) return;
 

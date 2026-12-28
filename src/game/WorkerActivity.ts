@@ -2289,7 +2289,7 @@ export function computeBuildingProductionInfo(
       inputs.push({
         resource: food,
         stored: building.inputBuffer[food as number] ?? 0,
-        capacity: 2,
+        capacity: economy.getBuildingInputCap(building, food),
         requiredPerCycle: 1,
         isFavorite: food === fav,
       });
@@ -2299,7 +2299,7 @@ export function computeBuildingProductionInfo(
       inputs.push({
         resource: inp.resource,
         stored: building.inputBuffer[inp.resource as number] ?? 0,
-        capacity: Math.max(inp.amount, 2),
+        capacity: economy.getBuildingInputCap(building, inp.resource),
         requiredPerCycle: inp.amount,
       });
     }
