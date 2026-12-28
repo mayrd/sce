@@ -240,4 +240,62 @@ describe('SCE MCP Streamable HTTP Server', () => {
     });
     expect(authed.status).toBe(200);
   });
+
+  test('reads MCP_TOKEN from env and enforces maxSessions eviction', async () => {
+    const prevToken = process.env.MCP_TOKEN;
+    process.env.MCP_TOKEN = 'env-secret-456';
+    try {
+      running = await startMcpHttpServer({ host: '127.0.0.1', port: 0, maxSessions: 1 });
+      const base = `http://127.0.0.1:${running.port}`;
+
+      const unauth = await fetch(`${base}/mcp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+      });
+      expect(unauth.status).toBe(401);
+
+      const authHeaders = {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer env-secret-456',
+      };
+      await fetch(`${base}/mcp`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: { name: 'new_match', arguments: { mapSize: 56, seed: 1 } },
+        }),
+      });
+      await fetch(`${base}/mcp`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 3,
+          method: 'tools/call',
+          params: { name: 'new_match', arguments: { mapSize: 56, seed: 2 } },
+        }),
+      });
+      const listRes = await fetch(`${base}/mcp`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 4,
+          method: 'tools/call',
+          params: { name: 'list_matches', arguments: {} },
+        }),
+      });
+      expect(listRes.status).toBe(200);
+      const listJson = (await listRes.json()) as { result: { content: Array<{ text: string }> } };
+      const parsed = JSON.parse(listJson.result.content[0].text) as { matches: Array<{ gameId: string }> };
+      expect(parsed.matches).toHaveLength(1);
+    } finally {
+      if (prevToken === undefined) delete process.env.MCP_TOKEN;
+      else process.env.MCP_TOKEN = prevToken;
+    }
+  });
 });

@@ -11,7 +11,7 @@
 
 	# MCP Streamable HTTP Server (AI gameplay interface)
 	handle /mcp {
-		reverse_proxy 127.0.0.1:8768
+		reverse_proxy 127.0.0.1:{$MCP_PORT:8768}
 	}
 
 	root * /usr/share/caddy
