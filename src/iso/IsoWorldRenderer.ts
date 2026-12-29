@@ -70,6 +70,7 @@ import {
   resolveUnitV4Dir4,
   resolveV4IdleFrame,
   resolveV4WorkFrame,
+  resolveVeinSignSpriteKey,
   stepBuildingIdleTrack,
   stepUnitMotionTrack,
   usesCarryPostureForIdleQuirk,
@@ -872,14 +873,7 @@ export class IsoWorldRenderer {
       if (coveredByFootprint) continue;
       const elev = hf.getTileElevation(vein.x, vein.y);
       const pos = tileToIso(vein.x, vein.y, elev);
-      const signKey =
-        vein.remaining <= 0
-          ? 'sign_empty'
-          : vein.resource === ResourceType.GoldOre
-            ? 'sign_gold'
-            : vein.resource === ResourceType.IronOre
-              ? 'sign_iron'
-              : 'sign_coal';
+      const signKey = resolveVeinSignSpriteKey(vein.resource, vein.remaining);
       let veinZ = isoDepth(vein.x, vein.y, 12);
       for (const bh of livingBuildingsForVeins) {
         if (Math.abs(bh.b.x - vein.x) > 2 || Math.abs(bh.b.y - vein.y) > 2) continue;

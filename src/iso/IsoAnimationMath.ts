@@ -1147,6 +1147,25 @@ export function computeBuildingWorldIndicators(params: {
   };
 }
 
+export type VeinSignSpriteKey =
+  | 'sign_coal'
+  | 'sign_iron'
+  | 'sign_gold'
+  | 'sign_sulfur'
+  | 'sign_empty';
+
+/** Resolve the nature_atlas signpost sprite key for a Geologist mineral vein marker. */
+export function resolveVeinSignSpriteKey(
+  resource: ResourceType,
+  remaining: number,
+): VeinSignSpriteKey {
+  if (remaining <= 0) return 'sign_empty';
+  if (resource === ResourceType.GoldOre) return 'sign_gold';
+  if (resource === ResourceType.IronOre) return 'sign_iron';
+  if (resource === ResourceType.Sulfur) return 'sign_sulfur';
+  return 'sign_coal';
+}
+
 /** Map base unit role + soldier rank (0..4) to dedicated ranked role key for swordsman/archer. */
 export function resolveRankedUnitRole(baseRole: string, rank = 0): string {
   if (baseRole !== 'swordsman' && baseRole !== 'archer') return baseRole;

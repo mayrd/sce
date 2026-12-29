@@ -1,4 +1,4 @@
-import { BuildingType } from '../../economy/types';
+import { BuildingType, ResourceType } from '../../economy/types';
 import { GameLoop } from '../../game/GameLoop';
 import { Map as GameMap } from '../../game/Map';
 import { UnitKind, UnitState } from '../../game/types';
@@ -17,6 +17,7 @@ import {
   resolveSettlerRole,
   resolveRankedUnitRole,
   resolveUnitSpriteKey,
+  resolveVeinSignSpriteKey,
   stepUnitMotionTrack,
 } from '../IsoAnimationMath';
 import { isoDepth, tileToIso } from '../IsoProjection';
@@ -1427,6 +1428,26 @@ describe('IsoAnimationMath', () => {
       expect(fs.statSync(portraitWebp).size).toBeLessThanOrEqual(128 * 1024);
       const pMeta = JSON.parse(fs.readFileSync(portraitJson, 'utf8'));
       expect(Object.keys(pMeta.frames).length).toBe(10);
+    }
+  });
+
+  test('resolveVeinSignSpriteKey maps every mineral vein type and all 5 painted signs exist at 56x68 in nature_atlas.json', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    expect(resolveVeinSignSpriteKey(ResourceType.Coal, 5)).toBe('sign_coal');
+    expect(resolveVeinSignSpriteKey(ResourceType.IronOre, 3)).toBe('sign_iron');
+    expect(resolveVeinSignSpriteKey(ResourceType.GoldOre, 2)).toBe('sign_gold');
+    expect(resolveVeinSignSpriteKey(ResourceType.Sulfur, 4)).toBe('sign_sulfur');
+    expect(resolveVeinSignSpriteKey(ResourceType.GoldOre, 0)).toBe('sign_empty');
+    expect(resolveVeinSignSpriteKey(ResourceType.IronOre, -1)).toBe('sign_empty');
+
+    const natureAtlasPath = path.resolve(__dirname, '../../../assets/sprites/nature_atlas.json');
+    const natureMeta = JSON.parse(fs.readFileSync(natureAtlasPath, 'utf8'));
+    for (const key of ['sign_coal', 'sign_iron', 'sign_gold', 'sign_sulfur', 'sign_empty'] as const) {
+      expect(natureMeta.frames[key]).toBeDefined();
+      expect(natureMeta.frames[key].sourceSize).toEqual({ w: 56, h: 68 });
+      expect(natureMeta.frames[key].frame.w).toBe(56);
+      expect(natureMeta.frames[key].frame.h).toBe(68);
     }
   });
 });
