@@ -15,7 +15,7 @@ import { COUCH_NATIONS, normalizeCouchNation } from './CouchMatchSetup';
 import { normalizePlayerColorId, type PlayerColorId } from '../app/AssetManifest';
 import { WorkerAI } from './WorkerAI';
 import { CombatAI } from './CombatAI';
-import { Pathfinder } from './Pathfinder';
+import { Pathfinder, isTerritoryBoundUnit } from './Pathfinder';
 import { TerritoryManager } from './TerritoryManager';
 import {
   computeCastleConnectedBuildings,
@@ -332,6 +332,13 @@ export class GameLoop {
 
       const sx = Math.round(u.x);
       const sy = Math.round(u.y);
+      const territoryOwner =
+        !u.isRetreatingHome && isTerritoryBoundUnit(u.kind) && u.ownerId > 0 ? u.ownerId : undefined;
+      const requiredTerritory =
+        territoryOwner !== undefined &&
+        Pathfinder.hasTerritoryForOwner(this.map, territoryOwner, { x: sx, y: sy })
+          ? territoryOwner
+          : undefined;
       let bestTile: { x: number; y: number } | null = null;
       let bestScore = Infinity;
       for (let r = 1; r <= 3; r++) {
@@ -340,7 +347,7 @@ export class GameLoop {
             if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
             const nx = sx + dx;
             const ny = sy + dy;
-            if (!Pathfinder.isPassableFor(this.map, nx, ny, u.kind)) continue;
+            if (!Pathfinder.isPassableFor(this.map, nx, ny, u.kind, false, requiredTerritory)) continue;
             const dist = Math.hypot(nx - u.x, ny - u.y);
             const score = dist + (this.map.isNearBuildingEaves(nx, ny) ? 1.5 : 0);
             if (score < bestScore) {
@@ -352,7 +359,14 @@ export class GameLoop {
         if (bestTile && bestScore < r + 0.6) break;
       }
       if (!bestTile) continue;
-      const path = Pathfinder.findPathForUnit(this.map, { x: sx, y: sy }, bestTile, u.kind);
+      const path = Pathfinder.findPathForUnit(
+        this.map,
+        { x: sx, y: sy },
+        bestTile,
+        u.kind,
+        false,
+        territoryOwner,
+      );
       if (path) {
         u.moveAlong(Pathfinder.trimStart(path, u.x, u.y, this.map));
         u.state = UnitState.Moving;

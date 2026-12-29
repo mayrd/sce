@@ -57,10 +57,46 @@ type CameFromMap = Map<number, PathPoint>;
  */
 const MOUNTAIN_TRAVERSABLE_UNITS = new Set<UnitKind>([UnitKind.Geologist]);
 
+/** Civilian unit kinds bound strictly to their own faction's territory when territory is initialized. */
+const TERRITORY_BOUND_UNITS = new Set<UnitKind>([
+  UnitKind.Settler,
+  UnitKind.Worker,
+  UnitKind.DonkeyCart,
+]);
+
+export function isTerritoryBoundUnit(unitKind: UnitKind | null): boolean {
+  return unitKind !== null && TERRITORY_BOUND_UNITS.has(unitKind);
+}
+
 /** Soft cost multiplier for 1-tile building eaves so passersby sweep cleanly around sprites while tight alleys & doorways remain accessible. */
 export const BUILDING_EAVES_COST_MULTIPLIER = 3.2;
 
 export class Pathfinder {
+  /**
+   * True when `ownerId` owns at least one tile on `map`. Checks optional hint tiles in O(1)
+   * before falling back to scanning tiles so synthetic territory-free maps stay fast and unaffected.
+   */
+  static hasTerritoryForOwner(
+    map: GameMap,
+    ownerId: number,
+    hintA?: PathPoint,
+    hintB?: PathPoint,
+  ): boolean {
+    if (ownerId <= 0) return false;
+    if (hintA && map.get(Math.floor(hintA.x), Math.floor(hintA.y))?.territory === ownerId) {
+      return true;
+    }
+    if (hintB && map.get(Math.floor(hintB.x), Math.floor(hintB.y))?.territory === ownerId) {
+      return true;
+    }
+    for (let y = 0; y < map.height; y++) {
+      for (let x = 0; x < map.width; x++) {
+        if (map.get(x, y)?.territory === ownerId) return true;
+      }
+    }
+    return false;
+  }
+
   /**
    * Check whether the given tile coordinate is Mountain terrain.
    */
@@ -191,13 +227,16 @@ export class Pathfinder {
     start: PathPoint,
     goal: PathPoint,
     allowMountain = false,
+    territoryOwnerId?: number,
   ): Path | undefined {
-    return Pathfinder.findPathForUnit(map, start, goal, null, allowMountain);
+    return Pathfinder.findPathForUnit(map, start, goal, null, allowMountain, territoryOwnerId);
   }
 
   /**
    * Find path for a specific unit kind. Units that can traverse mountains
    * (geologists) or callers opting into `allowMountain` will path through mountain terrain.
+   * When `territoryOwnerId` is provided and owns land on the map, every traversed tile
+   * (including diagonal corner neighbors) must belong to `territoryOwnerId`.
    */
   static findPathForUnit(
     map: GameMap,
@@ -205,10 +244,18 @@ export class Pathfinder {
     goal: PathPoint,
     unitKind: UnitKind | null,
     allowMountain = false,
+    territoryOwnerId?: number,
   ): Path | undefined {
     // Normalize fractional coordinates to integer tile indices so 2D tile lookups never fail
     start = { x: Math.floor(start.x), y: Math.floor(start.y) };
     goal = { x: Math.floor(goal.x), y: Math.floor(goal.y) };
+
+    const requiredTerritory =
+      territoryOwnerId !== undefined &&
+      territoryOwnerId > 0 &&
+      Pathfinder.hasTerritoryForOwner(map, territoryOwnerId, start, goal)
+        ? territoryOwnerId
+        : undefined;
 
     // If goal is blocked by a building (e.g. carrier delivering to building center),
     // snap goal to the nearest passable adjacent tile so units walk to the doorway, not inside.
@@ -222,7 +269,7 @@ export class Pathfinder {
             if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
             const nx = goal.x + dx;
             const ny = goal.y + dy;
-            if (!Pathfinder.isPassableFor(map, nx, ny, unitKind, allowMountain)) continue;
+            if (!Pathfinder.isPassableFor(map, nx, ny, unitKind, allowMountain, requiredTerritory)) continue;
             const d = Math.hypot(nx - start.x, ny - start.y);
             if (d < bestScore) {
               bestScore = d;
@@ -237,9 +284,13 @@ export class Pathfinder {
 
     // Check if start/goal are valid (allow leaving a tile if a building was just placed on top of start)
     const startOk =
-      Pathfinder.isPassableFor(map, start.x, start.y, unitKind, allowMountain) ||
-      map.isBlockedByBuilding(start.x, start.y);
-    if (!startOk || !Pathfinder.isPassableFor(map, resolvedGoal.x, resolvedGoal.y, unitKind, allowMountain)) {
+      Pathfinder.isPassableFor(map, start.x, start.y, unitKind, allowMountain, requiredTerritory) ||
+      (map.isBlockedByBuilding(start.x, start.y) &&
+        (requiredTerritory === undefined || map.get(start.x, start.y)?.territory === requiredTerritory));
+    if (
+      !startOk ||
+      !Pathfinder.isPassableFor(map, resolvedGoal.x, resolvedGoal.y, unitKind, allowMountain, requiredTerritory)
+    ) {
       return undefined;
     }
 
@@ -302,7 +353,7 @@ export class Pathfinder {
         const neighborIdx = neighbor.y * width + neighbor.x;
 
         if (closedSet[neighborIdx]) continue;
-        if (!Pathfinder.isPassableFor(map, neighbor.x, neighbor.y, unitKind, allowMountain)) continue;
+        if (!Pathfinder.isPassableFor(map, neighbor.x, neighbor.y, unitKind, allowMountain, requiredTerritory)) continue;
 
         const dx = neighbor.x - currentX;
         const dy = neighbor.y - currentY;
@@ -313,6 +364,7 @@ export class Pathfinder {
             currentY,
             unitKind,
             allowMountain,
+            requiredTerritory,
           );
           const orth2Passable = Pathfinder.isPassableFor(
             map,
@@ -320,13 +372,20 @@ export class Pathfinder {
             currentY + dy,
             unitKind,
             allowMountain,
+            requiredTerritory,
           );
           if (!orth1Passable || !orth2Passable) {
             const leavingBuildingStart =
               currentIdx === startIdx && map.isBlockedByBuilding(currentX, currentY);
             const onlyBuildingBlocked =
-              (orth1Passable || map.isBlockedByBuilding(currentX + dx, currentY)) &&
-              (orth2Passable || map.isBlockedByBuilding(currentX, currentY + dy));
+              (orth1Passable ||
+                (map.isBlockedByBuilding(currentX + dx, currentY) &&
+                  (requiredTerritory === undefined ||
+                    map.get(currentX + dx, currentY)?.territory === requiredTerritory))) &&
+              (orth2Passable ||
+                (map.isBlockedByBuilding(currentX, currentY + dy) &&
+                  (requiredTerritory === undefined ||
+                    map.get(currentX, currentY + dy)?.territory === requiredTerritory)));
             if (!(leavingBuildingStart && onlyBuildingBlocked)) {
               continue;
             }
@@ -378,9 +437,13 @@ export class Pathfinder {
     y: number,
     unitKind: UnitKind | null,
     allowMountain = false,
+    requiredTerritory?: number,
   ): boolean {
     const tile = map.get(x, y);
     if (!tile) return false;
+    if (requiredTerritory !== undefined && requiredTerritory > 0 && tile.territory !== requiredTerritory) {
+      return false;
+    }
     if (map.isBlockedByBuilding(x, y)) return false;
 
     // Mountains are impassable for most units, except specialists or explicit mine-access opt-in
