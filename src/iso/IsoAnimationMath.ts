@@ -1111,7 +1111,50 @@ export function computeBuildingAnimationState(
   };
 }
 
-/** Resolve animated atlas frame key for any unit, including 8-direction walk, crouch & 6-frame job actions. */
+export interface BuildingWorldIndicators {
+  showPauseBadge: boolean;
+  showProgressBar: boolean;
+  progress: number;
+}
+
+export function computeBuildingWorldIndicators(params: {
+  isOwn: boolean;
+  isConstructing: boolean;
+  isActive: boolean;
+  constructionPaused?: boolean;
+  isProducing: boolean;
+  productionProgress: number;
+  showProductionBars: boolean;
+}): BuildingWorldIndicators {
+  if (!params.isOwn) {
+    return { showPauseBadge: false, showProgressBar: false, progress: 0 };
+  }
+  if (params.isConstructing) {
+    return {
+      showPauseBadge: Boolean(params.constructionPaused),
+      showProgressBar: false,
+      progress: 0,
+    };
+  }
+  const clamped = Math.max(0, Math.min(1, params.productionProgress));
+  const showPauseBadge = !params.isActive;
+  const showProgressBar =
+    params.showProductionBars && params.isActive && params.isProducing && clamped > 0.02;
+  return {
+    showPauseBadge,
+    showProgressBar,
+    progress: showProgressBar ? clamped : 0,
+  };
+}
+
+/** Map base unit role + soldier rank (0..4) to dedicated ranked role key for swordsman/archer. */
+export function resolveRankedUnitRole(baseRole: string, rank = 0): string {
+  if (baseRole !== 'swordsman' && baseRole !== 'archer') return baseRole;
+  const clamped = Number.isFinite(rank) ? Math.max(0, Math.min(4, Math.floor(rank))) : 0;
+  return clamped >= 1 ? `${baseRole}_r${clamped}` : baseRole;
+}
+
+/** Resolve animated atlas frame key for any unit, including 8-direction walk, crouch, rank tiers & job actions. */
 export function resolveUnitSpriteKey(
   kind: UnitKind,
   state: UnitState,
@@ -1123,12 +1166,14 @@ export function resolveUnitSpriteKey(
   workFrame = 0,
   crouchFrame: number | null = null,
   walkDir?: CanonicalWalkDir | null,
+  rank = 0,
 ): string {
   const wf = ((walkFrame % WALK_FRAME_COUNT) + WALK_FRAME_COUNT) % WALK_FRAME_COUNT;
   const af = ((idleFrame % IDLE_FRAME_COUNT) + IDLE_FRAME_COUNT) % IDLE_FRAME_COUNT;
   const kf = ((workFrame % WORK_FRAME_COUNT) + WORK_FRAME_COUNT) % WORK_FRAME_COUNT;
   const dir = isBackFacing ? 'back' : 'front';
-  const role = resolveSettlerRole(kind, carrying, workTool);
+  const baseRole = resolveSettlerRole(kind, carrying, workTool);
+  const role = resolveRankedUnitRole(baseRole, rank);
 
   if (crouchFrame !== null && crouchFrame !== undefined) {
     const cf = ((crouchFrame % CROUCH_FRAME_COUNT) + CROUCH_FRAME_COUNT) % CROUCH_FRAME_COUNT;
@@ -1136,11 +1181,11 @@ export function resolveUnitSpriteKey(
   }
 
   const wd: CanonicalWalkDir = walkDir ?? (isBackFacing ? 'ne' : 'se');
-  if (role === 'swordsman' || role === 'archer') {
+  if (baseRole === 'swordsman' || baseRole === 'archer') {
     if (state === UnitState.Fighting) return `${role}_work_${kf}`;
     return state === UnitState.Moving ? `${role}_walk_${wd}_${wf}` : `${role}_idle_${dir}_${af}`;
   }
-  if (role === 'geologist' || role === 'woodcutter' || role === 'miner' || role === 'farmer' || role === 'builder') {
+  if (baseRole === 'geologist' || baseRole === 'woodcutter' || baseRole === 'miner' || baseRole === 'farmer' || baseRole === 'builder') {
     if (state === UnitState.Working) return `${role}_work_${kf}`;
     return state === UnitState.Moving ? `${role}_walk_${wd}_${wf}` : `${role}_idle_${dir}_${af}`;
   }

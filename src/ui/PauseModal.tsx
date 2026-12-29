@@ -58,6 +58,19 @@ export function PauseModal({ state, store }: { state: GameStoreState; store: Gam
           </div>
         </div>
 
+        <div class="m-modal-row">
+          <span class="m-modal-row-label">{t('m.pause.progressBars')}</span>
+          <button
+            type="button"
+            class={`m-secondary-btn m-compact-btn ${state.showProductionBars ? 'active' : ''}`}
+            data-testid="pause-btn-progress-bars"
+            aria-pressed={state.showProductionBars}
+            onClick={() => store.commands.toggleShowProductionBars()}
+          >
+            {state.showProductionBars ? t('m.pause.toggleOn') : t('m.pause.toggleOff')}
+          </button>
+        </div>
+
         <div class="m-audio-panel">
           <div class="m-slider-group">
             <label>

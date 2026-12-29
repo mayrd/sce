@@ -38,6 +38,12 @@
       "x": 1.28,
       "y": -96.23,
       "scale": 1.0
+    },
+    "sign": {
+      "x": -32.9,
+      "y": -15.68,
+      "side": "sw",
+      "sizePx": 13.7
     }
   },
   "romans_woodcutter": {
@@ -56,7 +62,13 @@
         "y": -20.14,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": 13.46,
+      "y": -26.06,
+      "side": "se",
+      "sizePx": 12.2
+    }
   },
   "romans_forester": {
     "roofRidgeY": -47.8,
@@ -74,7 +86,13 @@
         "y": -15.77,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": 12.96,
+      "y": -27.92,
+      "side": "se",
+      "sizePx": 12.2
+    }
   },
   "romans_sawmill": {
     "roofRidgeY": -52.5,
@@ -98,6 +116,12 @@
       "y": -9.28,
       "kind": "circular",
       "scale": 1.0
+    },
+    "sign": {
+      "x": -22.95,
+      "y": -31.31,
+      "side": "sw",
+      "sizePx": 11.5
     }
   },
   "romans_stonecutter": {
@@ -108,20 +132,32 @@
         "y": -16.53,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -18.5,
+      "y": -16.88,
+      "side": "sw",
+      "sizePx": 10.1
+    }
   },
   "romans_mine": {
-    "roofRidgeY": -37.6,
+    "roofRidgeY": -34.5,
     "mineRail": {
-      "outerX": -24.32,
-      "outerY": 10.59,
-      "archX": -5.76,
-      "archY": 0.53,
+      "outerX": -20.48,
+      "outerY": 8.47,
+      "archX": -4.48,
+      "archY": 0.48,
       "dir": "sw_ne",
-      "fireX": -4.48,
-      "fireY": -7.16,
-      "lanternX": 2.88,
-      "lanternY": -4.99
+      "fireX": -2.56,
+      "fireY": -8.12,
+      "lanternX": 0.96,
+      "lanternY": -6.91
+    },
+    "sign": {
+      "x": -8.58,
+      "y": -17.65,
+      "side": "sw",
+      "sizePx": 13.0
     }
   },
   "romans_fisherman": {
@@ -140,7 +176,13 @@
         "y": -13.62,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": 15.63,
+      "y": -23.59,
+      "side": "se",
+      "sizePx": 11.9
+    }
   },
   "romans_waterworks": {
     "roofRidgeY": -34.5,
@@ -164,6 +206,12 @@
       "x": -14.08,
       "y": -13.3,
       "bobAmp": 2.2
+    },
+    "sign": {
+      "x": 2.3,
+      "y": -32.63,
+      "side": "sw",
+      "sizePx": 11.2
     }
   },
   "romans_farm": {
@@ -182,7 +230,13 @@
         "y": -20.37,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -20.13,
+      "y": -25.57,
+      "side": "sw",
+      "sizePx": 12.2
+    }
   },
   "romans_mill": {
     "roofRidgeY": -76.0,
@@ -200,6 +254,12 @@
       "shadowX": -4.4,
       "shadowY": -36.1,
       "radiusPx": 42
+    },
+    "sign": {
+      "x": 12.99,
+      "y": -22.49,
+      "side": "se",
+      "sizePx": 11.5
     }
   },
   "romans_bakery": {
@@ -228,6 +288,12 @@
         "scale": 0.44
       }
     ],
+    "sign": {
+      "x": 15.96,
+      "y": -26.84,
+      "side": "se",
+      "sizePx": 10.1
+    },
     "steam": [
       {
         "x": 10,
@@ -252,7 +318,13 @@
         "y": -14.61,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": 21.58,
+      "y": -18.82,
+      "side": "se",
+      "sizePx": 10.1
+    }
   },
   "romans_ranch": {
     "roofRidgeY": -45.0,
@@ -293,6 +365,12 @@
       "animalScale": 0.52,
       "baseCount": 3,
       "activeCount": 4
+    },
+    "sign": {
+      "x": 12.58,
+      "y": -28.45,
+      "side": "se",
+      "sizePx": 11.9
     }
   },
   "romans_brewery": {
@@ -324,7 +402,13 @@
         "y": -10.44,
         "scale": 0.52
       }
-    ]
+    ],
+    "sign": {
+      "x": -8.15,
+      "y": -20.0,
+      "side": "sw",
+      "sizePx": 10.1
+    }
   },
   "romans_smelter": {
     "roofRidgeY": -51.3,
@@ -358,7 +442,13 @@
         "y": 0.83,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -16.39,
+      "y": -22.28,
+      "side": "sw",
+      "sizePx": 10.1
+    }
   },
   "romans_toolsmith": {
     "roofRidgeY": -48.2,
@@ -381,8 +471,8 @@
     ],
     "windows": [
       {
-        "x": 12.59,
-        "y": -17.54,
+        "x": 18.35,
+        "y": -20.42,
         "scale": 0.44
       }
     ],
@@ -392,7 +482,13 @@
         "y": 3.23,
         "scale": 0.4
       }
-    ]
+    ],
+    "sign": {
+      "x": 11.02,
+      "y": -22.69,
+      "side": "se",
+      "sizePx": 12.2
+    }
   },
   "romans_weaponsmith": {
     "roofRidgeY": -49.7,
@@ -426,7 +522,13 @@
         "y": 4.03,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": 17.04,
+      "y": -16.76,
+      "side": "se",
+      "sizePx": 12.2
+    }
   },
   "romans_residence_s": {
     "roofRidgeY": -49.0,
@@ -449,7 +551,13 @@
         "y": -12.28,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": 18.62,
+      "y": -20.47,
+      "side": "se",
+      "sizePx": 11.9
+    }
   },
   "romans_residence_m": {
     "roofRidgeY": -55.4,
@@ -472,7 +580,13 @@
         "y": -22.08,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -12.74,
+      "y": -22.22,
+      "side": "sw",
+      "sizePx": 12.2
+    }
   },
   "romans_storage": {
     "roofRidgeY": -49.0,
@@ -482,7 +596,13 @@
         "y": -14.1,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -10.62,
+      "y": -16.62,
+      "side": "sw",
+      "sizePx": 12.2
+    }
   },
   "romans_tower": {
     "roofRidgeY": -72.8,
@@ -511,6 +631,12 @@
       "x": 0.0,
       "y": -85.66,
       "scale": 0.92
+    },
+    "sign": {
+      "x": -14.34,
+      "y": -49.24,
+      "side": "sw",
+      "sizePx": 12.2
     }
   },
   "romans_fortress": {
@@ -536,6 +662,12 @@
       "x": 0.64,
       "y": -76.57,
       "scale": 1.0
+    },
+    "sign": {
+      "x": -11.46,
+      "y": -27.17,
+      "side": "sw",
+      "sizePx": 13.3
     }
   },
   "romans_barracks": {
@@ -546,7 +678,13 @@
         "y": -23.67,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": 21.22,
+      "y": -12.82,
+      "side": "se",
+      "sizePx": 12.2
+    }
   },
   "romans_healer": {
     "roofRidgeY": -45.0,
@@ -564,7 +702,13 @@
         "y": -13.43,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -15.3,
+      "y": -20.56,
+      "side": "sw",
+      "sizePx": 12.2
+    }
   },
   "romans_vineyard": {
     "roofRidgeY": -43.5,
@@ -582,7 +726,13 @@
         "y": -22.4,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": 15.9,
+      "y": -27.29,
+      "side": "se",
+      "sizePx": 11.9
+    }
   },
   "romans_winery": {
     "roofRidgeY": -54.6,
@@ -600,7 +750,13 @@
         "y": -25.15,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -11.12,
+      "y": -27.26,
+      "side": "sw",
+      "sizePx": 12.2
+    }
   },
   "vikings_castle": {
     "roofRidgeY": -78,
@@ -615,7 +771,13 @@
         "y": -32,
         "scale": 0.5
       }
-    ]
+    ],
+    "sign": {
+      "x": -16.0,
+      "y": -34.0,
+      "side": "sw",
+      "sizePx": 15.5
+    }
   },
   "vikings_woodcutter": {
     "roofRidgeY": -56,
@@ -633,7 +795,13 @@
         "y": -20,
         "scale": 0.46
       }
-    ]
+    ],
+    "sign": {
+      "x": -19.0,
+      "y": -29.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "vikings_forester": {
     "roofRidgeY": -48,
@@ -651,7 +819,13 @@
         "y": -18,
         "scale": 0.45
       }
-    ]
+    ],
+    "sign": {
+      "x": -17.0,
+      "y": -32.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "vikings_sawmill": {
     "roofRidgeY": -64,
@@ -668,7 +842,13 @@
         "y": -32,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -5.0,
+      "y": -28.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "vikings_stonecutter": {
     "roofRidgeY": -52,
@@ -686,7 +866,13 @@
         "y": -20,
         "scale": 0.45
       }
-    ]
+    ],
+    "sign": {
+      "x": -9.0,
+      "y": -28.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "vikings_mine": {
     "roofRidgeY": -48,
@@ -709,7 +895,13 @@
         "scale": 0.46,
         "idleEmbers": false
       }
-    ]
+    ],
+    "sign": {
+      "x": 5.0,
+      "y": -26.5,
+      "side": "sw",
+      "sizePx": 14.0
+    }
   },
   "vikings_fisherman": {
     "roofRidgeY": -50,
@@ -727,7 +919,13 @@
         "y": -18,
         "scale": 0.45
       }
-    ]
+    ],
+    "sign": {
+      "x": -13.0,
+      "y": -28.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "vikings_waterworks": {
     "roofRidgeY": -54,
@@ -751,7 +949,13 @@
         "y": -6,
         "scale": 0.36
       }
-    ]
+    ],
+    "sign": {
+      "x": -6.0,
+      "y": -26.0,
+      "side": "sw",
+      "sizePx": 12.5
+    }
   },
   "vikings_farm": {
     "roofRidgeY": -52,
@@ -769,7 +973,13 @@
         "y": -20,
         "scale": 0.45
       }
-    ]
+    ],
+    "sign": {
+      "x": -15.0,
+      "y": -30.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "vikings_mill": {
     "roofRidgeY": -74,
@@ -787,7 +997,13 @@
         "y": -34,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -7.0,
+      "y": -24.5,
+      "side": "sw",
+      "sizePx": 12.5
+    }
   },
   "vikings_bakery": {
     "roofRidgeY": -66,
@@ -826,7 +1042,13 @@
         "y": -18,
         "scale": 0.46
       }
-    ]
+    ],
+    "sign": {
+      "x": -15.0,
+      "y": -28.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "vikings_butcher": {
     "roofRidgeY": -56,
@@ -853,7 +1075,13 @@
         "y": -22,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": 11.0,
+      "y": -33.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "vikings_ranch": {
     "roofRidgeY": -54,
@@ -886,6 +1114,12 @@
       "animalScale": 0.52,
       "baseCount": 3,
       "activeCount": 4
+    },
+    "sign": {
+      "x": -27.0,
+      "y": -31.5,
+      "side": "sw",
+      "sizePx": 13.5
     }
   },
   "vikings_brewery": {
@@ -911,7 +1145,13 @@
         "y": -32,
         "scale": 0.46
       }
-    ]
+    ],
+    "sign": {
+      "x": 26.0,
+      "y": -26.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "vikings_smelter": {
     "roofRidgeY": -66,
@@ -944,7 +1184,13 @@
         "y": -28,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": 8.0,
+      "y": -22.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "vikings_toolsmith": {
     "roofRidgeY": -60,
@@ -971,7 +1217,13 @@
         "y": -22,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": 17.0,
+      "y": -32.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "vikings_weaponsmith": {
     "roofRidgeY": -62,
@@ -998,7 +1250,13 @@
         "y": -24,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -27.0,
+      "y": -33.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "vikings_residence_s": {
     "roofRidgeY": -48,
@@ -1016,7 +1274,13 @@
         "y": -18,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -5.0,
+      "y": -21.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "vikings_residence_m": {
     "roofRidgeY": -60,
@@ -1039,7 +1303,13 @@
         "y": -20,
         "scale": 0.45
       }
-    ]
+    ],
+    "sign": {
+      "x": -10.0,
+      "y": -26.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "vikings_storage": {
     "roofRidgeY": -62,
@@ -1049,7 +1319,13 @@
         "y": -22,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -14.0,
+      "y": -26.0,
+      "side": "sw",
+      "sizePx": 14.5
+    }
   },
   "vikings_tower": {
     "roofRidgeY": -84,
@@ -1057,6 +1333,12 @@
       "x": 13,
       "y": -32,
       "scale": 0.75
+    },
+    "sign": {
+      "x": -8.0,
+      "y": -34.0,
+      "side": "sw",
+      "sizePx": 13.5
     }
   },
   "vikings_fortress": {
@@ -1073,6 +1355,12 @@
       "x": -4,
       "y": -74,
       "scale": 0.9
+    },
+    "sign": {
+      "x": -4.0,
+      "y": -32.0,
+      "side": "sw",
+      "sizePx": 14.5
     }
   },
   "vikings_barracks": {
@@ -1083,7 +1371,13 @@
         "y": -24,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -16.0,
+      "y": -24.0,
+      "side": "sw",
+      "sizePx": 14.0
+    }
   },
   "vikings_healer": {
     "roofRidgeY": -50,
@@ -1101,7 +1395,13 @@
         "y": -18,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -10.0,
+      "y": -28.0,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "vikings_apiary": {
     "roofRidgeY": -54,
@@ -1124,7 +1424,13 @@
         "y": -22,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -10.0,
+      "y": -28.0,
+      "side": "sw",
+      "sizePx": 13.0
+    }
   },
   "incas_castle": {
     "roofRidgeY": -78,
@@ -1148,7 +1454,13 @@
         "scale": 0.45,
         "idleEmbers": false
       }
-    ]
+    ],
+    "sign": {
+      "x": -10.0,
+      "y": -28.0,
+      "side": "sw",
+      "sizePx": 14.5
+    }
   },
   "incas_woodcutter": {
     "roofRidgeY": -50,
@@ -1158,7 +1470,13 @@
         "y": -16,
         "scale": 0.4
       }
-    ]
+    ],
+    "sign": {
+      "x": -18.0,
+      "y": -27.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "incas_forester": {
     "roofRidgeY": -52,
@@ -1168,7 +1486,13 @@
         "y": -20,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -18.0,
+      "y": -33.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "incas_sawmill": {
     "roofRidgeY": -60,
@@ -1176,6 +1500,12 @@
       "x": 13.5,
       "y": -5.0,
       "kind": "circular"
+    },
+    "sign": {
+      "x": -33.0,
+      "y": -30.5,
+      "side": "sw",
+      "sizePx": 13.5
     }
   },
   "incas_stonecutter": {
@@ -1186,7 +1516,13 @@
         "y": -18,
         "scale": 0.4
       }
-    ]
+    ],
+    "sign": {
+      "x": -19.0,
+      "y": -31.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "incas_mine": {
     "roofRidgeY": -52,
@@ -1200,6 +1536,12 @@
       "fireY": -19,
       "lanternX": -34,
       "lanternY": -17
+    },
+    "sign": {
+      "x": -2.0,
+      "y": -32.5,
+      "side": "sw",
+      "sizePx": 14.0
     }
   },
   "incas_fisherman": {
@@ -1210,7 +1552,13 @@
         "y": -16,
         "scale": 0.4
       }
-    ]
+    ],
+    "sign": {
+      "x": -17.0,
+      "y": -29.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "incas_waterworks": {
     "roofRidgeY": -56,
@@ -1234,7 +1582,13 @@
         "y": -8,
         "scale": 0.38
       }
-    ]
+    ],
+    "sign": {
+      "x": -2.0,
+      "y": -36.0,
+      "side": "sw",
+      "sizePx": 12.5
+    }
   },
   "incas_farm": {
     "roofRidgeY": -50,
@@ -1244,7 +1598,13 @@
         "y": -20,
         "scale": 0.4
       }
-    ]
+    ],
+    "sign": {
+      "x": -19.0,
+      "y": -30.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "incas_mill": {
     "roofRidgeY": -76,
@@ -1267,7 +1627,13 @@
         "y": -22,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -17.0,
+      "y": -21.5,
+      "side": "sw",
+      "sizePx": 12.5
+    }
   },
   "incas_bakery": {
     "roofRidgeY": -62,
@@ -1294,7 +1660,13 @@
         "y": -20,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -29.0,
+      "y": -29.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "incas_butcher": {
     "roofRidgeY": -62,
@@ -1304,7 +1676,13 @@
         "y": -20,
         "scale": 0.4
       }
-    ]
+    ],
+    "sign": {
+      "x": -22.0,
+      "y": -32.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "incas_ranch": {
     "roofRidgeY": -52,
@@ -1337,6 +1715,12 @@
       "animalScale": 0.54,
       "baseCount": 2,
       "activeCount": 3
+    },
+    "sign": {
+      "x": -2.0,
+      "y": -30.0,
+      "side": "sw",
+      "sizePx": 13.0
     }
   },
   "incas_brewery": {
@@ -1347,7 +1731,13 @@
         "y": -12,
         "scale": 0.48
       }
-    ]
+    ],
+    "sign": {
+      "x": -25.0,
+      "y": -23.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "incas_smelter": {
     "roofRidgeY": -66,
@@ -1367,7 +1757,13 @@
         "scale": 0.74,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": 3.0,
+      "y": -26.0,
+      "side": "se",
+      "sizePx": 13.0
+    }
   },
   "incas_toolsmith": {
     "roofRidgeY": -58,
@@ -1387,7 +1783,13 @@
         "scale": 0.66,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -9.0,
+      "y": -26.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "incas_weaponsmith": {
     "roofRidgeY": -60,
@@ -1407,7 +1809,13 @@
         "scale": 0.68,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -10.0,
+      "y": -24.0,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "incas_residence_s": {
     "roofRidgeY": -48,
@@ -1417,7 +1825,13 @@
         "y": -16,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -13.0,
+      "y": -24.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "incas_residence_m": {
     "roofRidgeY": -66,
@@ -1432,10 +1846,22 @@
         "y": -28,
         "scale": 0.45
       }
-    ]
+    ],
+    "sign": {
+      "x": -14.0,
+      "y": -36.0,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "incas_storage": {
-    "roofRidgeY": -60
+    "roofRidgeY": -60,
+    "sign": {
+      "x": -14.0,
+      "y": -26.0,
+      "side": "sw",
+      "sizePx": 14.5
+    }
   },
   "incas_tower": {
     "roofRidgeY": -80,
@@ -1452,7 +1878,13 @@
         "scale": 0.56,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -8.0,
+      "y": -34.0,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "incas_fortress": {
     "roofRidgeY": -76,
@@ -1483,13 +1915,31 @@
         "scale": 0.48,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -14.0,
+      "y": -32.0,
+      "side": "sw",
+      "sizePx": 15.0
+    }
   },
   "incas_barracks": {
-    "roofRidgeY": -56
+    "roofRidgeY": -56,
+    "sign": {
+      "x": -10.0,
+      "y": -28.0,
+      "side": "sw",
+      "sizePx": 14.5
+    }
   },
   "incas_healer": {
-    "roofRidgeY": -48
+    "roofRidgeY": -48,
+    "sign": {
+      "x": -10.0,
+      "y": -28.0,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "incas_agave": {
     "roofRidgeY": -54,
@@ -1499,7 +1949,13 @@
         "y": -20,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -14.0,
+      "y": -22.0,
+      "side": "sw",
+      "sizePx": 13.0
+    }
   },
   "egyptians_castle": {
     "roofRidgeY": -74,
@@ -1511,7 +1967,13 @@
         "scale": 0.48,
         "idleEmbers": false
       }
-    ]
+    ],
+    "sign": {
+      "x": -16.0,
+      "y": -34.0,
+      "side": "sw",
+      "sizePx": 15.5
+    }
   },
   "egyptians_woodcutter": {
     "roofRidgeY": -36,
@@ -1521,7 +1983,13 @@
         "y": -18,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -7.0,
+      "y": -24.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "egyptians_forester": {
     "roofRidgeY": -46,
@@ -1531,7 +1999,13 @@
         "y": -20,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": 9.0,
+      "y": -26.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "egyptians_sawmill": {
     "roofRidgeY": -44,
@@ -1539,6 +2013,12 @@
       "x": 9.0,
       "y": 1.5,
       "kind": "handsaw"
+    },
+    "sign": {
+      "x": -10.0,
+      "y": -24.0,
+      "side": "sw",
+      "sizePx": 13.5
     }
   },
   "egyptians_stonecutter": {
@@ -1549,7 +2029,13 @@
         "y": -22,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": 14.0,
+      "y": -28.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "egyptians_mine": {
     "roofRidgeY": -48,
@@ -1563,6 +2049,12 @@
       "fireY": -18,
       "lanternX": -7,
       "lanternY": -19
+    },
+    "sign": {
+      "x": -1.0,
+      "y": -29.5,
+      "side": "sw",
+      "sizePx": 14.0
     }
   },
   "egyptians_fisherman": {
@@ -1573,7 +2065,13 @@
         "y": -20,
         "scale": 0.4
       }
-    ]
+    ],
+    "sign": {
+      "x": 1.0,
+      "y": -33.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "egyptians_waterworks": {
     "roofRidgeY": -44,
@@ -1597,7 +2095,13 @@
         "y": -4,
         "scale": 0.36
       }
-    ]
+    ],
+    "sign": {
+      "x": 0.0,
+      "y": -32.0,
+      "side": "sw",
+      "sizePx": 12.5
+    }
   },
   "egyptians_farm": {
     "roofRidgeY": -42,
@@ -1607,7 +2111,13 @@
         "y": -22,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": 10.0,
+      "y": -24.0,
+      "side": "se",
+      "sizePx": 13.0
+    }
   },
   "egyptians_mill": {
     "roofRidgeY": -74,
@@ -1630,7 +2140,13 @@
         "y": -24,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": 12.0,
+      "y": -24.0,
+      "side": "se",
+      "sizePx": 12.5
+    }
   },
   "egyptians_bakery": {
     "roofRidgeY": -56,
@@ -1657,7 +2173,13 @@
         "y": -16,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": 12.0,
+      "y": -26.0,
+      "side": "se",
+      "sizePx": 13.0
+    }
   },
   "egyptians_butcher": {
     "roofRidgeY": -54,
@@ -1668,7 +2190,13 @@
         "style": "warm",
         "scale": 0.48
       }
-    ]
+    ],
+    "sign": {
+      "x": -16.0,
+      "y": -26.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "egyptians_ranch": {
     "roofRidgeY": -52,
@@ -1694,6 +2222,12 @@
       "animalScale": 0.52,
       "baseCount": 2,
       "activeCount": 3
+    },
+    "sign": {
+      "x": -10.0,
+      "y": -24.0,
+      "side": "sw",
+      "sizePx": 13.5
     }
   },
   "egyptians_brewery": {
@@ -1704,7 +2238,13 @@
         "y": -10,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": 7.0,
+      "y": -29.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "egyptians_smelter": {
     "roofRidgeY": -56,
@@ -1731,7 +2271,13 @@
         "y": -4,
         "scale": 0.4
       }
-    ]
+    ],
+    "sign": {
+      "x": -20.0,
+      "y": -25.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "egyptians_toolsmith": {
     "roofRidgeY": -54,
@@ -1751,7 +2297,13 @@
         "scale": 0.66,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -10.0,
+      "y": -24.0,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "egyptians_weaponsmith": {
     "roofRidgeY": -52,
@@ -1771,7 +2323,13 @@
         "scale": 0.66,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -12.0,
+      "y": -29.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "egyptians_residence_s": {
     "roofRidgeY": -40,
@@ -1781,7 +2339,13 @@
         "y": -18,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -15.0,
+      "y": -22.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "egyptians_residence_m": {
     "roofRidgeY": -58,
@@ -1796,10 +2360,22 @@
         "y": -14,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -14.0,
+      "y": -22.0,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "egyptians_storage": {
-    "roofRidgeY": -52
+    "roofRidgeY": -52,
+    "sign": {
+      "x": -14.0,
+      "y": -26.0,
+      "side": "sw",
+      "sizePx": 14.5
+    }
   },
   "egyptians_tower": {
     "roofRidgeY": -76,
@@ -1811,7 +2387,13 @@
         "scale": 0.64,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -8.0,
+      "y": -34.0,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "egyptians_fortress": {
     "roofRidgeY": -68,
@@ -1849,13 +2431,31 @@
         "scale": 0.5,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -14.0,
+      "y": -32.0,
+      "side": "sw",
+      "sizePx": 15.0
+    }
   },
   "egyptians_barracks": {
-    "roofRidgeY": -46
+    "roofRidgeY": -46,
+    "sign": {
+      "x": -10.0,
+      "y": -28.0,
+      "side": "sw",
+      "sizePx": 14.5
+    }
   },
   "egyptians_healer": {
-    "roofRidgeY": -42
+    "roofRidgeY": -42,
+    "sign": {
+      "x": -10.0,
+      "y": -28.0,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "ottomans_castle": {
     "roofRidgeY": -72,
@@ -1875,7 +2475,13 @@
         "y": -30,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -12.0,
+      "y": -28.0,
+      "side": "sw",
+      "sizePx": 14.5
+    }
   },
   "ottomans_woodcutter": {
     "roofRidgeY": -50,
@@ -1886,7 +2492,13 @@
         "style": "light",
         "scale": 0.48
       }
-    ]
+    ],
+    "sign": {
+      "x": 13.0,
+      "y": -22.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "ottomans_forester": {
     "roofRidgeY": -54,
@@ -1896,7 +2508,13 @@
         "y": -20,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": 11.0,
+      "y": -24.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "ottomans_sawmill": {
     "roofRidgeY": -58,
@@ -1904,10 +2522,22 @@
       "x": 17.0,
       "y": -6.0,
       "kind": "circular"
+    },
+    "sign": {
+      "x": -19.0,
+      "y": -29.5,
+      "side": "sw",
+      "sizePx": 13.5
     }
   },
   "ottomans_stonecutter": {
-    "roofRidgeY": -52
+    "roofRidgeY": -52,
+    "sign": {
+      "x": -18.0,
+      "y": -25.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "ottomans_mine": {
     "roofRidgeY": -48,
@@ -1921,10 +2551,22 @@
       "fireY": -19,
       "lanternX": -4,
       "lanternY": -22
+    },
+    "sign": {
+      "x": -4.0,
+      "y": -24.0,
+      "side": "sw",
+      "sizePx": 13.5
     }
   },
   "ottomans_fisherman": {
-    "roofRidgeY": -48
+    "roofRidgeY": -48,
+    "sign": {
+      "x": -19.0,
+      "y": -27.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "ottomans_waterworks": {
     "roofRidgeY": -58,
@@ -1943,10 +2585,22 @@
         "y": -4,
         "scale": 0.36
       }
-    ]
+    ],
+    "sign": {
+      "x": -4.0,
+      "y": -36.0,
+      "side": "sw",
+      "sizePx": 12.5
+    }
   },
   "ottomans_farm": {
-    "roofRidgeY": -56
+    "roofRidgeY": -56,
+    "sign": {
+      "x": -8.0,
+      "y": -28.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "ottomans_mill": {
     "roofRidgeY": -78,
@@ -1971,7 +2625,13 @@
         "y": -8,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -15.0,
+      "y": -23.5,
+      "side": "sw",
+      "sizePx": 12.5
+    }
   },
   "ottomans_bakery": {
     "roofRidgeY": -58,
@@ -2005,10 +2665,22 @@
         "y": -34,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": 3.0,
+      "y": -30.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "ottomans_butcher": {
-    "roofRidgeY": -54
+    "roofRidgeY": -54,
+    "sign": {
+      "x": -17.0,
+      "y": -26.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "ottomans_ranch": {
     "roofRidgeY": -54,
@@ -2034,6 +2706,12 @@
       "animalScale": 0.52,
       "baseCount": 2,
       "activeCount": 3
+    },
+    "sign": {
+      "x": -27.0,
+      "y": -27.5,
+      "side": "sw",
+      "sizePx": 13.5
     }
   },
   "ottomans_brewery": {
@@ -2044,7 +2722,13 @@
         "y": -8,
         "scale": 0.46
       }
-    ]
+    ],
+    "sign": {
+      "x": 15.0,
+      "y": -25.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "ottomans_smelter": {
     "roofRidgeY": -68,
@@ -2064,7 +2748,13 @@
         "scale": 0.74,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -20.0,
+      "y": -26.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "ottomans_toolsmith": {
     "roofRidgeY": -58,
@@ -2091,7 +2781,13 @@
         "y": -20,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -22.0,
+      "y": -26.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "ottomans_weaponsmith": {
     "roofRidgeY": -58,
@@ -2111,7 +2807,13 @@
         "scale": 0.68,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -22.0,
+      "y": -27.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "ottomans_residence_s": {
     "roofRidgeY": -60,
@@ -2129,7 +2831,13 @@
         "y": -28,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -14.0,
+      "y": -22.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "ottomans_residence_m": {
     "roofRidgeY": -66,
@@ -2152,10 +2860,22 @@
         "y": -28,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -16.0,
+      "y": -32.0,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "ottomans_storage": {
-    "roofRidgeY": -60
+    "roofRidgeY": -60,
+    "sign": {
+      "x": -16.0,
+      "y": -30.0,
+      "side": "sw",
+      "sizePx": 14.0
+    }
   },
   "ottomans_tower": {
     "roofRidgeY": -78,
@@ -2163,6 +2883,12 @@
       "x": -1,
       "y": -32,
       "scale": 0.72
+    },
+    "sign": {
+      "x": -6.0,
+      "y": -24.0,
+      "side": "sw",
+      "sizePx": 13.0
     }
   },
   "ottomans_fortress": {
@@ -2187,7 +2913,13 @@
         "scale": 0.44,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -14.0,
+      "y": -32.0,
+      "side": "sw",
+      "sizePx": 15.0
+    }
   },
   "ottomans_barracks": {
     "roofRidgeY": -54,
@@ -2195,10 +2927,22 @@
       "x": -44,
       "y": -16,
       "scale": 0.68
+    },
+    "sign": {
+      "x": -10.0,
+      "y": -28.0,
+      "side": "sw",
+      "sizePx": 14.5
     }
   },
   "ottomans_healer": {
-    "roofRidgeY": -52
+    "roofRidgeY": -52,
+    "sign": {
+      "x": -10.0,
+      "y": -28.0,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "greeks_castle": {
     "roofRidgeY": -68,
@@ -2229,7 +2973,13 @@
         "scale": 0.42,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -16.0,
+      "y": -34.0,
+      "side": "sw",
+      "sizePx": 15.5
+    }
   },
   "greeks_woodcutter": {
     "roofRidgeY": -48,
@@ -2247,7 +2997,13 @@
         "y": -16,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": 4.0,
+      "y": -23.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "greeks_forester": {
     "roofRidgeY": -50,
@@ -2265,7 +3021,13 @@
         "y": -18,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -18.0,
+      "y": -30.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "greeks_sawmill": {
     "roofRidgeY": -54,
@@ -2280,7 +3042,13 @@
         "y": -24,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -28.0,
+      "y": -29.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "greeks_stonecutter": {
     "roofRidgeY": -48,
@@ -2291,7 +3059,13 @@
         "style": "light",
         "scale": 0.46
       }
-    ]
+    ],
+    "sign": {
+      "x": 12.0,
+      "y": -28.0,
+      "side": "se",
+      "sizePx": 13.0
+    }
   },
   "greeks_mine": {
     "roofRidgeY": -48,
@@ -2305,6 +3079,12 @@
       "fireY": -20,
       "lanternX": 5,
       "lanternY": -17
+    },
+    "sign": {
+      "x": -3.0,
+      "y": -33.5,
+      "side": "sw",
+      "sizePx": 14.0
     }
   },
   "greeks_fisherman": {
@@ -2323,7 +3103,13 @@
         "y": -16,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -19.0,
+      "y": -27.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "greeks_waterworks": {
     "roofRidgeY": -56,
@@ -2342,7 +3128,13 @@
         "y": -4,
         "scale": 0.36
       }
-    ]
+    ],
+    "sign": {
+      "x": -12.0,
+      "y": -38.0,
+      "side": "sw",
+      "sizePx": 12.5
+    }
   },
   "greeks_farm": {
     "roofRidgeY": -52,
@@ -2352,7 +3144,13 @@
         "y": -20,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": 4.0,
+      "y": -28.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "greeks_mill": {
     "roofRidgeY": -72,
@@ -2375,7 +3173,13 @@
         "y": -22,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": 17.0,
+      "y": -24.5,
+      "side": "se",
+      "sizePx": 12.5
+    }
   },
   "greeks_bakery": {
     "roofRidgeY": -56,
@@ -2402,7 +3206,13 @@
         "y": -18,
         "scale": 0.42
       }
-    ]
+    ],
+    "sign": {
+      "x": -25.0,
+      "y": -27.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "greeks_butcher": {
     "roofRidgeY": -54,
@@ -2413,7 +3223,13 @@
         "style": "warm",
         "scale": 0.52
       }
-    ]
+    ],
+    "sign": {
+      "x": -24.0,
+      "y": -26.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "greeks_ranch": {
     "roofRidgeY": -52,
@@ -2439,6 +3255,12 @@
       "animalScale": 0.52,
       "baseCount": 2,
       "activeCount": 3
+    },
+    "sign": {
+      "x": -26.0,
+      "y": -29.5,
+      "side": "sw",
+      "sizePx": 13.5
     }
   },
   "greeks_brewery": {
@@ -2449,7 +3271,13 @@
         "y": -12,
         "scale": 0.45
       }
-    ]
+    ],
+    "sign": {
+      "x": -26.0,
+      "y": -25.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "greeks_smelter": {
     "roofRidgeY": -66,
@@ -2476,7 +3304,13 @@
         "y": -6,
         "scale": 0.4
       }
-    ]
+    ],
+    "sign": {
+      "x": 13.0,
+      "y": -27.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "greeks_toolsmith": {
     "roofRidgeY": -58,
@@ -2496,7 +3330,13 @@
         "scale": 0.66,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -17.0,
+      "y": -31.5,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "greeks_weaponsmith": {
     "roofRidgeY": -56,
@@ -2516,7 +3356,13 @@
         "scale": 0.68,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": 10.0,
+      "y": -28.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "greeks_residence_s": {
     "roofRidgeY": -48,
@@ -2539,7 +3385,13 @@
         "y": -16,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": 10.0,
+      "y": -28.5,
+      "side": "se",
+      "sizePx": 13.5
+    }
   },
   "greeks_residence_m": {
     "roofRidgeY": -64,
@@ -2554,10 +3406,22 @@
         "y": -16,
         "scale": 0.44
       }
-    ]
+    ],
+    "sign": {
+      "x": -14.0,
+      "y": -36.0,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "greeks_storage": {
-    "roofRidgeY": -60
+    "roofRidgeY": -60,
+    "sign": {
+      "x": -17.0,
+      "y": -38.0,
+      "side": "sw",
+      "sizePx": 14.0
+    }
   },
   "greeks_tower": {
     "roofRidgeY": -78,
@@ -2574,7 +3438,13 @@
         "scale": 0.58,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -8.0,
+      "y": -34.0,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   },
   "greeks_fortress": {
     "roofRidgeY": -78,
@@ -2598,12 +3468,30 @@
         "scale": 0.5,
         "idleEmbers": true
       }
-    ]
+    ],
+    "sign": {
+      "x": -14.0,
+      "y": -32.0,
+      "side": "sw",
+      "sizePx": 15.0
+    }
   },
   "greeks_barracks": {
-    "roofRidgeY": -52
+    "roofRidgeY": -52,
+    "sign": {
+      "x": -10.0,
+      "y": -28.0,
+      "side": "sw",
+      "sizePx": 14.5
+    }
   },
   "greeks_healer": {
-    "roofRidgeY": -50
+    "roofRidgeY": -50,
+    "sign": {
+      "x": -10.0,
+      "y": -28.0,
+      "side": "sw",
+      "sizePx": 13.5
+    }
   }
 }

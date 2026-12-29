@@ -20,7 +20,7 @@
     "roofStyle": "gable",
     "scaleMul": 1.0,
     "hasDoorOpen": true,
-    "doorSide": "sw",
+    "doorSide": "se",
     "chimney": true
   },
   "props": [

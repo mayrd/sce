@@ -1,0 +1,30 @@
+{
+  "version": "1.0.0",
+  "notes": "Explicit logical-pixel guild sign overrides for @2x painted buildings (origin = (fw*0.5, fh*0.78), side in {'sw','se'}, size = logical px). Buildings omitted here auto-place via scripts/iso_sprites/guild_signs.py using WorkerActivity.ts doors + opaque wall validation.",
+  "overrides": {
+    "vikings_fortress": { "x": -4.0, "y": -32.0, "side": "sw", "size": 14.5 },
+    "vikings_barracks": { "x": -16.0, "y": -24.0, "side": "sw", "size": 14.0 },
+    "vikings_apiary": { "x": -10.0, "y": -28.0, "side": "sw", "size": 13.0 },
+    "incas_castle": { "x": -10.0, "y": -28.0, "side": "sw", "size": 14.5 },
+    "incas_smelter": { "x": 3.0, "y": -26.0, "side": "se", "size": 13.0 },
+    "incas_ranch": { "x": -2.0, "y": -30.0, "side": "sw", "size": 13.0 },
+    "incas_residence_m": { "x": -14.0, "y": -36.0, "side": "sw", "size": 13.5 },
+    "incas_waterworks": { "x": -2.0, "y": -36.0, "side": "sw", "size": 12.5 },
+    "incas_agave": { "x": -14.0, "y": -22.0, "side": "sw", "size": 13.0 },
+    "egyptians_mill": { "x": 12.0, "y": -24.0, "side": "se", "size": 12.5 },
+    "egyptians_bakery": { "x": 12.0, "y": -26.0, "side": "se", "size": 13.0 },
+    "egyptians_waterworks": { "x": 0.0, "y": -32.0, "side": "sw", "size": 12.5 },
+    "egyptians_farm": { "x": 10.0, "y": -24.0, "side": "se", "size": 13.0 },
+    "egyptians_residence_m": { "x": -14.0, "y": -22.0, "side": "sw", "size": 13.5 },
+    "ottomans_castle": { "x": -12.0, "y": -28.0, "side": "sw", "size": 14.5 },
+    "ottomans_storage": { "x": -16.0, "y": -30.0, "side": "sw", "size": 14.0 },
+    "ottomans_mine": { "x": -4.0, "y": -24.0, "side": "sw", "size": 13.5 },
+    "ottomans_tower": { "x": -6.0, "y": -24.0, "side": "sw", "size": 13.0 },
+    "ottomans_waterworks": { "x": -4.0, "y": -36.0, "side": "sw", "size": 12.5 },
+    "ottomans_residence_m": { "x": -16.0, "y": -32.0, "side": "sw", "size": 13.5 },
+    "greeks_storage": { "x": -17.0, "y": -38.0, "side": "sw", "size": 14.0 },
+    "greeks_stonecutter": { "x": 12.0, "y": -28.0, "side": "se", "size": 13.0 },
+    "greeks_waterworks": { "x": -12.0, "y": -38.0, "side": "sw", "size": 12.5 },
+    "greeks_residence_m": { "x": -14.0, "y": -36.0, "side": "sw", "size": 13.5 }
+  }
+}

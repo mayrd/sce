@@ -6,6 +6,7 @@ import { useTranslation } from '../i18n/i18n';
 import { tSoldierRank, tSoldierRankAbility } from '../i18n/gameNames';
 import { RankBadge } from './MenuIcons';
 import { ResourceIcon } from './ResourceIcon';
+import { SoldierPortrait } from './SoldierPortrait';
 
 interface CastleMilitaryPanelProps {
   building: SelectedBuildingSnapshot;
@@ -88,6 +89,12 @@ export function CastleMilitaryPanel({ building: b, state, store }: CastleMilitar
                     title={tSoldierRankAbility(g.rank, sec.unitKind, locale)}
                   >
                     <div class="m-promo-info">
+                      <SoldierPortrait
+                        kind={sec.kind}
+                        rank={g.rank}
+                        nation={state.nation}
+                        size={30}
+                      />
                       <RankBadge rank={g.rank} size={18} />
                       <span class="m-promo-title">{tSoldierRank(g.rank, locale)}</span>
                     </div>

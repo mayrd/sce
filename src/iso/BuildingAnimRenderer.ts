@@ -23,6 +23,7 @@ import { isTowerBuilding } from '../game/TowerWarfare';
 import { getBuildingAnimSpec } from './BuildingAnimationSpecs';
 import {
   GROUND_WARE_SCALE,
+  computeBuildingWorldIndicators,
   computeFireFlicker,
   computeMineCartVisual,
   computeSmokePuffs,
@@ -40,6 +41,17 @@ import {
 import { isoDepth, tileToIso } from './IsoProjection';
 import type { IsoSpriteBank } from './IsoSpriteBank';
 import { getTerrainHeightfield } from './IsoTerrainHeight';
+import { hasV4Building } from './V4AssetRegistry';
+import { BUILDING_ICON_GRID, resolveBuildingIconId } from '../ui/BuildingIconRegistry';
+
+const VARIANT_SIGN_BUILDINGS = new Set<BuildingType>([
+  BuildingType.CoalMine,
+  BuildingType.IronOreMine,
+  BuildingType.GoldMine,
+  BuildingType.SulfurMine,
+  BuildingType.IronSmelter,
+  BuildingType.GoldSmelter,
+]);
 
 export interface SpriteAcquirePool {
   acquire(tex: Texture): Sprite;
@@ -57,6 +69,8 @@ export interface BuildingAnimContext {
   wallElapsed: number;
   simElapsed: number;
   dt: number;
+  isOwn: boolean;
+  showProductionBars: boolean;
   drawWorkshopFleck: (x: number, y: number, color: number, seed: number) => void;
   drawFlickerGlow: (
     bx: number,
@@ -81,10 +95,37 @@ function resetPooledSprite(sp: Sprite): void {
   sp.anchor.set(0.5, 0.5);
 }
 
+/** Render a classic Settlers 2-style bronze-rimmed crimson medallion with warm-ivory pause bars (||). */
+export function drawBuildingPauseBadge(fxGfx: Graphics, cx: number, cy: number): void {
+  // Soft drop shadow
+  fxGfx.circle(cx, cy + 1.4, 9.2).fill({ color: 0x0d0906, alpha: 0.48 });
+  // Gilded-bronze medieval rim
+  fxGfx
+    .circle(cx, cy, 8.6)
+    .fill({ color: 0xd6a34a, alpha: 0.96 })
+    .stroke({ color: 0x38220e, width: 1.15, alpha: 0.95 });
+  // Classic Settlers 2 crimson-burgundy medallion face + subtle gold inner ring
+  fxGfx
+    .circle(cx, cy, 6.8)
+    .fill({ color: 0x6b1d18, alpha: 0.96 })
+    .stroke({ color: 0xf7d782, width: 0.75, alpha: 0.65 });
+  // Subtle dark recess behind pause bars
+  fxGfx.roundRect(cx - 3.6, cy - 3.4, 2.5, 7.2, 0.8).fill({ color: 0x260907, alpha: 0.75 });
+  fxGfx.roundRect(cx + 1.5, cy - 3.4, 2.5, 7.2, 0.8).fill({ color: 0x260907, alpha: 0.75 });
+  // Bold warm-ivory pause bars (||)
+  fxGfx.roundRect(cx - 3.9, cy - 3.8, 2.5, 7.2, 0.8).fill({ color: 0xfff3cf, alpha: 0.98 });
+  fxGfx.roundRect(cx + 1.2, cy - 3.8, 2.5, 7.2, 0.8).fill({ color: 0xfff3cf, alpha: 0.98 });
+}
+
 export class BuildingAnimRenderer {
   private millTracks = new Map<number, BuildingMillTrack>();
   private smoothCartT = new Map<number, number>();
+  private renderedCartT = new Map<number, number>();
   private ranchHerds = new Map<number, RanchHerdTrack>();
+
+  getRenderedMineCartT(buildingIndex: number): number | undefined {
+    return this.renderedCartT.get(buildingIndex);
+  }
 
   prune(seenBuildings: Set<number>): void {
     for (const idx of this.millTracks.keys()) {
@@ -95,6 +136,11 @@ export class BuildingAnimRenderer {
     for (const idx of this.smoothCartT.keys()) {
       if (!seenBuildings.has(idx)) {
         this.smoothCartT.delete(idx);
+      }
+    }
+    for (const idx of this.renderedCartT.keys()) {
+      if (!seenBuildings.has(idx)) {
+        this.renderedCartT.delete(idx);
       }
     }
     for (const idx of this.ranchHerds.keys()) {
@@ -138,7 +184,7 @@ export class BuildingAnimRenderer {
       }
     }
 
-    // ── Layer 2b: Calibrated Doorway Swing & Warm Threshold Spill ───────────
+    // ── Layer 2b: Calibrated 2:1 Isometric Arched Doorway Swing & Spill ───────
     if (doorP > 0.02) {
       const layout = getBuildingWorkLayout(b.kind, seatNation);
       if (layout.doorPx.style !== 'open') {
@@ -146,37 +192,74 @@ export class BuildingAnimRenderer {
         const dx = pos.x + ox;
         const dy = pos.y + oy;
         const halfW = w * 0.5;
-        const topY = dy - h;
-        const cornerR = Math.min(2.4, halfW * 0.55);
+        const slope = side === 'right' ? -0.5 : 0.5;
+        const jambH = h * 0.72;
+        const archH = h - jambH;
+        const xL = dx - halfW;
+        const yL = dy - slope * halfW;
+        const xR = dx + halfW;
+        const yR = dy + slope * halfW;
+
+        const archPts: number[] = [xL, yL];
+        const archSteps = 6;
+        for (let i = 0; i <= archSteps; i++) {
+          const a = Math.PI - (i / archSteps) * Math.PI;
+          const oxOff = Math.cos(a) * halfW;
+          archPts.push(dx + oxOff, dy + slope * oxOff - jambH - Math.sin(a) * archH);
+        }
+        archPts.push(xR, yR);
+
         const dGfx = ctx.doorPool.acquire();
         dGfx.zIndex = isoDepth(b.x, b.y, 22);
         dGfx
-          .roundRect(dx - halfW, topY, w, h, cornerR)
-          .fill({ color: 0x1b110b, alpha: (style === 'arch' ? 0.58 : 0.92) * doorP });
+          .poly(archPts, true)
+          .fill({ color: 0x1b110b, alpha: (style === 'arch' ? 0.62 : 0.94) * doorP });
         dGfx
-          .ellipse(dx, dy - h * 0.42, halfW * 0.72, h * 0.36)
+          .ellipse(dx, dy - h * 0.42, halfW * 0.68, h * 0.34)
           .fill({ color: 0xf8bd56, alpha: (style === 'arch' ? 0.28 : 0.36) * doorP });
 
         if (style === 'door') {
           dGfx
-            .roundRect(dx - halfW - 0.5, topY - 0.5, w + 1, h + 1, cornerR + 0.2)
+            .poly(archPts, true)
             .stroke({ color: 0x4b2f19, width: 1.0, alpha: 0.86 * doorP });
-          const swingDir = side === 'right' ? -1 : 1;
-          const hingeX = side === 'right' ? dx + halfW : dx - halfW;
-          const tipX = hingeX + swingDir * w * (1 - doorP * 0.48);
-          const swingY = doorP * 3.2;
+          const hx = side === 'right' ? xR : xL;
+          const hy = side === 'right' ? yR : yL;
+          const closedDx = side === 'right' ? -w : w;
+          const closedDy = side === 'right' ? -slope * w : slope * w;
+          const outX = side === 'right' ? 1 : -1;
+          const outY = 0.5;
+          const theta = doorP * (Math.PI * 0.56);
+          const tipX = hx + Math.cos(theta) * closedDx + Math.sin(theta) * outX * w * 0.86;
+          const tipY = hy + Math.cos(theta) * closedDy + Math.sin(theta) * outY * w * 0.86;
+          const leafH = h * 0.90;
           dGfx
-            .poly([hingeX, topY + 0.5, tipX, topY + 0.5 + swingY, tipX, dy + swingY, hingeX, dy])
+            .poly([hx, hy, tipX, tipY, tipX, tipY - leafH, hx, hy - leafH], true)
             .fill({ color: 0x764925, alpha: 0.96 * doorP })
             .stroke({ color: 0x3b2312, width: 0.95, alpha: 0.94 * doorP });
         }
 
         const dSp = ctx.worldPool.acquire(ctx.sprites.get('anim_door_glow'));
         resetPooledSprite(dSp);
-        dSp.position.set(dx, dy - 1);
+        dSp.position.set(dx, dy - h * 0.16);
         dSp.scale.set(style === 'arch' ? 0.52 : 0.48);
         dSp.alpha = (style === 'arch' ? 0.26 : 0.30) * doorP;
         dSp.zIndex = isoDepth(b.x, b.y, 23);
+      }
+    }
+
+    // ── Layer 2b+: Runtime Variant Guild Sign Overlay (Mines & Smelters) ────
+    if (spec.sign && VARIANT_SIGN_BUILDINGS.has(b.kind)) {
+      const iconId = resolveBuildingIconId(b.kind, seatNation);
+      const signTex = ctx.sprites.buildingIconTexture(seatNation, iconId);
+      if (signTex !== Texture.EMPTY) {
+        const sSp = ctx.worldPool.acquire(signTex);
+        resetPooledSprite(sSp);
+        sSp.position.set(pos.x + spec.sign.x, pos.y + spec.sign.y);
+        const sScale = spec.sign.sizePx / BUILDING_ICON_GRID.tileSize;
+        sSp.scale.set(sScale * 0.88, sScale);
+        sSp.skew.set(0, spec.sign.side === 'se' ? -0.46 : 0.46);
+        sSp.tint = spec.sign.side === 'se' ? 0xdad2c4 : 0xf4eee4;
+        sSp.zIndex = isoDepth(b.x, b.y, 22.4);
       }
     }
 
@@ -358,13 +441,31 @@ export class BuildingAnimRenderer {
       }
     }
 
-    // Selected active workshop / residence progress bar
-    if (isSelected && animState.isProducing && animState.productionProgress > 0.02) {
-      const bw = 34;
+    // ── Layer 5: Settlers 2 Pause Icon & Toggleable Production Progress Bar ─
+    const indicators = computeBuildingWorldIndicators({
+      isOwn: ctx.isOwn,
+      isConstructing: animState.isConstructing,
+      isActive: b.isActive,
+      constructionPaused: b.constructionPaused,
+      isProducing: animState.isProducing,
+      productionProgress: animState.productionProgress,
+      showProductionBars: ctx.showProductionBars,
+    });
+    if (indicators.showPauseBadge) {
+      const pauseY = pos.y + Math.min(-24, spec.roofRidgeY * 0.62);
+      drawBuildingPauseBadge(ctx.fxGfx, pos.x, pauseY);
+    } else if (indicators.showProgressBar) {
+      const bw = isSelected ? 32 : 26;
+      const bh = 4.5;
       const bx = pos.x - bw / 2;
-      const by = pos.y + Math.min(-54, spec.roofRidgeY - 4);
-      ctx.fxGfx.roundRect(bx, by, bw, 4, 2).fill({ color: 0x151a20, alpha: 0.85 });
-      ctx.fxGfx.roundRect(bx + 1, by + 1, Math.max(2, (bw - 2) * animState.productionProgress), 2, 1).fill({ color: 0x6ce5ff });
+      const by = pos.y + Math.min(-44, spec.roofRidgeY - 5);
+      ctx.fxGfx
+        .roundRect(bx, by, bw, bh, 2)
+        .fill({ color: 0x15120e, alpha: 0.86 })
+        .stroke({ color: 0xc99c4a, width: 0.75, alpha: 0.68 });
+      ctx.fxGfx
+        .roundRect(bx + 1, by + 1, Math.max(1.5, (bw - 2) * indicators.progress), bh - 2, 1)
+        .fill({ color: 0x6ce5ff, alpha: 0.96 });
     }
   }
 
@@ -426,8 +527,10 @@ export class BuildingAnimRenderer {
       ? rawTargetT
       : prevT + (rawTargetT - prevT) * Math.min(1, Math.max(0.18, ctx.dt * 8));
     this.smoothCartT.set(b.index, smoothT);
+    this.renderedCartT.set(b.index, smoothT);
 
     const vis = computeMineCartVisual(b.mineCartPhase, smoothT, b.mineCartOre, animState.isProducing, ctx.wallElapsed, b.index);
+    const isV4Mine = hasV4Building(`${nation}_mine`);
 
     // Subtle hanging entrance lantern glow always breathes softly at idle
     ctx.drawFlickerGlow(
@@ -466,10 +569,10 @@ export class BuildingAnimRenderer {
         const cSp = ctx.worldPool.acquire(cartTex);
         resetPooledSprite(cSp);
         cSp.anchor.set(0.5, 0.85);
-        cSp.position.set(cx, cy + 4);
-        cSp.scale.set(0.86);
+        cSp.position.set(cx, isV4Mine ? cy : cy + 4);
+        cSp.scale.set(isV4Mine ? 1.0 : 0.86);
         cSp.alpha = vis.alpha;
-        cSp.zIndex = isoDepth(b.x, b.y, 23.6 - vis.railT * 0.4);
+        cSp.zIndex = isoDepth(b.x, b.y, isV4Mine ? 23.8 - vis.railT * 0.6 : 23.6 - vis.railT * 0.4);
       }
       if (vis.oreKey) {
         const oreTex = ctx.sprites.get(vis.oreKey);
@@ -477,10 +580,10 @@ export class BuildingAnimRenderer {
           const oSp = ctx.worldPool.acquire(oreTex);
           resetPooledSprite(oSp);
           oSp.anchor.set(0.5, 0.72);
-          oSp.position.set(cx, cy - 3.5);
-          oSp.scale.set(0.76);
+          oSp.position.set(cx, isV4Mine ? cy - 7.5 : cy - 3.5);
+          oSp.scale.set(isV4Mine ? 0.74 : 0.76);
           oSp.alpha = vis.alpha;
-          oSp.zIndex = isoDepth(b.x, b.y, 23.7 - vis.railT * 0.4);
+          oSp.zIndex = isoDepth(b.x, b.y, isV4Mine ? 23.9 - vis.railT * 0.6 : 23.7 - vis.railT * 0.4);
         }
       }
     }

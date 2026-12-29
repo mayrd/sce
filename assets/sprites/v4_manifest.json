@@ -8,7 +8,7 @@
           "name": "buildings_romans_v4_0_atlas",
           "json": "/sprites/buildings_romans_v4_0_atlas.json",
           "image": "/sprites/buildings_romans_v4_0_atlas.webp",
-          "bytes": 855982,
+          "bytes": 856138,
           "quality": 88,
           "width": 2044,
           "height": 2048,
@@ -18,21 +18,21 @@
           "name": "buildings_romans_v4_1_atlas",
           "json": "/sprites/buildings_romans_v4_1_atlas.json",
           "image": "/sprites/buildings_romans_v4_1_atlas.webp",
-          "bytes": 1021738,
+          "bytes": 995914,
           "quality": 88,
           "width": 2048,
           "height": 2048,
-          "frameCount": 61
+          "frameCount": 62
         },
         {
           "name": "buildings_romans_v4_2_atlas",
           "json": "/sprites/buildings_romans_v4_2_atlas.json",
           "image": "/sprites/buildings_romans_v4_2_atlas.webp",
-          "bytes": 311134,
+          "bytes": 321354,
           "quality": 88,
-          "width": 1900,
-          "height": 812,
-          "frameCount": 36
+          "width": 1904,
+          "height": 816,
+          "frameCount": 35
         }
       ],
       "unitShards": [
@@ -40,70 +40,126 @@
           "name": "units_romans_v4_0_atlas",
           "json": "/sprites/units_romans_v4_0_atlas.json",
           "image": "/sprites/units_romans_v4_0_atlas.webp",
-          "bytes": 1286124,
+          "bytes": 1326576,
           "quality": 88,
-          "width": 1988,
-          "height": 2040,
-          "frameCount": 189,
+          "width": 1992,
+          "height": 2048,
+          "frameCount": 180,
           "tunicJson": "/sprites/units_romans_v4_0_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_0_tunic_atlas.webp",
-          "tunicBytes": 475938,
+          "tunicBytes": 529772,
           "tunicQuality": 88
         },
         {
           "name": "units_romans_v4_1_atlas",
           "json": "/sprites/units_romans_v4_1_atlas.json",
           "image": "/sprites/units_romans_v4_1_atlas.webp",
-          "bytes": 1247696,
+          "bytes": 1344512,
           "quality": 88,
-          "width": 2048,
-          "height": 2040,
-          "frameCount": 197,
+          "width": 2044,
+          "height": 2016,
+          "frameCount": 181,
           "tunicJson": "/sprites/units_romans_v4_1_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_1_tunic_atlas.webp",
-          "tunicBytes": 364144,
+          "tunicBytes": 496192,
           "tunicQuality": 88
         },
         {
           "name": "units_romans_v4_2_atlas",
           "json": "/sprites/units_romans_v4_2_atlas.json",
           "image": "/sprites/units_romans_v4_2_atlas.webp",
-          "bytes": 1213038,
+          "bytes": 1343312,
           "quality": 88,
           "width": 2048,
-          "height": 1996,
-          "frameCount": 196,
+          "height": 2048,
+          "frameCount": 197,
           "tunicJson": "/sprites/units_romans_v4_2_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_2_tunic_atlas.webp",
-          "tunicBytes": 349154,
+          "tunicBytes": 478766,
           "tunicQuality": 88
         },
         {
           "name": "units_romans_v4_3_atlas",
           "json": "/sprites/units_romans_v4_3_atlas.json",
           "image": "/sprites/units_romans_v4_3_atlas.webp",
-          "bytes": 1249650,
+          "bytes": 1296564,
           "quality": 88,
-          "width": 2040,
+          "width": 2044,
           "height": 2048,
-          "frameCount": 207,
+          "frameCount": 197,
           "tunicJson": "/sprites/units_romans_v4_3_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_3_tunic_atlas.webp",
-          "tunicBytes": 376024,
+          "tunicBytes": 404950,
           "tunicQuality": 88
         },
         {
           "name": "units_romans_v4_4_atlas",
           "json": "/sprites/units_romans_v4_4_atlas.json",
           "image": "/sprites/units_romans_v4_4_atlas.webp",
-          "bytes": 669894,
+          "bytes": 1229864,
           "quality": 88,
-          "width": 2024,
-          "height": 1132,
-          "frameCount": 115,
+          "width": 2044,
+          "height": 2032,
+          "frameCount": 197,
           "tunicJson": "/sprites/units_romans_v4_4_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_4_tunic_atlas.webp",
-          "tunicBytes": 211746,
+          "tunicBytes": 376788,
+          "tunicQuality": 88
+        },
+        {
+          "name": "units_romans_v4_5_atlas",
+          "json": "/sprites/units_romans_v4_5_atlas.json",
+          "image": "/sprites/units_romans_v4_5_atlas.webp",
+          "bytes": 1207102,
+          "quality": 88,
+          "width": 2048,
+          "height": 2004,
+          "frameCount": 199,
+          "tunicJson": "/sprites/units_romans_v4_5_tunic_atlas.json",
+          "tunicImage": "/sprites/units_romans_v4_5_tunic_atlas.webp",
+          "tunicBytes": 334430,
+          "tunicQuality": 88
+        },
+        {
+          "name": "units_romans_v4_6_atlas",
+          "json": "/sprites/units_romans_v4_6_atlas.json",
+          "image": "/sprites/units_romans_v4_6_atlas.webp",
+          "bytes": 1208374,
+          "quality": 88,
+          "width": 2048,
+          "height": 2024,
+          "frameCount": 202,
+          "tunicJson": "/sprites/units_romans_v4_6_tunic_atlas.json",
+          "tunicImage": "/sprites/units_romans_v4_6_tunic_atlas.webp",
+          "tunicBytes": 339482,
+          "tunicQuality": 88
+        },
+        {
+          "name": "units_romans_v4_7_atlas",
+          "json": "/sprites/units_romans_v4_7_atlas.json",
+          "image": "/sprites/units_romans_v4_7_atlas.webp",
+          "bytes": 1269698,
+          "quality": 88,
+          "width": 2048,
+          "height": 2048,
+          "frameCount": 211,
+          "tunicJson": "/sprites/units_romans_v4_7_tunic_atlas.json",
+          "tunicImage": "/sprites/units_romans_v4_7_tunic_atlas.webp",
+          "tunicBytes": 396160,
+          "tunicQuality": 88
+        },
+        {
+          "name": "units_romans_v4_8_atlas",
+          "json": "/sprites/units_romans_v4_8_atlas.json",
+          "image": "/sprites/units_romans_v4_8_atlas.webp",
+          "bytes": 984888,
+          "quality": 88,
+          "width": 2040,
+          "height": 1676,
+          "frameCount": 172,
+          "tunicJson": "/sprites/units_romans_v4_8_tunic_atlas.json",
+          "tunicImage": "/sprites/units_romans_v4_8_tunic_atlas.webp",
+          "tunicBytes": 324168,
           "tunicQuality": 88
         }
       ]
@@ -144,9 +200,18 @@
           }
         ],
         "door": {
-          "x": -9.75,
-          "y": -2.46,
-          "side": "sw"
+          "x": -10.33,
+          "y": 1.35,
+          "side": "sw",
+          "w": 7.5,
+          "h": 12.9,
+          "style": "door"
+        },
+        "sign": {
+          "x": 15.96,
+          "y": -26.84,
+          "side": "se",
+          "sizePx": 10.1
         }
       }
     },
@@ -167,9 +232,18 @@
           }
         ],
         "door": {
-          "x": -8.32,
-          "y": -5.24,
-          "side": "sw"
+          "x": -8.9,
+          "y": -0.65,
+          "side": "sw",
+          "w": 10.2,
+          "h": 14.7,
+          "style": "door"
+        },
+        "sign": {
+          "x": 21.22,
+          "y": -12.82,
+          "side": "se",
+          "sizePx": 12.2
         }
       }
     },
@@ -211,9 +285,18 @@
           }
         ],
         "door": {
-          "x": -7.85,
-          "y": -2.13,
-          "side": "sw"
+          "x": -8.43,
+          "y": 1.68,
+          "side": "sw",
+          "w": 7.5,
+          "h": 12.9,
+          "style": "door"
+        },
+        "sign": {
+          "x": -8.15,
+          "y": -20.0,
+          "side": "sw",
+          "sizePx": 10.1
         }
       }
     },
@@ -242,9 +325,18 @@
           }
         ],
         "door": {
-          "x": -3.75,
-          "y": -0.35,
-          "side": "sw"
+          "x": -4.33,
+          "y": 3.47,
+          "side": "sw",
+          "w": 7.5,
+          "h": 12.9,
+          "style": "door"
+        },
+        "sign": {
+          "x": 21.58,
+          "y": -18.82,
+          "side": "se",
+          "sizePx": 10.1
         }
       }
     },
@@ -296,9 +388,18 @@
           "scale": 1.0
         },
         "door": {
-          "x": -34.85,
-          "y": 8.01,
-          "side": "sw"
+          "x": -35.42,
+          "y": 12.61,
+          "side": "sw",
+          "w": 11.6,
+          "h": 16.9,
+          "style": "door"
+        },
+        "sign": {
+          "x": -32.9,
+          "y": -15.68,
+          "side": "sw",
+          "sizePx": 13.7
         }
       }
     },
@@ -348,9 +449,18 @@
           }
         ],
         "door": {
-          "x": -18.5,
-          "y": -6.41,
-          "side": "sw"
+          "x": -19.08,
+          "y": -2.59,
+          "side": "sw",
+          "w": 7.2,
+          "h": 12.5,
+          "style": "door"
+        },
+        "sign": {
+          "x": -20.13,
+          "y": -25.57,
+          "side": "sw",
+          "sizePx": 12.2
         }
       }
     },
@@ -379,9 +489,18 @@
           }
         ],
         "door": {
-          "x": -10.64,
-          "y": -5.47,
-          "side": "sw"
+          "x": -11.22,
+          "y": -2.04,
+          "side": "sw",
+          "w": 7.2,
+          "h": 12.2,
+          "style": "door"
+        },
+        "sign": {
+          "x": 15.63,
+          "y": -23.59,
+          "side": "se",
+          "sizePx": 11.9
         }
       }
     },
@@ -410,9 +529,18 @@
           }
         ],
         "door": {
-          "x": -9.74,
-          "y": -5.92,
-          "side": "sw"
+          "x": -10.32,
+          "y": -2.5,
+          "side": "sw",
+          "w": 7.5,
+          "h": 12.2,
+          "style": "door"
+        },
+        "sign": {
+          "x": 12.96,
+          "y": -27.92,
+          "side": "se",
+          "sizePx": 12.2
         }
       }
     },
@@ -448,9 +576,18 @@
           "scale": 1.0
         },
         "door": {
-          "x": -19.84,
-          "y": 0.51,
-          "side": "sw"
+          "x": -20.42,
+          "y": 5.11,
+          "side": "sw",
+          "w": 11.6,
+          "h": 16.2,
+          "style": "door"
+        },
+        "sign": {
+          "x": -11.46,
+          "y": -27.17,
+          "side": "sw",
+          "sizePx": 13.3
         }
       }
     },
@@ -479,9 +616,18 @@
           }
         ],
         "door": {
-          "x": -7.78,
-          "y": -4.34,
-          "side": "sw"
+          "x": -8.36,
+          "y": -0.92,
+          "side": "sw",
+          "w": 7.2,
+          "h": 12.2,
+          "style": "door"
+        },
+        "sign": {
+          "x": -15.3,
+          "y": -20.56,
+          "side": "sw",
+          "sizePx": 12.2
         }
       }
     },
@@ -502,9 +648,18 @@
           }
         ],
         "door": {
-          "x": 12.36,
-          "y": -2.44,
-          "side": "se"
+          "x": 12.94,
+          "y": 1.37,
+          "side": "se",
+          "w": 7.5,
+          "h": 12.9,
+          "style": "door"
+        },
+        "sign": {
+          "x": 12.99,
+          "y": -22.49,
+          "side": "se",
+          "sizePx": 11.5
         },
         "millHub": {
           "x": -13.44,
@@ -523,22 +678,31 @@
         "build_3"
       ],
       "sockets": {
-        "roofRidgeY": -37.6,
+        "roofRidgeY": -34.5,
         "mineRail": {
-          "outerX": -24.32,
-          "outerY": 10.59,
-          "archX": -5.76,
-          "archY": 0.53,
+          "outerX": -20.48,
+          "outerY": 8.47,
+          "archX": -4.48,
+          "archY": 0.48,
           "dir": "sw_ne",
-          "fireX": -4.48,
-          "fireY": -7.16,
-          "lanternX": 2.88,
-          "lanternY": -4.99
+          "fireX": -2.56,
+          "fireY": -8.12,
+          "lanternX": 0.96,
+          "lanternY": -6.91
         },
         "door": {
-          "x": -8.32,
-          "y": -4.46,
-          "side": "sw"
+          "x": -5.06,
+          "y": 0.76,
+          "side": "sw",
+          "w": 13.6,
+          "h": 16.2,
+          "style": "arch"
+        },
+        "sign": {
+          "x": -8.58,
+          "y": -17.65,
+          "side": "sw",
+          "sizePx": 13.0
         }
       }
     },
@@ -590,9 +754,18 @@
           "activeCount": 4
         },
         "door": {
-          "x": -11.21,
-          "y": -9.27,
-          "side": "sw"
+          "x": -11.78,
+          "y": -6.24,
+          "side": "sw",
+          "w": 7.5,
+          "h": 12.2,
+          "style": "door"
+        },
+        "sign": {
+          "x": 12.58,
+          "y": -28.45,
+          "side": "se",
+          "sizePx": 11.9
         }
       }
     },
@@ -626,9 +799,18 @@
           }
         ],
         "door": {
-          "x": -10.79,
-          "y": -3.22,
-          "side": "sw"
+          "x": -11.37,
+          "y": 0.59,
+          "side": "sw",
+          "w": 7.5,
+          "h": 12.9,
+          "style": "door"
+        },
+        "sign": {
+          "x": -12.74,
+          "y": -22.22,
+          "side": "sw",
+          "sizePx": 12.2
         }
       }
     },
@@ -662,9 +844,18 @@
           }
         ],
         "door": {
-          "x": -9.6,
-          "y": 0.66,
-          "side": "sw"
+          "x": -10.18,
+          "y": 4.47,
+          "side": "sw",
+          "w": 7.5,
+          "h": 12.9,
+          "style": "door"
+        },
+        "sign": {
+          "x": 18.62,
+          "y": -20.47,
+          "side": "se",
+          "sizePx": 11.9
         }
       }
     },
@@ -693,9 +884,18 @@
           }
         ],
         "door": {
-          "x": -21.04,
-          "y": -6.26,
-          "side": "sw"
+          "x": -21.62,
+          "y": -2.45,
+          "side": "sw",
+          "w": 8.2,
+          "h": 12.9,
+          "style": "door"
+        },
+        "sign": {
+          "x": -22.95,
+          "y": -31.31,
+          "side": "sw",
+          "sizePx": 11.5
         },
         "saw": {
           "x": 10.07,
@@ -746,9 +946,18 @@
           }
         ],
         "door": {
-          "x": -15.49,
-          "y": -4.71,
-          "side": "sw"
+          "x": -16.07,
+          "y": -0.9,
+          "side": "sw",
+          "w": 7.5,
+          "h": 13.3,
+          "style": "door"
+        },
+        "sign": {
+          "x": -16.39,
+          "y": -22.28,
+          "side": "sw",
+          "sizePx": 10.1
         }
       }
     },
@@ -769,9 +978,18 @@
           }
         ],
         "door": {
-          "x": -15.01,
-          "y": -6.48,
-          "side": "sw"
+          "x": -15.58,
+          "y": -3.06,
+          "side": "sw",
+          "w": 7.5,
+          "h": 12.2,
+          "style": "door"
+        },
+        "sign": {
+          "x": -18.5,
+          "y": -16.88,
+          "side": "sw",
+          "sizePx": 10.1
         }
       }
     },
@@ -792,9 +1010,18 @@
           }
         ],
         "door": {
-          "x": -17.41,
-          "y": -8.38,
-          "side": "sw"
+          "x": -17.98,
+          "y": -3.78,
+          "side": "sw",
+          "w": 8.8,
+          "h": 13.3,
+          "style": "door"
+        },
+        "sign": {
+          "x": -10.62,
+          "y": -16.62,
+          "side": "sw",
+          "sizePx": 12.2
         }
       }
     },
@@ -826,8 +1053,8 @@
         ],
         "windows": [
           {
-            "x": 12.59,
-            "y": -17.54,
+            "x": 18.35,
+            "y": -20.42,
             "scale": 0.44
           }
         ],
@@ -839,9 +1066,18 @@
           }
         ],
         "door": {
-          "x": 0.38,
-          "y": 0.15,
-          "side": "sw"
+          "x": 9.96,
+          "y": -0.11,
+          "side": "se",
+          "w": 7.5,
+          "h": 12.5,
+          "style": "door"
+        },
+        "sign": {
+          "x": 11.02,
+          "y": -22.69,
+          "side": "se",
+          "sizePx": 12.2
         }
       }
     },
@@ -881,9 +1117,18 @@
           "scale": 0.92
         },
         "door": {
-          "x": -9.91,
-          "y": -3.67,
-          "side": "sw"
+          "x": -10.48,
+          "y": 0.15,
+          "side": "sw",
+          "w": 7.5,
+          "h": 13.3,
+          "style": "door"
+        },
+        "sign": {
+          "x": -14.34,
+          "y": -49.24,
+          "side": "sw",
+          "sizePx": 12.2
         }
       }
     },
@@ -912,9 +1157,18 @@
           }
         ],
         "door": {
-          "x": -5.26,
-          "y": -10.07,
-          "side": "sw"
+          "x": -5.84,
+          "y": -6.65,
+          "side": "sw",
+          "w": 7.2,
+          "h": 12.2,
+          "style": "door"
+        },
+        "sign": {
+          "x": 15.9,
+          "y": -27.29,
+          "side": "se",
+          "sizePx": 11.9
         }
       }
     },
@@ -949,9 +1203,18 @@
           "bobAmp": 2.2
         },
         "door": {
-          "x": -9.6,
-          "y": -3.18,
-          "side": "sw"
+          "x": -10.18,
+          "y": 4.16,
+          "side": "sw",
+          "w": 8.2,
+          "h": 12.0,
+          "style": "open"
+        },
+        "sign": {
+          "x": 2.3,
+          "y": -32.63,
+          "side": "sw",
+          "sizePx": 11.2
         }
       }
     },
@@ -996,9 +1259,18 @@
           }
         ],
         "door": {
-          "x": -11.69,
-          "y": -4.69,
-          "side": "sw"
+          "x": -12.27,
+          "y": -0.88,
+          "side": "sw",
+          "w": 7.5,
+          "h": 12.9,
+          "style": "door"
+        },
+        "sign": {
+          "x": 17.04,
+          "y": -16.76,
+          "side": "se",
+          "sizePx": 12.2
         }
       }
     },
@@ -1027,9 +1299,18 @@
           }
         ],
         "door": {
-          "x": -10.83,
-          "y": -7.04,
-          "side": "sw"
+          "x": -11.4,
+          "y": -3.23,
+          "side": "sw",
+          "w": 7.5,
+          "h": 12.9,
+          "style": "door"
+        },
+        "sign": {
+          "x": -11.12,
+          "y": -27.26,
+          "side": "sw",
+          "sizePx": 12.2
         }
       }
     },
@@ -1058,9 +1339,18 @@
           }
         ],
         "door": {
-          "x": -11.23,
-          "y": -4.53,
-          "side": "sw"
+          "x": -11.8,
+          "y": -1.11,
+          "side": "sw",
+          "w": 7.5,
+          "h": 12.5,
+          "style": "door"
+        },
+        "sign": {
+          "x": 13.46,
+          "y": -26.06,
+          "side": "se",
+          "sizePx": 12.2
         }
       }
     }
@@ -1079,33 +1369,201 @@
       "carryOffsets": {
         "s": {
           "x": 0.0,
-          "y": -19.63,
+          "y": -19.13,
           "inFront": true
         },
         "se": {
-          "x": 8.52,
-          "y": -21.4,
+          "x": 8.49,
+          "y": -20.89,
           "inFront": true
         },
         "e": {
-          "x": 12.04,
-          "y": -25.66,
+          "x": 12.01,
+          "y": -25.14,
           "inFront": true
         },
         "ne": {
-          "x": 8.52,
-          "y": -29.92,
+          "x": 8.49,
+          "y": -29.38,
           "inFront": false
         },
         "n": {
           "x": 0.0,
-          "y": -31.69,
+          "y": -31.14,
           "inFront": false
         }
       },
       "mouthOffset": {
         "x": 0.0,
-        "y": -34.09
+        "y": -33.42
+      }
+    },
+    "romans_archer_r1": {
+      "faction": "romans",
+      "role": "archer_r1",
+      "actionCounts": {
+        "walk": 12,
+        "work": 8,
+        "idle": 4,
+        "crouch": 4,
+        "death": 6
+      },
+      "carryOffsets": {
+        "s": {
+          "x": 0.0,
+          "y": -19.38,
+          "inFront": true
+        },
+        "se": {
+          "x": 8.5,
+          "y": -21.14,
+          "inFront": true
+        },
+        "e": {
+          "x": 12.03,
+          "y": -25.4,
+          "inFront": true
+        },
+        "ne": {
+          "x": 8.5,
+          "y": -29.65,
+          "inFront": false
+        },
+        "n": {
+          "x": 0.0,
+          "y": -31.42,
+          "inFront": false
+        }
+      },
+      "mouthOffset": {
+        "x": 0.0,
+        "y": -33.75
+      }
+    },
+    "romans_archer_r2": {
+      "faction": "romans",
+      "role": "archer_r2",
+      "actionCounts": {
+        "walk": 12,
+        "work": 8,
+        "idle": 4,
+        "crouch": 4,
+        "death": 6
+      },
+      "carryOffsets": {
+        "s": {
+          "x": 0.0,
+          "y": -19.76,
+          "inFront": true
+        },
+        "se": {
+          "x": 8.52,
+          "y": -21.52,
+          "inFront": true
+        },
+        "e": {
+          "x": 12.05,
+          "y": -25.79,
+          "inFront": true
+        },
+        "ne": {
+          "x": 8.52,
+          "y": -30.06,
+          "inFront": false
+        },
+        "n": {
+          "x": 0.0,
+          "y": -31.82,
+          "inFront": false
+        }
+      },
+      "mouthOffset": {
+        "x": 0.0,
+        "y": -34.26
+      }
+    },
+    "romans_archer_r3": {
+      "faction": "romans",
+      "role": "archer_r3",
+      "actionCounts": {
+        "walk": 12,
+        "work": 8,
+        "idle": 4,
+        "crouch": 4,
+        "death": 6
+      },
+      "carryOffsets": {
+        "s": {
+          "x": 0.0,
+          "y": -20.14,
+          "inFront": true
+        },
+        "se": {
+          "x": 8.54,
+          "y": -21.91,
+          "inFront": true
+        },
+        "e": {
+          "x": 12.08,
+          "y": -26.18,
+          "inFront": true
+        },
+        "ne": {
+          "x": 8.54,
+          "y": -30.46,
+          "inFront": false
+        },
+        "n": {
+          "x": 0.0,
+          "y": -32.23,
+          "inFront": false
+        }
+      },
+      "mouthOffset": {
+        "x": 0.0,
+        "y": -34.76
+      }
+    },
+    "romans_archer_r4": {
+      "faction": "romans",
+      "role": "archer_r4",
+      "actionCounts": {
+        "walk": 12,
+        "work": 8,
+        "idle": 4,
+        "crouch": 4,
+        "death": 6
+      },
+      "carryOffsets": {
+        "s": {
+          "x": 0.0,
+          "y": -20.64,
+          "inFront": true
+        },
+        "se": {
+          "x": 8.57,
+          "y": -22.42,
+          "inFront": true
+        },
+        "e": {
+          "x": 12.12,
+          "y": -26.71,
+          "inFront": true
+        },
+        "ne": {
+          "x": 8.57,
+          "y": -30.99,
+          "inFront": false
+        },
+        "n": {
+          "x": 0.0,
+          "y": -32.77,
+          "inFront": false
+        }
+      },
+      "mouthOffset": {
+        "x": 0.0,
+        "y": -35.43
       }
     },
     "romans_builder": {
@@ -1371,6 +1829,90 @@
       "carryOffsets": {
         "s": {
           "x": 0.0,
+          "y": -19.38,
+          "inFront": true
+        },
+        "se": {
+          "x": 8.5,
+          "y": -21.14,
+          "inFront": true
+        },
+        "e": {
+          "x": 12.03,
+          "y": -25.4,
+          "inFront": true
+        },
+        "ne": {
+          "x": 8.5,
+          "y": -29.65,
+          "inFront": false
+        },
+        "n": {
+          "x": 0.0,
+          "y": -31.42,
+          "inFront": false
+        }
+      },
+      "mouthOffset": {
+        "x": 0.0,
+        "y": -33.76
+      }
+    },
+    "romans_swordsman_r1": {
+      "faction": "romans",
+      "role": "swordsman_r1",
+      "actionCounts": {
+        "walk": 12,
+        "work": 8,
+        "idle": 4,
+        "crouch": 4,
+        "death": 6
+      },
+      "carryOffsets": {
+        "s": {
+          "x": 0.0,
+          "y": -19.63,
+          "inFront": true
+        },
+        "se": {
+          "x": 8.52,
+          "y": -21.4,
+          "inFront": true
+        },
+        "e": {
+          "x": 12.04,
+          "y": -25.66,
+          "inFront": true
+        },
+        "ne": {
+          "x": 8.52,
+          "y": -29.92,
+          "inFront": false
+        },
+        "n": {
+          "x": 0.0,
+          "y": -31.69,
+          "inFront": false
+        }
+      },
+      "mouthOffset": {
+        "x": 0.0,
+        "y": -34.09
+      }
+    },
+    "romans_swordsman_r2": {
+      "faction": "romans",
+      "role": "swordsman_r2",
+      "actionCounts": {
+        "walk": 12,
+        "work": 8,
+        "idle": 4,
+        "crouch": 4,
+        "death": 6
+      },
+      "carryOffsets": {
+        "s": {
+          "x": 0.0,
           "y": -20.14,
           "inFront": true
         },
@@ -1398,6 +1940,90 @@
       "mouthOffset": {
         "x": 0.0,
         "y": -34.76
+      }
+    },
+    "romans_swordsman_r3": {
+      "faction": "romans",
+      "role": "swordsman_r3",
+      "actionCounts": {
+        "walk": 12,
+        "work": 8,
+        "idle": 4,
+        "crouch": 4,
+        "death": 6
+      },
+      "carryOffsets": {
+        "s": {
+          "x": 0.0,
+          "y": -20.51,
+          "inFront": true
+        },
+        "se": {
+          "x": 8.56,
+          "y": -22.29,
+          "inFront": true
+        },
+        "e": {
+          "x": 12.11,
+          "y": -26.57,
+          "inFront": true
+        },
+        "ne": {
+          "x": 8.56,
+          "y": -30.86,
+          "inFront": false
+        },
+        "n": {
+          "x": 0.0,
+          "y": -32.64,
+          "inFront": false
+        }
+      },
+      "mouthOffset": {
+        "x": 0.0,
+        "y": -35.27
+      }
+    },
+    "romans_swordsman_r4": {
+      "faction": "romans",
+      "role": "swordsman_r4",
+      "actionCounts": {
+        "walk": 12,
+        "work": 8,
+        "idle": 4,
+        "crouch": 4,
+        "death": 6
+      },
+      "carryOffsets": {
+        "s": {
+          "x": 0.0,
+          "y": -20.89,
+          "inFront": true
+        },
+        "se": {
+          "x": 8.58,
+          "y": -22.67,
+          "inFront": true
+        },
+        "e": {
+          "x": 12.14,
+          "y": -26.97,
+          "inFront": true
+        },
+        "ne": {
+          "x": 8.58,
+          "y": -31.26,
+          "inFront": false
+        },
+        "n": {
+          "x": 0.0,
+          "y": -33.04,
+          "inFront": false
+        }
+      },
+      "mouthOffset": {
+        "x": 0.0,
+        "y": -35.77
       }
     },
     "romans_woodcutter": {
