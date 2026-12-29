@@ -76,6 +76,8 @@ export interface BuildingData {
   housingSpawnCursor?: number;
   /** Original faction architectural style preserved across captures (e.g. 'romans', 'vikings'). */
   visualNation?: string;
+  /** True when an outdoor harvester (Woodcutter, Stonecutter, Fisherman, Farm, Forester) has no valid target in range. */
+  noWorkSite?: boolean;
 }
 
 /** Resolve the architectural nation key for rendering/hit-testing a building (keeps original style after capture). */
