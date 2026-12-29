@@ -816,31 +816,134 @@ function canUnitsEngage(map: GameMap, a: Unit, b: Unit): boolean {
   return Pathfinder.findPathForUnit(map, { x: ax, y: ay }, { x: bx, y: by }, a.kind) !== undefined;
 }
 
-function dispatchFromCastle(
-  castle: BuildingData,
+function findNearestUnderstaffedTower(
+  economy: Economy,
+  unitManager: UnitManager,
+  source: BuildingData,
+  kind: UnitKind.Swordsman | UnitKind.Bowman,
+  alive: Unit[],
+  pausedIndices: ReadonlySet<number>,
+): BuildingData | null {
+  let best: BuildingData | null = null;
+  let bestDist = Infinity;
+  for (const t of economy.buildings) {
+    if (
+      t.index === source.index ||
+      t.ownerId !== source.ownerId ||
+      t.hp <= 0 ||
+      t.destructionTimer != null ||
+      t.constructionProgress < 1.0 ||
+      !isTowerBuilding(t.kind)
+    ) {
+      continue;
+    }
+    if (pausedIndices.has(t.index)) continue;
+    const hasActiveDuelist = alive.some(
+      (u) => u.ownerId === t.ownerId && u.duelBuildingIndex === t.index && !u.isGarrisoned(),
+    );
+    if (hasActiveDuelist) continue;
+    if (!canAcceptGarrisonSoldier(t, kind, unitManager)) continue;
+    const br = getBuildingGarrisonBreakdown(t, unitManager);
+    const short =
+      kind === UnitKind.Swordsman
+        ? br.swordsmen.length + br.enRouteSwordsmen < br.desiredSwordsmen
+        : br.bowmen.length + br.enRouteBowmen < br.desiredBowmen;
+    if (!short) continue;
+    const d = Math.hypot(t.x - source.x, t.y - source.y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = t;
+    }
+  }
+  return best;
+}
+
+function dispatchSoldierBetweenBuildings(
+  source: BuildingData,
+  soldier: Unit,
+  target: BuildingData,
+  economy: Economy,
+  unitManager: UnitManager,
+  map: GameMap,
+  isReturningToGarrison = false,
+): void {
+  economy.ungarrisonUnit(source.index, soldier.id);
+  soldier.ungarrison();
+  const drop = resolveDoorwayDropTile(map, source.x, source.y, false, getBuildingFootprintRadius(source.kind));
+  soldier.x = drop.x;
+  soldier.y = drop.y;
+  soldier.homeBuildingIndex = target.index;
+  soldier.garrisonTargetBuildingIndex = target.index;
+  soldier.isReturningToGarrison = isReturningToGarrison;
+  unitManager.moveUnitTo(soldier.id, target.x, target.y, map);
+}
+
+function dispatchFromNearestReserve(
   kind: UnitKind.Swordsman | UnitKind.Bowman,
   target: BuildingData,
   economy: Economy,
   unitManager: UnitManager,
   map: GameMap,
+  alive: Unit[],
+  pausedIndices: ReadonlySet<number>,
 ): boolean {
-  const br = getBuildingGarrisonBreakdown(castle, unitManager);
-  const pool = kind === UnitKind.Swordsman ? br.swordsmen : br.bowmen;
-  const soldier = pool[0]; // highest rank first
-  if (!soldier) return false;
-  economy.ungarrisonUnit(castle.index, soldier.id);
-  soldier.ungarrison();
-  const drop = resolveDoorwayDropTile(map, castle.x, castle.y, false, getBuildingFootprintRadius(castle.kind));
-  soldier.x = drop.x;
-  soldier.y = drop.y;
-  soldier.homeBuildingIndex = target.index;
-  soldier.garrisonTargetBuildingIndex = target.index;
-  soldier.isReturningToGarrison = false;
-  unitManager.moveUnitTo(soldier.id, target.x, target.y, map);
+  const candidates: Array<{ source: BuildingData; soldier: Unit; dist: number }> = [];
+  for (const src of economy.buildings) {
+    if (
+      src.index === target.index ||
+      src.ownerId !== target.ownerId ||
+      src.hp <= 0 ||
+      src.destructionTimer != null ||
+      src.constructionProgress < 1.0
+    ) {
+      continue;
+    }
+    if (src.kind === BuildingType.Castle) {
+      const br = getBuildingGarrisonBreakdown(src, unitManager);
+      const pool = kind === UnitKind.Swordsman ? br.swordsmen : br.bowmen;
+      if (pool[0]) {
+        candidates.push({
+          source: src,
+          soldier: pool[0], // highest rank first
+          dist: Math.hypot(src.x - target.x, src.y - target.y),
+        });
+      }
+      continue;
+    }
+    if (!isTowerBuilding(src.kind)) continue;
+    if (pausedIndices.has(src.index)) continue;
+    const hasActiveDuelist = alive.some(
+      (u) => u.ownerId === src.ownerId && u.duelBuildingIndex === src.index && !u.isGarrisoned(),
+    );
+    if (hasActiveDuelist) continue;
+
+    const br = getBuildingGarrisonBreakdown(src, unitManager);
+    if (br.total <= MIN_MILITARY_GARRISON) continue;
+    const minFallbackBowmen = br.swordsmen.length === 0 && br.desiredSwordsmen > 0 ? 1 : 0;
+    const effectiveDesiredBowmen = Math.max(br.desiredBowmen, minFallbackBowmen);
+    const hasSurplus =
+      kind === UnitKind.Swordsman
+        ? br.swordsmen.length > br.desiredSwordsmen
+        : br.bowmen.length > effectiveDesiredBowmen;
+    if (!hasSurplus) continue;
+    const pool = kind === UnitKind.Swordsman ? br.swordsmen : br.bowmen;
+    if (pool[0]) {
+      candidates.push({
+        source: src,
+        soldier: pool[0], // highest rank first
+        dist: Math.hypot(src.x - target.x, src.y - target.y),
+      });
+    }
+  }
+
+  candidates.sort((a, b) => a.dist - b.dist);
+  const pick = candidates[0];
+  if (!pick) return false;
+  dispatchSoldierBetweenBuildings(pick.source, pick.soldier, target, economy, unitManager, map, false);
   return true;
 }
 
-/** Auto-staff GuardTowers/Fortresses from owner's Castle and keep idle soldiers garrisoned (never loose on meadow). */
+/** Auto-staff GuardTowers/Fortresses from nearest friendly surplus or Castle and keep idle soldiers garrisoned. */
 export function tickTowerStaffing(
   economy: Economy,
   unitManager: UnitManager,
@@ -851,6 +954,12 @@ export function tickTowerStaffing(
 ): boolean {
   let territoryChanged = false;
   const alive = unitManager.getAliveUnits();
+  const pausedIndices = new Set<number>();
+  if (autoGarrisonPausedUntil) {
+    for (const [bIdx, untilTick] of autoGarrisonPausedUntil) {
+      if (untilTick > currentTick) pausedIndices.add(bIdx);
+    }
+  }
 
   // 1. Fulfill desired Swordsmen/Bowmen targets on every completed GuardTower/Fortress
   for (const b of economy.buildings) {
@@ -859,7 +968,7 @@ export function tickTowerStaffing(
       b.desiredSwordsmen = 1;
       b.desiredBowmen = 0;
     }
-    if ((autoGarrisonPausedUntil?.get(b.index) ?? 0) > currentTick) continue;
+    if (pausedIndices.has(b.index)) continue;
     const hasActiveDuelist = alive.some(
       (u) => u.ownerId === b.ownerId && u.duelBuildingIndex === b.index && !u.isGarrisoned(),
     );
@@ -909,76 +1018,109 @@ export function tickTowerStaffing(
       return false;
     };
 
-    // Pull missing Swordsmen from Castle (fallback to loose idle soldier or Bowman if completely empty)
+    // Pull missing Swordsmen from nearest surplus tower/Fortress or Castle (fallback to loose idle soldier or Bowman if empty)
     if (br.swordsmen.length + br.enRouteSwordsmen < br.desiredSwordsmen) {
-      let dispatched = castle
-        ? dispatchFromCastle(castle, UnitKind.Swordsman, b, economy, unitManager, map)
-        : false;
+      let dispatched = dispatchFromNearestReserve(
+        UnitKind.Swordsman,
+        b,
+        economy,
+        unitManager,
+        map,
+        alive,
+        pausedIndices,
+      );
       if (!dispatched) {
         dispatched = dispatchLooseFallback(UnitKind.Swordsman);
       }
       if (!dispatched && br.total === 0 && br.enRouteBowmen === 0 && br.desiredBowmen === 0) {
-        const bwFromCastle = castle
-          ? dispatchFromCastle(castle, UnitKind.Bowman, b, economy, unitManager, map)
-          : false;
-        if (!bwFromCastle) {
+        const bwFromReserve = dispatchFromNearestReserve(
+          UnitKind.Bowman,
+          b,
+          economy,
+          unitManager,
+          map,
+          alive,
+          pausedIndices,
+        );
+        if (!bwFromReserve) {
           dispatchLooseFallback('any');
         }
       }
     }
 
-    // Pull missing Bowmen from Castle (fallback to loose idle Bowman)
+    // Pull missing Bowmen from nearest surplus tower/Fortress or Castle (fallback to loose idle Bowman)
     if (br.bowmen.length + br.enRouteBowmen < br.desiredBowmen) {
-      const dispatched = castle
-        ? dispatchFromCastle(castle, UnitKind.Bowman, b, economy, unitManager, map)
-        : false;
+      const dispatched = dispatchFromNearestReserve(
+        UnitKind.Bowman,
+        b,
+        economy,
+        unitManager,
+        map,
+        alive,
+        pausedIndices,
+      );
       if (!dispatched) {
         dispatchLooseFallback(UnitKind.Bowman);
       }
     }
 
     let stationedTotal = br.total;
-    // Release excess Swordsmen back to Castle (never leave a military building empty)
-    if (br.swordsmen.length > br.desiredSwordsmen && stationedTotal > MIN_MILITARY_GARRISON && castle) {
-      const excess = br.swordsmen[br.swordsmen.length - 1]; // lowest rank returns
-      economy.ungarrisonUnit(b.index, excess.id);
-      excess.ungarrison();
-      const drop = resolveDoorwayDropTile(map, b.x, b.y, false, getBuildingFootprintRadius(b.kind));
-      excess.x = drop.x;
-      excess.y = drop.y;
-      excess.homeBuildingIndex = castle.index;
-      excess.garrisonTargetBuildingIndex = castle.index;
-      excess.isReturningToGarrison = true;
-      unitManager.moveUnitTo(excess.id, castle.x, castle.y, map);
-      stationedTotal--;
-      territoryChanged = true;
+    // Release excess Swordsmen to nearest understaffed forward tower first, else Castle (never leave empty)
+    if (br.swordsmen.length > br.desiredSwordsmen && stationedTotal > MIN_MILITARY_GARRISON) {
+      const forwardTarget = findNearestUnderstaffedTower(
+        economy,
+        unitManager,
+        b,
+        UnitKind.Swordsman,
+        alive,
+        pausedIndices,
+      );
+      const dest = forwardTarget ?? castle;
+      if (dest) {
+        const excess = br.swordsmen[br.swordsmen.length - 1]; // lowest rank transfers/returns
+        dispatchSoldierBetweenBuildings(
+          b,
+          excess,
+          dest,
+          economy,
+          unitManager,
+          map,
+          dest.kind === BuildingType.Castle,
+        );
+        stationedTotal--;
+        territoryChanged = true;
+      }
     }
 
-    // Release excess Bowmen back to Castle (preserve 1 fallback Bowman while a tower
-    // still wants Swordsmen and has 0 Swordsmen stationed, and never leave a military building empty)
+    // Release excess Bowmen to nearest understaffed forward tower first, else Castle
+    // (preserve 1 fallback Bowman while a tower still wants Swordsmen and has 0 Swordsmen stationed)
     const minFallbackBowmen =
       br.swordsmen.length === 0 && br.desiredSwordsmen > 0 ? 1 : 0;
     const effectiveDesiredBowmen = Math.max(br.desiredBowmen, minFallbackBowmen);
-    if (br.bowmen.length > effectiveDesiredBowmen && stationedTotal > MIN_MILITARY_GARRISON && castle) {
-      const excess = br.bowmen[br.bowmen.length - 1];
-      economy.ungarrisonUnit(b.index, excess.id);
-      excess.ungarrison();
-      const drop = resolveDoorwayDropTile(map, b.x, b.y, false, getBuildingFootprintRadius(b.kind));
-      excess.x = drop.x;
-      excess.y = drop.y;
-      excess.homeBuildingIndex = castle.index;
-      excess.garrisonTargetBuildingIndex = castle.index;
-      excess.isReturningToGarrison = true;
-      unitManager.moveUnitTo(excess.id, castle.x, castle.y, map);
-      stationedTotal--;
-      territoryChanged = true;
-    }
-  }
-
-  const pausedIndices = new Set<number>();
-  if (autoGarrisonPausedUntil) {
-    for (const [bIdx, untilTick] of autoGarrisonPausedUntil) {
-      if (untilTick > currentTick) pausedIndices.add(bIdx);
+    if (br.bowmen.length > effectiveDesiredBowmen && stationedTotal > MIN_MILITARY_GARRISON) {
+      const forwardTarget = findNearestUnderstaffedTower(
+        economy,
+        unitManager,
+        b,
+        UnitKind.Bowman,
+        alive,
+        pausedIndices,
+      );
+      const dest = forwardTarget ?? castle;
+      if (dest) {
+        const excess = br.bowmen[br.bowmen.length - 1];
+        dispatchSoldierBetweenBuildings(
+          b,
+          excess,
+          dest,
+          economy,
+          unitManager,
+          map,
+          dest.kind === BuildingType.Castle,
+        );
+        stationedTotal--;
+        territoryChanged = true;
+      }
     }
   }
 

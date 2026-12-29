@@ -35,6 +35,7 @@ import {
 } from '../game/CampaignMissions';
 import { type SeatPlayerId, evaluateCouchMatchOutcome } from '../game/CouchMatchSetup';
 import type { GameLoop } from '../game/GameLoop';
+import { Pathfinder } from '../game/Pathfinder';
 import { Terrain, UnitKind, UnitState } from '../game/types';
 
 function normKey(raw: string): string {
@@ -573,9 +574,16 @@ export function findBuildSpots(
     (b) => b.ownerId === playerId && b.kind === BuildingType.Castle && b.hp > 0,
   );
   const enemyAnchor = loop.economy.buildings.find(
-    (b) => b.ownerId !== playerId && loop.diplomacy.isHostile(playerId, b.ownerId) && b.hp > 0,
+    (b) =>
+      b.ownerId !== playerId &&
+      loop.diplomacy.isHostile(playerId, b.ownerId) &&
+      b.hp > 0 &&
+      (loop.state.showFullMap || loop.map.isExplored(b.x, b.y)),
   );
   const discoveredVeins = loop.geologist.getDiscoveredVeins().filter((v) => v.remaining > 0);
+  const mapDiag = Math.max(1, Math.hypot(loop.map.width, loop.map.height));
+  const mapCenterX = loop.map.width / 2;
+  const mapCenterY = loop.map.height / 2;
 
   const isMine = isMineBuilding(kind);
   const spots: Array<{ x: number; y: number; score: number; note: string }> = [];
@@ -638,8 +646,12 @@ export function findBuildSpots(
           6,
           (t) => t === Terrain.Water || t === Terrain.DeepWater,
         );
-        score = d < Infinity ? 100 - d * 10 : 15;
-        note = d < Infinity ? `water ${d.toFixed(1)} tiles away` : 'no nearby water';
+        const southClear = Pathfinder.isPassable(loop.map, x, y + 1);
+        score = d < Infinity ? 100 - d * 10 + (southClear ? 4 : 0) : 15;
+        note =
+          d < Infinity
+            ? `water ${d.toFixed(1)} tiles away${southClear ? ' (clear shore)' : ''}`
+            : 'no nearby water';
       } else if (kind === BuildingType.GuardTower || kind === BuildingType.Fortress) {
         let onBorder = false;
         for (const [ox, oy] of [[2, 0], [-2, 0], [0, 2], [0, -2]] as const) {
@@ -652,10 +664,15 @@ export function findBuildSpots(
         score = onBorder ? 90 : 40;
         if (enemyAnchor) {
           const dEnemy = Math.hypot(enemyAnchor.x - x, enemyAnchor.y - y);
-          score += Math.max(0, 30 - dEnemy * 0.4);
+          score += Math.max(0, 1 - dEnemy / mapDiag) * 30;
           note = onBorder ? `border expansion (${dEnemy.toFixed(0)} tiles to enemy)` : 'interior defense';
         } else {
-          note = onBorder ? 'border expansion' : 'interior defense';
+          const dCenter = Math.hypot(mapCenterX - x, mapCenterY - y);
+          score += Math.max(0, 1 - dCenter / mapDiag) * 20;
+          if (x < 8 || y < 8 || x >= loop.map.width - 8 || y >= loop.map.height - 8) {
+            score -= 12;
+          }
+          note = onBorder ? 'border expansion (toward center)' : 'interior defense';
         }
       } else if (castle) {
         const d = Math.hypot(castle.x - x, castle.y - y);

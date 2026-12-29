@@ -160,6 +160,11 @@ export class GameSessionManager {
       Number.isFinite(rawMax) && rawMax >= 1 ? Math.min(128, Math.floor(rawMax)) : MAX_CONCURRENT_SESSIONS;
   }
 
+  private configureHeadlessView(loop: GameLoop): void {
+    loop.viewCuller.setCenter(Math.floor(loop.map.width / 2), Math.floor(loop.map.height / 2));
+    loop.viewCuller.setRadius(Math.ceil(Math.hypot(loop.map.width, loop.map.height)));
+  }
+
   private allocateGameId(prefix: string): string {
     return `${prefix}-${this.nextId++}`;
   }
@@ -276,6 +281,8 @@ export class GameSessionManager {
         seed: typeof opts.seed === 'number' ? opts.seed : undefined,
       });
     }
+
+    this.configureHeadlessView(loop);
 
     const gameId = this.allocateGameId('solo');
     const session: ManagedSession = {
@@ -532,6 +539,7 @@ export class GameSessionManager {
       localPlayerId: session.playerId,
       seed: room.seed,
     });
+    this.configureHeadlessView(loop);
     const humanIds = Array.from(
       new Set<PlayerSlotId>(room.peers.map((p) => p.playerId)),
     );

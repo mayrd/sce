@@ -532,12 +532,8 @@ export class GameLoop {
       }
     }
 
-    // Update visibility (always run full unculled pass on tick 1 so all allied bases start revealed)
-    if (this.state.ticks === 1 || isFullTick || this.state.showFullMap) {
-      this.updateVisibility();
-    } else {
-      this.updateVisibilityCulled();
-    }
+    // Update visibility across all allied buildings/units every tick so off-camera vision never wipes on non-full ticks
+    this.updateVisibility();
 
     // Emit enemy raid alerts only once hostile raiders are visible and targeting a local tower/garrison building
     this.tickVisibleRaidAlerts();
@@ -770,7 +766,7 @@ export class GameLoop {
             tick,
             dedupeKey: `full:${b.index}`,
           },
-          360,
+          900,
         );
       }
     }
@@ -1202,41 +1198,6 @@ export class GameLoop {
       if (!this.canSeeOwner(unit.ownerId) || unit.isInsideBuilding) continue;
       const radius = unit.kind === UnitKind.Scout ? SCOUT_VISION_RADIUS : 7;
       sources.push({ x: Math.floor(unit.x), y: Math.floor(unit.y), radius });
-    }
-
-    this.map.computeVisibility(sources);
-    this.applyTerritoryBorderVisibility();
-  }
-
-  private updateVisibilityCulled(): void {
-    if (this.state.showFullMap) {
-      this.map.setAllVisible();
-      return;
-    }
-
-    const sources: Array<{ x: number; y: number; radius: number }> = [];
-
-    // Only include local player (and allied teammates) buildings near the view
-    for (const building of this.economy.getCompleteBuildings()) {
-      if (!this.canSeeOwner(building.ownerId)) continue;
-      if (this.viewCuller.isWithinView(building.x, building.y)) {
-        const isMajor =
-          building.kind === BuildingType.Castle ||
-          building.kind === BuildingType.Fortress ||
-          building.kind === BuildingType.GuardTower;
-        sources.push({ x: building.x, y: building.y, radius: isMajor ? 14 : 9 });
-      }
-    }
-
-    // Only include local player (and allied teammates) units near the view
-    for (const unit of this.unitManager.getAliveUnits()) {
-      if (!this.canSeeOwner(unit.ownerId) || unit.isInsideBuilding) continue;
-      const ux = Math.floor(unit.x);
-      const uy = Math.floor(unit.y);
-      if (this.viewCuller.isWithinView(ux, uy)) {
-        const radius = unit.kind === UnitKind.Scout ? SCOUT_VISION_RADIUS : 7;
-        sources.push({ x: ux, y: uy, radius });
-      }
     }
 
     this.map.computeVisibility(sources);

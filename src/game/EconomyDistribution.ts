@@ -92,7 +92,7 @@ export class EconomyDistribution {
   constructor() {
     this.rules = DEFAULT_RULES.map((r) => ({ ...r }));
     for (const res of DEFAULT_TARGET_RESOURCES) {
-      this.targetQuantities.set(res, 0); // 0 = unlimited by default
+      this.targetQuantities.set(res, res === ResourceType.Tools ? 8 : 0); // Cap Tools at 8 by default; 0 = unlimited
     }
   }
 

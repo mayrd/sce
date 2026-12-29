@@ -142,12 +142,12 @@ describe('CouchMatchSetup (2–4 Players + AI + Teams)', () => {
     assertP1BorderVisible();
   });
 
-  test('all game modes start with STARTING_TOOLS (14) to staff the full bootstrap chain', async () => {
+  test('all game modes start with STARTING_TOOLS (18) to staff the full bootstrap chain', async () => {
     const { Economy, STARTING_TOOLS } = await import('../Economy');
     const { createRomanSkirmish } = await import('../SkirmishSetup');
     const { createCampaignMatch } = await import('../CampaignMissions');
 
-    expect(STARTING_TOOLS).toBe(14);
+    expect(STARTING_TOOLS).toBe(18);
     expect(new Economy().getResource(ResourceType.Tools)).toBe(STARTING_TOOLS);
     expect(new Economy().getResource(ResourceType.Tools, 2)).toBe(STARTING_TOOLS);
 
@@ -218,6 +218,67 @@ describe('CouchMatchSetup (2–4 Players + AI + Teams)', () => {
         expect(near.filter((v) => v.resource === ResourceType.IronOre).length).toBeGreaterThanOrEqual(1);
         expect(near.filter((v) => v.resource === ResourceType.GoldOre).length).toBeGreaterThanOrEqual(1);
       }
+    }
+  });
+
+  test('keeps off-camera GuardTower and adjacent enemy building visible on non-full ticks and spawns 64 home stone on spacious maps', async () => {
+    const { GameLoop } = await import('../GameLoop');
+    const { Terrain } = await import('../types');
+    const loop = createCouchMatch({
+      width: 128,
+      height: 128,
+      seats: [
+        { playerId: 1, kind: 'human', nation: 'romans', team: 1 },
+        { playerId: 2, kind: 'ai', nation: 'vikings', team: 2, difficulty: 'normal' },
+      ],
+      localPlayerId: 1,
+      seed: 99,
+    });
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+
+    const p1Castle = loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === BuildingType.Castle)!;
+    const cx = Math.floor(loop.map.width / 2);
+    const cy = Math.floor(loop.map.height / 2);
+    const sx = p1Castle.x + (p1Castle.x < cx ? 5 : -5);
+    const sy = p1Castle.y + (p1Castle.y < cy ? -2 : 2);
+    let stoneTotal = 0;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const s = loop.map.worldResources.getStoneAt(loop.map, sx + dx, sy + dy);
+        if (s) stoneTotal += s.remaining;
+      }
+    }
+    expect(stoneTotal).toBeGreaterThanOrEqual(64);
+
+    // Place a completed GuardTower & nearby enemy building far away from ViewCuller (0,0) radius 10
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const t1 = loop.map.get(70 + dx, 70 + dy)!;
+        t1.terrain = Terrain.Grass;
+        t1.territory = 1;
+        const t2 = loop.map.get(76 + dx, 70 + dy)!;
+        t2.terrain = Terrain.Grass;
+        t2.territory = 2;
+      }
+    }
+    const tower = loop.economy.tryPlaceBuilding(BuildingType.GuardTower, 70, 70, loop.map, 1)!;
+    expect(tower).not.toBeNull();
+    tower.constructionProgress = 1.0;
+    tower.isActive = true;
+    const enemyHut = loop.economy.tryPlaceBuilding(BuildingType.GuardTower, 76, 70, loop.map, 2)!;
+    expect(enemyHut).not.toBeNull();
+    enemyHut.constructionProgress = 1.0;
+    enemyHut.isActive = true;
+
+    loop.viewCuller.setCenter(0, 0);
+    loop.viewCuller.setRadius(10);
+
+    // Advance past tick 1 onto non-full ticks (e.g. ticks 2, 3, 15)
+    for (let t = 0; t < 15; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      expect(loop.map.get(enemyHut.x, enemyHut.y)?.visibility ?? 0).toBeGreaterThan(0);
+      expect(loop.map.isExplored(enemyHut.x, enemyHut.y)).toBe(true);
     }
   });
 });

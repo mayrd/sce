@@ -114,6 +114,9 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     expect(bgAdvance.deltaTime).toBeGreaterThanOrEqual(14);
 
     // 4d. Verify opening the top resource menu layers cleanly above alert pills & moves toast out of the way
+    await page.getByTestId('topbar-resources').click();
+    await expect(page.getByTestId('resource-popover')).toBeVisible();
+    await expect(page.getByTestId('resource-grid')).toBeVisible();
     await page.evaluate(() => {
       const s = (window as unknown as {
         s4wnSession?: {
@@ -143,9 +146,6 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     });
     await expect(page.getByTestId('alert-pill')).toBeVisible({ timeout: 5000 });
     await expect(page.getByTestId('hud-toast')).toBeVisible();
-    await page.getByTestId('topbar-resources').click();
-    await expect(page.getByTestId('resource-popover')).toBeVisible();
-    await expect(page.getByTestId('resource-grid')).toBeVisible();
 
     const layering = await page.evaluate(() => {
       const topbar = document.querySelector('.m-topbar') as HTMLElement | null;
@@ -437,7 +437,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('storage-inventory-card')).toBeVisible();
     await expect(page.getByTestId('storage-stocked-chips')).toHaveCount(0);
     await expect(page.getByTestId('castle-promotion-card')).toHaveCount(0);
-    await expect(page.getByTestId('storage-summary')).toContainText('110/200');
+    await expect(page.getByTestId('storage-summary')).toContainText('114/200');
     const woodStorageBtn = page.getByTestId('storage-row-0');
     await expect(woodStorageBtn).toHaveAttribute('data-stored', '30');
     await expect(page.getByTestId('storage-row-11')).toHaveAttribute('data-stored', '22');
@@ -530,7 +530,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     // Switch back to Storage tab -> verify Gold deduction reflected in warehouse grid & summary
     await page.getByTestId('btn-castle-tab-storage').click();
     await expect(page.getByTestId('storage-row-3')).toHaveAttribute('data-stored', '3');
-    await expect(page.getByTestId('storage-summary')).toContainText('109/200');
+    await expect(page.getByTestId('storage-summary')).toContainText('113/200');
 
     // 5c. Add friendly GuardTower near enemy GuardTower -> test 3/2 role staffing UI & S2 Attack Planner
     await page.evaluate(() => {

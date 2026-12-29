@@ -250,7 +250,7 @@
         "icon": "icons/buildings/mill.png",
         "animations": "animations/buildings/sawmill.json",
         "cost": [{ "resource": "planks", "amount": 4 }, { "resource": "stone", "amount": 1 }],
-        "inputs": [{ "resource": "grain", "amount": 3 }],
+        "inputs": [{ "resource": "grain", "amount": 2 }],
         "outputs": [{ "resource": "flour", "amount": 1 }],
         "productionInterval": 25,
         "buildTime": 30,

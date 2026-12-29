@@ -173,4 +173,56 @@ describe('Mountain mine logistics & pathfinding', () => {
     expect(infoB!.activityState).toBe('producing');
     expect(minerB.state).toBe(UnitState.Idle);
   });
+
+  it('operates staffed fed mines cleanly on all 4 mountain rims bordered by grass (no doorway deadlock)', () => {
+    const map = createFlatGrassMap(30, 30, 1);
+    // 5x5 mountain plateau at x = 12..16, y = 12..16
+    for (let y = 12; y <= 16; y++) {
+      for (let x = 12; x <= 16; x++) {
+        map.get(x, y)!.terrain = Terrain.Mountain;
+      }
+    }
+
+    const rims: Array<{ label: string; kind: BuildingType; x: number; y: number; food: ResourceType; ore: ResourceType }> = [
+      { label: 'north', kind: BuildingType.IronOreMine, x: 14, y: 12, food: ResourceType.Meat, ore: ResourceType.IronOre },
+      { label: 'south', kind: BuildingType.GoldMine, x: 14, y: 16, food: ResourceType.Fish, ore: ResourceType.GoldOre },
+      { label: 'east', kind: BuildingType.CoalMine, x: 16, y: 14, food: ResourceType.Bread, ore: ResourceType.Coal },
+      { label: 'west', kind: BuildingType.SulfurMine, x: 12, y: 14, food: ResourceType.Fish, ore: ResourceType.Sulfur },
+    ];
+
+    for (const rim of rims) {
+      const m = createFlatGrassMap(30, 30, 1);
+      for (let y = 12; y <= 16; y++) {
+        for (let x = 12; x <= 16; x++) {
+          m.get(x, y)!.terrain = Terrain.Mountain;
+        }
+      }
+      const loop = new GameLoop(m);
+      loop.disableEnemyAI = true;
+      loop.state.showFullMap = true;
+      loop.localPlayerId = 1;
+      loop.economy.resources[rim.food] = 6;
+      loop.economy.resources[rim.ore] = 0;
+
+      const mine = loop.economy.tryPlaceBuilding(rim.kind, rim.x, rim.y, m, 1)!;
+      expect(mine).not.toBeNull();
+      mine.constructionProgress = 1.0;
+      mine.isActive = true;
+      mine.inputBuffer[rim.food] = 2;
+
+      const drop = resolveDoorwayDropTile(m, mine.x, mine.y, true);
+      const miner = loop.unitManager.spawnUnit(UnitKind.Settler, drop.x, drop.y);
+      miner.ownerId = 1;
+      miner.assignTo(mine.index);
+      miner.workPhase = 'idle';
+      mine.assignedSettlers.push(miner.id);
+
+      for (let t = 0; t < 300; t++) {
+        loop.update(GameLoop.BASE_TICK_INTERVAL);
+        if (loop.economy.getResource(rim.ore) > 0) break;
+      }
+
+      expect(loop.economy.getResource(rim.ore)).toBeGreaterThan(0);
+    }
+  });
 });

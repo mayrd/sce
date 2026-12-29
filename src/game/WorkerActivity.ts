@@ -1190,8 +1190,7 @@ function findPassableStartNear(
     return null;
   };
   return (
-    scanRing(false) ??
-    (allowMountain ? scanRing(true) : null) ??
+    scanRing(allowMountain) ??
     resolveDoorwayDropTile(map, buildingX, buildingY, allowMountain)
   );
 }
@@ -1573,16 +1572,26 @@ export function tickWorkerActivity(
       const sx = unit.workStandX ?? building.x;
       const sy = unit.workStandY ?? building.y;
       const startTile = findPassableStartNear(map, doorFrontX, doorFrontY, building.x, building.y);
-      const path = Pathfinder.findPath(map, startTile, { x: Math.round(sx), y: Math.round(sy) });
+      const goalTile = { x: Math.round(sx), y: Math.round(sy) };
       unit.workPhase = 'walking_to_site';
-      if (path) {
-        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, map));
-        unit.state = UnitState.Moving;
+      if (startTile.x === goalTile.x && startTile.y === goalTile.y) {
+        unit.path = null;
       } else {
-        // Target blocked before stepping out -> walk back in cleanly
-        unit.workTool = null;
-        unit.workPhase = 'walking_to_door';
-        unit.workTimer = DOOR_ANIM_TICKS;
+        const path = Pathfinder.findPath(map, startTile, goalTile);
+        if (path) {
+          const trimmed = Pathfinder.trimStart(path, unit.x, unit.y, map);
+          if (trimmed.len() > 0) {
+            unit.moveAlong(trimmed);
+            unit.state = UnitState.Moving;
+          } else {
+            unit.path = null;
+          }
+        } else {
+          // Target blocked before stepping out -> walk back in cleanly
+          unit.workTool = null;
+          unit.workPhase = 'walking_to_door';
+          unit.workTimer = DOOR_ANIM_TICKS;
+        }
       }
       return true;
     }
@@ -1812,7 +1821,7 @@ export function tickWorkerActivity(
     const sy = unit.workStandY ?? unit.workTargetY ?? building.y;
     const dist = Math.hypot(unit.x - sx, unit.y - sy);
 
-    if (dist <= 1.25 && Pathfinder.hasBuildingClearLine(map, unit.x, unit.y, sx, sy)) {
+    const stepToSiteAndStartWork = (): void => {
       unit.path = null;
       const arrived = stepTowardLocal(unit, sx, sy);
       if (arrived) {
@@ -1831,7 +1840,7 @@ export function tickWorkerActivity(
           unit.workTool = null;
           unit.carrying = null;
           unit.workPhase = 'returning';
-          return true;
+          return;
         }
 
         unit.state = UnitState.Working;
@@ -1844,19 +1853,36 @@ export function tickWorkerActivity(
         unit.targetX = sx;
         unit.targetY = sy;
       }
+    };
+
+    if (
+      dist <= 1.25 &&
+      (Pathfinder.hasBuildingClearLine(map, unit.x, unit.y, sx, sy) ||
+        Pathfinder.isInsideBuildingMargin(map, unit.x, unit.y))
+    ) {
+      stepToSiteAndStartWork();
       return true;
     }
 
     if (!unit.path || unit.path.len() === 0 || unit.state !== UnitState.Moving) {
       const startNode = findPassableStartNear(map, unit.x, unit.y, Math.round(unit.x), Math.round(unit.y));
-      const path = Pathfinder.findPath(
-        map,
-        startNode,
-        { x: Math.round(sx), y: Math.round(sy) },
-      );
+      const goalNode = { x: Math.round(sx), y: Math.round(sy) };
+      if (startNode.x === goalNode.x && startNode.y === goalNode.y) {
+        stepToSiteAndStartWork();
+        return true;
+      }
+      const path = Pathfinder.findPath(map, startNode, goalNode);
       if (path) {
-        unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, map));
-        unit.state = UnitState.Moving;
+        const trimmed = Pathfinder.trimStart(path, unit.x, unit.y, map);
+        if (trimmed.len() > 0) {
+          unit.moveAlong(trimmed);
+          unit.state = UnitState.Moving;
+        } else if (dist <= 1.6) {
+          stepToSiteAndStartWork();
+        } else {
+          unit.workTool = null;
+          unit.workPhase = 'returning';
+        }
       } else {
         // Target became unreachable — return cleanly without chopping empty grass
         unit.workTool = null;

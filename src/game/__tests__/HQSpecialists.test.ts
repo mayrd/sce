@@ -12,6 +12,7 @@ import {
   findNextScoutTarget,
   getHQSpecialistStatus,
   recallSpecialistToCastle,
+  recruitHQSpecialist,
   spawnHQSpecialists,
   tickHQSpecialists,
 } from '../HQSpecialists';
@@ -257,5 +258,32 @@ describe('HQSpecialists (Settlers II-style Castle Geologist & Scout)', () => {
     } finally {
       (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
     }
+  });
+
+  test('recruitHQSpecialist restores a missing Scout indoors and rejects duplicates', () => {
+    const loop = makeFlatLoop(44, 44, 18);
+    const castle = loop.economy.buildings[0];
+    const { scout } = spawnHQSpecialists(loop, castle, 1);
+
+    // Duplicate while Scout is alive -> rejected
+    const settler = loop.unitManager.spawnUnit(UnitKind.Settler, castle.x + 1, castle.y);
+    settler.ownerId = 1;
+    expect(recruitHQSpecialist(loop, 1, UnitKind.Scout, castle.index)).toEqual({
+      ok: false,
+      reason: 'already_exists',
+    });
+
+    // Kill Scout -> status becomes missing -> recruit restores ready HQ Scout
+    scout.takeDamage(999);
+    expect(getHQSpecialistStatus(loop.unitManager, 1, UnitKind.Scout)).toBe('missing');
+
+    const res = recruitHQSpecialist(loop, 1, UnitKind.Scout, castle.index);
+    expect(res.ok).toBe(true);
+    expect(res.unitId).toBe(settler.id);
+    expect(getHQSpecialistStatus(loop.unitManager, 1, UnitKind.Scout)).toBe('ready');
+
+    // Replacement Scout can immediately be dispatched to fog edge
+    const dispatch = dispatchScoutToBorderStone(loop, 1, 18, 18);
+    expect(dispatch.ok).toBe(true);
   });
 });

@@ -165,6 +165,56 @@ describe('SCE MCP Protocol & Solo Gameplay Loop', () => {
     );
     expect(closed.closed).toBe(true);
   });
+
+  test('exposes scout in recruit_unit and keeps player territory visible on non-%30 ticks', async () => {
+    const toolsRes = await server.handleSingle({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    const recruit = (toolsRes?.result as { tools: Array<{ name: string; inputSchema: { properties: { role: { enum: string[] } } } }> })
+      .tools.find((t) => t.name === 'recruit_unit');
+    expect(recruit?.inputSchema.properties.role.enum).toContain('scout');
+
+    const start = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'new_match', arguments: { nation: 'romans', mapSize: 128, seed: 42 } },
+      }))!,
+    );
+    const gameId = String(start.gameId);
+
+    const adv = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'advance_ticks', arguments: { gameId, ticks: 3, stopOnAlert: false } },
+      }))!,
+    );
+    expect(Number(adv.tick) % 30).not.toBe(0);
+
+    const overview = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: { name: 'get_map_overview', arguments: { gameId } },
+      }))!,
+    );
+    expect(typeof overview.grid).toBe('string');
+    expect(overview.grid as string).toContain('C');
+    expect(overview.grid as string).toContain(',');
+    expect((overview.landmarks as { ownCastle: unknown }).ownCastle).not.toBeNull();
+
+    const closed = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 5,
+        method: 'tools/call',
+        params: { name: 'end_match', arguments: { gameId } },
+      }))!,
+    );
+    expect(closed.closed).toBe(true);
+  });
 });
 
 describe('SCE MCP Streamable HTTP Server', () => {

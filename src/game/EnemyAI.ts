@@ -361,6 +361,7 @@ export class EnemyAI {
         b.ownerId !== this.ownerId &&
         b.hp > 0 &&
         b.destructionTimer == null &&
+        b.constructionProgress >= 1.0 &&
         this.isHostile(this.ownerId, b.ownerId) &&
         isMilitaryGarrisonBuilding(b.kind),
     );

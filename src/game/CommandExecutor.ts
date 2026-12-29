@@ -27,6 +27,7 @@ import {
   dispatchScoutToBorderStone,
   findHQSpecialist,
   recallSpecialistToCastle,
+  recruitHQSpecialist,
 } from './HQSpecialists';
 import { Pathfinder } from './Pathfinder';
 import { promoteCastleSoldier } from './SoldierRanks';
@@ -111,43 +112,27 @@ function executeRecruitCommand(
     };
   }
 
-  // Specialist conversion (Geologist)
-  const spawnBuilding =
-    loop.economy.getBuilding(buildingIndex) ??
-    loop.economy.buildings.find((b) => b.ownerId === ownerId && b.kind === BuildingType.Castle && b.hp > 0);
-  if (!spawnBuilding) {
+  // Specialist conversion (Geologist or missing HQ Scout)
+  if (role !== 'geologist' && role !== 'scout') {
     return {
       ok: false,
-      resultCode: 'rejected:no_castle',
-      reason: 'no_castle',
+      resultCode: 'rejected:invalid_role',
+      reason: 'invalid_role',
     };
   }
-
-  const freeSettler = loop.unitManager
-    .getAliveUnits()
-    .find(
-      (u) =>
-        u.ownerId === ownerId &&
-        u.kind === UnitKind.Settler &&
-        u.assignedBuilding === null &&
-        !u.carrying,
-    );
-
-  if (!freeSettler) {
+  const kind = role === 'scout' ? UnitKind.Scout : UnitKind.Geologist;
+  const res = recruitHQSpecialist(loop, ownerId, kind, buildingIndex);
+  if (!res.ok) {
     return {
       ok: false,
-      resultCode: 'rejected:no_settler',
-      reason: 'no_settler',
+      resultCode: `rejected:${res.reason ?? 'recruit_failed'}`,
+      reason: res.reason ?? 'recruit_failed',
     };
   }
-  if (role === 'geologist' && loop.economy.getResource(ResourceType.Tools, ownerId) >= 1) {
-    loop.economy.removeResource(ResourceType.Tools, 1, ownerId);
-  }
-  freeSettler.kind = UnitKind.Geologist;
   return {
     ok: true,
     resultCode: 'ok',
-    data: { role: 'geologist', unitId: freeSettler.id },
+    data: { role, unitId: res.unitId },
   };
 }
 
