@@ -7,7 +7,13 @@
 
 import { h, render } from 'preact';
 import { errorHandler } from './core/ErrorHandler';
-import { SaveManager } from './core/SaveManager';
+import { SaveManager, type SaveData } from './core/SaveManager';
+import {
+  clearActiveSession,
+  loadActiveSession,
+  markActiveSession,
+  shouldAutoResumeOnBoot,
+} from './core/SessionRecovery';
 import {
   MultiplayerClient,
   PlayerSlotId,
@@ -39,7 +45,7 @@ import {
   pickDistinctPlayerColors,
   type PlayerColorId,
 } from './app/AssetManifest';
-import { ActiveMpContext, IsoGameSession } from './app/IsoGameSession';
+import { ActiveMpContext, IsoGameSession, type SaveLoadSource } from './app/IsoGameSession';
 import { MobileDeviceControls } from './app/MobileDeviceControls';
 import { i18n } from './i18n/store';
 import { tMultiplayerError } from './i18n/gameNames';
@@ -50,7 +56,7 @@ import './ui/styles.css';
 errorHandler.init();
 
 const uiRoot = document.getElementById('ui-root');
-const store = new GameStore(SaveManager.hasSave());
+const store = new GameStore(SaveManager.hasAnySave());
 store.update({ reconnectOffer: loadReconnectSession() });
 
 let session: IsoGameSession | null = null;
@@ -102,7 +108,7 @@ function resetRenderCanvas(): HTMLCanvasElement {
 
 async function bootSession(
   config: CouchMatchConfig,
-  loadSaved = false,
+  loadSource: SaveLoadSource = 'none',
   mpCtx?: ActiveMpContext,
   campaignMissionId?: CampaignMissionId,
 ): Promise<void> {
@@ -113,7 +119,7 @@ async function bootSession(
 
   let next: IsoGameSession | null = null;
   try {
-    next = new IsoGameSession(canvas, store, config, loadSaved, mpCtx, campaignMissionId);
+    next = new IsoGameSession(canvas, store, config, loadSource, mpCtx, campaignMissionId);
     if (myNonce !== bootNonce) {
       next.dispose();
       return;
@@ -147,6 +153,17 @@ async function bootSession(
       next.dispose();
       return;
     }
+    if (mpCtx) {
+      const me = mpCtx.room.peers.find((p) => p.playerId === mpCtx.playerId);
+      markActiveSession({
+        mode: 'couch_mp',
+        roomCode: mpCtx.room.roomCode,
+        playerId: mpCtx.playerId,
+        nation: ((me?.nation as CouchNation) || store.state.nation) ?? 'romans',
+      });
+    } else if (loadSource === 'autosave') {
+      store.showToast(i18n.t('m.toast.sessionRestored'), 2600);
+    }
   } catch (err) {
     console.error('SCE: failed to boot session', err);
     if (next) {
@@ -156,6 +173,10 @@ async function bootSession(
       session = null;
     }
     if (myNonce === bootNonce) {
+      clearActiveSession();
+      if (loadSource === 'autosave') {
+        SaveManager.deleteAutosave();
+      }
       mobileControls.setMatchActive(false);
       store.update({
         screen: 'menu',
@@ -164,7 +185,7 @@ async function bootSession(
         activeTab: 'none',
         selectedBuilding: null,
         selectedUnits: null,
-        hasSave: SaveManager.hasSave(),
+        hasSave: SaveManager.hasAnySave(),
         campaign: null,
       });
       store.showToast(i18n.t('m.toast.loadFailed'), 3400);
@@ -182,7 +203,7 @@ function bootCampaignSession(missionId: CampaignMissionId): Promise<void> {
     : [{ playerId: 1, kind: 'human', nation: 'romans', team: 1 }];
   return bootSession(
     { width: mission.mapSize, height: mission.mapSize, seats, localPlayerId: 1 },
-    false,
+    'none',
     undefined,
     missionId,
   );
@@ -267,7 +288,7 @@ function ensureMpClient(): MultiplayerClient {
           localPlayerId: playerId,
           seed: room.seed,
         },
-        false,
+        'none',
         { client: mpClient!, room, playerId },
       );
     },
@@ -282,6 +303,7 @@ function ensureMpClient(): MultiplayerClient {
     },
     onReturnToLobby: (room) => {
       bootNonce++;
+      clearActiveSession();
       disposeSession();
       mobileControls.setMatchActive(false);
       store.update({
@@ -329,6 +351,47 @@ function ensureMpClient(): MultiplayerClient {
   return mpClient;
 }
 
+function buildMatchConfigFromSave(saved: SaveData): CouchMatchConfig {
+  const rawMap = saved.map as { width?: number; height?: number } | undefined;
+  const width = typeof rawMap?.width === 'number' && rawMap.width >= 16 ? rawMap.width : 72;
+  const height = typeof rawMap?.height === 'number' && rawMap.height >= 16 ? rawMap.height : width;
+  const savedNation: CouchNation = normalizeCouchNation(saved.nation);
+  const localPlayerId: SeatPlayerId =
+    saved.localPlayerId === 2 || saved.localPlayerId === 3 || saved.localPlayerId === 4
+      ? saved.localPlayerId
+      : 1;
+  const savedColorFor = (pid: SeatPlayerId): PlayerColorId =>
+    normalizePlayerColorId(saved.seatColors?.[pid], pid);
+  const seats: CouchSeatConfig[] = [
+    { playerId: 1, kind: 'human', nation: savedNation, team: 1, colorId: savedColorFor(1) },
+  ];
+  if (saved.seatNations && typeof saved.seatNations === 'object') {
+    for (const [idStr, nat] of Object.entries(saved.seatNations)) {
+      const pid = Number(idStr) as SeatPlayerId;
+      if (pid === 1 || (pid !== 2 && pid !== 3 && pid !== 4)) continue;
+      seats.push({
+        playerId: pid,
+        kind: pid === localPlayerId ? 'human' : 'ai',
+        nation: normalizeCouchNation(nat),
+        team: pid,
+        colorId: savedColorFor(pid),
+        difficulty: 'normal',
+      });
+    }
+  }
+  if (seats.length === 1) {
+    seats.push({
+      playerId: 2,
+      kind: 'ai',
+      nation: savedNation === 'vikings' ? 'romans' : 'vikings',
+      team: 2,
+      colorId: savedColorFor(2),
+      difficulty: 'normal',
+    });
+  }
+  return { width, height, seats, localPlayerId };
+}
+
 store.commands = {
   startSoloMatch: (nation, mapSize, aiCount, difficulty, colorId) => {
     const aiNations: CouchNation[] = COUCH_NATIONS.filter((n) => n !== nation);
@@ -361,62 +424,18 @@ store.commands = {
   },
 
   continueSavedGame: () => {
-    const saved = SaveManager.load(0);
+    const saved = SaveManager.loadLatest();
     if (!saved) {
-      store.update({ hasSave: SaveManager.hasSave() });
+      store.update({ hasSave: SaveManager.hasAnySave() });
       store.showToast(i18n.t('m.toast.loadFailed'), 3400);
       return;
     }
-    const rawMap = saved.map as { width?: number; height?: number } | undefined;
-    const width = typeof rawMap?.width === 'number' && rawMap.width >= 16 ? rawMap.width : 72;
-    const height = typeof rawMap?.height === 'number' && rawMap.height >= 16 ? rawMap.height : width;
-    const savedNation: CouchNation = normalizeCouchNation(saved.nation);
-    const localPlayerId: SeatPlayerId =
-      saved.localPlayerId === 2 || saved.localPlayerId === 3 || saved.localPlayerId === 4
-        ? saved.localPlayerId
-        : 1;
-    const savedColorFor = (pid: SeatPlayerId): PlayerColorId =>
-      normalizePlayerColorId(saved.seatColors?.[pid], pid);
-    const seats: CouchSeatConfig[] = [
-      { playerId: 1, kind: 'human', nation: savedNation, team: 1, colorId: savedColorFor(1) },
-    ];
-    if (saved.seatNations && typeof saved.seatNations === 'object') {
-      for (const [idStr, nat] of Object.entries(saved.seatNations)) {
-        const pid = Number(idStr) as SeatPlayerId;
-        if (pid === 1 || (pid !== 2 && pid !== 3 && pid !== 4)) continue;
-        seats.push({
-          playerId: pid,
-          kind: pid === localPlayerId ? 'human' : 'ai',
-          nation: normalizeCouchNation(nat),
-          team: pid,
-          colorId: savedColorFor(pid),
-          difficulty: 'normal',
-        });
-      }
-    }
-    if (seats.length === 1) {
-      seats.push({
-        playerId: 2,
-        kind: 'ai',
-        nation: savedNation === 'vikings' ? 'romans' : 'vikings',
-        team: 2,
-        colorId: savedColorFor(2),
-        difficulty: 'normal',
-      });
-    }
-    void bootSession(
-      {
-        width,
-        height,
-        seats,
-        localPlayerId,
-      },
-      true,
-    );
+    void bootSession(buildMatchConfigFromSave(saved), 'latest');
   },
 
   returnToMenu: () => {
     bootNonce++;
+    clearActiveSession();
     disposeSession();
     mobileControls.setMatchActive(false);
     store.update({
@@ -428,7 +447,7 @@ store.commands = {
       selectedUnits: null,
       matchStandings: null,
       latestPing: null,
-      hasSave: SaveManager.hasSave(),
+      hasSave: SaveManager.hasAnySave(),
       campaign: null,
       completedCampaigns: loadCompletedCampaignIds(),
     });
@@ -444,6 +463,7 @@ store.commands = {
     session.loop.togglePause();
     session.recordUiAction('toggle_pause', { isPaused: session.loop.state.isPaused });
     session.syncStore();
+    session.saveAutosaveSnapshot();
   },
   cycleGameSpeed: () => {
     if (!session) return;
@@ -455,6 +475,7 @@ store.commands = {
     session.loop.setGameSpeed(next);
     session.recordUiAction('cycle_game_speed', { gameSpeed: next });
     session.syncStore();
+    session.saveAutosaveSnapshot();
   },
 
   toggleFullscreen: async () => {
@@ -563,6 +584,7 @@ store.commands = {
       await client.connect(resolveDefaultRelayUrl());
       client.joinRoom(info.roomCode, info.nation, info.playerId);
     } catch (err) {
+      clearActiveSession();
       const msg = err instanceof Error ? err.message : 'Cannot reach couch relay';
       store.update({ mpError: tMultiplayerError(msg) });
     }
@@ -597,6 +619,7 @@ store.commands = {
     mpClient.returnToLobby();
   },
   leaveCouchRoom: () => {
+    clearActiveSession();
     mpClient?.disconnect();
     mpClient = null;
     clearReconnectSession();
@@ -656,5 +679,22 @@ if (uiRoot) {
     });
   } else {
     render(h(AppErrorBoundary, { store, children: h(App, { store }) }), uiRoot);
+    const plan = shouldAutoResumeOnBoot(
+      window.location.search,
+      false,
+      loadActiveSession(),
+      SaveManager.hasAutosave(),
+      loadReconnectSession(),
+    );
+    if (plan.kind === 'autosave') {
+      const saved = SaveManager.loadAutosave();
+      if (saved) {
+        void bootSession(buildMatchConfigFromSave(saved), 'autosave');
+      } else {
+        clearActiveSession();
+      }
+    } else if (plan.kind === 'couch_mp') {
+      void store.commands.reconnectCouchRoom(plan.info);
+    }
   }
 }

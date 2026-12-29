@@ -85,6 +85,11 @@ const DEFAULT_TARGET_RESOURCES: ResourceType[] = [
   ResourceType.Tequila,
 ];
 
+export interface SerializedDistributionState {
+  rules: Array<{ resource: ResourceType; building: BuildingType; priority: number }>;
+  targetQuantities: Array<{ resource: ResourceType; target: number }>;
+}
+
 export class EconomyDistribution {
   private rules: DistributionRule[];
   private targetQuantities = new Map<ResourceType, number>();
@@ -93,6 +98,51 @@ export class EconomyDistribution {
     this.rules = DEFAULT_RULES.map((r) => ({ ...r }));
     for (const res of DEFAULT_TARGET_RESOURCES) {
       this.targetQuantities.set(res, res === ResourceType.Tools ? 8 : 0); // Cap Tools at 8 by default; 0 = unlimited
+    }
+  }
+
+  serialize(): SerializedDistributionState {
+    return {
+      rules: this.rules.map((r) => ({
+        resource: r.resource,
+        building: r.building,
+        priority: r.priority,
+      })),
+      targetQuantities: this.getTargetQuantities(),
+    };
+  }
+
+  deserialize(data?: Partial<SerializedDistributionState> | null): void {
+    this.rules = DEFAULT_RULES.map((r) => ({ ...r }));
+    this.targetQuantities.clear();
+    for (const res of DEFAULT_TARGET_RESOURCES) {
+      this.targetQuantities.set(res, res === ResourceType.Tools ? 8 : 0);
+    }
+    if (!data || typeof data !== 'object') return;
+    if (Array.isArray(data.rules)) {
+      for (const r of data.rules) {
+        if (
+          r &&
+          typeof r.resource === 'number' &&
+          typeof r.building === 'number' &&
+          typeof r.priority === 'number' &&
+          Number.isFinite(r.priority)
+        ) {
+          this.setPriority(r.resource as ResourceType, r.building as BuildingType, r.priority);
+        }
+      }
+    }
+    if (Array.isArray(data.targetQuantities)) {
+      for (const t of data.targetQuantities) {
+        if (
+          t &&
+          typeof t.resource === 'number' &&
+          typeof t.target === 'number' &&
+          Number.isFinite(t.target)
+        ) {
+          this.setTargetQuantity(t.resource as ResourceType, t.target);
+        }
+      }
     }
   }
 

@@ -2499,4 +2499,96 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.goto('/?room=K7MP');
     await expect(page.getByTestId('input-room-code')).toHaveValue('K7MP');
   });
+
+  test('portrait phone (390x844): F5 browser refresh restores active match seamlessly and returning to menu clears auto-resume', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.getByTestId('main-menu')).toBeVisible();
+
+    await page.getByTestId('nation-vikings').click();
+    await page.getByTestId('btn-start-solo').click();
+    await expect(page.getByTestId('topbar-resources')).toBeVisible({ timeout: 15000 });
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Boolean(
+            (
+              window as unknown as {
+                s4wnSession?: { renderer?: { initialized?: boolean } };
+              }
+            ).s4wnSession?.renderer?.initialized,
+          ),
+        ),
+        { timeout: 15000 },
+      )
+      .toBe(true);
+
+    // Move camera slightly & pause so camera + pause state are persisted via autosave
+    const expectedCamera = await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          camera: { x: number; y: number; zoom: number };
+          loop: { state: { isPaused: boolean } };
+          saveAutosaveSnapshot: () => boolean;
+        };
+      }).s4wnSession!;
+      s.camera.x += 120;
+      s.camera.y -= 45;
+      s.loop.state.isPaused = true;
+      s.saveAutosaveSnapshot();
+      return { x: s.camera.x, y: s.camera.y, zoom: s.camera.zoom };
+    });
+
+    await page.reload();
+
+    await expect(page.getByTestId('topbar-resources')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('main-menu')).toBeHidden();
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const s = (window as unknown as {
+              s4wnSession?: {
+                renderer?: { initialized?: boolean };
+                loop?: { seatNations?: Record<number, string>; state?: { isPaused?: boolean } };
+                camera?: { x: number; y: number; zoom: number };
+              };
+            }).s4wnSession;
+            return {
+              init: Boolean(s?.renderer?.initialized),
+              nation: s?.loop?.seatNations?.[1] ?? null,
+              paused: s?.loop?.state?.isPaused ?? null,
+              x: s?.camera?.x ?? 0,
+              y: s?.camera?.y ?? 0,
+            };
+          }),
+        { timeout: 15000 },
+      )
+      .toMatchObject({
+        init: true,
+        nation: 'vikings',
+        paused: true,
+      });
+
+    const restoredCamera = await page.evaluate(() => {
+      const s = (window as unknown as { s4wnSession?: { camera: { x: number; y: number; zoom: number } } })
+        .s4wnSession!;
+      return { x: s.camera.x, y: s.camera.y, zoom: s.camera.zoom };
+    });
+    expect(Math.abs(restoredCamera.x - expectedCamera.x)).toBeLessThan(1);
+    expect(Math.abs(restoredCamera.y - expectedCamera.y)).toBeLessThan(1);
+
+    // Returning to menu explicitly clears the active-session marker so F5 stays on menu
+    await page.getByTestId('btn-menu').click();
+    await expect(page.getByTestId('pause-modal')).toBeVisible();
+    await page.getByTestId('pause-modal').getByRole('button', { name: /Menu|Quit/i }).click();
+    await expect(page.getByTestId('main-menu')).toBeVisible();
+    await expect(page.getByTestId('btn-continue-save')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByTestId('main-menu')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('btn-continue-save')).toBeVisible();
+  });
 });

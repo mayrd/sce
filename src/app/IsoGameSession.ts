@@ -60,7 +60,12 @@ import {
   type GameDebugDump,
 } from '../core/DebugDump';
 import { logger } from '../core/Logger';
-import { SaveManager } from '../core/SaveManager';
+import { SaveManager, type SaveData } from '../core/SaveManager';
+import {
+  clearActiveSession,
+  markActiveSession,
+  type SavedCameraState,
+} from '../core/SessionRecovery';
 import { i18n } from '../i18n/store';
 import { tBuildingName, tBuildingStatus, tDecorationError, tDemolishError, tResourceName } from '../i18n/gameNames';
 import {
@@ -133,6 +138,8 @@ import {
   getBarracksStatus,
 } from '../game/BarracksRecruitment';
 
+export type SaveLoadSource = 'none' | 'latest' | 'autosave' | 'slot0';
+
 export interface ActiveMpContext {
   client: MultiplayerClient;
   room: RoomStatePayload;
@@ -154,6 +161,13 @@ export class IsoGameSession {
 
   private readonly matchConfig: CouchMatchConfig;
   private readonly loadedFromSave: boolean;
+  private pendingRestoreCamera: SavedCameraState | null = null;
+  private autosaveElapsedSec = 0;
+  private autosaveDirty = false;
+  private lastAutosaveWallMs = 0;
+  private readonly onPageHide = (): void => {
+    this.saveAutosaveSnapshot();
+  };
   private input: IsoInputController | null = null;
   private rafId: number | null = null;
   private resizeRafId: number | null = null;
@@ -205,23 +219,46 @@ export class IsoGameSession {
     private canvas: HTMLCanvasElement,
     private store: GameStore,
     config: CouchMatchConfig,
-    loadSaved = false,
+    loadSaved: boolean | SaveLoadSource = false,
     mpContext?: ActiveMpContext,
     campaignMissionId?: CampaignMissionId,
   ) {
+    const loadMode: SaveLoadSource =
+      loadSaved === true ? 'latest' : loadSaved === false ? 'none' : loadSaved;
+    const isLoadingSave = loadMode !== 'none';
     this.matchConfig = config;
-    this.loadedFromSave = loadSaved;
+    this.loadedFromSave = isLoadingSave;
     this.loop =
-      campaignMissionId && !loadSaved
+      campaignMissionId && !isLoadingSave
         ? createCampaignMatch(campaignMissionId)
         : createCouchMatch(config);
     this.seatIds = config.seats.map((s) => s.playerId);
     this.humanIds = config.seats.filter((s) => s.kind === 'human').map((s) => s.playerId);
-    if (loadSaved) {
-      if (!this.loop.load(0)) {
+    if (isLoadingSave) {
+      let data: SaveData | null = null;
+      if (loadMode === 'autosave') data = SaveManager.loadAutosave();
+      else if (loadMode === 'latest') data = SaveManager.loadLatest();
+      else data = SaveManager.load(0);
+      if (!data) {
         throw new Error('Saved game could not be loaded');
       }
-      this.loop.state.isPaused = false;
+      this.loop.applySaveData(data);
+      this.loop.state.isPaused = loadMode === 'autosave' ? Boolean(data.wasPaused) : false;
+      if (
+        data.camera &&
+        typeof data.camera.x === 'number' &&
+        Number.isFinite(data.camera.x) &&
+        typeof data.camera.y === 'number' &&
+        Number.isFinite(data.camera.y) &&
+        typeof data.camera.zoom === 'number' &&
+        Number.isFinite(data.camera.zoom)
+      ) {
+        this.pendingRestoreCamera = {
+          x: data.camera.x,
+          y: data.camera.y,
+          zoom: data.camera.zoom,
+        };
+      }
     }
     this.wildlife = new WildlifeSim(this.loop.map);
 
@@ -246,7 +283,7 @@ export class IsoGameSession {
         mapWidth: this.loop.map.width,
         mapHeight: this.loop.map.height,
         mapSeed: config.seed ?? null,
-        loadedFromSave: loadSaved,
+        loadedFromSave: isLoadingSave,
         campaignMissionId: this.loop.campaignState?.missionId ?? null,
         seats: config.seats.map((s) => ({
           playerId: s.playerId,
@@ -289,7 +326,16 @@ export class IsoGameSession {
     if (this.disposed) return;
 
     this.camera.setViewport(this.renderer.app.screen.width, this.renderer.app.screen.height);
-    this.focusCastle(true);
+    if (this.pendingRestoreCamera) {
+      const cam = this.pendingRestoreCamera;
+      this.pendingRestoreCamera = null;
+      this.camera.x = cam.x;
+      this.camera.y = cam.y;
+      this.camera.zoom = Math.max(this.camera.minZoom, Math.min(this.camera.maxZoom, cam.zoom));
+      this.camera.stopInertia();
+    } else {
+      this.focusCastle(true);
+    }
 
     this.input = new IsoInputController(this.canvas, this.camera, {
       getElevation: (tx, ty) => getTerrainHeightfield(this.loop.map).getElevationAt(tx, ty),
@@ -303,12 +349,16 @@ export class IsoGameSession {
     window.addEventListener('resize', this.onViewportChange);
     window.addEventListener('orientationchange', this.onViewportChange);
     window.visualViewport?.addEventListener('resize', this.onViewportChange);
+    window.addEventListener('pagehide', this.onPageHide);
     if (typeof ResizeObserver !== 'undefined' && this.canvas.parentElement) {
       this.resizeObserver = new ResizeObserver(this.onViewportChange);
       this.resizeObserver.observe(this.canvas.parentElement);
     }
 
     this.syncStore();
+    if (!this.lockstep && !this.mp) {
+      this.saveAutosaveSnapshot();
+    }
     this.lastFrameMs = performance.now();
     this.bgClock.reset(Date.now());
     this.rafId = requestAnimationFrame(this.frame);
@@ -408,6 +458,30 @@ export class IsoGameSession {
     return simulated;
   }
 
+  /** Persist a refresh-safe autosave snapshot and mark the active session in sessionStorage. */
+  public saveAutosaveSnapshot(): boolean {
+    if (this.disposed || this.lockstep || this.mp || this.lastOutcome !== 'playing') {
+      return false;
+    }
+    const nat = this.loop.seatNations[this.loop.localPlayerId] ?? 'romans';
+    const wasPaused = this.loop.state.isPaused;
+    const ok = this.loop.saveAutosave(nat, {
+      camera: { x: this.camera.x, y: this.camera.y, zoom: this.camera.zoom },
+      wasPaused,
+    });
+    if (ok) {
+      markActiveSession({
+        mode: this.loop.campaignState ? 'campaign' : 'solo',
+        wasPaused,
+      });
+      this.autosaveElapsedSec = 0;
+      this.autosaveDirty = false;
+      this.lastAutosaveWallMs = Date.now();
+      this.store.update({ hasSave: SaveManager.hasAnySave() });
+    }
+    return ok;
+  }
+
   /** Advance simulation while Chrome is backgrounded or screen-off heartbeat fires. */
   public stepBackgroundSimulation(wallNowMs = Date.now()): number {
     if (this.disposed) return 0;
@@ -430,12 +504,18 @@ export class IsoGameSession {
       this.bgSyncTimer = 0;
       this.syncStore();
     }
+    if (wallNowMs - this.lastAutosaveWallMs >= 20_000) {
+      this.saveAutosaveSnapshot();
+    }
     return simulated;
   }
 
   /** Handle tab visibility transitions (audio suspend/resume + wall-clock catch-up). */
   public handleVisibilityChange(hidden: boolean, wallNowMs = Date.now()): void {
     if (this.disposed) return;
+    if (hidden) {
+      this.saveAutosaveSnapshot();
+    }
     this.sound.setBackgrounded(hidden);
     if (!hidden) {
       this.lastFrameMs = performance.now();
@@ -510,6 +590,12 @@ export class IsoGameSession {
             3400,
           );
           this.syncStore();
+        }
+      }
+      if (this.lastOutcome === 'playing') {
+        this.autosaveElapsedSec += dt;
+        if (this.autosaveElapsedSec >= 20 || (this.autosaveDirty && this.autosaveElapsedSec >= 5)) {
+          this.saveAutosaveSnapshot();
         }
       }
     }
@@ -908,6 +994,7 @@ export class IsoGameSession {
       this.lockstep.queueLocalCommand(full);
     } else {
       this.applyCommand(this.loop.localPlayerId as PlayerSlotId, full);
+      this.autosaveDirty = true;
     }
   }
 
@@ -1968,7 +2055,10 @@ export class IsoGameSession {
 
   saveGame(slot = 0): void {
     const nat = this.loop.seatNations[this.loop.localPlayerId] ?? 'romans';
-    const ok = this.loop.save(slot, nat);
+    const ok = this.loop.save(slot, nat, {
+      camera: { x: this.camera.x, y: this.camera.y, zoom: this.camera.zoom },
+      wasPaused: this.loop.state.isPaused,
+    });
     this.actionRecorder.record({
       tick: this.loop.state.ticks,
       gameTime: this.loop.state.gameTime,
@@ -1978,7 +2068,7 @@ export class IsoGameSession {
       payload: { slot, ok },
       result: ok ? 'ok' : 'failed',
     });
-    this.store.update({ hasSave: SaveManager.hasSave() });
+    this.store.update({ hasSave: SaveManager.hasAnySave() });
     this.store.showToast(i18n.t(ok ? 'm.toast.saved' : 'm.toast.saveFailed'));
   }
 
@@ -2417,9 +2507,13 @@ export class IsoGameSession {
       ? evaluateCampaignOutcome(this.loop, localId)
       : evaluateCouchMatchOutcome(this.loop, localId);
     let completedCampaigns = this.store.state.completedCampaigns;
+    let hasSavePatch: { hasSave?: boolean } = {};
     if (outcome !== this.lastOutcome) {
       this.lastOutcome = outcome;
       if (outcome === 'victory' || outcome === 'defeat') {
+        clearActiveSession();
+        SaveManager.deleteAutosave();
+        hasSavePatch = { hasSave: SaveManager.hasAnySave() };
         this.sound.setCombatActive(false);
         this.sound.play(outcome, 0.85);
         if (outcome === 'victory' && this.loop.campaignState) {
@@ -2438,6 +2532,7 @@ export class IsoGameSession {
     );
 
     this.store.update({
+      ...hasSavePatch,
       localPlayerId: localId,
       nation,
       seatColors: { ...this.loop.seatColors },
@@ -2609,6 +2704,7 @@ export class IsoGameSession {
     window.removeEventListener('resize', this.onViewportChange);
     window.removeEventListener('orientationchange', this.onViewportChange);
     window.visualViewport?.removeEventListener('resize', this.onViewportChange);
+    window.removeEventListener('pagehide', this.onPageHide);
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.input?.dispose();

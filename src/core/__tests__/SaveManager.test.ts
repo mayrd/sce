@@ -419,6 +419,154 @@ describe('SaveManager', () => {
       const migratedTower = migrated.economy.buildings.find((b) => b.kind === BuildingType.GuardTower)!;
       expect(migratedTower.visualNation).toBe('incas');
     });
+
+    it('should isolate autosave from manual slot 0 and pick the newer snapshot in loadLatest()', () => {
+      const map = new Map(8, 8);
+      const economy = new Economy();
+      const um = { units: [], nextUnitId: 1 } as any;
+      const nowSpy = jest.spyOn(Date, 'now');
+
+      try {
+        nowSpy.mockReturnValue(1_000);
+        expect(
+          SaveManager.save(
+            { gameTime: 10, ticks: 100, isPaused: false, gameSpeed: 1, dayPhase: 0.25, showFullMap: false },
+            map,
+            economy,
+            um,
+            0,
+            'romans',
+          ),
+        ).toBe(true);
+
+        nowSpy.mockReturnValue(2_000);
+        expect(
+          SaveManager.saveAutosave(
+            { gameTime: 55, ticks: 550, isPaused: true, gameSpeed: 2, dayPhase: 0.4, showFullMap: false },
+            map,
+            economy,
+            um,
+            'vikings',
+            { camera: { x: 120, y: -40, zoom: 1.4 }, wasPaused: true },
+          ),
+        ).toBe(true);
+
+        expect(SaveManager.hasSave(0)).toBe(true);
+        expect(SaveManager.hasAutosave()).toBe(true);
+        expect(SaveManager.hasAnySave()).toBe(true);
+        expect(SaveManager.load(0)!.nation).toBe('romans');
+        expect(SaveManager.load(0)!.gameState.gameTime).toBe(10);
+        expect(SaveManager.loadAutosave()!.nation).toBe('vikings');
+        expect(SaveManager.loadAutosave()!.camera).toEqual({ x: 120, y: -40, zoom: 1.4 });
+        expect(SaveManager.loadAutosave()!.wasPaused).toBe(true);
+        expect(SaveManager.loadLatest()!.gameState.gameTime).toBe(55);
+
+        nowSpy.mockReturnValue(3_000);
+        expect(
+          SaveManager.save(
+            { gameTime: 90, ticks: 900, isPaused: false, gameSpeed: 1, dayPhase: 0.5, showFullMap: false },
+            map,
+            economy,
+            um,
+            0,
+            'greeks',
+          ),
+        ).toBe(true);
+        expect(SaveManager.loadLatest()!.nation).toBe('greeks');
+        expect(SaveManager.loadLatest()!.gameState.gameTime).toBe(90);
+
+        SaveManager.deleteAutosave();
+        expect(SaveManager.hasAutosave()).toBe(false);
+        expect(SaveManager.hasAnySave()).toBe(true);
+        SaveManager.deleteSave(0);
+        expect(SaveManager.hasAnySave()).toBe(false);
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
+    it('should round-trip GameLoop distribution, camera/wasPaused, recruit/garrison fields, and drop unassigned carrier wares', async () => {
+      const { GameLoop } = await import('../../game/GameLoop');
+      const { BuildingType } = await import('../../economy/types');
+      const { UnitKind, UnitState } = await import('../../game/types');
+
+      const map = new Map(16, 16);
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const t = map.get(x, y)!;
+          t.terrain = Terrain.Grass;
+          t.elevation = 1;
+          t.territory = 1;
+        }
+      }
+      const loop = new GameLoop(map);
+      loop.distribution.setPriority(EconResource.Coal, BuildingType.GoldSmelter, 4);
+      loop.distribution.setTargetQuantity(EconResource.Tools, 12);
+
+      const soldier = loop.unitManager.spawnUnit(UnitKind.Swordsman, 6, 6);
+      soldier.ownerId = 1;
+      soldier.garrisonTargetBuildingIndex = 4;
+      soldier.garrisonCooldownTicks = 9;
+      soldier.attackBuildingIndex = 7;
+      soldier.isRetreatingHome = true;
+
+      const recruit = loop.unitManager.spawnUnit(UnitKind.Settler, 7, 7);
+      recruit.ownerId = 1;
+      recruit.recruitBarracksIndex = 2;
+      recruit.recruitTargetKind = UnitKind.Bowman;
+      recruit.recruitPhase = 'training';
+      recruit.recruitTimer = 17;
+      recruit.state = UnitState.Working;
+      recruit.isInsideBuilding = true;
+
+      const carrier = loop.unitManager.spawnUnit(UnitKind.Settler, 9, 9);
+      carrier.ownerId = 1;
+      carrier.assignedBuilding = null;
+      carrier.carrying = { resource: EconResource.Planks, amount: 2 };
+      carrier.state = UnitState.Moving;
+
+      const itemsBefore = loop.economy.logistics
+        .getItems()
+        .filter((it) => it.type === EconResource.Planks).length;
+
+      expect(
+        loop.saveAutosave('romans', {
+          camera: { x: -33, y: 88, zoom: 1.25 },
+          wasPaused: true,
+        }),
+      ).toBe(true);
+
+      const auto = SaveManager.loadAutosave()!;
+      expect(auto.camera).toEqual({ x: -33, y: 88, zoom: 1.25 });
+      expect(auto.wasPaused).toBe(true);
+
+      const restored = new GameLoop(new Map(12, 12));
+      restored.applySaveData(auto);
+
+      expect(restored.distribution.getPriority(EconResource.Coal, BuildingType.GoldSmelter)).toBe(4);
+      expect(restored.distribution.getTargetQuantity(EconResource.Tools)).toBe(12);
+
+      const rSoldier = restored.unitManager.units.find((u) => u.id === soldier.id)!;
+      expect(rSoldier.garrisonTargetBuildingIndex).toBe(4);
+      expect(rSoldier.garrisonCooldownTicks).toBe(9);
+      expect(rSoldier.attackBuildingIndex).toBe(7);
+      expect(rSoldier.isRetreatingHome).toBe(true);
+
+      const rRecruit = restored.unitManager.units.find((u) => u.id === recruit.id)!;
+      expect(rRecruit.recruitBarracksIndex).toBe(2);
+      expect(rRecruit.recruitTargetKind).toBe(UnitKind.Bowman);
+      expect(rRecruit.recruitPhase).toBe('training');
+      expect(rRecruit.recruitTimer).toBe(17);
+      expect(rRecruit.state).toBe(UnitState.Working);
+      expect(rRecruit.isInsideBuilding).toBe(true);
+
+      const rCarrier = restored.unitManager.units.find((u) => u.id === carrier.id)!;
+      expect(rCarrier.state).toBe(UnitState.Idle);
+      expect(rCarrier.carrying).toBeNull();
+      const itemsAfter = restored.economy.logistics
+        .getItems()
+        .filter((it) => it.type === EconResource.Planks).length;
+      expect(itemsAfter).toBe(itemsBefore + 2);
+    });
   });
 });
-
