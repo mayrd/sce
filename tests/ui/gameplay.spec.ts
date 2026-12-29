@@ -1939,6 +1939,13 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
 
     await page.getByTestId('btn-menu').click();
     await expect(page.getByTestId('pause-modal')).toBeVisible();
+    const progBarBtn = page.getByTestId('pause-btn-progress-bars');
+    await expect(progBarBtn).toBeVisible();
+    await expect(progBarBtn).toHaveAttribute('aria-pressed', 'true');
+    await progBarBtn.click();
+    await expect(progBarBtn).toHaveAttribute('aria-pressed', 'false');
+    await progBarBtn.click();
+    await expect(progBarBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('pause-btn-fullscreen')).toBeVisible();
     await expect(page.getByTestId('pause-btn-wakelock')).toBeVisible();
     await expect(page.getByTestId('bg-sim-note')).toBeVisible();
@@ -2082,10 +2089,12 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
 
     await page.getByTestId('btn-menu').click();
     await expect(page.getByTestId('pause-modal')).toContainText('Spielmenü');
+    await expect(page.getByTestId('pause-modal')).toContainText('Fortschrittsbalken');
     await expect(page.getByTestId('pause-modal')).toContainText('Fortsetzen');
 
     await page.getByTestId('pause-lang-en').click();
     await expect(page.getByTestId('pause-modal')).toContainText('Game Menu');
+    await expect(page.getByTestId('pause-modal')).toContainText('Production Bars');
     await expect(page.getByTestId('pause-modal')).toContainText('Resume');
     await page.getByRole('button', { name: /Resume/i }).click();
     await expect(page.getByTestId('alert-item').first()).toContainText('Woodcutter complete');

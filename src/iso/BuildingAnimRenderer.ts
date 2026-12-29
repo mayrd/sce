@@ -23,6 +23,7 @@ import { isTowerBuilding } from '../game/TowerWarfare';
 import { getBuildingAnimSpec } from './BuildingAnimationSpecs';
 import {
   GROUND_WARE_SCALE,
+  computeBuildingWorldIndicators,
   computeFireFlicker,
   computeMineCartVisual,
   computeSmokePuffs,
@@ -68,6 +69,8 @@ export interface BuildingAnimContext {
   wallElapsed: number;
   simElapsed: number;
   dt: number;
+  isOwn: boolean;
+  showProductionBars: boolean;
   drawWorkshopFleck: (x: number, y: number, color: number, seed: number) => void;
   drawFlickerGlow: (
     bx: number,
@@ -90,6 +93,28 @@ function resetPooledSprite(sp: Sprite): void {
   sp.tint = 0xffffff;
   sp.scale.set(1, 1);
   sp.anchor.set(0.5, 0.5);
+}
+
+/** Render a classic Settlers 2-style bronze-rimmed crimson medallion with warm-ivory pause bars (||). */
+export function drawBuildingPauseBadge(fxGfx: Graphics, cx: number, cy: number): void {
+  // Soft drop shadow
+  fxGfx.circle(cx, cy + 1.4, 9.2).fill({ color: 0x0d0906, alpha: 0.48 });
+  // Gilded-bronze medieval rim
+  fxGfx
+    .circle(cx, cy, 8.6)
+    .fill({ color: 0xd6a34a, alpha: 0.96 })
+    .stroke({ color: 0x38220e, width: 1.15, alpha: 0.95 });
+  // Classic Settlers 2 crimson-burgundy medallion face + subtle gold inner ring
+  fxGfx
+    .circle(cx, cy, 6.8)
+    .fill({ color: 0x6b1d18, alpha: 0.96 })
+    .stroke({ color: 0xf7d782, width: 0.75, alpha: 0.65 });
+  // Subtle dark recess behind pause bars
+  fxGfx.roundRect(cx - 3.6, cy - 3.4, 2.5, 7.2, 0.8).fill({ color: 0x260907, alpha: 0.75 });
+  fxGfx.roundRect(cx + 1.5, cy - 3.4, 2.5, 7.2, 0.8).fill({ color: 0x260907, alpha: 0.75 });
+  // Bold warm-ivory pause bars (||)
+  fxGfx.roundRect(cx - 3.9, cy - 3.8, 2.5, 7.2, 0.8).fill({ color: 0xfff3cf, alpha: 0.98 });
+  fxGfx.roundRect(cx + 1.2, cy - 3.8, 2.5, 7.2, 0.8).fill({ color: 0xfff3cf, alpha: 0.98 });
 }
 
 export class BuildingAnimRenderer {
@@ -416,13 +441,31 @@ export class BuildingAnimRenderer {
       }
     }
 
-    // Selected active workshop / residence progress bar
-    if (isSelected && animState.isProducing && animState.productionProgress > 0.02) {
-      const bw = 34;
+    // ── Layer 5: Settlers 2 Pause Icon & Toggleable Production Progress Bar ─
+    const indicators = computeBuildingWorldIndicators({
+      isOwn: ctx.isOwn,
+      isConstructing: animState.isConstructing,
+      isActive: b.isActive,
+      constructionPaused: b.constructionPaused,
+      isProducing: animState.isProducing,
+      productionProgress: animState.productionProgress,
+      showProductionBars: ctx.showProductionBars,
+    });
+    if (indicators.showPauseBadge) {
+      const pauseY = pos.y + Math.min(-24, spec.roofRidgeY * 0.62);
+      drawBuildingPauseBadge(ctx.fxGfx, pos.x, pauseY);
+    } else if (indicators.showProgressBar) {
+      const bw = isSelected ? 32 : 26;
+      const bh = 4.5;
       const bx = pos.x - bw / 2;
-      const by = pos.y + Math.min(-54, spec.roofRidgeY - 4);
-      ctx.fxGfx.roundRect(bx, by, bw, 4, 2).fill({ color: 0x151a20, alpha: 0.85 });
-      ctx.fxGfx.roundRect(bx + 1, by + 1, Math.max(2, (bw - 2) * animState.productionProgress), 2, 1).fill({ color: 0x6ce5ff });
+      const by = pos.y + Math.min(-44, spec.roofRidgeY - 5);
+      ctx.fxGfx
+        .roundRect(bx, by, bw, bh, 2)
+        .fill({ color: 0x15120e, alpha: 0.86 })
+        .stroke({ color: 0xc99c4a, width: 0.75, alpha: 0.68 });
+      ctx.fxGfx
+        .roundRect(bx + 1, by + 1, Math.max(1.5, (bw - 2) * indicators.progress), bh - 2, 1)
+        .fill({ color: 0x6ce5ff, alpha: 0.96 });
     }
   }
 

@@ -7,6 +7,7 @@ import {
   GROUND_WARE_SCALE,
   GROUND_WARE_VISUAL_CENTER_DY,
   computeBuildingAnimationState,
+  computeBuildingWorldIndicators,
   computeFallingTreePose,
   computeFishingRigPose,
   computeSproutSaplingScale,
@@ -413,6 +414,75 @@ describe('IsoAnimationMath', () => {
     });
     expect(paused.isProducing).toBe(false);
     expect(paused.windowLit).toBe(false);
+  });
+
+  test('computeBuildingWorldIndicators drives Settlers 2 pause badge and toggleable production progress bar', () => {
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: true,
+        isConstructing: false,
+        isActive: false,
+        isProducing: false,
+        productionProgress: 0.4,
+        showProductionBars: true,
+      }),
+    ).toEqual({ showPauseBadge: true, showProgressBar: false, progress: 0 });
+
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: true,
+        isConstructing: false,
+        isActive: true,
+        isProducing: true,
+        productionProgress: 0.65,
+        showProductionBars: true,
+      }),
+    ).toEqual({ showPauseBadge: false, showProgressBar: true, progress: 0.65 });
+
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: true,
+        isConstructing: false,
+        isActive: true,
+        isProducing: true,
+        productionProgress: 0.65,
+        showProductionBars: false,
+      }),
+    ).toEqual({ showPauseBadge: false, showProgressBar: false, progress: 0 });
+
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: true,
+        isConstructing: false,
+        isActive: true,
+        isProducing: true,
+        productionProgress: 0.01,
+        showProductionBars: true,
+      }),
+    ).toEqual({ showPauseBadge: false, showProgressBar: false, progress: 0 });
+
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: false,
+        isConstructing: false,
+        isActive: false,
+        isProducing: true,
+        productionProgress: 0.5,
+        showProductionBars: true,
+      }),
+    ).toEqual({ showPauseBadge: false, showProgressBar: false, progress: 0 });
+
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: true,
+        isConstructing: true,
+        isActive: true,
+        constructionPaused: true,
+        isProducing: false,
+        productionProgress: 0.3,
+        showProductionBars: true,
+      }),
+    ).toEqual({ showPauseBadge: true, showProgressBar: false, progress: 0 });
   });
 
   test('resolveUnitSpriteKey equips assigned Settlers with active tool work, crouch, and 8-direction walk sprites', () => {
