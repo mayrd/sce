@@ -94,8 +94,19 @@ export class AlertInbox {
     };
 
     this.alerts.unshift(alert);
-    if (this.alerts.length > this.maxAlerts) {
-      this.alerts.length = this.maxAlerts;
+    while (this.alerts.length > this.maxAlerts) {
+      let evictIdx = -1;
+      for (let i = this.alerts.length - 1; i >= 0; i--) {
+        if (this.alerts[i].category !== 'warfare') {
+          evictIdx = i;
+          break;
+        }
+      }
+      if (evictIdx >= 0) {
+        this.alerts.splice(evictIdx, 1);
+      } else {
+        this.alerts.pop();
+      }
     }
     return alert;
   }

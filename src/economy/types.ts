@@ -370,7 +370,7 @@ export function buildingInputs(kind: BuildingType): ProdIO[] {
     case BuildingType.Brewery: return [
       { resource: ResourceType.Grain, amount: 1 }, { resource: ResourceType.Water, amount: 1 },
     ];
-    case BuildingType.Mill: return [{ resource: ResourceType.Grain, amount: 3 }];
+    case BuildingType.Mill: return [{ resource: ResourceType.Grain, amount: 2 }];
     case BuildingType.Butcher:
     case BuildingType.Slaughterhouse:
       return [{ resource: ResourceType.Livestock, amount: 1 }];

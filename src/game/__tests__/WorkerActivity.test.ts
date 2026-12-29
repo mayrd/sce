@@ -1031,4 +1031,52 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
       expect(item.y).toBe(flagTile.y);
     }
   });
+
+  test('Roman Fisherman harvests and deposits Fish on all 4 shoreline orientations (N/S/E/W of water)', () => {
+    const shores: Array<{ label: string; waterRect: [number, number, number, number]; hx: number; hy: number }> = [
+      { label: 'north_of_water', waterRect: [8, 11, 12, 13], hx: 10, hy: 10 },
+      { label: 'south_of_water', waterRect: [8, 7, 12, 9], hx: 10, hy: 10 },
+      { label: 'east_of_water', waterRect: [7, 8, 9, 12], hx: 10, hy: 10 },
+      { label: 'west_of_water', waterRect: [11, 8, 13, 12], hx: 10, hy: 10 },
+    ];
+
+    for (const s of shores) {
+      const map = createFlatGrassMap(22);
+      const [x0, y0, x1, y1] = s.waterRect;
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          map.get(x, y)!.terrain = Terrain.Water;
+        }
+      }
+
+      const economy = new Economy();
+      economy.resources[ResourceType.Fish] = 0;
+      const hut = economy.tryPlaceBuilding(BuildingType.Fisherman, s.hx, s.hy, map, 1)!;
+      expect(hut).not.toBeNull();
+      hut.constructionProgress = 1.0;
+      hut.isActive = true;
+
+      const um = new UnitManager();
+      const flag = resolveBuildingFlagTile(map, hut);
+      const fisher = um.spawnUnit(UnitKind.Settler, flag.x, flag.y);
+      fisher.ownerId = 1;
+      fisher.assignTo(hut.index);
+      fisher.workPhase = 'inside';
+      fisher.workTimer = 0;
+      hut.assignedSettlers.push(fisher.id);
+
+      const events: WorkerVisualEvent[] = [];
+      let deposited = false;
+      for (let t = 0; t < 260; t++) {
+        um.tick(map);
+        tickWorkerActivity(fisher, hut, economy, map, events, t, 'romans');
+        if (economy.logistics.getItems().some((i) => i.type === ResourceType.Fish)) {
+          deposited = true;
+          break;
+        }
+      }
+
+      expect({ shore: s.label, deposited }).toEqual({ shore: s.label, deposited: true });
+    }
+  });
 });

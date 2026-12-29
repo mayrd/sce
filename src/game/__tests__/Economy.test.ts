@@ -526,7 +526,7 @@ describe('Economy — StorageYard capacity', () => {
     expect(sawmill.productionCounter).toBe(1);
     expect(sawmill.productionProgress).toBeGreaterThan(0);
 
-    // Partial input (1/3 and 2/3 Grain on Mill) must keep production at 0
+    // Partial input (1/2 Grain on Mill) must keep production at 0
     const mill = economy.tryPlaceBuilding(BuildingType.Mill, 7, 4, map, 1)!;
     mill.constructionProgress = 1.0;
     mill.isActive = true;
@@ -536,10 +536,6 @@ describe('Economy — StorageYard capacity', () => {
     expect(mill.productionCounter).toBe(0);
     expect(mill.productionProgress).toBe(0);
     mill.inputBuffer[ResourceType.Grain] = 2;
-    economy.tick(1.0);
-    expect(mill.productionCounter).toBe(0);
-    expect(mill.productionProgress).toBe(0);
-    mill.inputBuffer[ResourceType.Grain] = 3;
     economy.tick(1.0);
     expect(mill.productionCounter).toBe(1);
     expect(mill.productionProgress).toBeGreaterThan(0);

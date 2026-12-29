@@ -133,6 +133,32 @@ export class Pathfinder {
   }
 
   /**
+   * True when `(x, y)` lies inside the Chebyshev `margin` around any building-blocked tile
+   * (such as a doorway front/threshold just outside a building footprint).
+   */
+  static isInsideBuildingMargin(
+    map: GameMap,
+    x: number,
+    y: number,
+    margin = 0.52,
+  ): boolean {
+    if (typeof map.isBlockedByBuilding !== 'function') return false;
+    const minX = Math.floor(x - margin);
+    const maxX = Math.ceil(x + margin);
+    const minY = Math.floor(y - margin);
+    const maxY = Math.ceil(y + margin);
+    for (let cy = minY; cy <= maxY; cy++) {
+      for (let cx = minX; cx <= maxX; cx++) {
+        if (!map.isBlockedByBuilding(cx, cy)) continue;
+        if (Math.abs(x - cx) <= margin && Math.abs(y - cy) <= margin) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
    * Remove redundant starting tile `tiles[0]` when the unit is already inside or past it
    * so starting a path never makes a settler snap/turn backwards toward `Math.floor(x, y)`.
    * When `map` is provided, preserves `tiles[0]` if skipping straight to `tiles[1]` would clip a building corner.

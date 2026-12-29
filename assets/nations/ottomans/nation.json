@@ -529,7 +529,7 @@
         "inputs": [
           {
             "resource": "grain",
-            "amount": 3
+            "amount": 2
           }
         ],
         "outputs": [

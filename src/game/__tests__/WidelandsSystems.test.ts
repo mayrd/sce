@@ -83,9 +83,47 @@ describe('Widelands-inspired gameplay systems', () => {
       inbox.dismiss(a1!.id);
       expect(inbox.getAlerts()).toHaveLength(1);
     });
+
+    it('protects warfare alerts from eviction by floods of economy alerts', () => {
+      const inbox = new AlertInbox(4);
+      const war = inbox.push({
+        category: 'warfare',
+        title: 'Tower lost!',
+        detail: 'Guard Tower captured',
+        x: 10,
+        y: 10,
+        tick: 10,
+        dedupeKey: 'lost:1',
+      }, 150)!;
+      for (let i = 0; i < 6; i++) {
+        inbox.push({
+          category: 'economy',
+          title: `Output full ${i}`,
+          detail: '8/8',
+          x: i,
+          y: 0,
+          tick: 20 + i,
+          dedupeKey: `full:${i}`,
+        }, 150);
+      }
+      const alerts = inbox.getAlerts();
+      expect(alerts).toHaveLength(4);
+      expect(alerts.some((a) => a.id === war.id)).toBe(true);
+    });
   });
 
   describe('EconomyDistribution Target Quantities & Economy auto-pause', () => {
+    it('defaults Tools target quantity to 8 and allows overriding to 0 (unlimited)', () => {
+      const dist = new EconomyDistribution();
+      expect(dist.getTargetQuantity(ResourceType.Tools)).toBe(8);
+      expect(dist.isTargetMet(ResourceType.Tools, 7)).toBe(false);
+      expect(dist.isTargetMet(ResourceType.Tools, 8)).toBe(true);
+
+      dist.setTargetQuantity(ResourceType.Tools, 0);
+      expect(dist.getTargetQuantity(ResourceType.Tools)).toBe(0);
+      expect(dist.isTargetMet(ResourceType.Tools, 50)).toBe(false);
+    });
+
     it('auto-pauses Player 1 production when output meets TargetQuantity and resumes below target', () => {
       const dist = new EconomyDistribution();
       dist.setTargetQuantity(ResourceType.Planks, 10);

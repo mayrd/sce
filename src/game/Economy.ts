@@ -121,7 +121,7 @@ export function getMineFavoriteFood(kind: BuildingType): ResourceType {
 }
 
 /** Default starting Tools stock so players can staff all core bootstrap buildings before the Toolsmith produces. */
-export const STARTING_TOOLS = 14;
+export const STARTING_TOOLS = 18;
 
 export class Economy {
   resources: number[] = new Array(RESOURCE_COUNT).fill(0);
@@ -145,6 +145,8 @@ export class Economy {
   static readonly BASE_STORAGE = 50;
   /** Internal warehouse capacity of each Castle building (holds full starting stockpile plus early surplus). */
   static readonly CASTLE_STORAGE_CAPACITY = 200;
+  /** Slots inside Castle kept exclusively for soldier promotion goods (Gold, Wine, Mead, Tequila). */
+  static readonly CASTLE_PROMO_RESERVE = 16;
   /** Additional storage capacity per completed StorageYard building. */
   static readonly STORAGE_PER_YARD = 50;
   /** Settlers IV rule: max output items piled in front of a production building before it pauses. */
@@ -793,6 +795,14 @@ export class Economy {
 
   /** Register demand for allowed resource types at warehouses (Castles & StorageYards accept surplus outputs up to free capacity) */
   registerStorageYardDemands(): void {
+    const promoGoods = new Set<ResourceType>([
+      ResourceType.Gold,
+      ResourceType.Wine,
+      ResourceType.Mead,
+      ResourceType.Tequila,
+    ]);
+    const castlesWithRoom: Array<{ castle: BuildingData; freeCap: number }> = [];
+
     for (const building of this.buildings) {
       if (building.constructionProgress < 1.0 || !building.isActive) continue;
       if (!this.isBuildingConnectedToCastle(building)) continue;
@@ -809,24 +819,65 @@ export class Economy {
         // loop starting crates beside the Castle or freshly dispatched perimeter crates.
         const minItemDistSq = building.kind === BuildingType.Castle ? 13 : 9;
         const isCastle = building.kind === BuildingType.Castle;
+        const bulkFreeCap = isCastle
+          ? Math.max(0, cap - Economy.CASTLE_PROMO_RESERVE - totalStored)
+          : freeCap;
+        if (isCastle) {
+          castlesWithRoom.push({ castle: building, freeCap });
+        }
         for (const r of ALL_RESOURCES) {
           if (building.storageAllowed?.[r] === false) continue;
-          const isCastlePromoGood =
-            isCastle &&
-            (r === ResourceType.Gold ||
-              r === ResourceType.Wine ||
-              r === ResourceType.Mead ||
-              r === ResourceType.Tequila);
+          const isCastlePromoGood = isCastle && promoGoods.has(r);
+          const room = isCastle && !isCastlePromoGood ? bulkFreeCap : freeCap;
+          if (room <= 0) continue;
           this.logistics.registerDemand(
             building.index,
             r,
-            Math.min(4, freeCap),
+            Math.min(4, room),
             building.x,
             building.y,
             true, // isStorageYard = true
             minItemDistSq,
             isCastlePromoGood ? 4 : 3,
           );
+        }
+      }
+    }
+
+    // Physically dispatch Gold & faction drinks stored in StorageYards/Storehouses toward Castles with room
+    if (castlesWithRoom.length === 0) return;
+    const resolver = this.itemOwnerResolver;
+    for (const { castle } of castlesWithRoom) {
+      for (const r of promoGoods) {
+        if (castle.storageAllowed?.[r] === false) continue;
+        const hasUnreservedCrate = this.logistics
+          .getItems()
+          .some(
+            (i) =>
+              i.type === r &&
+              !i.isReserved &&
+              (!resolver || resolver(i.x, i.y) === castle.ownerId),
+          );
+        if (hasUnreservedCrate) continue;
+        const disc = r as number;
+        for (const yard of this.buildings) {
+          if (
+            yard.ownerId !== castle.ownerId ||
+            yard.hp <= 0 ||
+            yard.constructionProgress < 1.0 ||
+            !this.isStorageBuilding(yard.kind) ||
+            yard.kind === BuildingType.Castle ||
+            !this.isBuildingConnectedToCastle(yard) ||
+            (yard.inputBuffer[disc] ?? 0) <= 0
+          ) {
+            continue;
+          }
+          const drop = this.getBuildingDropPoint(yard);
+          const distSq = (drop.x - castle.x) ** 2 + (drop.y - castle.y) ** 2;
+          if (distSq < 13) continue;
+          yard.inputBuffer[disc]--;
+          this.logistics.spawnItem(r, drop.x, drop.y, false, castle.ownerId);
+          break;
         }
       }
     }

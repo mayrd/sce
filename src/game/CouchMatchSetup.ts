@@ -308,7 +308,7 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
     const mdy = a.y < cy ? -3 : 3;
     paintDisc(map, a.x + mdx, a.y + mdy, spacious ? 4 : 3, Terrain.Mountain, 3);
 
-    const sx = a.x + (a.x < cx ? 6 : -6);
+    const sx = a.x + (a.x < cx ? 5 : -5);
     const sy = a.y + (a.y < cy ? -2 : 2);
     const stoneOffsets: Array<[number, number, 'rock_0' | 'rock_1']> = spacious
       ? [
@@ -318,6 +318,8 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
           [-1, 0, 'rock_1'],
           [1, 1, 'rock_1'],
           [-1, 1, 'rock_0'],
+          [0, -1, 'rock_0'],
+          [-1, -1, 'rock_1'],
         ]
       : [
           [0, 0, 'rock_1'],
@@ -328,7 +330,7 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
     for (const [dx, dy, variant] of stoneOffsets) {
       const st = map.get(sx + dx, sy + dy);
       if (st && st.terrain === Terrain.Grass) {
-        map.worldResources.placeStoneDeposit(sx + dx, sy + dy, 6, variant);
+        map.worldResources.placeStoneDeposit(sx + dx, sy + dy, 8, variant);
       }
     }
   }

@@ -1317,4 +1317,108 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     expect(attacker.garrisonBuildingIndex).toBe(enemyTower.index);
     expect(enemyTower.garrisonUnitIds).toContain(attacker.id);
   });
+
+  test('pulls frontline tower replacements from nearest surplus Fortress before distant Castle and forwards excess directly', () => {
+    const map = makeFlatMap(64, 64);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+
+    const castle = addBuilding(loop, BuildingType.Castle, 6, 30, 1);
+    const castleSw = stationSoldier(loop, castle, UnitKind.Swordsman, 0);
+
+    const fortress = addBuilding(loop, BuildingType.Fortress, 32, 30, 1);
+    fortress.desiredSwordsmen = 2;
+    fortress.desiredBowmen = 0;
+    const f1 = stationSoldier(loop, fortress, UnitKind.Swordsman, 2);
+    const f2 = stationSoldier(loop, fortress, UnitKind.Swordsman, 1);
+    const f3 = stationSoldier(loop, fortress, UnitKind.Swordsman, 0);
+
+    // Part A: understaffed frontline GuardTower 8 tiles from Fortress (34 tiles from Castle) pulls from Fortress
+    const frontTower = addBuilding(loop, BuildingType.GuardTower, 40, 30, 1);
+    frontTower.desiredSwordsmen = 1;
+    frontTower.desiredBowmen = 0;
+
+    loop.update(GameLoop.BASE_TICK_INTERVAL);
+    loop.update(GameLoop.BASE_TICK_INTERVAL);
+    const dispatchedToFront = [f1, f2, f3].find((s) => s.garrisonTargetBuildingIndex === frontTower.index);
+    expect(dispatchedToFront).toBeDefined();
+    expect(castleSw.isGarrisoned()).toBe(true);
+    expect(castle.garrisonUnitIds).toContain(castleSw.id);
+    expect(fortress.garrisonUnitIds!.length).toBeGreaterThanOrEqual(1);
+
+    // Wait for arrival
+    for (let t = 0; t < 160; t++) loop.update(GameLoop.BASE_TICK_INTERVAL);
+    expect(frontTower.garrisonUnitIds).toHaveLength(1);
+    expect(fortress.garrisonUnitIds).toHaveLength(2);
+
+    // Part B: raise frontline tower desire to 2 and lower fortress desire to 1 -> excess forwarded straight to frontTower (not Castle)
+    setTowerGarrisonTarget(loop.economy, loop.unitManager, map, frontTower.index, 1, 2, 0);
+    setTowerGarrisonTarget(loop.economy, loop.unitManager, map, fortress.index, 1, 1, 0);
+    loop.update(GameLoop.BASE_TICK_INTERVAL);
+    loop.update(GameLoop.BASE_TICK_INTERVAL);
+    const secondToFront = [f1, f2, f3].find(
+      (s) => s.garrisonTargetBuildingIndex === frontTower.index && s.id !== dispatchedToFront!.id,
+    );
+    expect(secondToFront).toBeDefined();
+    expect(secondToFront!.isReturningToGarrison).toBe(false);
+    expect(fortress.garrisonUnitIds!.length).toBeGreaterThanOrEqual(1);
+  });
+
+  test('reserves 16 Castle slots for promotion wares and physically dispatches Gold and Wine from StorageYard to Castle', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    for (let y = 0; y < 48; y++) {
+      for (let x = 0; x < 48; x++) {
+        map.get(x, y)!.territory = 1;
+      }
+    }
+
+    const castle = addBuilding(loop, BuildingType.Castle, 10, 20, 1);
+    const yard = addBuilding(loop, BuildingType.StorageYard, 18, 20, 1);
+
+    // Fill Castle to 184 bulk wares (200 - 16 reserve)
+    castle.inputBuffer[ResourceType.Planks] = 184;
+    yard.inputBuffer[ResourceType.Gold] = 1;
+    yard.inputBuffer[ResourceType.Wine] = 1;
+    loop.economy.resources[ResourceType.Gold] = 1;
+    loop.economy.resources[ResourceType.Wine] = 1;
+
+    loop.economy.registerStorageYardDemands();
+    const demands = loop.economy.logistics.getDemands();
+    const castleDemands = demands.filter((d) => d.buildingIndex === castle.index);
+    expect(castleDemands.some((d) => d.type === ResourceType.Planks)).toBe(false);
+    expect(castleDemands.some((d) => d.type === ResourceType.Gold)).toBe(true);
+    expect(castleDemands.some((d) => d.type === ResourceType.Wine)).toBe(true);
+
+    // StorageYard released Gold and Wine crates toward Castle
+    expect(yard.inputBuffer[ResourceType.Gold]).toBe(0);
+    expect(yard.inputBuffer[ResourceType.Wine]).toBe(0);
+    expect(loop.economy.logistics.getItems().some((i) => i.type === ResourceType.Gold)).toBe(true);
+    expect(loop.economy.logistics.getItems().some((i) => i.type === ResourceType.Wine)).toBe(true);
+
+    // Spawn carriers to haul crates into Castle and promote a soldier
+    for (let i = 0; i < 3; i++) {
+      const c = loop.unitManager.spawnUnit(UnitKind.Settler, 15, 20 + i);
+      c.ownerId = 1;
+    }
+    stationSoldier(loop, castle, UnitKind.Swordsman, 0);
+
+    for (let t = 0; t < 260; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (
+        (castle.inputBuffer[ResourceType.Gold] ?? 0) >= 1 &&
+        (castle.inputBuffer[ResourceType.Wine] ?? 0) >= 1
+      ) {
+        break;
+      }
+    }
+
+    expect(castle.inputBuffer[ResourceType.Gold]).toBeGreaterThanOrEqual(1);
+    expect(castle.inputBuffer[ResourceType.Wine]).toBeGreaterThanOrEqual(1);
+  });
 });

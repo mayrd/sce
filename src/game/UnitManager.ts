@@ -443,8 +443,14 @@ export class UnitManager {
               !map.isBlockedByBuilding(unit.x, unit.y) &&
               !Pathfinder.hasBuildingClearLine(map, unit.x, unit.y, wp.x, wp.y)
             ) {
-              obstructed = true;
-              break;
+              const doorwayEgress =
+                Pathfinder.isInsideBuildingMargin(map, unit.x, unit.y) &&
+                !map.isBlockedByBuilding(wp.x, wp.y) &&
+                Math.hypot(wp.x - unit.x, wp.y - unit.y) <= 1.55;
+              if (!doorwayEgress) {
+                obstructed = true;
+                break;
+              }
             }
             if (
               k > 0 &&
@@ -460,9 +466,31 @@ export class UnitManager {
               unit.kind === UnitKind.Geologist ||
               Pathfinder.isMountainTile(map, unit.x, unit.y) ||
               Pathfinder.isMountainTile(map, goal.x, goal.y);
+            let detourStart = { x: Math.round(unit.x), y: Math.round(unit.y) };
+            if (!Pathfinder.isPassableFor(map, detourStart.x, detourStart.y, unit.kind, allowMountain)) {
+              let bestDist = Infinity;
+              for (let radius = 1; radius <= 2; radius++) {
+                let foundInRing = false;
+                for (let dy = -radius; dy <= radius; dy++) {
+                  for (let dx = -radius; dx <= radius; dx++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+                    const nx = detourStart.x + dx;
+                    const ny = detourStart.y + dy;
+                    if (!Pathfinder.isPassableFor(map, nx, ny, unit.kind, allowMountain)) continue;
+                    const d = Math.hypot(nx - unit.x, ny - unit.y);
+                    if (d < bestDist) {
+                      bestDist = d;
+                      detourStart = { x: nx, y: ny };
+                      foundInRing = true;
+                    }
+                  }
+                }
+                if (foundInRing) break;
+              }
+            }
             const detour = Pathfinder.findPathForUnit(
               map,
-              { x: Math.round(unit.x), y: Math.round(unit.y) },
+              detourStart,
               goal,
               unit.kind,
               allowMountain,

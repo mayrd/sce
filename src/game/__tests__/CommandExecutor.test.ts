@@ -163,4 +163,65 @@ describe('CommandExecutor', () => {
     });
     expect(recallRes.ok).toBe(true);
   });
+
+  test('re-recruits a missing HQ Scout from a free settler and rejects duplicates while alive', () => {
+    const loop = makeSoloLoop();
+    const castle = loop.economy.buildings.find(
+      (b) => b.ownerId === 1 && b.kind === BuildingType.Castle,
+    )!;
+    const initialScout = loop.unitManager.getAliveUnits().find(
+      (u) => u.ownerId === 1 && u.kind === UnitKind.Scout,
+    )!;
+    expect(initialScout).toBeDefined();
+
+    // Duplicate while alive must be rejected
+    const dup = executeGameCommand(loop, 1, {
+      tick: loop.state.ticks,
+      type: 'recruit_unit',
+      payload: { role: 'scout', buildingIndex: castle.index },
+    });
+    expect(dup.ok).toBe(false);
+    expect(dup.reason).toBe('already_exists');
+
+    // Kill the Scout and recruit a replacement from a free settler
+    initialScout.takeDamage(999);
+    const settler = loop.unitManager.spawnUnit(UnitKind.Settler, castle.x + 1, castle.y);
+    settler.ownerId = 1;
+
+    const recruited = executeGameCommand(loop, 1, {
+      tick: loop.state.ticks,
+      type: 'recruit_unit',
+      payload: { role: 'scout', buildingIndex: castle.index },
+    });
+    expect(recruited.ok).toBe(true);
+    expect(recruited.data?.role).toBe('scout');
+    const converted = loop.unitManager.getUnit(Number(recruited.data?.unitId))!;
+    expect(converted.kind).toBe(UnitKind.Scout);
+    expect(converted.isInsideBuilding).toBe(true);
+    expect(converted.specialistMission).toBe('idle_in_castle');
+  });
+
+  test('findBuildSpots(GuardTower) respects Fog of War, avoids map edges, and scores smoothly across 160x160 maps', () => {
+    const loop = makeSoloLoop();
+    const enemyCastle = loop.economy.buildings.find(
+      (b) => b.ownerId === 2 && b.kind === BuildingType.Castle,
+    )!;
+    loop.map.explored[enemyCastle.y][enemyCastle.x] = false;
+    loop.state.showFullMap = false;
+
+    const fogged = findBuildSpots(loop, 1, BuildingType.GuardTower, 3) as {
+      spots: Array<{ x: number; y: number; score: number; note: string }>;
+    };
+    expect(fogged.spots.length).toBeGreaterThan(0);
+    expect(fogged.spots[0].note).not.toContain('tiles to enemy');
+    expect(fogged.spots[0].note).toContain('toward center');
+
+    // Once explored, spots include distance-to-enemy notes without clamping to 0 across large distances
+    loop.map.explored[enemyCastle.y][enemyCastle.x] = true;
+    const revealed = findBuildSpots(loop, 1, BuildingType.GuardTower, 3) as {
+      spots: Array<{ x: number; y: number; score: number; note: string }>;
+    };
+    expect(revealed.spots[0].note).toContain('tiles to enemy');
+    expect(revealed.spots[0].score).toBeGreaterThan(90);
+  });
 });

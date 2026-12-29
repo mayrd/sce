@@ -137,6 +137,79 @@ export function getHQSpecialistStatus(
   return u.state === UnitState.Idle && (!u.path || u.path.isEmpty()) ? 'ready' : 'active';
 }
 
+export interface SpecialistRecruitResult {
+  ok: boolean;
+  unitId?: number;
+  reason?: 'no_castle' | 'no_settler' | 'already_exists';
+}
+
+/**
+ * Convert a free alive Settler into an HQ Scout (when missing) or Geologist.
+ * Restores indoor Castle HQ specialist readiness if the matching HQ specialist died.
+ */
+export function recruitHQSpecialist(
+  loop: GameLoop,
+  ownerId: number,
+  kind: HQSpecialistKind,
+  buildingIndex?: number,
+): SpecialistRecruitResult {
+  const requested = buildingIndex !== undefined ? loop.economy.getBuilding(buildingIndex) : undefined;
+  const castle =
+    requested &&
+    requested.ownerId === ownerId &&
+    requested.kind === BuildingType.Castle &&
+    requested.hp > 0
+      ? requested
+      : findOwnerCastle(loop, null, ownerId);
+  if (!castle) {
+    return { ok: false, reason: 'no_castle' };
+  }
+
+  const existing = findHQSpecialist(loop.unitManager, ownerId, kind);
+  if (kind === UnitKind.Scout && existing) {
+    return { ok: false, reason: 'already_exists' };
+  }
+
+  const freeSettler = loop.unitManager
+    .getAliveUnits()
+    .find(
+      (u) =>
+        u.ownerId === ownerId &&
+        u.kind === UnitKind.Settler &&
+        u.assignedBuilding === null &&
+        u.constructionRole === null &&
+        u.recruitBarracksIndex === null &&
+        !u.carrying &&
+        u.logisticsTargetItemId === null &&
+        !u.isRetreatingHome,
+    );
+  if (!freeSettler) {
+    return { ok: false, reason: 'no_settler' };
+  }
+
+  if (kind === UnitKind.Geologist && loop.economy.getResource(ResourceType.Tools, ownerId) >= 1) {
+    loop.economy.removeResource(ResourceType.Tools, 1, ownerId);
+  }
+
+  freeSettler.kind = kind;
+  freeSettler.hp = freeSettler.getMaxHp();
+  if (kind === UnitKind.Scout || !existing) {
+    freeSettler.stance = UnitStance.Passive;
+    freeSettler.x = castle.x;
+    freeSettler.y = castle.y;
+    freeSettler.path = null;
+    freeSettler.state = UnitState.Idle;
+    freeSettler.isInsideBuilding = true;
+    freeSettler.specialistHomeCastleIndex = castle.index;
+    freeSettler.specialistMission = 'idle_in_castle';
+    freeSettler.specialistAnchorX = null;
+    freeSettler.specialistAnchorY = null;
+    freeSettler.workTool = kind === UnitKind.Geologist ? 'hammer' : null;
+  }
+
+  return { ok: true, unitId: freeSettler.id };
+}
+
 /**
  * Count passable tiles within `radius` of (anchorX, anchorY) that are NOT yet explored.
  * Strictly ignores already-explored ground so Scouts never patrol cleared territory.

@@ -238,6 +238,12 @@ describe('buildingInputs / buildingOutputs', () => {
     ]);
   });
 
+  test('Mill requires 2 grain', () => {
+    expect(buildingInputs(BuildingType.Mill)).toEqual([
+      { resource: ResourceType.Grain, amount: 2 },
+    ]);
+  });
+
   test('Small Temple requires wine (Roman mana source)', () => {
     expect(buildingInputs(BuildingType.SmallTemple)).toEqual([
       { resource: ResourceType.Wine, amount: 1 },

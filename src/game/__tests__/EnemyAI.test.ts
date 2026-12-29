@@ -464,4 +464,45 @@ describe('EnemyAI', () => {
     expect(homeCastle.garrisonUnitIds).toHaveLength(5);
     expect(castleSws.every((s) => s.isGarrisoned())).toBe(true);
   });
+
+  test('skips incomplete military construction sites in launchCounterRaid and attacks once completed', () => {
+    const { loop, mkB, garrison } = makeFlatLoop(64);
+    const p1Site = mkB(BuildingType.GuardTower, 10, 10, PLAYER_ID);
+    p1Site.constructionProgress = 0.0;
+    p1Site.isActive = false;
+
+    const aiTower = mkB(BuildingType.GuardTower, 10 + 12, 10, ENEMY_ID);
+    const aiSws = garrison(aiTower, 5, ENEMY_ID);
+
+    const makeAi = () =>
+      new EnemyAI(
+        loop.map,
+        loop.economy,
+        loop.unitManager,
+        'hard',
+        (a, b) => loop.diplomacy.isHostile(a, b),
+        ENEMY_ID,
+        { allowExpand: false, allowInterceptorDispatch: false, firstRaidTickOverride: 1 },
+      );
+
+    const ai0 = makeAi();
+    ai0.tick();
+    expect(ai0.consumeRaidEvents()).toHaveLength(0);
+    expect(aiSws.every((s) => s.isGarrisoned())).toBe(true);
+
+    // Still under construction (50%) -> still skipped
+    p1Site.constructionProgress = 0.5;
+    const ai50 = makeAi();
+    ai50.tick();
+    expect(ai50.consumeRaidEvents()).toHaveLength(0);
+    expect(aiSws.every((s) => s.isGarrisoned())).toBe(true);
+
+    // Complete -> now eligible raid target
+    p1Site.constructionProgress = 1.0;
+    p1Site.isActive = true;
+    const ai100 = makeAi();
+    ai100.tick();
+    expect(ai100.consumeRaidEvents()).toHaveLength(1);
+    expect(aiSws.some((s) => !s.isGarrisoned() && s.assaultTargetBuildingIndex === p1Site.index)).toBe(true);
+  });
 });
