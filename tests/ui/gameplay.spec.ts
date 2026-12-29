@@ -2620,4 +2620,122 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('main-menu')).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId('btn-continue-save')).toBeVisible();
   });
+
+  test('desktop (1600x900): panning across 160x160 map to bottom-right triggers zero alphaMode errors and keeps renderer ticking (#316)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto('/');
+    await expect(page.getByTestId('main-menu')).toBeVisible();
+    await page.getByTestId('nation-romans').click();
+    await page.getByTestId('btn-start-solo').click();
+    await expect(page.getByTestId('topbar-resources')).toBeVisible({ timeout: 15000 });
+
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Boolean(
+            (
+              window as unknown as {
+                s4wnSession?: { renderer?: { initialized?: boolean } };
+              }
+            ).s4wnSession?.renderer?.initialized,
+          ),
+        ),
+        { timeout: 15000 },
+      )
+      .toBe(true);
+
+    const stops: Array<[number, number]> = [
+      [25, 25],
+      [75, 65],
+      [125, 125],
+      [145, 145],
+      [30, 135],
+      [135, 30],
+      [140, 140],
+    ];
+
+    await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          loop: { state: { showFullMap: boolean } };
+          camera: { zoom: number; setZoomCentered?: (z: number) => void };
+        };
+      }).s4wnSession!;
+      s.loop.state.showFullMap = true;
+      s.camera.zoom = 0.72;
+    });
+
+    for (const [tx, ty] of stops) {
+      await page.evaluate(
+        ([x, y]) => {
+          const s = (window as unknown as {
+            s4wnSession?: {
+              loop: { map: { width: number; height: number } };
+              camera: { focusTile: (tx: number, ty: number, elev?: number, instant?: boolean) => void };
+            };
+          }).s4wnSession!;
+          const cx = Math.min(s.loop.map.width - 1, Math.max(0, x));
+          const cy = Math.min(s.loop.map.height - 1, Math.max(0, y));
+          s.camera.focusTile(cx, cy, 0, true);
+        },
+        [tx, ty],
+      );
+      await page.waitForTimeout(140);
+    }
+
+    const stateBefore = await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          renderer?: {
+            roundedTiles?: { size?: number };
+            app?: { ticker?: { started?: boolean }; renderer?: { tick?: number } };
+          };
+          loop?: { map?: { width?: number; height?: number } };
+        };
+      }).s4wnSession!;
+      return {
+        mapW: s.loop?.map?.width ?? 0,
+        mapH: s.loop?.map?.height ?? 0,
+        tickerStarted: Boolean(s.renderer?.app?.ticker?.started),
+        renderTick: s.renderer?.app?.renderer?.tick ?? -1,
+        cacheSize: s.renderer?.roundedTiles?.size ?? 0,
+      };
+    });
+
+    expect(stateBefore.mapW).toBeGreaterThanOrEqual(160);
+    expect(stateBefore.mapH).toBeGreaterThanOrEqual(160);
+    expect(stateBefore.tickerStarted).toBe(true);
+    expect(stateBefore.renderTick).toBeGreaterThan(0);
+
+    await page.waitForTimeout(250);
+
+    const stateAfter = await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          renderer?: {
+            app?: { ticker?: { started?: boolean }; renderer?: { tick?: number } };
+          };
+        };
+      }).s4wnSession!;
+      return {
+        tickerStarted: Boolean(s.renderer?.app?.ticker?.started),
+        renderTick: s.renderer?.app?.renderer?.tick ?? -1,
+      };
+    });
+
+    expect(stateAfter.tickerStarted).toBe(true);
+    expect(stateAfter.renderTick).toBeGreaterThan(stateBefore.renderTick);
+    expect(pageErrors, `Uncaught page errors:\n${pageErrors.join('\n')}`).toEqual([]);
+    expect(consoleErrors, `Console errors:\n${consoleErrors.join('\n')}`).toEqual([]);
+  });
 });

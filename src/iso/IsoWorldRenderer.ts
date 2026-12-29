@@ -13,7 +13,7 @@
  * - Workshop Wuselfaktor particle flecks, drifting sunlit cloud shadows & soft Fog of War
  */
 
-import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, Texture, UPDATE_PRIORITY } from 'pixi.js';
 import { GameLoop } from '../game/GameLoop';
 import { getBuildingVisualNation } from '../game/Economy';
 import { BuildingType, ResourceType } from '../economy/types';
@@ -233,13 +233,14 @@ class SpritePool {
   }
 
   acquire(texture: Texture): Sprite {
+    const safeTex = texture && !texture.destroyed && texture.source ? texture : Texture.EMPTY;
     let sp: Sprite;
     if (this.activeCount < this.pool.length) {
       sp = this.pool[this.activeCount];
-      sp.texture = texture;
+      sp.texture = safeTex;
       sp.visible = true;
     } else {
-      sp = new Sprite(texture);
+      sp = new Sprite(safeTex);
       this.pool.push(sp);
       this.container.addChild(sp);
     }
@@ -254,7 +255,11 @@ class SpritePool {
 
   endFrame(): void {
     for (let i = this.activeCount; i < this.pool.length; i++) {
-      this.pool[i].visible = false;
+      const sp = this.pool[i];
+      sp.visible = false;
+      if (sp.texture !== Texture.EMPTY) {
+        sp.texture = Texture.EMPTY;
+      }
     }
   }
 }
@@ -358,6 +363,9 @@ export class IsoWorldRenderer {
   private appInitialized = false;
   private disposed = false;
   private boundCanvas: HTMLCanvasElement | null = null;
+  private readonly onAppPostRender = (): void => {
+    this.roundedTiles.onPostRender();
+  };
 
   constructor() {
     this.app = new Application();
@@ -432,6 +440,7 @@ export class IsoWorldRenderer {
       this.destroyApp();
       return;
     }
+    this.app.ticker.add(this.onAppPostRender, undefined, UPDATE_PRIORITY.UTILITY);
 
     this.worldRoot.addChild(
       this.terrainLayer,
@@ -492,6 +501,7 @@ export class IsoWorldRenderer {
     const waterBlend = waterPos - Math.floor(waterPos);
     const windWt = this.wallElapsed;
 
+    this.roundedTiles.beginFrame();
     this.terrainPool.beginFrame();
     this.blendPool.beginFrame();
     this.buildingGroundPool.beginFrame();
@@ -2021,6 +2031,7 @@ export class IsoWorldRenderer {
     this.helpPool.endFrame();
     this.worldPool.endFrame();
     this.doorPool.endFrame();
+    this.roundedTiles.endFrame();
 
     // ── 11. Smooth GPU-Filtered Rounded Fog-of-War & Soft Visibility Rim ──
     this.fogOverlay?.update(
@@ -3262,6 +3273,11 @@ export class IsoWorldRenderer {
     const oldCanvas = this.boundCanvas;
     this.boundCanvas = null;
     try {
+      this.app.ticker?.remove(this.onAppPostRender);
+    } catch {
+      // Ignore ticker teardown errors during rapid shutdown
+    }
+    try {
       this.app.destroy(false, { children: true });
     } catch {
       // Ignore secondary destroy errors during rapid teardown
@@ -3281,6 +3297,13 @@ export class IsoWorldRenderer {
   dispose(): void {
     this.disposed = true;
     this.initialized = false;
+    if (this.appInitialized) {
+      try {
+        this.app.ticker?.stop();
+      } catch {
+        // Ignore ticker stop errors during teardown
+      }
+    }
     this.fogOverlay?.dispose();
     this.fogOverlay = null;
     this.roundedTiles.dispose();
