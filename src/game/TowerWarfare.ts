@@ -1734,7 +1734,48 @@ export function tickTowerDuelsAndCapture(
     }
 
     if (isTowerBuilding(b.kind)) {
-      const closestAtt = sortedNearAttackers[0];
+      const door = resolveDoorwayDropTile(
+        map,
+        b.x,
+        b.y,
+        false,
+        getBuildingFootprintRadius(b.kind),
+      );
+      const captureCandidates = [...sortedNearAttackers].sort(
+        (a, c) =>
+          Math.hypot(a.x - door.x, a.y - door.y) - Math.hypot(c.x - door.x, c.y - door.y) ||
+          a.id - c.id,
+      );
+      const closestAtt = captureCandidates[0];
+      if (!isAtBuildingDoorway(closestAtt, b, map)) {
+        const limits = garrisonRoleLimits(b.kind);
+        let walkingCount = 0;
+        for (const att of captureCandidates) {
+          if (att.ownerId !== closestAtt.ownerId) continue;
+          if (walkingCount >= limits.maxSwordsmen) break;
+          att.duelPartnerId = null;
+          att.duelBuildingIndex = null;
+          att.attackTargetId = null;
+          if (att.assaultTargetBuildingIndex === null) {
+            att.assaultTargetBuildingIndex = b.index;
+          }
+          const curGoal = att.path?.goal();
+          const hasDoorPath =
+            att.path !== null &&
+            !att.path.isEmpty() &&
+            curGoal !== undefined &&
+            ((curGoal.x === door.x && curGoal.y === door.y) ||
+              (att.targetX === b.x && att.targetY === b.y));
+          if (hasDoorPath) {
+            att.state = UnitState.Moving;
+          } else {
+            walkSoldierToBuildingDoor(att, b, unitManager, map);
+          }
+          walkingCount++;
+        }
+        continue;
+      }
+
       if (br.bowmen.length > 0 && b.hp > b.maxHp * 0.6) {
         // Breach the doorway while Bowmen fire down from the tower
         const breachDmg = Math.max(8, Math.round(closestAtt.getAttackDamage() * 0.35));
@@ -1793,18 +1834,29 @@ export function tickTowerDuelsAndCapture(
       }
 
       const limits = garrisonRoleLimits(b.kind);
-      const winners = sortedNearAttackers.filter((u) => u.ownerId === newOwner && u.isAlive());
+      const winners = captureCandidates.filter((u) => u.ownerId === newOwner && u.isAlive());
       let entered = 0;
+      let assignedReinforcements = 0;
       for (const w of winners) {
         w.assaultTargetBuildingIndex = null;
         w.duelPartnerId = null;
         w.duelBuildingIndex = null;
         w.attackTargetId = null;
-        if (entered < limits.maxSwordsmen && economy.garrisonUnit(b.index, w.id)) {
-          w.garrison(b.index);
-          w.x = b.x;
-          w.y = b.y;
-          entered++;
+        if (entered + assignedReinforcements < limits.maxSwordsmen) {
+          if (isAtBuildingDoorway(w, b, map) && economy.garrisonUnit(b.index, w.id)) {
+            w.garrison(b.index);
+            w.x = b.x;
+            w.y = b.y;
+            entered++;
+          } else if (walkSoldierToBuildingDoor(w, b, unitManager, map)) {
+            w.homeBuildingIndex = b.index;
+            w.garrisonTargetBuildingIndex = b.index;
+            w.isReturningToGarrison = false;
+            w.stance = UnitStance.Defensive;
+            assignedReinforcements++;
+          } else {
+            routeSoldierToReturnGarrison(w, economy, unitManager, map, b.index);
+          }
         } else {
           routeSoldierToReturnGarrison(w, economy, unitManager, map, b.index);
         }
@@ -1822,14 +1874,13 @@ export function tickTowerDuelsAndCapture(
           (a, c) =>
             Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y) || a.id - c.id,
         );
-      let assignedReinforcements = 0;
       for (const u of trailingAttackers) {
         if (u.kind === UnitKind.Swordsman && entered + assignedReinforcements < limits.maxSwordsmen) {
           u.assaultTargetBuildingIndex = null;
           u.duelPartnerId = null;
           u.duelBuildingIndex = null;
           u.attackTargetId = null;
-          if (Math.hypot(u.x - b.x, u.y - b.y) <= DUEL_ENGAGE_DIST && economy.garrisonUnit(b.index, u.id)) {
+          if (isAtBuildingDoorway(u, b, map) && economy.garrisonUnit(b.index, u.id)) {
             u.garrison(b.index);
             u.x = b.x;
             u.y = b.y;

@@ -14,7 +14,7 @@ import { Unit } from './Unit';
 import { UnitManager } from './UnitManager';
 import { UnitKind, UnitStance, UnitState } from './types';
 import { getSiegeBuildingDamage } from './MilitaryWarfare';
-import { hasDefendingSwordsmen, isMilitaryGarrisonBuilding } from './TowerWarfare';
+import { hasDefendingSwordsmen, isMilitaryGarrisonBuilding, isTowerBuilding } from './TowerWarfare';
 
 export interface SiegeHitEvent {
   attackerId: number;
@@ -151,7 +151,20 @@ export function tickBuildingSiege(
     }
 
     if (!bestBuilding) continue;
-    if (
+    if (isTowerBuilding(bestBuilding.kind)) {
+      if (hasDefendingSwordsmen(bestBuilding, unitManager)) {
+        continue;
+      }
+      // Swordsmen assaulting or actively walking to a tower doorway should capture/occupy it
+      // via TowerWarfare rather than pausing every 4 ticks to smash it with siege hits.
+      if (
+        f.kind === UnitKind.Swordsman &&
+        f.attackBuildingIndex === null &&
+        (f.assaultTargetBuildingIndex === bestBuilding.index || (f.path !== null && !f.path.isEmpty()))
+      ) {
+        continue;
+      }
+    } else if (
       isMilitaryGarrisonBuilding(bestBuilding.kind) &&
       hasDefendingSwordsmen(bestBuilding, unitManager)
     ) {

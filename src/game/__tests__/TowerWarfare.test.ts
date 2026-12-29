@@ -737,7 +737,7 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     capturer.ownerId = 1;
     capturer.assaultTargetBuildingIndex = enemyTower.index;
 
-    for (let t = 0; t < 10; t++) {
+    for (let t = 0; t < 60; t++) {
       loop.update(GameLoop.BASE_TICK_INTERVAL);
       if (enemyTower.ownerId === 1) break;
     }
@@ -766,7 +766,7 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     enemy.ownerId = 2;
     enemy.assaultTargetBuildingIndex = playerTower.index;
 
-    for (let t = 0; t < 10; t++) {
+    for (let t = 0; t < 40; t++) {
       loop.update(GameLoop.BASE_TICK_INTERVAL);
       if (playerTower.ownerId === 2) break;
     }
@@ -981,7 +981,9 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     closeYellow.ownerId = 4;
 
     loop2.state.ticks = 1;
-    loop2.tickPlayerDefenseAndHealing();
+    for (let t = 0; t < 80 && tower2.ownerId !== 4; t++) {
+      loop2.update(GameLoop.BASE_TICK_INTERVAL);
+    }
     expect(tower2.ownerId).toBe(4);
     expect(tower2.assignedSettlers).toHaveLength(0);
     expect(settler2.assignedBuilding).toBeNull();
@@ -1031,8 +1033,8 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     const strandedBuilder = loop.unitManager.spawnUnit(UnitKind.Settler, 38, 39);
     strandedBuilder.ownerId = 1;
 
-    // Enemy Swordsman takes the undefended tower
-    const attacker = loop.unitManager.spawnUnit(UnitKind.Swordsman, 41, 40);
+    // Enemy Swordsman takes the undefended tower at its doorway
+    const attacker = loop.unitManager.spawnUnit(UnitKind.Swordsman, 41, 41);
     attacker.ownerId = 2;
     attacker.assaultTargetBuildingIndex = lostTower.index;
 
@@ -1160,11 +1162,11 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
       buildingSpriteKey(vikingTower.kind, spriteNationKey(getBuildingVisualNation(vikingTower, loop.seatNations))),
     ).toBe('vikings_tower');
 
-    // Viking captures the undefended Roman GuardTower and Fortress
-    const vikingAtt1 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 21);
+    // Viking captures the undefended Roman GuardTower and Fortress at their doorways
+    const vikingAtt1 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 21, 21);
     vikingAtt1.ownerId = 2;
     vikingAtt1.assaultTargetBuildingIndex = romanTower.index;
-    const vikingAtt2 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 30, 21);
+    const vikingAtt2 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 31, 22);
     vikingAtt2.ownerId = 2;
     vikingAtt2.assaultTargetBuildingIndex = romanFortress.index;
 
@@ -1192,7 +1194,7 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
         u.takeDamage(9999);
       }
     }
-    const egyptAtt = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 21);
+    const egyptAtt = loop.unitManager.spawnUnit(UnitKind.Swordsman, 21, 21);
     egyptAtt.ownerId = 3;
     egyptAtt.assaultTargetBuildingIndex = romanTower.index;
 
@@ -1313,7 +1315,9 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     expect(isolatedEnemy.duelPartnerId).toBeNull();
 
     // Part B: undefended tower captures & occupies cleanly even with unreachable enemy within DUEL_ENGAGE_DIST across the moat
-    loop.tickPlayerDefenseAndHealing();
+    for (let t = 0; t < 60 && enemyTower.ownerId !== 1; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+    }
     expect(enemyTower.ownerId).toBe(1);
     expect(attacker.garrisonBuildingIndex).toBe(enemyTower.index);
     expect(enemyTower.garrisonUnitIds).toContain(attacker.id);
@@ -1492,7 +1496,7 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     const p1Castle = addBuilding(loop, BuildingType.Castle, 10, 20, 1);
     const enemyTower = addBuilding(loop, BuildingType.GuardTower, 26, 20, 2);
 
-    const lead = loop.unitManager.spawnUnit(UnitKind.Swordsman, 25, 20);
+    const lead = loop.unitManager.spawnUnit(UnitKind.Swordsman, 27, 21);
     lead.ownerId = 1;
     lead.homeBuildingIndex = p1Castle.index;
     lead.assaultTargetBuildingIndex = enemyTower.index;
@@ -1537,7 +1541,7 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     const reserve = stationSoldier(loop, p1Castle, UnitKind.Swordsman, 0);
     const enemyTower = addBuilding(loop, BuildingType.GuardTower, 26, 20, 2);
 
-    const capturer = loop.unitManager.spawnUnit(UnitKind.Swordsman, 25, 20);
+    const capturer = loop.unitManager.spawnUnit(UnitKind.Swordsman, 27, 21);
     capturer.ownerId = 1;
     capturer.assaultTargetBuildingIndex = enemyTower.index;
 
@@ -1688,5 +1692,50 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     expect(enRoute.isGarrisoned()).toBe(true);
     expect(enRoute.garrisonBuildingIndex).toBe(towerA.index);
     expect(towerB.garrisonUnitIds).not.toContain(enRoute.id);
+  });
+
+  test('victorious attackers walk to the captured tower doorway instead of teleporting from duel range', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const enemyTower = addBuilding(loop, BuildingType.GuardTower, 24, 20, 2);
+    const winner1 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 22, 20);
+    winner1.ownerId = 1;
+    winner1.assaultTargetBuildingIndex = enemyTower.index;
+
+    const winner2 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 21, 20);
+    winner2.ownerId = 1;
+    winner2.assaultTargetBuildingIndex = enemyTower.index;
+
+    // On tick 1 neither attacker is at doorway (25, 21) -> must walk, NOT capture/teleport from 2–3 tiles away
+    loop.tickPlayerDefenseAndHealing();
+    expect(enemyTower.ownerId).toBe(2);
+    expect(winner1.isGarrisoned()).toBe(false);
+    expect(winner2.isGarrisoned()).toBe(false);
+    expect(winner1.state).toBe(UnitState.Moving);
+    expect(winner1.path).not.toBeNull();
+    expect(winner1.path!.isEmpty()).toBe(false);
+
+    // Step until tower flips: winner1 enters at doorway while trailing winner2 walks to doorway (not teleported)
+    let flippedCheckDone = false;
+    for (let t = 0; t < 120; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (!flippedCheckDone && enemyTower.ownerId === 1) {
+        expect(winner1.isGarrisoned()).toBe(true);
+        expect(winner1.garrisonBuildingIndex).toBe(enemyTower.index);
+        expect(winner2.isGarrisoned()).toBe(false);
+        expect(winner2.garrisonTargetBuildingIndex).toBe(enemyTower.index);
+        flippedCheckDone = true;
+      }
+      if (winner1.isGarrisoned() && winner2.isGarrisoned()) break;
+    }
+
+    expect(flippedCheckDone).toBe(true);
+    expect(winner2.isGarrisoned()).toBe(true);
+    expect(winner2.garrisonBuildingIndex).toBe(enemyTower.index);
   });
 });
