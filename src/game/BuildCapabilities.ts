@@ -11,6 +11,7 @@ import {
   ResourceType,
   buildingInputs,
   buildingOutputs,
+  isDecorationBuilding,
   requiresSettler,
 } from '../economy/types';
 import { Map as GameMap } from './Map';
@@ -54,6 +55,8 @@ const LARGE_CLEARANCE: BuildingClearance = { tileRadius: 1.9, screenHalfW: 56, s
 const MEDIUM_CLEARANCE: BuildingClearance = { tileRadius: 1.35, screenHalfW: 40, screenHalfH: 20 };
 const SMALL_CLEARANCE: BuildingClearance = { tileRadius: 1.15, screenHalfW: 34, screenHalfH: 17 };
 const MINE_CLEARANCE: BuildingClearance = { tileRadius: 1.0, screenHalfW: 30, screenHalfH: 15 };
+const DECOR_CLEARANCE: BuildingClearance = { tileRadius: 0.95, screenHalfW: 28, screenHalfH: 14 };
+const DECOR_GRAND_CLEARANCE: BuildingClearance = { tileRadius: 1.05, screenHalfW: 31, screenHalfH: 15.5 };
 
 const LARGE_CLEARANCE_TYPES = new Set<BuildingType>([
   BuildingType.Castle,
@@ -89,6 +92,8 @@ const SMALL_CLEARANCE_TYPES = new Set<BuildingType>([
 
 export function getBuildingClearance(kind?: BuildingType): BuildingClearance {
   if (kind !== undefined) {
+    if (kind === BuildingType.DecorGrand) return DECOR_GRAND_CLEARANCE;
+    if (isDecorationBuilding(kind)) return DECOR_CLEARANCE;
     if (LARGE_CLEARANCE_TYPES.has(kind)) return LARGE_CLEARANCE;
     if (MINE_TYPES.has(kind)) return MINE_CLEARANCE;
     if (SMALL_CLEARANCE_TYPES.has(kind)) return SMALL_CLEARANCE;
@@ -97,6 +102,7 @@ export function getBuildingClearance(kind?: BuildingType): BuildingClearance {
 }
 
 export function getBuildingHelpSpriteKind(kind: BuildingType): 'small' | 'medium' | 'large' | 'mine' {
+  if (isDecorationBuilding(kind)) return 'small';
   if (MINE_TYPES.has(kind)) return 'mine';
   if (LARGE_CLEARANCE_TYPES.has(kind)) return 'large';
   if (SMALL_CLEARANCE_TYPES.has(kind)) return 'small';

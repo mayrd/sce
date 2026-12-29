@@ -1159,4 +1159,33 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
       expect({ shore: s.label, deposited }).toEqual({ shore: s.label, deposited: true });
     }
   });
+
+  test('sets noWorkSite true when outdoor Woodcutter lacks trees and clears it once a tree is in range', () => {
+    const map = createFlatGrassMap(22);
+    const economy = new Economy();
+    const hut = economy.tryPlaceBuilding(BuildingType.Woodcutter, 10, 10, map, 1)!;
+    expect(hut).not.toBeNull();
+    hut.constructionProgress = 1.0;
+    hut.isActive = true;
+
+    const flag = resolveBuildingFlagTile(map, hut);
+    const cutter = new Unit(77, UnitKind.Settler, flag.x, flag.y);
+    cutter.ownerId = 1;
+    cutter.assignTo(hut.index);
+    cutter.workPhase = 'inside';
+    cutter.workTimer = 0;
+    hut.assignedSettlers.push(cutter.id);
+
+    const events: WorkerVisualEvent[] = [];
+    tickWorkerActivity(cutter, hut, economy, map, events, 1, 'romans');
+    expect(hut.noWorkSite).toBe(true);
+    expect(cutter.workPhase).toBe('inside');
+
+    // Add a forest tile within Woodcutter range and expire the retry timer
+    map.get(12, 10)!.terrain = Terrain.Forest;
+    cutter.workTimer = 0;
+    tickWorkerActivity(cutter, hut, economy, map, events, 2, 'romans');
+    expect(hut.noWorkSite).toBe(false);
+    expect(cutter.workPhase).toBe('opening_door_out');
+  });
 });

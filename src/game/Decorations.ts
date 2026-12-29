@@ -13,6 +13,13 @@ import { Economy } from './Economy';
 import { Map as GameMap } from './Map';
 import { hasDecorationBuildingClearance } from './BuildCapabilities';
 
+export {
+  isDecorationBuilding,
+  decorationCombatBonusForBuilding,
+  decorationTierToBuildingType,
+  buildingTypeToDecorationTier,
+} from '../economy/types';
+
 export type DecorationTier = 'small' | 'medium' | 'grand';
 
 export type DecorationErrorCode =

@@ -9,7 +9,12 @@
  * Guarantees 100% behavioral parity and lockstep checksum compatibility.
  */
 
-import { BuildingType, ResourceType, garrisonCapacity } from '../economy/types';
+import {
+  BuildingType,
+  ResourceType,
+  decorationTierToBuildingType,
+  garrisonCapacity,
+} from '../economy/types';
 import type { ReplayCommand } from '../core/MultiplayerNetcode';
 import { hasOutdoorWorkArea, isMineBuilding } from './BuildCapabilities';
 import {
@@ -181,9 +186,17 @@ export function executeGameCommand(
     }
 
     case 'place_decoration': {
-      const tier = p.tier as DecorationTier;
-      const x = Number(p.x);
-      const y = Number(p.y);
+      const rawTier = p.tier as string;
+      if (rawTier !== 'small' && rawTier !== 'medium' && rawTier !== 'grand') {
+        return {
+          ok: false,
+          resultCode: 'rejected:invalid_tier',
+          reason: `Unknown decoration tier "${String(rawTier)}".`,
+        };
+      }
+      const tier = rawTier as DecorationTier;
+      const x = Math.floor(Number(p.x));
+      const y = Math.floor(Number(p.y));
       if (
         ownerId === loop.localPlayerId &&
         !areDecorationsUnlockedInCampaign(loop.campaignState)
@@ -195,20 +208,31 @@ export function executeGameCommand(
           data: { stage: 5 },
         };
       }
-      const nat = loop.seatNations[ownerId] ?? 'romans';
-      const res = loop.decorations.placeDecoration(tier, nat, x, y, ownerId, loop.economy, loop.map);
-      if (res.ok) {
+      const kind = decorationTierToBuildingType(tier);
+      const created = loop.economy.tryPlaceBuilding(kind, x, y, loop.map, ownerId);
+      if (created) {
+        loop.constructionManager.registerSite(created.index, kind, x, y, ownerId, loop.map);
         return {
           ok: true,
-          resultCode: 'ok',
-          data: { tier, x, y },
+          resultCode: `ok:b#${created.index}`,
+          data: { buildingIndex: created.index, tier, kind, x, y },
         };
+      }
+      const tile = loop.map.get(x, y);
+      let reasonCode: 'outside_territory' | 'tile_blocked' | 'too_close_building' = 'too_close_building';
+      let reason = 'Too close to an existing building';
+      if (!tile || tile.territory !== ownerId) {
+        reasonCode = 'outside_territory';
+        reason = 'Must place monument inside your territory';
+      } else if (!loop.map.isBuildable(x, y) || !loop.map.isPassable(x, y)) {
+        reasonCode = 'tile_blocked';
+        reason = 'Tile is blocked or unbuildable';
       }
       return {
         ok: false,
-        resultCode: `rejected:${res.reasonCode ?? 'failed'}`,
-        reason: res.reason,
-        data: { reasonCode: res.reasonCode, cost: res.cost },
+        resultCode: `rejected:${reasonCode}`,
+        reason,
+        data: { reasonCode },
       };
     }
 

@@ -69,18 +69,20 @@ ALLOWED_PROPS = {
     "flower_urn",
     "ionic_column",
     "triumph_arch",
+    "marble_bust",
+    "roman_obelisk",
 }
 
 # Kept here rather than pipeline_config.json so existing cached asset digests stay valid.
 EXTRA_SIZES: Dict[str, Dict[str, int]] = {
-    "decor_small": {"w": 56, "h": 62},
-    "decor_medium": {"w": 66, "h": 72},
-    "decor_grand": {"w": 78, "h": 84},
+    "decor_small": {"w": 68, "h": 72},
+    "decor_medium": {"w": 80, "h": 92},
+    "decor_grand": {"w": 100, "h": 102},
     "mineFire": {"w": 42, "h": 40},
     "mineCart": {"w": 28, "h": 26},
 }
 EXTRA_ANCHORS: Dict[str, Dict[str, float]] = {
-    "decor": {"x": 0.5, "y": 0.80},
+    "decor": {"x": 0.5, "y": 0.78},
     "mineCart": {"x": 0.5, "y": 0.85},
 }
 

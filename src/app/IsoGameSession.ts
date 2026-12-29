@@ -21,7 +21,6 @@ import {
 } from '../game/CouchMatchSetup';
 import {
   CampaignMissionId,
-  areDecorationsUnlockedInCampaign,
   createCampaignMatch,
   evaluateCampaignOutcome,
   evaluateCampaignProgress,
@@ -29,7 +28,16 @@ import {
   isBuildingUnlockedInCampaign,
   markCampaignCompleted,
 } from '../game/CampaignMissions';
-import { BuildingType, ResourceType, buildingName, garrisonCapacity, resourceName } from '../economy/types';
+import {
+  BuildingType,
+  ResourceType,
+  buildingName,
+  buildingTypeToDecorationTier,
+  decorationTierToBuildingType,
+  garrisonCapacity,
+  isDecorationBuilding,
+  resourceName,
+} from '../economy/types';
 import { Terrain, UnitKind, UnitState } from '../game/types';
 import { DecorationTier, type DecorationErrorCode } from '../game/Decorations';
 import {
@@ -871,6 +879,7 @@ export class IsoGameSession {
       workBursts: this.workBursts,
       deathMists: this.deathMists,
       showProductionBars: this.store.state.showProductionBars,
+      showBuildingNames: this.store.state.showBuildingNames,
     });
 
     this.uiSyncTimer += dt;
@@ -1032,7 +1041,13 @@ export class IsoGameSession {
         const y = Number(p.y);
         if (outcome.ok) {
           this.groundMarkers.push({ x, y, color: 0xf4c44e, age: 0, kind: 'heal' });
-          if (isLocal) this.sound.play('build', 0.65);
+          if (isLocal) {
+            this.sound.play('build', 0.65);
+            if (data.buildingIndex !== undefined) {
+              this.selectedBuildingIndex = Number(data.buildingIndex);
+              this.selectedVeinCoord = null;
+            }
+          }
         } else if (isLocal) {
           this.sound.play('error', 0.55);
           if (outcome.resultCode === 'rejected:locked') {
@@ -1750,31 +1765,7 @@ export class IsoGameSession {
   }
 
   startPlaceDecoration(tier: DecorationTier): void {
-    if (!areDecorationsUnlockedInCampaign(this.loop.campaignState)) {
-      this.sound.play('error', 0.55);
-      this.store.showToast(i18n.t('m.campaign.lockedToast', { stage: 5 }));
-      return;
-    }
-    this.selectedBuildingIndex = null;
-    this.selectedUnitIds.clear();
-    this.selectedVeinCoord = null;
-    this.selectedMountainCoord = null;
-    this.selectedBorderStoneCoord = null;
-    this.previewTile = null;
-    this.hoverTile = null;
-    this.store.update({
-      activeTab: 'none',
-      selectedBuilding: null,
-      selectedUnits: null,
-      selectedVein: null,
-      selectedMountain: null,
-      selectedBorderStone: null,
-      placingBuilding: null,
-      placingDecoration: tier,
-      settingWorkArea: false,
-      pingMode: false,
-      pendingPlacementTile: null,
-    });
+    this.startPlaceBuilding(decorationTierToBuildingType(tier));
   }
 
   confirmPlacement(): void {
@@ -2548,9 +2539,17 @@ export class IsoGameSession {
       resources: this.loop.economy.getResourceCounts(localId),
       buildingCounts: countBuildingsByKind(localAliveBuildings),
       buildingStatusCounts: countBuildingStatusByKind(localAliveBuildings),
-      decorationCounts: countDecorationsByTier(
-        this.loop.decorations.getDecorations().filter((d) => d.ownerId === localId),
-      ),
+      decorationCounts: (() => {
+        const counts = countDecorationsByTier(
+          this.loop.decorations.getDecorations().filter((d) => d.ownerId === localId),
+        );
+        for (const b of localAliveBuildings) {
+          if (b.constructionProgress < 1.0 || !isDecorationBuilding(b.kind)) continue;
+          const tier = buildingTypeToDecorationTier(b.kind);
+          if (tier) counts[tier] = (counts[tier] ?? 0) + 1;
+        }
+        return counts;
+      })(),
       selectedBuilding,
       selectedUnits,
       selectedVein,

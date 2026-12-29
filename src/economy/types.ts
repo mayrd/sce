@@ -175,9 +175,13 @@ export enum BuildingType {
   SheepRanch = 87,
   Brewery = 88,
   Winery = 89,
+  // ── Zierobjekte / Constructible Faction Monuments ──
+  DecorSmall = 90,
+  DecorMedium = 91,
+  DecorGrand = 92,
 }
 
-export const BUILDING_COUNT = 90;
+export const BUILDING_COUNT = 93;
 
 // ── Valid Building Discriminants ────────────────────────────────────
 export const VALID_BUILDING_DISCRIMINANTS: number[] = [
@@ -186,6 +190,7 @@ export const VALID_BUILDING_DISCRIMINANTS: number[] = [
   40, 41, 42, 43, 44, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56,
   57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71,
   72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89,
+  90, 91, 92,
 ];
 
 // ── Building Names (indexed by discriminant) ───────────────────────
@@ -217,6 +222,7 @@ export const BUILDING_NAMES: string[] = [
   "Storage Yard",
   "Small Residence", "Medium Residence", "Large Residence",
   "Small Temple", "Large Temple", "Sheep Ranch", "Brewery", "Winery",
+  "Small Monument", "Medium Monument", "Grand Monument",
 ];
 
 // ── Utility Functions ──────────────────────────────────────────────
@@ -307,6 +313,25 @@ export function buildCost(kind: BuildingType): CostItem[] {
     case BuildingType.Shipyard: return [{ resource: ResourceType.Planks, amount: 5 }, { resource: ResourceType.Stone, amount: 2 }];
     case BuildingType.LandingDock: return [{ resource: ResourceType.Planks, amount: 4 }, { resource: ResourceType.Stone, amount: 2 }];
     case BuildingType.RoadLayer: return [{ resource: ResourceType.Planks, amount: 4 }, { resource: ResourceType.Stone, amount: 2 }];
+    // ── Zierobjekte / Constructible Faction Monuments ──
+    case BuildingType.DecorSmall:
+      return [
+        { resource: ResourceType.Planks, amount: 1 },
+        { resource: ResourceType.Stone, amount: 1 },
+        { resource: ResourceType.Gold, amount: 1 },
+      ];
+    case BuildingType.DecorMedium:
+      return [
+        { resource: ResourceType.Planks, amount: 2 },
+        { resource: ResourceType.Stone, amount: 3 },
+        { resource: ResourceType.Gold, amount: 2 },
+      ];
+    case BuildingType.DecorGrand:
+      return [
+        { resource: ResourceType.Planks, amount: 3 },
+        { resource: ResourceType.Stone, amount: 5 },
+        { resource: ResourceType.Gold, amount: 3 },
+      ];
     // ── Viking Divine ──
     case BuildingType.Apiary: return [{ resource: ResourceType.Planks, amount: 4 }, { resource: ResourceType.Stone, amount: 1 }];
     case BuildingType.MeadMaker: return [{ resource: ResourceType.Planks, amount: 4 }, { resource: ResourceType.Stone, amount: 1 }];
@@ -587,7 +612,8 @@ export function requiresSettler(kind: BuildingType): boolean {
     kind !== BuildingType.DarkFortress &&
     kind !== BuildingType.SmallResidence &&
     kind !== BuildingType.MediumResidence &&
-    kind !== BuildingType.LargeResidence
+    kind !== BuildingType.LargeResidence &&
+    !isDecorationBuilding(kind)
   );
 }
 
@@ -595,6 +621,9 @@ export function requiresSettler(kind: BuildingType): boolean {
 export function buildTime(kind: BuildingType): number {
   switch (kind) {
     case BuildingType.Castle: return 0;
+    case BuildingType.DecorSmall: return 20;
+    case BuildingType.DecorMedium: return 28;
+    case BuildingType.DecorGrand: return 36;
     case BuildingType.Farm:
     case BuildingType.Fisherman:
     case BuildingType.Woodcutter:
@@ -748,6 +777,7 @@ export function buildingCategory(kind: BuildingType): BuildingCategory {
     case BuildingType.Woodcutter: case BuildingType.Sawmill: case BuildingType.Stonecutter:
     case BuildingType.Smelter: case BuildingType.Toolsmith: case BuildingType.Castle:
     case BuildingType.Storehouse: case BuildingType.RoadLayer:
+    case BuildingType.DecorSmall: case BuildingType.DecorMedium: case BuildingType.DecorGrand:
       return BuildingCategory.Economic;
     case BuildingType.Weaponsmith: case BuildingType.Barracks: case BuildingType.Mine:
     case BuildingType.GuardTower: case BuildingType.Fortress: case BuildingType.SiegeWorkshop:
@@ -836,6 +866,9 @@ export function maxHp(kind: BuildingType): number {
     case BuildingType.Winery:
       return 120;
     case BuildingType.Brewery: return 130;
+    case BuildingType.DecorSmall: return 80;
+    case BuildingType.DecorMedium: return 120;
+    case BuildingType.DecorGrand: return 180;
     default: return 150;
   }
 }
@@ -851,6 +884,9 @@ export function maxSettlers(kind: BuildingType): number {
     case BuildingType.SmallResidence:
     case BuildingType.MediumResidence:
     case BuildingType.LargeResidence:
+    case BuildingType.DecorSmall:
+    case BuildingType.DecorMedium:
+    case BuildingType.DecorGrand:
       return 0;
     default: return 1;
   }
@@ -865,6 +901,40 @@ export function nationForBuilding(kind: BuildingType): number | null {
   if (n === 47 || (n >= 50 && n <= 53) || n === BuildingType.GooseRanch || n === BuildingType.TrojanFarm || n === BuildingType.OilPress || n === BuildingType.WeaponFoundry) return 3; // Trojan
   if ((n >= 54 && n <= 60)) return 4; // Dark Tribe
   return null;
+}
+
+export function isDecorationBuilding(kind: BuildingType): boolean {
+  return (
+    kind === BuildingType.DecorSmall ||
+    kind === BuildingType.DecorMedium ||
+    kind === BuildingType.DecorGrand
+  );
+}
+
+export function decorationCombatBonusForBuilding(kind: BuildingType): number {
+  switch (kind) {
+    case BuildingType.DecorSmall: return 1;
+    case BuildingType.DecorMedium: return 2;
+    case BuildingType.DecorGrand: return 3;
+    default: return 0;
+  }
+}
+
+export function decorationTierToBuildingType(tier: 'small' | 'medium' | 'grand'): BuildingType {
+  switch (tier) {
+    case 'medium': return BuildingType.DecorMedium;
+    case 'grand': return BuildingType.DecorGrand;
+    default: return BuildingType.DecorSmall;
+  }
+}
+
+export function buildingTypeToDecorationTier(kind: BuildingType): 'small' | 'medium' | 'grand' | null {
+  switch (kind) {
+    case BuildingType.DecorSmall: return 'small';
+    case BuildingType.DecorMedium: return 'medium';
+    case BuildingType.DecorGrand: return 'grand';
+    default: return null;
+  }
 }
 
 export function inputBufferSize(kind: BuildingType): number {

@@ -144,6 +144,9 @@ const BUILDING_TYPE_ICON_MAP: Readonly<Partial<Record<BuildingType, BuildingIcon
   [BuildingType.Distillery]: 'distillery',
   [BuildingType.Healer]: 'healer',
   [BuildingType.Brewery]: 'winery',
+  [BuildingType.DecorSmall]: 'decor_small',
+  [BuildingType.DecorMedium]: 'decor_medium',
+  [BuildingType.DecorGrand]: 'decor_grand',
 };
 
 const FACTION_BUILDING_TYPE_OVERRIDES: Readonly<Partial<Record<PlayableNation, Readonly<Partial<Record<BuildingType, BuildingIconId>>>>>> = {

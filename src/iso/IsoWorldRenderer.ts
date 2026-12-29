@@ -15,9 +15,11 @@
 
 import { Application, Container, Graphics, Sprite, Texture, UPDATE_PRIORITY } from 'pixi.js';
 import { GameLoop } from '../game/GameLoop';
-import { getBuildingVisualNation } from '../game/Economy';
-import { BuildingType, ResourceType } from '../economy/types';
+import { Economy, getBuildingVisualNation } from '../game/Economy';
+import { BuildingType, ResourceType, isDecorationBuilding } from '../economy/types';
 import { Terrain, UnitKind, UnitState } from '../game/types';
+import { i18n } from '../i18n/i18n';
+import type { Locale } from '../i18n/types';
 import {
   FISHERMAN_WORK_TICKS,
   getForestTreeInfo,
@@ -70,6 +72,7 @@ import {
   resolveUnitV4Dir4,
   resolveV4IdleFrame,
   resolveV4WorkFrame,
+  resolveVeinSignSpriteKey,
   stepBuildingIdleTrack,
   stepUnitMotionTrack,
   usesCarryPostureForIdleQuirk,
@@ -80,6 +83,7 @@ import { getRoundedTerritoryBorders } from './IsoBorderStones';
 import { ISO_CIRCLE_RX_PER_TILE, ISO_CIRCLE_RY_PER_TILE } from './IsoFogMath';
 import { IsoFogOverlay } from './IsoFogOverlay';
 import { IsoBuildingGroundCache } from './IsoBuildingGroundCache';
+import { IsoBuildingLabelCache } from './IsoBuildingLabelCache';
 import { computeBuildingGroundBlend } from './IsoBuildingGroundMath';
 import { IsoRoundedTileCache } from './IsoRoundedTileCache';
 import {
@@ -117,6 +121,7 @@ import {
 } from './BuildingSilhouettes';
 import { isPointInBuildingSilhouette } from './IsoHitTest';
 import {
+  evaluateBuildingStatus,
   scanBuildSpotsInBounds,
   getBuildingFootprintRadius,
   getBuildingHelpSpriteKind,
@@ -220,6 +225,7 @@ export interface RenderOverlayState {
   workBursts?: WorkBurstFx[];
   deathMists?: DeathMistFx[];
   showProductionBars?: boolean;
+  showBuildingNames?: boolean;
 }
 
 class SpritePool {
@@ -331,9 +337,11 @@ export class IsoWorldRenderer {
   private worldLayer = new Container();
   private cloudGfx = new Graphics();
   private fxGfx = new Graphics();
+  private labelLayer = new Container();
   private fogOverlay: IsoFogOverlay | null = null;
   private roundedTiles = new IsoRoundedTileCache();
   private buildingGrounds = new IsoBuildingGroundCache();
+  private buildingLabels = new IsoBuildingLabelCache();
 
   private terrainPool: SpritePool;
   private blendPool: SpritePool;
@@ -342,6 +350,7 @@ export class IsoWorldRenderer {
   private helpPool: SpritePool;
   private worldPool: SpritePool;
   private doorPool: GraphicsPool;
+  private labelPool: SpritePool;
 
   private wallElapsed = 0;
   private elapsed = 0;
@@ -377,6 +386,7 @@ export class IsoWorldRenderer {
     this.helpPool = new SpritePool(this.helpLayer);
     this.worldPool = new SpritePool(this.worldLayer);
     this.doorPool = new GraphicsPool(this.worldLayer);
+    this.labelPool = new SpritePool(this.labelLayer);
     this.terrainLayer.sortableChildren = true;
     this.blendLayer.sortableChildren = true;
     this.buildingGroundLayer.sortableChildren = true;
@@ -453,6 +463,7 @@ export class IsoWorldRenderer {
       this.worldLayer,
       this.cloudGfx,
       this.fxGfx,
+      this.labelLayer,
     );
     this.fogOverlay = new IsoFogOverlay();
     this.app.stage.addChild(this.worldRoot);
@@ -509,6 +520,7 @@ export class IsoWorldRenderer {
     this.helpPool.beginFrame();
     this.worldPool.beginFrame();
     this.doorPool.beginFrame();
+    this.labelPool.beginFrame();
     this.borderGfx.clear();
     this.overlayGfx.clear();
     this.cloudGfx.clear();
@@ -882,14 +894,7 @@ export class IsoWorldRenderer {
       if (coveredByFootprint) continue;
       const elev = hf.getTileElevation(vein.x, vein.y);
       const pos = tileToIso(vein.x, vein.y, elev);
-      const signKey =
-        vein.remaining <= 0
-          ? 'sign_empty'
-          : vein.resource === ResourceType.GoldOre
-            ? 'sign_gold'
-            : vein.resource === ResourceType.IronOre
-              ? 'sign_iron'
-              : 'sign_coal';
+      const signKey = resolveVeinSignSpriteKey(vein.resource, vein.remaining);
       let veinZ = isoDepth(vein.x, vein.y, 12);
       for (const bh of livingBuildingsForVeins) {
         if (Math.abs(bh.b.x - vein.x) > 2 || Math.abs(bh.b.y - vein.y) > 2) continue;
@@ -967,6 +972,9 @@ export class IsoWorldRenderer {
     // ── 3. Animated Painterly Buildings + Wuselfaktor Mechanisms & FX ─
     const seenBuildings = new Set<number>();
     const buildingFlagTiles = new Set<string>();
+    const localTools = loop.economy.getResource(ResourceType.Tools, localPlayerId);
+    const activeLocale = i18n.getLocale();
+    const showBuildingNames = overlay.showBuildingNames ?? true;
     for (const b of loop.economy.buildings) {
       if (b.hp <= 0) continue;
       if (b.x < bounds.minX - 2 || b.x > bounds.maxX + 2 || b.y < bounds.minY - 2 || b.y > bounds.maxY + 2) continue;
@@ -1079,6 +1087,15 @@ export class IsoWorldRenderer {
           animState.isProducing,
           seatNation,
         );
+        const isOwn = b.ownerId === localPlayerId;
+        const healthStatus = isOwn
+          ? evaluateBuildingStatus(
+              b,
+              loop.economy.getBuildingOutputTotal(b, flagTile.x, flagTile.y),
+              Economy.BUILDING_OUTPUT_LIMIT,
+              localTools,
+            )
+          : undefined;
         this.buildingAnimRenderer.renderBuilding(
           {
             sprites: this.sprites,
@@ -1088,8 +1105,13 @@ export class IsoWorldRenderer {
             wallElapsed: this.wallElapsed,
             simElapsed: this.simElapsed,
             dt,
-            isOwn: b.ownerId === localPlayerId,
+            isOwn,
             showProductionBars: overlay.showProductionBars ?? true,
+            healthStatus,
+            showBuildingNames,
+            locale: activeLocale,
+            labelPool: this.labelPool,
+            buildingLabels: this.buildingLabels,
             drawWorkshopFleck: (x, y, color, seed) => this.drawWorkshopFleck(x, y, color, seed),
             drawFlickerGlow: (bx, by, gx, gy, baseScale, baseAlpha, seed, tint, zBias) =>
               this.drawFlickerGlow(bx, by, gx, gy, baseScale, baseAlpha, seed, tint, zBias),
@@ -1162,11 +1184,21 @@ export class IsoWorldRenderer {
           }
         }
       } else {
-        this.renderBuildingUnderConstruction(b, pos, loop, seatNation, animState, true, flagTile);
+        this.renderBuildingUnderConstruction(
+          b,
+          pos,
+          loop,
+          seatNation,
+          animState,
+          true,
+          flagTile,
+          showBuildingNames,
+          activeLocale,
+        );
       }
 
       // Grounded front player flag (input wares sit left, output wares sit right)
-      if (b.ownerId > 0) {
+      if (b.ownerId > 0 && !(isDecorationBuilding(b.kind) && !animState.isConstructing)) {
         const flagElev = hf.getElevationAt(flagTile.x, flagTile.y);
         const flagPos = tileToIso(flagTile.x, flagTile.y, flagElev);
         this.overlayGfx
@@ -1207,49 +1239,17 @@ export class IsoWorldRenderer {
       this.buildingAnimRenderer.prune(seenBuildings);
     }
 
-    // ── 4. Animated Decorations (Zierobjekte) ────────────────────────
-    const decorWt = this.wallElapsed;
+    // ── 4. Legacy Decorations (Zierobjekte) ──────────────────────────
     for (const dec of loop.decorations.getDecorations()) {
       if (dec.x < bounds.minX || dec.x > bounds.maxX || dec.y < bounds.minY || dec.y > bounds.maxY) continue;
       if (!loop.state.showFullMap && !map.isExplored(dec.x, dec.y)) continue;
       const elev = hf.getTileElevation(dec.x, dec.y);
       const pos = tileToIso(dec.x, dec.y, elev);
       const nat = spriteNationKey(dec.nation);
-      let texKey = `${nat}_decor_${dec.tier}`;
-      let windKind: FoliageWindKind | null = null;
-      if (dec.id % 3 === 1 && dec.tier === 'small') {
-        texKey = 'decor_flowers_0';
-        windKind = 'flowers';
-      } else if (dec.id % 3 === 2 && dec.tier === 'small') {
-        texKey = 'decor_lantern_0';
-        this.drawFlickerGlow(dec.x, dec.y, pos.x, pos.y - 20, 0.52, 0.36, dec.id * 1.9, 0xffd27a, 16.5);
-      } else if (dec.id % 2 === 0 && dec.tier === 'medium') {
-        texKey = 'decor_fountain_0';
-        for (let r = 0; r < 2; r++) {
-          const rp = (decorWt * 1.35 + r * 0.5 + dec.id * 0.17) % 1;
-          this.fxGfx
-            .ellipse(pos.x, pos.y - 8, 4 + rp * 9, 2 + rp * 4.5)
-            .stroke({ color: 0xd4f6ff, width: 1.1, alpha: 0.65 * (1 - rp) });
-        }
-        for (let d = 0; d < 4; d++) {
-          const dp = (decorWt * 2.2 + d * 0.25 + dec.id * 0.31) % 1;
-          const side = d % 2 === 0 ? -1 : 1;
-          const dx = side * dp * 7.5;
-          const dy = -16 - Math.sin(dp * Math.PI) * 8 + dp * 8;
-          this.fxGfx.circle(pos.x + dx, pos.y + dy, 1.35 - dp * 0.4).fill({
-            color: 0xc2f2ff,
-            alpha: (1 - dp) * 0.85,
-          });
-        }
-      }
+      const texKey = `${nat}_decor_${dec.tier}`;
       const dSp = this.worldPool.acquire(this.sprites.get(texKey));
-      dSp.anchor.set(0.5, 0.8);
+      dSp.anchor.set(0.5, 0.78);
       dSp.position.set(pos.x, pos.y);
-      if (windKind) {
-        const w = computeFoliageWindTransform(decorWt, dec.x, dec.y, windKind);
-        dSp.skew.set(w.skewX, 0);
-        dSp.scale.set(1, w.scaleYMul);
-      }
       dSp.zIndex = isoDepth(dec.x, dec.y, 16);
     }
 
@@ -2031,6 +2031,7 @@ export class IsoWorldRenderer {
     this.helpPool.endFrame();
     this.worldPool.endFrame();
     this.doorPool.endFrame();
+    this.labelPool.endFrame();
     this.roundedTiles.endFrame();
 
     // ── 11. Smooth GPU-Filtered Rounded Fog-of-War & Soft Visibility Rim ──
@@ -2998,6 +2999,8 @@ export class IsoWorldRenderer {
     animState: BuildingAnimState,
     visible: boolean,
     flagTile: { x: number; y: number },
+    showBuildingNames: boolean,
+    locale: Locale,
   ): void {
     this.doorVisualOpen.set(b.index, 0);
 
@@ -3148,6 +3151,15 @@ export class IsoWorldRenderer {
     this.fxGfx
       .roundRect(barX + 1, barY + 1, Math.max(2, (barW - 2) * b.constructionProgress), 3, 1.5)
       .fill({ color: isBuildPaused ? 0x8e99a6 : 0xf4c44e });
+    if (showBuildingNames && b.ownerId === loop.localPlayerId) {
+      const lblTex = this.buildingLabels.getLabel(b.kind, locale);
+      if (lblTex !== Texture.EMPTY) {
+        const lblSp = this.labelPool.acquire(lblTex);
+        lblSp.anchor.set(0.5, 0.5);
+        lblSp.position.set(pos.x, barY + 13);
+        lblSp.scale.set(0.5);
+      }
+    }
   }
 
   private drawIsoDiamond(
@@ -3308,6 +3320,7 @@ export class IsoWorldRenderer {
     this.fogOverlay = null;
     this.roundedTiles.dispose();
     this.buildingGrounds.dispose();
+    this.buildingLabels.dispose();
     this.destroyApp();
   }
 }

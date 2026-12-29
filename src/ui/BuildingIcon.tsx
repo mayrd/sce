@@ -27,7 +27,7 @@ export function BuildingIcon({
   kind,
   decorTier,
   nation,
-  size = 24,
+  size,
   locked = false,
   className,
   title,
@@ -47,8 +47,7 @@ export function BuildingIcon({
     <span
       class={`m-build-icon${locked ? ' is-locked' : ''}${className ? ` ${className}` : ''}`}
       style={{
-        width: `${size}px`,
-        height: `${size}px`,
+        ...(size !== undefined ? { width: `${size}px`, height: `${size}px` } : {}),
         backgroundImage: `url("${sheetUrl}")`,
         backgroundSize: `${cols * 100}% ${rows * 100}%`,
         backgroundPosition: `${posX}% ${posY}%`,

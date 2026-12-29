@@ -114,6 +114,9 @@ describe('Studio Asset Pipeline v4 shards, parity & pure helpers', () => {
       expect(V4_MIGRATED_BUILDINGS.has(dk)).toBe(true);
       expect(hasV4Building(dk)).toBe(true);
       expect(allBFrames.has(dk)).toBe(true);
+      for (const st of [1, 2, 3]) {
+        expect(allBFrames.has(`${dk}_build_${st}`)).toBe(true);
+      }
     }
 
     // Dedicated 3D mechanisms

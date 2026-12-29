@@ -49,6 +49,9 @@ describe('BuildingIconRegistry & BUILDING_ICON_SHEETS', () => {
         expect(slot.row).toBeLessThan(BUILDING_ICON_GRID.rows);
       }
     }
+    expect(resolveBuildingIconId(BuildingType.DecorSmall, 'romans')).toBe('decor_small');
+    expect(resolveBuildingIconId(BuildingType.DecorMedium, 'romans')).toBe('decor_medium');
+    expect(resolveBuildingIconId(BuildingType.DecorGrand, 'romans')).toBe('decor_grand');
   });
 
   it('applies faction-specific overrides for breweries and ranches', () => {

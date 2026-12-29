@@ -1,6 +1,6 @@
 {
   "frames": {
-    "romans_archer_r3_death_ne_2": {
+    "romans_archer_r2_walk_s_9": {
       "frame": {
         "x": 8,
         "y": 8,
@@ -11,7 +11,7 @@
       "trimmed": true,
       "spriteSourceSize": {
         "x": 26,
-        "y": 30,
+        "y": 31,
         "w": 119,
         "h": 148
       },
@@ -24,7 +24,7 @@
         "y": 0.89
       }
     },
-    "romans_archer_walk_n_3": {
+    "romans_archer_r2_walk_se_1": {
       "frame": {
         "x": 135,
         "y": 8,
@@ -48,7 +48,7 @@
         "y": 0.89
       }
     },
-    "romans_archer_walk_n_9": {
+    "romans_archer_r2_walk_se_9": {
       "frame": {
         "x": 262,
         "y": 8,
@@ -59,7 +59,7 @@
       "trimmed": true,
       "spriteSourceSize": {
         "x": 26,
-        "y": 29,
+        "y": 28,
         "w": 119,
         "h": 148
       },
@@ -72,7 +72,7 @@
         "y": 0.89
       }
     },
-    "romans_archer_walk_ne_9": {
+    "romans_archer_r3_death_ne_2": {
       "frame": {
         "x": 389,
         "y": 8,
@@ -96,7 +96,7 @@
         "y": 0.89
       }
     },
-    "romans_builder_walk_n_1": {
+    "romans_archer_walk_n_3": {
       "frame": {
         "x": 516,
         "y": 8,
@@ -120,7 +120,7 @@
         "y": 0.89
       }
     },
-    "romans_builder_walk_n_7": {
+    "romans_archer_walk_n_9": {
       "frame": {
         "x": 643,
         "y": 8,
@@ -144,7 +144,7 @@
         "y": 0.89
       }
     },
-    "romans_builder_walk_ne_10": {
+    "romans_archer_walk_ne_9": {
       "frame": {
         "x": 770,
         "y": 8,
@@ -155,7 +155,7 @@
       "trimmed": true,
       "spriteSourceSize": {
         "x": 26,
-        "y": 29,
+        "y": 30,
         "w": 119,
         "h": 148
       },
@@ -168,7 +168,7 @@
         "y": 0.89
       }
     },
-    "romans_builder_walk_ne_8": {
+    "romans_builder_walk_n_1": {
       "frame": {
         "x": 897,
         "y": 8,
@@ -192,7 +192,7 @@
         "y": 0.89
       }
     },
-    "romans_farmer_crouch_ne_1": {
+    "romans_builder_walk_n_7": {
       "frame": {
         "x": 1024,
         "y": 8,
@@ -216,7 +216,7 @@
         "y": 0.89
       }
     },
-    "romans_farmer_crouch_ne_3": {
+    "romans_builder_walk_ne_10": {
       "frame": {
         "x": 1151,
         "y": 8,
@@ -240,9 +240,33 @@
         "y": 0.89
       }
     },
-    "romans_farmer_walk_e_1": {
+    "romans_builder_walk_ne_8": {
       "frame": {
         "x": 1278,
+        "y": 8,
+        "w": 119,
+        "h": 148
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 29,
+        "w": 119,
+        "h": 148
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_farmer_walk_e_1": {
+      "frame": {
+        "x": 1405,
         "y": 8,
         "w": 130,
         "h": 148
@@ -266,7 +290,7 @@
     },
     "romans_farmer_walk_e_10": {
       "frame": {
-        "x": 1416,
+        "x": 1543,
         "y": 8,
         "w": 119,
         "h": 148
@@ -290,7 +314,7 @@
     },
     "romans_farmer_walk_e_11": {
       "frame": {
-        "x": 1543,
+        "x": 1670,
         "y": 8,
         "w": 119,
         "h": 148
@@ -314,7 +338,7 @@
     },
     "romans_farmer_walk_e_2": {
       "frame": {
-        "x": 1670,
+        "x": 1797,
         "y": 8,
         "w": 126,
         "h": 148
@@ -338,8 +362,8 @@
     },
     "romans_farmer_walk_e_3": {
       "frame": {
-        "x": 1804,
-        "y": 8,
+        "x": 8,
+        "y": 164,
         "w": 125,
         "h": 148
       },
@@ -362,7 +386,7 @@
     },
     "romans_farmer_walk_e_4": {
       "frame": {
-        "x": 8,
+        "x": 141,
         "y": 164,
         "w": 126,
         "h": 148
@@ -386,7 +410,7 @@
     },
     "romans_farmer_walk_e_5": {
       "frame": {
-        "x": 142,
+        "x": 275,
         "y": 164,
         "w": 130,
         "h": 148
@@ -410,7 +434,7 @@
     },
     "romans_farmer_walk_e_7": {
       "frame": {
-        "x": 280,
+        "x": 413,
         "y": 164,
         "w": 119,
         "h": 148
@@ -434,7 +458,7 @@
     },
     "romans_farmer_walk_e_8": {
       "frame": {
-        "x": 407,
+        "x": 540,
         "y": 164,
         "w": 119,
         "h": 148
@@ -458,7 +482,7 @@
     },
     "romans_farmer_walk_e_9": {
       "frame": {
-        "x": 534,
+        "x": 667,
         "y": 164,
         "w": 119,
         "h": 148
@@ -482,7 +506,7 @@
     },
     "romans_farmer_walk_n_1": {
       "frame": {
-        "x": 661,
+        "x": 794,
         "y": 164,
         "w": 125,
         "h": 148
@@ -506,7 +530,7 @@
     },
     "romans_farmer_walk_n_7": {
       "frame": {
-        "x": 794,
+        "x": 927,
         "y": 164,
         "w": 133,
         "h": 148
@@ -530,7 +554,7 @@
     },
     "romans_farmer_work_ne_5": {
       "frame": {
-        "x": 935,
+        "x": 1068,
         "y": 164,
         "w": 131,
         "h": 148
@@ -554,7 +578,7 @@
     },
     "romans_farmer_work_ne_7": {
       "frame": {
-        "x": 1074,
+        "x": 1207,
         "y": 164,
         "w": 131,
         "h": 148
@@ -578,7 +602,7 @@
     },
     "romans_geologist_idle_se_3": {
       "frame": {
-        "x": 1213,
+        "x": 1346,
         "y": 164,
         "w": 119,
         "h": 148
@@ -602,7 +626,7 @@
     },
     "romans_geologist_walk_n_0": {
       "frame": {
-        "x": 1340,
+        "x": 1473,
         "y": 164,
         "w": 119,
         "h": 148
@@ -624,33 +648,9 @@
         "y": 0.89
       }
     },
-    "romans_geologist_walk_n_11": {
-      "frame": {
-        "x": 1467,
-        "y": 164,
-        "w": 119,
-        "h": 148
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 27,
-        "w": 119,
-        "h": 148
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
     "romans_geologist_walk_n_6": {
       "frame": {
-        "x": 1594,
+        "x": 1600,
         "y": 164,
         "w": 119,
         "h": 148
@@ -674,7 +674,7 @@
     },
     "romans_geologist_walk_ne_6": {
       "frame": {
-        "x": 1721,
+        "x": 1727,
         "y": 164,
         "w": 119,
         "h": 148
@@ -698,7 +698,7 @@
     },
     "romans_geologist_work_ne_0": {
       "frame": {
-        "x": 1848,
+        "x": 1854,
         "y": 164,
         "w": 119,
         "h": 148
@@ -888,33 +888,9 @@
         "y": 0.89
       }
     },
-    "romans_miner_death_se_2": {
-      "frame": {
-        "x": 897,
-        "y": 320,
-        "w": 130,
-        "h": 148
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 29,
-        "w": 130,
-        "h": 148
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
     "romans_miner_walk_n_9": {
       "frame": {
-        "x": 1035,
+        "x": 897,
         "y": 320,
         "w": 120,
         "h": 148
@@ -938,7 +914,7 @@
     },
     "romans_miner_work_ne_2": {
       "frame": {
-        "x": 1163,
+        "x": 1025,
         "y": 320,
         "w": 119,
         "h": 148
@@ -962,7 +938,7 @@
     },
     "romans_miner_work_ne_3": {
       "frame": {
-        "x": 1290,
+        "x": 1152,
         "y": 320,
         "w": 119,
         "h": 148
@@ -986,7 +962,7 @@
     },
     "romans_miner_work_ne_4": {
       "frame": {
-        "x": 1417,
+        "x": 1279,
         "y": 320,
         "w": 119,
         "h": 148
@@ -1010,7 +986,7 @@
     },
     "romans_miner_work_se_7": {
       "frame": {
-        "x": 1544,
+        "x": 1406,
         "y": 320,
         "w": 119,
         "h": 148
@@ -1034,7 +1010,7 @@
     },
     "romans_swordsman_death_se_2": {
       "frame": {
-        "x": 1671,
+        "x": 1533,
         "y": 320,
         "w": 119,
         "h": 148
@@ -1056,19 +1032,91 @@
         "y": 0.89
       }
     },
-    "romans_swordsman_r1_walk_n_1": {
+    "romans_swordsman_r1_idle_se_3": {
       "frame": {
-        "x": 1798,
+        "x": 1660,
         "y": 320,
-        "w": 120,
+        "w": 119,
         "h": 148
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 25,
+        "x": 26,
+        "y": 31,
+        "w": 119,
+        "h": 148
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_swordsman_r1_walk_n_1": {
+      "frame": {
+        "x": 1787,
+        "y": 320,
+        "w": 119,
+        "h": 148
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
         "y": 29,
-        "w": 120,
+        "w": 119,
+        "h": 148
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_swordsman_r1_walk_n_11": {
+      "frame": {
+        "x": 1914,
+        "y": 320,
+        "w": 119,
+        "h": 148
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 29,
+        "w": 119,
+        "h": 148
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_swordsman_r1_walk_n_5": {
+      "frame": {
+        "x": 8,
+        "y": 476,
+        "w": 119,
+        "h": 148
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 29,
+        "w": 119,
         "h": 148
       },
       "sourceSize": {
@@ -1082,7 +1130,7 @@
     },
     "romans_swordsman_r1_walk_n_7": {
       "frame": {
-        "x": 8,
+        "x": 135,
         "y": 476,
         "w": 119,
         "h": 148
@@ -1106,7 +1154,7 @@
     },
     "romans_swordsman_r1_work_ne_4": {
       "frame": {
-        "x": 135,
+        "x": 262,
         "y": 476,
         "w": 124,
         "h": 148
@@ -1128,33 +1176,9 @@
         "y": 0.89
       }
     },
-    "romans_swordsman_r2_death_se_0": {
-      "frame": {
-        "x": 267,
-        "y": 476,
-        "w": 126,
-        "h": 148
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 30,
-        "w": 126,
-        "h": 148
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
     "romans_swordsman_walk_n_3": {
       "frame": {
-        "x": 401,
+        "x": 394,
         "y": 476,
         "w": 119,
         "h": 148
@@ -1178,17 +1202,65 @@
     },
     "romans_swordsman_walk_n_9": {
       "frame": {
-        "x": 528,
+        "x": 521,
         "y": 476,
-        "w": 120,
+        "w": 119,
         "h": 148
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 25,
+        "x": 26,
         "y": 29,
-        "w": 120,
+        "w": 119,
+        "h": 148
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_swordsman_walk_ne_10": {
+      "frame": {
+        "x": 648,
+        "y": 476,
+        "w": 122,
+        "h": 148
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 30,
+        "w": 122,
+        "h": 148
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_swordsman_walk_ne_8": {
+      "frame": {
+        "x": 778,
+        "y": 476,
+        "w": 122,
+        "h": 148
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 30,
+        "w": 122,
         "h": 148
       },
       "sourceSize": {
@@ -1202,9 +1274,9 @@
     },
     "romans_swordsman_walk_ne_9": {
       "frame": {
-        "x": 656,
+        "x": 908,
         "y": 476,
-        "w": 123,
+        "w": 124,
         "h": 148
       },
       "rotated": false,
@@ -1212,7 +1284,7 @@
       "spriteSourceSize": {
         "x": 26,
         "y": 30,
-        "w": 123,
+        "w": 124,
         "h": 148
       },
       "sourceSize": {
@@ -1226,7 +1298,7 @@
     },
     "romans_woodcutter_walk_n_1": {
       "frame": {
-        "x": 787,
+        "x": 1040,
         "y": 476,
         "w": 119,
         "h": 148
@@ -1250,17 +1322,17 @@
     },
     "romans_woodcutter_walk_n_11": {
       "frame": {
-        "x": 914,
+        "x": 1167,
         "y": 476,
-        "w": 119,
+        "w": 120,
         "h": 148
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 26,
+        "x": 25,
         "y": 29,
-        "w": 119,
+        "w": 120,
         "h": 148
       },
       "sourceSize": {
@@ -1274,7 +1346,7 @@
     },
     "romans_woodcutter_walk_n_5": {
       "frame": {
-        "x": 1041,
+        "x": 1295,
         "y": 476,
         "w": 119,
         "h": 148
@@ -1298,7 +1370,7 @@
     },
     "romans_woodcutter_walk_n_7": {
       "frame": {
-        "x": 1168,
+        "x": 1422,
         "y": 476,
         "w": 119,
         "h": 148
@@ -1322,7 +1394,7 @@
     },
     "romans_woodcutter_work_ne_6": {
       "frame": {
-        "x": 1295,
+        "x": 1549,
         "y": 476,
         "w": 119,
         "h": 148
@@ -1346,7 +1418,7 @@
     },
     "romans_woodcutter_work_se_6": {
       "frame": {
-        "x": 1422,
+        "x": 1676,
         "y": 476,
         "w": 119,
         "h": 148
@@ -1368,55 +1440,7 @@
         "y": 0.89
       }
     },
-    "romans_archer_r1_death_ne_0": {
-      "frame": {
-        "x": 1549,
-        "y": 476,
-        "w": 119,
-        "h": 147
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 28,
-        "w": 119,
-        "h": 147
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_archer_r1_idle_se_0": {
-      "frame": {
-        "x": 1676,
-        "y": 476,
-        "w": 119,
-        "h": 147
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 31,
-        "w": 119,
-        "h": 147
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_archer_r1_idle_se_2": {
+    "romans_archer_idle_se_3": {
       "frame": {
         "x": 1803,
         "y": 476,
@@ -1440,9 +1464,81 @@
         "y": 0.89
       }
     },
-    "romans_archer_r1_walk_n_11": {
+    "romans_archer_r1_death_ne_0": {
       "frame": {
         "x": 8,
+        "y": 632,
+        "w": 119,
+        "h": 147
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 28,
+        "w": 119,
+        "h": 147
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_archer_r1_idle_se_0": {
+      "frame": {
+        "x": 135,
+        "y": 632,
+        "w": 119,
+        "h": 147
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 31,
+        "w": 119,
+        "h": 147
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_archer_r1_idle_se_2": {
+      "frame": {
+        "x": 262,
+        "y": 632,
+        "w": 119,
+        "h": 147
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 31,
+        "w": 119,
+        "h": 147
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_archer_r1_walk_n_11": {
+      "frame": {
+        "x": 389,
         "y": 632,
         "w": 119,
         "h": 147
@@ -1466,7 +1562,7 @@
     },
     "romans_archer_r1_walk_n_5": {
       "frame": {
-        "x": 135,
+        "x": 516,
         "y": 632,
         "w": 119,
         "h": 147
@@ -1490,7 +1586,7 @@
     },
     "romans_archer_r1_walk_ne_11": {
       "frame": {
-        "x": 262,
+        "x": 643,
         "y": 632,
         "w": 119,
         "h": 147
@@ -1514,17 +1610,17 @@
     },
     "romans_archer_r1_walk_ne_2": {
       "frame": {
-        "x": 389,
+        "x": 770,
         "y": 632,
-        "w": 120,
+        "w": 119,
         "h": 147
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 25,
+        "x": 26,
         "y": 30,
-        "w": 120,
+        "w": 119,
         "h": 147
       },
       "sourceSize": {
@@ -1538,7 +1634,7 @@
     },
     "romans_archer_r1_walk_ne_3": {
       "frame": {
-        "x": 517,
+        "x": 897,
         "y": 632,
         "w": 119,
         "h": 147
@@ -1562,31 +1658,7 @@
     },
     "romans_archer_r1_walk_ne_4": {
       "frame": {
-        "x": 644,
-        "y": 632,
-        "w": 120,
-        "h": 147
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 25,
-        "y": 30,
-        "w": 120,
-        "h": 147
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_archer_r1_walk_ne_7": {
-      "frame": {
-        "x": 772,
+        "x": 1024,
         "y": 632,
         "w": 119,
         "h": 147
@@ -1608,9 +1680,81 @@
         "y": 0.89
       }
     },
+    "romans_archer_r1_walk_ne_7": {
+      "frame": {
+        "x": 1151,
+        "y": 632,
+        "w": 119,
+        "h": 147
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 30,
+        "w": 119,
+        "h": 147
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_archer_r2_walk_s_0": {
+      "frame": {
+        "x": 1278,
+        "y": 632,
+        "w": 119,
+        "h": 147
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 28,
+        "w": 119,
+        "h": 147
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_archer_r2_walk_s_6": {
+      "frame": {
+        "x": 1405,
+        "y": 632,
+        "w": 119,
+        "h": 147
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 28,
+        "w": 119,
+        "h": 147
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
     "romans_archer_r2_walk_se_2": {
       "frame": {
-        "x": 899,
+        "x": 1532,
         "y": 632,
         "w": 119,
         "h": 147
@@ -1634,7 +1778,7 @@
     },
     "romans_archer_walk_n_10": {
       "frame": {
-        "x": 1026,
+        "x": 1659,
         "y": 632,
         "w": 119,
         "h": 147
@@ -1658,7 +1802,7 @@
     },
     "romans_archer_walk_n_2": {
       "frame": {
-        "x": 1153,
+        "x": 1786,
         "y": 632,
         "w": 119,
         "h": 147
@@ -1682,7 +1826,7 @@
     },
     "romans_archer_walk_n_4": {
       "frame": {
-        "x": 1280,
+        "x": 1913,
         "y": 632,
         "w": 119,
         "h": 147
@@ -1706,8 +1850,8 @@
     },
     "romans_archer_walk_n_8": {
       "frame": {
-        "x": 1407,
-        "y": 632,
+        "x": 8,
+        "y": 787,
         "w": 119,
         "h": 147
       },
@@ -1730,8 +1874,8 @@
     },
     "romans_archer_walk_ne_10": {
       "frame": {
-        "x": 1534,
-        "y": 632,
+        "x": 135,
+        "y": 787,
         "w": 119,
         "h": 147
       },
@@ -1754,8 +1898,8 @@
     },
     "romans_archer_walk_ne_8": {
       "frame": {
-        "x": 1661,
-        "y": 632,
+        "x": 262,
+        "y": 787,
         "w": 119,
         "h": 147
       },
@@ -1778,8 +1922,8 @@
     },
     "romans_builder_idle_se_0": {
       "frame": {
-        "x": 1788,
-        "y": 632,
+        "x": 389,
+        "y": 787,
         "w": 123,
         "h": 147
       },
@@ -1802,7 +1946,7 @@
     },
     "romans_builder_idle_se_2": {
       "frame": {
-        "x": 8,
+        "x": 520,
         "y": 787,
         "w": 123,
         "h": 147
@@ -1826,7 +1970,7 @@
     },
     "romans_builder_idle_se_3": {
       "frame": {
-        "x": 139,
+        "x": 651,
         "y": 787,
         "w": 122,
         "h": 147
@@ -1850,7 +1994,7 @@
     },
     "romans_builder_walk_n_11": {
       "frame": {
-        "x": 269,
+        "x": 781,
         "y": 787,
         "w": 119,
         "h": 147
@@ -1874,7 +2018,7 @@
     },
     "romans_builder_walk_n_5": {
       "frame": {
-        "x": 396,
+        "x": 908,
         "y": 787,
         "w": 119,
         "h": 147
@@ -1898,17 +2042,17 @@
     },
     "romans_builder_walk_ne_11": {
       "frame": {
-        "x": 523,
+        "x": 1035,
         "y": 787,
-        "w": 120,
+        "w": 119,
         "h": 147
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 25,
+        "x": 26,
         "y": 30,
-        "w": 120,
+        "w": 119,
         "h": 147
       },
       "sourceSize": {
@@ -1922,7 +2066,7 @@
     },
     "romans_builder_walk_ne_6": {
       "frame": {
-        "x": 651,
+        "x": 1162,
         "y": 787,
         "w": 119,
         "h": 147
@@ -1946,17 +2090,17 @@
     },
     "romans_builder_walk_ne_7": {
       "frame": {
-        "x": 778,
+        "x": 1289,
         "y": 787,
-        "w": 120,
+        "w": 119,
         "h": 147
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 25,
+        "x": 26,
         "y": 30,
-        "w": 120,
+        "w": 119,
         "h": 147
       },
       "sourceSize": {
@@ -1970,7 +2114,7 @@
     },
     "romans_builder_work_se_6": {
       "frame": {
-        "x": 906,
+        "x": 1416,
         "y": 787,
         "w": 119,
         "h": 147
@@ -1994,7 +2138,7 @@
     },
     "romans_builder_work_se_7": {
       "frame": {
-        "x": 1033,
+        "x": 1543,
         "y": 787,
         "w": 119,
         "h": 147
@@ -2018,7 +2162,7 @@
     },
     "romans_farmer_idle_ne_1": {
       "frame": {
-        "x": 1160,
+        "x": 1670,
         "y": 787,
         "w": 119,
         "h": 147
@@ -2040,10 +2184,34 @@
         "y": 0.89
       }
     },
+    "romans_farmer_idle_ne_3": {
+      "frame": {
+        "x": 1797,
+        "y": 787,
+        "w": 119,
+        "h": 147
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 29,
+        "w": 119,
+        "h": 147
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
     "romans_farmer_walk_e_0": {
       "frame": {
-        "x": 1287,
-        "y": 787,
+        "x": 8,
+        "y": 942,
         "w": 129,
         "h": 147
       },
@@ -2066,8 +2234,8 @@
     },
     "romans_farmer_walk_e_6": {
       "frame": {
-        "x": 1424,
-        "y": 787,
+        "x": 145,
+        "y": 942,
         "w": 129,
         "h": 147
       },
@@ -2090,8 +2258,8 @@
     },
     "romans_farmer_walk_n_11": {
       "frame": {
-        "x": 1561,
-        "y": 787,
+        "x": 282,
+        "y": 942,
         "w": 133,
         "h": 147
       },
@@ -2114,8 +2282,8 @@
     },
     "romans_farmer_walk_n_5": {
       "frame": {
-        "x": 1702,
-        "y": 787,
+        "x": 423,
+        "y": 942,
         "w": 125,
         "h": 147
       },
@@ -2138,8 +2306,8 @@
     },
     "romans_farmer_work_ne_6": {
       "frame": {
-        "x": 1835,
-        "y": 787,
+        "x": 556,
+        "y": 942,
         "w": 136,
         "h": 147
       },
@@ -2162,7 +2330,7 @@
     },
     "romans_geologist_crouch_ne_1": {
       "frame": {
-        "x": 8,
+        "x": 700,
         "y": 942,
         "w": 119,
         "h": 147
@@ -2186,7 +2354,7 @@
     },
     "romans_geologist_crouch_ne_3": {
       "frame": {
-        "x": 135,
+        "x": 827,
         "y": 942,
         "w": 119,
         "h": 147
@@ -2210,7 +2378,7 @@
     },
     "romans_geologist_crouch_se_0": {
       "frame": {
-        "x": 262,
+        "x": 954,
         "y": 942,
         "w": 119,
         "h": 147
@@ -2234,7 +2402,31 @@
     },
     "romans_geologist_death_ne_1": {
       "frame": {
-        "x": 389,
+        "x": 1081,
+        "y": 942,
+        "w": 119,
+        "h": 147
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 29,
+        "w": 119,
+        "h": 147
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_geologist_idle_ne_1": {
+      "frame": {
+        "x": 1208,
         "y": 942,
         "w": 119,
         "h": 147
@@ -2258,7 +2450,7 @@
     },
     "romans_geologist_idle_se_0": {
       "frame": {
-        "x": 516,
+        "x": 1335,
         "y": 942,
         "w": 119,
         "h": 147
@@ -2282,7 +2474,7 @@
     },
     "romans_geologist_idle_se_2": {
       "frame": {
-        "x": 643,
+        "x": 1462,
         "y": 942,
         "w": 119,
         "h": 147
@@ -2306,7 +2498,31 @@
     },
     "romans_geologist_walk_ne_0": {
       "frame": {
-        "x": 770,
+        "x": 1589,
+        "y": 942,
+        "w": 119,
+        "h": 147
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 29,
+        "w": 119,
+        "h": 147
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_geologist_walk_ne_1": {
+      "frame": {
+        "x": 1716,
         "y": 942,
         "w": 119,
         "h": 147
@@ -2330,7 +2546,7 @@
     },
     "romans_geologist_walk_ne_2": {
       "frame": {
-        "x": 897,
+        "x": 1843,
         "y": 942,
         "w": 119,
         "h": 147
@@ -2354,8 +2570,8 @@
     },
     "romans_geologist_walk_ne_3": {
       "frame": {
-        "x": 1024,
-        "y": 942,
+        "x": 8,
+        "y": 1097,
         "w": 119,
         "h": 147
       },
@@ -2378,8 +2594,8 @@
     },
     "romans_geologist_walk_ne_4": {
       "frame": {
-        "x": 1151,
-        "y": 942,
+        "x": 135,
+        "y": 1097,
         "w": 119,
         "h": 147
       },
@@ -2400,10 +2616,34 @@
         "y": 0.89
       }
     },
+    "romans_geologist_walk_ne_5": {
+      "frame": {
+        "x": 262,
+        "y": 1097,
+        "w": 119,
+        "h": 147
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 29,
+        "w": 119,
+        "h": 147
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
     "romans_miner_walk_n_10": {
       "frame": {
-        "x": 1278,
-        "y": 942,
+        "x": 389,
+        "y": 1097,
         "w": 120,
         "h": 147
       },
@@ -2426,8 +2666,8 @@
     },
     "romans_miner_walk_n_2": {
       "frame": {
-        "x": 1406,
-        "y": 942,
+        "x": 517,
+        "y": 1097,
         "w": 119,
         "h": 147
       },
@@ -2450,8 +2690,8 @@
     },
     "romans_miner_walk_n_4": {
       "frame": {
-        "x": 1533,
-        "y": 942,
+        "x": 644,
+        "y": 1097,
         "w": 119,
         "h": 147
       },
@@ -2474,8 +2714,8 @@
     },
     "romans_miner_walk_n_8": {
       "frame": {
-        "x": 1660,
-        "y": 942,
+        "x": 771,
+        "y": 1097,
         "w": 120,
         "h": 147
       },
@@ -2498,17 +2738,17 @@
     },
     "romans_miner_walk_ne_10": {
       "frame": {
-        "x": 1788,
-        "y": 942,
-        "w": 120,
+        "x": 899,
+        "y": 1097,
+        "w": 119,
         "h": 147
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 25,
+        "x": 26,
         "y": 30,
-        "w": 120,
+        "w": 119,
         "h": 147
       },
       "sourceSize": {
@@ -2522,8 +2762,8 @@
     },
     "romans_miner_walk_ne_3": {
       "frame": {
-        "x": 1916,
-        "y": 942,
+        "x": 1026,
+        "y": 1097,
         "w": 119,
         "h": 147
       },
@@ -2546,17 +2786,17 @@
     },
     "romans_miner_walk_ne_8": {
       "frame": {
-        "x": 8,
+        "x": 1153,
         "y": 1097,
-        "w": 120,
+        "w": 119,
         "h": 147
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 25,
+        "x": 26,
         "y": 30,
-        "w": 120,
+        "w": 119,
         "h": 147
       },
       "sourceSize": {
@@ -2570,17 +2810,17 @@
     },
     "romans_miner_walk_ne_9": {
       "frame": {
-        "x": 136,
+        "x": 1280,
         "y": 1097,
-        "w": 120,
+        "w": 119,
         "h": 147
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 25,
+        "x": 26,
         "y": 30,
-        "w": 120,
+        "w": 119,
         "h": 147
       },
       "sourceSize": {
@@ -2594,7 +2834,7 @@
     },
     "romans_miner_work_ne_6": {
       "frame": {
-        "x": 264,
+        "x": 1407,
         "y": 1097,
         "w": 119,
         "h": 147
@@ -2618,17 +2858,17 @@
     },
     "romans_swordsman_death_ne_0": {
       "frame": {
-        "x": 391,
+        "x": 1534,
         "y": 1097,
-        "w": 119,
+        "w": 118,
         "h": 147
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 26,
+        "x": 27,
         "y": 30,
-        "w": 119,
+        "w": 118,
         "h": 147
       },
       "sourceSize": {
@@ -2640,19 +2880,19 @@
         "y": 0.89
       }
     },
-    "romans_swordsman_r1_idle_se_3": {
+    "romans_swordsman_r1_crouch_se_0": {
       "frame": {
-        "x": 518,
+        "x": 1660,
         "y": 1097,
-        "w": 119,
+        "w": 122,
         "h": 147
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 26,
-        "y": 31,
-        "w": 119,
+        "y": 32,
+        "w": 122,
         "h": 147
       },
       "sourceSize": {
@@ -2666,7 +2906,7 @@
     },
     "romans_swordsman_r1_walk_n_0": {
       "frame": {
-        "x": 645,
+        "x": 1790,
         "y": 1097,
         "w": 119,
         "h": 147
@@ -2688,57 +2928,9 @@
         "y": 0.89
       }
     },
-    "romans_swordsman_r1_walk_n_11": {
-      "frame": {
-        "x": 772,
-        "y": 1097,
-        "w": 119,
-        "h": 147
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 29,
-        "w": 119,
-        "h": 147
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_swordsman_r1_walk_n_5": {
-      "frame": {
-        "x": 899,
-        "y": 1097,
-        "w": 120,
-        "h": 147
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 25,
-        "y": 29,
-        "w": 120,
-        "h": 147
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
     "romans_swordsman_r1_walk_n_6": {
       "frame": {
-        "x": 1027,
+        "x": 1917,
         "y": 1097,
         "w": 119,
         "h": 147
@@ -2762,8 +2954,8 @@
     },
     "romans_swordsman_r1_walk_ne_0": {
       "frame": {
-        "x": 1154,
-        "y": 1097,
+        "x": 8,
+        "y": 1252,
         "w": 119,
         "h": 147
       },
@@ -2786,8 +2978,8 @@
     },
     "romans_swordsman_r1_walk_ne_11": {
       "frame": {
-        "x": 1281,
-        "y": 1097,
+        "x": 135,
+        "y": 1252,
         "w": 121,
         "h": 147
       },
@@ -2810,8 +3002,8 @@
     },
     "romans_swordsman_r1_walk_ne_6": {
       "frame": {
-        "x": 1410,
-        "y": 1097,
+        "x": 264,
+        "y": 1252,
         "w": 119,
         "h": 147
       },
@@ -2834,8 +3026,8 @@
     },
     "romans_swordsman_r1_walk_ne_7": {
       "frame": {
-        "x": 1537,
-        "y": 1097,
+        "x": 391,
+        "y": 1252,
         "w": 121,
         "h": 147
       },
@@ -2858,8 +3050,8 @@
     },
     "romans_swordsman_r1_work_ne_1": {
       "frame": {
-        "x": 1666,
-        "y": 1097,
+        "x": 520,
+        "y": 1252,
         "w": 127,
         "h": 147
       },
@@ -2882,8 +3074,8 @@
     },
     "romans_swordsman_r2_death_ne_2": {
       "frame": {
-        "x": 1801,
-        "y": 1097,
+        "x": 655,
+        "y": 1252,
         "w": 121,
         "h": 147
       },
@@ -2906,17 +3098,17 @@
     },
     "romans_swordsman_r4_crouch_se_2": {
       "frame": {
-        "x": 8,
+        "x": 784,
         "y": 1252,
-        "w": 127,
+        "w": 128,
         "h": 147
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 26,
+        "x": 25,
         "y": 31,
-        "w": 127,
+        "w": 128,
         "h": 147
       },
       "sourceSize": {
@@ -2930,17 +3122,17 @@
     },
     "romans_swordsman_walk_n_10": {
       "frame": {
-        "x": 143,
+        "x": 920,
         "y": 1252,
-        "w": 120,
+        "w": 119,
         "h": 147
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 25,
+        "x": 26,
         "y": 30,
-        "w": 120,
+        "w": 119,
         "h": 147
       },
       "sourceSize": {
@@ -2954,7 +3146,7 @@
     },
     "romans_swordsman_walk_n_2": {
       "frame": {
-        "x": 271,
+        "x": 1047,
         "y": 1252,
         "w": 119,
         "h": 147
@@ -2978,7 +3170,7 @@
     },
     "romans_swordsman_walk_n_4": {
       "frame": {
-        "x": 398,
+        "x": 1174,
         "y": 1252,
         "w": 119,
         "h": 147
@@ -3002,33 +3194,9 @@
     },
     "romans_swordsman_walk_n_8": {
       "frame": {
-        "x": 525,
+        "x": 1301,
         "y": 1252,
-        "w": 120,
-        "h": 147
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 25,
-        "y": 30,
-        "w": 120,
-        "h": 147
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_swordsman_walk_ne_10": {
-      "frame": {
-        "x": 653,
-        "y": 1252,
-        "w": 121,
+        "w": 119,
         "h": 147
       },
       "rotated": false,
@@ -3036,31 +3204,7 @@
       "spriteSourceSize": {
         "x": 26,
         "y": 30,
-        "w": 121,
-        "h": 147
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_swordsman_walk_ne_8": {
-      "frame": {
-        "x": 782,
-        "y": 1252,
-        "w": 121,
-        "h": 147
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 30,
-        "w": 121,
+        "w": 119,
         "h": 147
       },
       "sourceSize": {
@@ -3074,7 +3218,7 @@
     },
     "romans_swordsman_work_ne_2": {
       "frame": {
-        "x": 911,
+        "x": 1428,
         "y": 1252,
         "w": 119,
         "h": 147
@@ -3098,7 +3242,7 @@
     },
     "romans_swordsman_work_ne_3": {
       "frame": {
-        "x": 1038,
+        "x": 1555,
         "y": 1252,
         "w": 119,
         "h": 147
@@ -3122,7 +3266,7 @@
     },
     "romans_woodcutter_crouch_ne_2": {
       "frame": {
-        "x": 1165,
+        "x": 1682,
         "y": 1252,
         "w": 119,
         "h": 147
@@ -3146,7 +3290,7 @@
     },
     "romans_woodcutter_walk_n_0": {
       "frame": {
-        "x": 1292,
+        "x": 1809,
         "y": 1252,
         "w": 119,
         "h": 147
@@ -3170,8 +3314,8 @@
     },
     "romans_woodcutter_walk_n_6": {
       "frame": {
-        "x": 1419,
-        "y": 1252,
+        "x": 8,
+        "y": 1407,
         "w": 119,
         "h": 147
       },
@@ -3194,8 +3338,8 @@
     },
     "romans_woodcutter_work_se_7": {
       "frame": {
-        "x": 1546,
-        "y": 1252,
+        "x": 135,
+        "y": 1407,
         "w": 119,
         "h": 147
       },
@@ -3216,10 +3360,10 @@
         "y": 0.89
       }
     },
-    "romans_archer_idle_se_3": {
+    "romans_archer_r1_crouch_ne_1": {
       "frame": {
-        "x": 1673,
-        "y": 1252,
+        "x": 262,
+        "y": 1407,
         "w": 119,
         "h": 146
       },
@@ -3227,7 +3371,31 @@
       "trimmed": true,
       "spriteSourceSize": {
         "x": 26,
-        "y": 31,
+        "y": 32,
+        "w": 119,
+        "h": 146
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_archer_r1_crouch_ne_3": {
+      "frame": {
+        "x": 389,
+        "y": 1407,
+        "w": 119,
+        "h": 146
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 32,
         "w": 119,
         "h": 146
       },
@@ -3242,8 +3410,8 @@
     },
     "romans_archer_r1_crouch_se_0": {
       "frame": {
-        "x": 1800,
-        "y": 1252,
+        "x": 516,
+        "y": 1407,
         "w": 119,
         "h": 146
       },
@@ -3264,9 +3432,33 @@
         "y": 0.89
       }
     },
+    "romans_archer_r1_idle_se_1": {
+      "frame": {
+        "x": 643,
+        "y": 1407,
+        "w": 119,
+        "h": 146
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 32,
+        "w": 119,
+        "h": 146
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
     "romans_archer_r1_walk_n_0": {
       "frame": {
-        "x": 8,
+        "x": 770,
         "y": 1407,
         "w": 119,
         "h": 146
@@ -3290,7 +3482,7 @@
     },
     "romans_archer_r1_walk_n_6": {
       "frame": {
-        "x": 135,
+        "x": 897,
         "y": 1407,
         "w": 119,
         "h": 146
@@ -3314,7 +3506,7 @@
     },
     "romans_archer_r1_walk_ne_1": {
       "frame": {
-        "x": 262,
+        "x": 1024,
         "y": 1407,
         "w": 119,
         "h": 146
@@ -3338,7 +3530,7 @@
     },
     "romans_archer_r1_walk_ne_5": {
       "frame": {
-        "x": 389,
+        "x": 1151,
         "y": 1407,
         "w": 119,
         "h": 146
@@ -3362,7 +3554,7 @@
     },
     "romans_archer_r1_walk_ne_6": {
       "frame": {
-        "x": 516,
+        "x": 1278,
         "y": 1407,
         "w": 119,
         "h": 146
@@ -3372,30 +3564,6 @@
       "spriteSourceSize": {
         "x": 26,
         "y": 31,
-        "w": 119,
-        "h": 146
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_archer_r2_walk_s_0": {
-      "frame": {
-        "x": 643,
-        "y": 1407,
-        "w": 119,
-        "h": 146
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 28,
         "w": 119,
         "h": 146
       },
@@ -3410,7 +3578,7 @@
     },
     "romans_archer_r2_walk_s_5": {
       "frame": {
-        "x": 770,
+        "x": 1405,
         "y": 1407,
         "w": 119,
         "h": 146
@@ -3420,30 +3588,6 @@
       "spriteSourceSize": {
         "x": 26,
         "y": 29,
-        "w": 119,
-        "h": 146
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_archer_r2_walk_s_6": {
-      "frame": {
-        "x": 897,
-        "y": 1407,
-        "w": 119,
-        "h": 146
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 28,
         "w": 119,
         "h": 146
       },
@@ -3457,102 +3601,6 @@
       }
     },
     "romans_archer_r2_walk_se_3": {
-      "frame": {
-        "x": 1024,
-        "y": 1407,
-        "w": 119,
-        "h": 146
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 31,
-        "w": 119,
-        "h": 146
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_archer_r2_walk_se_5": {
-      "frame": {
-        "x": 1151,
-        "y": 1407,
-        "w": 119,
-        "h": 146
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 29,
-        "w": 119,
-        "h": 146
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_archer_r4_crouch_se_2": {
-      "frame": {
-        "x": 1278,
-        "y": 1407,
-        "w": 119,
-        "h": 146
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 34,
-        "w": 119,
-        "h": 146
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_archer_walk_n_1": {
-      "frame": {
-        "x": 1405,
-        "y": 1407,
-        "w": 119,
-        "h": 146
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 31,
-        "w": 119,
-        "h": 146
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_archer_walk_n_7": {
       "frame": {
         "x": 1532,
         "y": 1407,
@@ -3576,10 +3624,106 @@
         "y": 0.89
       }
     },
-    "romans_archer_walk_ne_11": {
+    "romans_archer_r2_walk_se_5": {
       "frame": {
         "x": 1659,
         "y": 1407,
+        "w": 119,
+        "h": 146
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 29,
+        "w": 119,
+        "h": 146
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_archer_r4_crouch_se_2": {
+      "frame": {
+        "x": 1786,
+        "y": 1407,
+        "w": 119,
+        "h": 146
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 34,
+        "w": 119,
+        "h": 146
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_archer_walk_n_1": {
+      "frame": {
+        "x": 1913,
+        "y": 1407,
+        "w": 119,
+        "h": 146
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 31,
+        "w": 119,
+        "h": 146
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_archer_walk_n_7": {
+      "frame": {
+        "x": 8,
+        "y": 1562,
+        "w": 119,
+        "h": 146
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 31,
+        "w": 119,
+        "h": 146
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_archer_walk_ne_11": {
+      "frame": {
+        "x": 135,
+        "y": 1562,
         "w": 119,
         "h": 146
       },
@@ -3602,8 +3746,8 @@
     },
     "romans_archer_walk_ne_7": {
       "frame": {
-        "x": 1786,
-        "y": 1407,
+        "x": 262,
+        "y": 1562,
         "w": 119,
         "h": 146
       },
@@ -3626,8 +3770,8 @@
     },
     "romans_builder_crouch_ne_1": {
       "frame": {
-        "x": 1913,
-        "y": 1407,
+        "x": 389,
+        "y": 1562,
         "w": 119,
         "h": 146
       },
@@ -3650,8 +3794,8 @@
     },
     "romans_builder_crouch_ne_3": {
       "frame": {
-        "x": 8,
-        "y": 1561,
+        "x": 516,
+        "y": 1562,
         "w": 119,
         "h": 146
       },
@@ -3674,8 +3818,8 @@
     },
     "romans_builder_crouch_se_0": {
       "frame": {
-        "x": 135,
-        "y": 1561,
+        "x": 643,
+        "y": 1562,
         "w": 121,
         "h": 146
       },
@@ -3698,8 +3842,8 @@
     },
     "romans_builder_death_ne_0": {
       "frame": {
-        "x": 264,
-        "y": 1561,
+        "x": 772,
+        "y": 1562,
         "w": 119,
         "h": 146
       },
@@ -3722,8 +3866,8 @@
     },
     "romans_builder_walk_n_0": {
       "frame": {
-        "x": 391,
-        "y": 1561,
+        "x": 899,
+        "y": 1562,
         "w": 119,
         "h": 146
       },
@@ -3746,8 +3890,8 @@
     },
     "romans_builder_walk_n_6": {
       "frame": {
-        "x": 518,
-        "y": 1561,
+        "x": 1026,
+        "y": 1562,
         "w": 119,
         "h": 146
       },
@@ -3770,8 +3914,80 @@
     },
     "romans_builder_walk_ne_0": {
       "frame": {
-        "x": 645,
-        "y": 1561,
+        "x": 1153,
+        "y": 1562,
+        "w": 119,
+        "h": 146
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 30,
+        "w": 119,
+        "h": 146
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_builder_walk_ne_1": {
+      "frame": {
+        "x": 1280,
+        "y": 1562,
+        "w": 119,
+        "h": 146
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 30,
+        "w": 119,
+        "h": 146
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_builder_walk_ne_3": {
+      "frame": {
+        "x": 1407,
+        "y": 1562,
+        "w": 119,
+        "h": 146
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 29,
+        "w": 119,
+        "h": 146
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_builder_walk_ne_5": {
+      "frame": {
+        "x": 1534,
+        "y": 1562,
         "w": 119,
         "h": 146
       },
@@ -3794,8 +4010,8 @@
     },
     "romans_builder_work_ne_2": {
       "frame": {
-        "x": 772,
-        "y": 1561,
+        "x": 1661,
+        "y": 1562,
         "w": 119,
         "h": 146
       },
@@ -3818,8 +4034,8 @@
     },
     "romans_builder_work_ne_3": {
       "frame": {
-        "x": 899,
-        "y": 1561,
+        "x": 1788,
+        "y": 1562,
         "w": 119,
         "h": 146
       },
@@ -3842,8 +4058,8 @@
     },
     "romans_builder_work_se_0": {
       "frame": {
-        "x": 1026,
-        "y": 1561,
+        "x": 1915,
+        "y": 1562,
         "w": 119,
         "h": 146
       },
@@ -3866,8 +4082,8 @@
     },
     "romans_builder_work_se_5": {
       "frame": {
-        "x": 1153,
-        "y": 1561,
+        "x": 8,
+        "y": 1716,
         "w": 119,
         "h": 146
       },
@@ -3890,8 +4106,8 @@
     },
     "romans_farmer_crouch_ne_0": {
       "frame": {
-        "x": 1280,
-        "y": 1561,
+        "x": 135,
+        "y": 1716,
         "w": 119,
         "h": 146
       },
@@ -3914,8 +4130,8 @@
     },
     "romans_farmer_crouch_ne_2": {
       "frame": {
-        "x": 1407,
-        "y": 1561,
+        "x": 262,
+        "y": 1716,
         "w": 119,
         "h": 146
       },
@@ -3938,8 +4154,8 @@
     },
     "romans_farmer_idle_ne_0": {
       "frame": {
-        "x": 1534,
-        "y": 1561,
+        "x": 389,
+        "y": 1716,
         "w": 119,
         "h": 146
       },
@@ -3962,8 +4178,8 @@
     },
     "romans_farmer_idle_ne_2": {
       "frame": {
-        "x": 1661,
-        "y": 1561,
+        "x": 516,
+        "y": 1716,
         "w": 119,
         "h": 146
       },
@@ -3984,19 +4200,43 @@
         "y": 0.89
       }
     },
-    "romans_farmer_idle_ne_3": {
+    "romans_farmer_idle_se_0": {
       "frame": {
-        "x": 1788,
-        "y": 1561,
-        "w": 119,
+        "x": 643,
+        "y": 1716,
+        "w": 142,
         "h": 146
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
         "x": 26,
-        "y": 29,
-        "w": 119,
+        "y": 32,
+        "w": 142,
+        "h": 146
+      },
+      "sourceSize": {
+        "w": 168,
+        "h": 180
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.89
+      }
+    },
+    "romans_farmer_idle_se_2": {
+      "frame": {
+        "x": 793,
+        "y": 1716,
+        "w": 142,
+        "h": 146
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 26,
+        "y": 32,
+        "w": 142,
         "h": 146
       },
       "sourceSize": {
@@ -4010,8 +4250,8 @@
     },
     "romans_farmer_idle_se_3": {
       "frame": {
-        "x": 8,
-        "y": 1715,
+        "x": 943,
+        "y": 1716,
         "w": 142,
         "h": 146
       },
@@ -4034,8 +4274,8 @@
     },
     "romans_farmer_walk_n_0": {
       "frame": {
-        "x": 158,
-        "y": 1715,
+        "x": 1093,
+        "y": 1716,
         "w": 130,
         "h": 146
       },
@@ -4058,8 +4298,8 @@
     },
     "romans_farmer_walk_n_6": {
       "frame": {
-        "x": 296,
-        "y": 1715,
+        "x": 1231,
+        "y": 1716,
         "w": 130,
         "h": 146
       },
@@ -4080,34 +4320,10 @@
         "y": 0.89
       }
     },
-    "romans_geologist_idle_ne_1": {
-      "frame": {
-        "x": 434,
-        "y": 1715,
-        "w": 119,
-        "h": 146
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 29,
-        "w": 119,
-        "h": 146
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
     "romans_geologist_walk_e_10": {
       "frame": {
-        "x": 561,
-        "y": 1715,
+        "x": 1369,
+        "y": 1716,
         "w": 119,
         "h": 146
       },
@@ -4130,8 +4346,8 @@
     },
     "romans_geologist_walk_e_8": {
       "frame": {
-        "x": 688,
-        "y": 1715,
+        "x": 1496,
+        "y": 1716,
         "w": 119,
         "h": 146
       },
@@ -4154,8 +4370,8 @@
     },
     "romans_geologist_walk_e_9": {
       "frame": {
-        "x": 815,
-        "y": 1715,
+        "x": 1623,
+        "y": 1716,
         "w": 119,
         "h": 146
       },
@@ -4176,58 +4392,10 @@
         "y": 0.89
       }
     },
-    "romans_geologist_walk_ne_1": {
-      "frame": {
-        "x": 942,
-        "y": 1715,
-        "w": 119,
-        "h": 146
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 29,
-        "w": 119,
-        "h": 146
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_geologist_walk_ne_5": {
-      "frame": {
-        "x": 1069,
-        "y": 1715,
-        "w": 119,
-        "h": 146
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 29,
-        "w": 119,
-        "h": 146
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
     "romans_miner_death_ne_0": {
       "frame": {
-        "x": 1196,
-        "y": 1715,
+        "x": 1750,
+        "y": 1716,
         "w": 119,
         "h": 146
       },
@@ -4250,9 +4418,9 @@
     },
     "romans_miner_death_se_4": {
       "frame": {
-        "x": 1323,
-        "y": 1715,
-        "w": 136,
+        "x": 1877,
+        "y": 1716,
+        "w": 137,
         "h": 146
       },
       "rotated": false,
@@ -4260,7 +4428,7 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 28,
-        "w": 136,
+        "w": 137,
         "h": 146
       },
       "sourceSize": {
@@ -4274,8 +4442,8 @@
     },
     "romans_miner_idle_se_3": {
       "frame": {
-        "x": 1467,
-        "y": 1715,
+        "x": 8,
+        "y": 1870,
         "w": 136,
         "h": 146
       },
@@ -4298,8 +4466,8 @@
     },
     "romans_miner_walk_n_0": {
       "frame": {
-        "x": 1611,
-        "y": 1715,
+        "x": 152,
+        "y": 1870,
         "w": 119,
         "h": 146
       },
@@ -4322,8 +4490,8 @@
     },
     "romans_miner_walk_n_1": {
       "frame": {
-        "x": 1738,
-        "y": 1715,
+        "x": 279,
+        "y": 1870,
         "w": 119,
         "h": 146
       },
@@ -4346,17 +4514,17 @@
     },
     "romans_miner_walk_n_11": {
       "frame": {
-        "x": 1865,
-        "y": 1715,
-        "w": 119,
+        "x": 406,
+        "y": 1870,
+        "w": 120,
         "h": 146
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 26,
+        "x": 25,
         "y": 31,
-        "w": 119,
+        "w": 120,
         "h": 146
       },
       "sourceSize": {
@@ -4370,8 +4538,8 @@
     },
     "romans_miner_walk_n_5": {
       "frame": {
-        "x": 8,
-        "y": 1869,
+        "x": 534,
+        "y": 1870,
         "w": 119,
         "h": 146
       },
@@ -4394,8 +4562,8 @@
     },
     "romans_miner_walk_n_6": {
       "frame": {
-        "x": 135,
-        "y": 1869,
+        "x": 661,
+        "y": 1870,
         "w": 119,
         "h": 146
       },
@@ -4418,8 +4586,8 @@
     },
     "romans_miner_walk_n_7": {
       "frame": {
-        "x": 262,
-        "y": 1869,
+        "x": 788,
+        "y": 1870,
         "w": 119,
         "h": 146
       },
@@ -4442,8 +4610,8 @@
     },
     "romans_miner_walk_ne_11": {
       "frame": {
-        "x": 389,
-        "y": 1869,
+        "x": 915,
+        "y": 1870,
         "w": 119,
         "h": 146
       },
@@ -4466,8 +4634,8 @@
     },
     "romans_miner_walk_ne_7": {
       "frame": {
-        "x": 516,
-        "y": 1869,
+        "x": 1042,
+        "y": 1870,
         "w": 119,
         "h": 146
       },
@@ -4490,8 +4658,8 @@
     },
     "romans_settler_carry_death_se_3": {
       "frame": {
-        "x": 643,
-        "y": 1869,
+        "x": 1169,
+        "y": 1870,
         "w": 128,
         "h": 146
       },
@@ -4514,8 +4682,8 @@
     },
     "romans_settler_carry_walk_n_2": {
       "frame": {
-        "x": 779,
-        "y": 1869,
+        "x": 1305,
+        "y": 1870,
         "w": 119,
         "h": 146
       },
@@ -4538,17 +4706,17 @@
     },
     "romans_settler_carry_walk_n_3": {
       "frame": {
-        "x": 906,
-        "y": 1869,
-        "w": 120,
+        "x": 1432,
+        "y": 1870,
+        "w": 119,
         "h": 146
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 25,
+        "x": 26,
         "y": 31,
-        "w": 120,
+        "w": 119,
         "h": 146
       },
       "sourceSize": {
@@ -4562,8 +4730,8 @@
     },
     "romans_settler_carry_walk_n_4": {
       "frame": {
-        "x": 1034,
-        "y": 1869,
+        "x": 1559,
+        "y": 1870,
         "w": 119,
         "h": 146
       },
@@ -4586,8 +4754,8 @@
     },
     "romans_settler_carry_walk_n_9": {
       "frame": {
-        "x": 1161,
-        "y": 1869,
+        "x": 1686,
+        "y": 1870,
         "w": 119,
         "h": 146
       },
@@ -4610,113 +4778,17 @@
     },
     "romans_settler_carry_walk_ne_9": {
       "frame": {
-        "x": 1288,
-        "y": 1869,
-        "w": 119,
+        "x": 1813,
+        "y": 1870,
+        "w": 118,
         "h": 146
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 26,
+        "x": 27,
         "y": 32,
-        "w": 119,
-        "h": 146
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_settler_death_se_3": {
-      "frame": {
-        "x": 1415,
-        "y": 1869,
-        "w": 128,
-        "h": 146
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 17,
-        "y": 31,
-        "w": 128,
-        "h": 146
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_swordsman_idle_se_3": {
-      "frame": {
-        "x": 1551,
-        "y": 1869,
-        "w": 119,
-        "h": 146
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 32,
-        "w": 119,
-        "h": 146
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_swordsman_r1_crouch_ne_1": {
-      "frame": {
-        "x": 1678,
-        "y": 1869,
-        "w": 120,
-        "h": 146
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 32,
-        "w": 120,
-        "h": 146
-      },
-      "sourceSize": {
-        "w": 168,
-        "h": 180
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.89
-      }
-    },
-    "romans_swordsman_r1_crouch_ne_3": {
-      "frame": {
-        "x": 1806,
-        "y": 1869,
-        "w": 120,
-        "h": 146
-      },
-      "rotated": false,
-      "trimmed": true,
-      "spriteSourceSize": {
-        "x": 26,
-        "y": 32,
-        "w": 120,
+        "w": 118,
         "h": 146
       },
       "sourceSize": {

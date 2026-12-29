@@ -147,7 +147,10 @@
     "AgaveFarm": "agave_farm",
     "Distillery": "distillery",
     "Healer": "healer",
-    "Brewery": "winery"
+    "Brewery": "winery",
+    "DecorSmall": "decor_small",
+    "DecorMedium": "decor_medium",
+    "DecorGrand": "decor_grand"
   },
   "factionBuildingTypeOverrides": {
     "vikings": { "Brewery": "mead_maker" },

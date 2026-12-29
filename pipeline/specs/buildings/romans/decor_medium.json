@@ -6,18 +6,18 @@
   "footprintTiles": 1,
   "archetype": "decor_medium",
   "customMesh": null,
-  "constructionStages": [],
+  "constructionStages": [1, 2, 3],
   "params": {
     "baseWidth": 0.68,
     "baseDepth": 0.68,
-    "wallHeight": 0.92,
+    "wallHeight": 1.48,
     "roofHeight": 0.0,
     "roofOverhang": 0.0,
     "roofStyle": "flat_crenel",
     "scaleMul": 1.0
   },
   "props": [
-    "ionic_column"
+    "roman_obelisk"
   ],
   "mechanism": {
     "kind": "none"

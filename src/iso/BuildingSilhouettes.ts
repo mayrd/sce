@@ -188,8 +188,37 @@ export const BUILDING_SILHOUETTES: Readonly<Record<string, BuildingSilhouette>> 
   incas_agave: { frameW: 120, frameH: 114, contentTop: 23, contentBottom: 112, bands: [[-18.5, 17.5], [-36.5, 35.5], [-52, 51], [-46, 48], [-34, 34], [-30, 32], [-18, 23.5], [-3.5, 18]] },
 };
 
+const DECOR_SMALL_SILHOUETTE: BuildingSilhouette = {
+  frameW: 68,
+  frameH: 72,
+  contentTop: 14,
+  contentBottom: 66,
+  bands: [[-24, 24], [-22, 22], [-18, 18], [-15, 15], [-14, 14], [-13, 13], [-10, 10], [-7, 7]],
+};
+
+const DECOR_MEDIUM_SILHOUETTE: BuildingSilhouette = {
+  frameW: 80,
+  frameH: 92,
+  contentTop: 10,
+  contentBottom: 84,
+  bands: [[-26, 26], [-22, 22], [-16, 16], [-11, 11], [-10, 10], [-8, 8], [-6, 6], [-4, 4]],
+};
+
+const DECOR_GRAND_SILHOUETTE: BuildingSilhouette = {
+  frameW: 100,
+  frameH: 102,
+  contentTop: 10,
+  contentBottom: 94,
+  bands: [[-38, 38], [-36, 36], [-34, 34], [-34, 34], [-35, 35], [-34, 34], [-28, 28], [-14, 14]],
+};
+
 export function getBuildingSilhouette(key: string): BuildingSilhouette {
-  return BUILDING_SILHOUETTES[key] ?? DEFAULT_SILHOUETTE;
+  const exact = BUILDING_SILHOUETTES[key];
+  if (exact) return exact;
+  if (key.endsWith('_decor_small')) return DECOR_SMALL_SILHOUETTE;
+  if (key.endsWith('_decor_medium')) return DECOR_MEDIUM_SILHOUETTE;
+  if (key.endsWith('_decor_grand')) return DECOR_GRAND_SILHOUETTE;
+  return DEFAULT_SILHOUETTE;
 }
 
 export function sampleSilhouetteSpan(
@@ -548,6 +577,12 @@ export function buildingSpriteSuffix(kind: BuildingType): string {
       return 'barracks';
     case BuildingType.Healer:
       return 'healer';
+    case BuildingType.DecorSmall:
+      return 'decor_small';
+    case BuildingType.DecorMedium:
+      return 'decor_medium';
+    case BuildingType.DecorGrand:
+      return 'decor_grand';
     default:
       return 'residence_s';
   }

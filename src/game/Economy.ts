@@ -5,7 +5,7 @@
  * Fully migrated from engine/src/economy.rs
  */
 
-import { BuildingType, ResourceType, RESOURCE_COUNT, ALL_RESOURCES, buildCost, buildingInputs, buildingOutputs, productionInterval, requiresSettler, buildTime, maxHp, maxSettlers, CostItem, garrisonCapacity, buildingCategory, BuildingCategory, ProdIO } from '../economy/types';
+import { BuildingType, ResourceType, RESOURCE_COUNT, ALL_RESOURCES, buildCost, buildingInputs, buildingOutputs, productionInterval, requiresSettler, buildTime, maxHp, maxSettlers, CostItem, garrisonCapacity, buildingCategory, BuildingCategory, ProdIO, isDecorationBuilding, decorationCombatBonusForBuilding } from '../economy/types';
 import { BlockedLandmark, hasBuildingCorridorClearance } from './BuildCapabilities';
 import { Map as GameMap } from './Map';
 import { LogisticsManager } from './Logistics';
@@ -76,6 +76,8 @@ export interface BuildingData {
   housingSpawnCursor?: number;
   /** Original faction architectural style preserved across captures (e.g. 'romans', 'vikings'). */
   visualNation?: string;
+  /** True when an outdoor harvester (Woodcutter, Stonecutter, Fisherman, Farm, Forester) has no valid target in range. */
+  noWorkSite?: boolean;
 }
 
 /** Resolve the architectural nation key for rendering/hit-testing a building (keeps original style after capture). */
@@ -144,7 +146,7 @@ export class Economy {
   /** Base storage capacity without any StorageYard buildings. */
   static readonly BASE_STORAGE = 50;
   /** Internal warehouse capacity of each Castle building (holds full starting stockpile plus early surplus). */
-  static readonly CASTLE_STORAGE_CAPACITY = 200;
+  static readonly CASTLE_STORAGE_CAPACITY = 1000;
   /** Slots inside Castle kept exclusively for soldier promotion goods (Gold, Wine, Mead, Tequila). */
   static readonly CASTLE_PROMO_RESERVE = 16;
   /** Additional storage capacity per completed StorageYard building. */
@@ -469,7 +471,7 @@ export class Economy {
       76: 'donkey_ranch', 77: 'trojan_farm', 78: 'marketplace', 79: 'landing_dock',
       80: 'vineyard', 81: 'storage_yard', 82: 'small_residence', 83: 'medium_residence',
       84: 'large_residence', 85: 'small_temple', 86: 'large_temple', 87: 'sheep_ranch',
-      88: 'brewery', 89: 'winery',
+      88: 'brewery', 89: 'winery', 90: 'decor_small', 91: 'decor_medium', 92: 'decor_grand',
     };
     return typeMap[kind as number] || `building_${kind}`;
   }
@@ -1327,9 +1329,23 @@ export class Economy {
 
   private recalculateCombatStrength(): void {
     const goldBars = this.getResource(ResourceType.Gold);
-    const monumentCount = this.buildings.filter(b => buildingCategory(b.kind) === BuildingCategory.Unique).length;
+    const monumentCount = this.buildings.filter(
+      b => buildingCategory(b.kind) === BuildingCategory.Unique && !isDecorationBuilding(b.kind),
+    ).length;
+    let builtDecorBonus = 0;
+    for (const b of this.buildings) {
+      if (
+        b.ownerId === 1 &&
+        b.hp > 0 &&
+        b.constructionProgress >= 1.0 &&
+        isDecorationBuilding(b.kind)
+      ) {
+        builtDecorBonus += decorationCombatBonusForBuilding(b.kind);
+      }
+    }
 
-    this.combatStrength = Math.floor(goldBars / 10) + monumentCount * 2 + this.decorationCombatBonus;
+    this.combatStrength =
+      Math.floor(goldBars / 10) + monumentCount * 2 + builtDecorBonus + this.decorationCombatBonus;
   }
 
   // ── Nation.json Override Helpers ──────────────────────────────────

@@ -54,9 +54,19 @@ PROFILES: Tuple[MaterialProfile, ...] = (
     MaterialProfile("thatch_golden", 2.8, 0.92, 0.10, 0.25, 48.0, 0.03, 0.0, 0.98, 1.12, 1.12),
     MaterialProfile("iron_forged", 1.8, 0.36, 0.18, 0.35, 46.0, 0.04, 0.15, 1.04, 1.08, 1.0),
     MaterialProfile("cloth_canvas_sail", 1.1, 0.88, 0.06, 0.35, 50.0, 0.04, 0.0, 1.00, 1.02, 1.0),
-    MaterialProfile("cloth_player_tunic", 0.20, 0.90, 0.04, 0.70, 48.0, 0.06, 1.0, 1.04, 0.65, 1.0, 1.8),
+    MaterialProfile("cloth_player_tunic", 0.55, 0.92, 0.06, 0.55, 48.0, 0.06, 1.0, 1.00, 0.85, 1.0, 0.55),
     MaterialProfile("roman_rock_cliff", 3.6, 0.90, 0.14, 0.28, 46.0, 0.06, 0.0, 0.96, 1.16, 1.06),
     MaterialProfile("cloth_burlap_sack", 2.6, 0.94, 0.08, 0.25, 48.0, 0.05, 0.0, 0.92, 1.16, 1.12),
+    MaterialProfile("leather_roman_dark", 2.4, 0.72, 0.14, 0.25, 48.0, 0.05, 0.0, 0.94, 1.14, 1.12),
+    MaterialProfile("leather_roman_tan", 2.1, 0.78, 0.12, 0.25, 48.0, 0.05, 0.0, 0.96, 1.12, 1.14),
+    MaterialProfile("cloth_linen_warm", 1.8, 0.90, 0.08, 0.28, 48.0, 0.05, 0.0, 0.98, 1.10, 1.06),
+    MaterialProfile("cloth_wool_dyed", 2.0, 0.92, 0.08, 0.30, 48.0, 0.05, 0.45, 1.00, 1.10, 1.00),
+    MaterialProfile("straw_woven_hat", 2.8, 0.88, 0.12, 0.24, 48.0, 0.05, 0.0, 0.96, 1.14, 1.12),
+    MaterialProfile("metal_roman_steel", 2.2, 0.46, 0.16, 0.30, 46.0, 0.05, 0.0, 0.96, 1.14, 1.04),
+    MaterialProfile("metal_roman_bronze", 2.2, 0.42, 0.16, 0.28, 46.0, 0.05, 0.0, 0.96, 1.14, 1.12),
+    MaterialProfile("metal_roman_gold", 2.5, 0.38, 0.16, 0.26, 46.0, 0.05, 0.0, 0.96, 1.16, 1.10),
+    MaterialProfile("armor_roman_scale", 3.0, 0.48, 0.16, 0.28, 46.0, 0.0, 0.20, 0.96, 1.16, 1.02),
+    MaterialProfile("hair_painterly", 2.2, 0.84, 0.10, 0.28, 48.0, 0.05, 0.35, 1.00, 1.14, 1.00),
 )
 
 
@@ -165,12 +175,12 @@ def process_material(profile: MaterialProfile) -> bool:
             mode="wrap",
         )
 
-    # Keep player tunic soft, bright, neutral & moiré-free so all 10 runtime colors stay vivid without shimmer
+    # Keep player tunic soft, neutral & moiré-free with enough midtone depth so folds & weave stay crisp across all 10 runtime colors
     if profile.name == "cloth_player_tunic":
         lum = toned[..., 0]
         lum_norm = np.clip((lum - lum.min()) / max(1.0, lum.max() - lum.min()), 0.0, 1.0)
-        # Soft matte painterly weave mapped gently into [212..246]
-        v = 212.0 + lum_norm * 34.0
+        # Soft matte painterly weave mapped cleanly into [170..236]
+        v = 170.0 + lum_norm * 66.0
         toned = np.stack([v, v, v], axis=-1)
 
     luma = 0.299 * toned[..., 0] + 0.587 * toned[..., 1] + 0.114 * toned[..., 2]

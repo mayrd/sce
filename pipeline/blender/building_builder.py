@@ -69,6 +69,7 @@ from roman_buildings_industry import (
 )
 from roman_buildings_military import (
     build_barracks,
+    build_decor_construction_stage,
     build_decor_grand,
     build_decor_medium,
     build_decor_small,
@@ -248,11 +249,40 @@ def build_roman_building(
         "rock": m_rock,
         "rock_cliff": m_rock,
         "rock_dark": m_rock_dark,
+        "marble_carved": mats.textured(
+            "plaster",
+            uv_scale=2.2,
+            roughness_mul=0.72,
+            bump_strength=0.45,
+            tint_rgb=(0.97, 0.93, 0.85),
+            use_uv=False,
+            weather_z=0.32,
+            macro_var=0.14,
+        ),
+        "travertine": mats.textured(
+            "stone",
+            uv_scale=2.1,
+            roughness_mul=0.84,
+            bump_strength=0.68,
+            tint_rgb=(0.95, 0.90, 0.81),
+            use_uv=False,
+            weather_z=0.34,
+            macro_var=0.15,
+        ),
+        "bronze_gilt": mats.solid(
+            "bronze_gilt",
+            (0.85, 0.62, 0.24),
+            roughness=0.28,
+            metallic=0.88,
+            noise_var=0.07,
+        ),
     }
 
     if stage in ("build_1", "build_2", "build_3"):
         if arch == "mine":
             build_mine_construction_stage(col, w, d, stage, m_dict)
+        elif arch in ("decor_small", "decor_medium", "decor_grand"):
+            build_decor_construction_stage(col, arch, stage, m_dict)
         else:
             _build_construction_stage(col, w, d, wh, rh, stage, m_yard_rural, m_stone, m_plaster, m_timber, m_planks, m_roof, m_earth, m_fol_dark)
         return col, sockets

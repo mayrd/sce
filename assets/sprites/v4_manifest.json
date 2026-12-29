@@ -8,31 +8,31 @@
           "name": "buildings_romans_v4_0_atlas",
           "json": "/sprites/buildings_romans_v4_0_atlas.json",
           "image": "/sprites/buildings_romans_v4_0_atlas.webp",
-          "bytes": 856138,
+          "bytes": 870690,
           "quality": 88,
           "width": 2044,
           "height": 2048,
-          "frameCount": 40
+          "frameCount": 41
         },
         {
           "name": "buildings_romans_v4_1_atlas",
           "json": "/sprites/buildings_romans_v4_1_atlas.json",
           "image": "/sprites/buildings_romans_v4_1_atlas.webp",
-          "bytes": 995914,
+          "bytes": 994082,
           "quality": 88,
-          "width": 2048,
-          "height": 2048,
-          "frameCount": 62
+          "width": 2016,
+          "height": 2036,
+          "frameCount": 53
         },
         {
           "name": "buildings_romans_v4_2_atlas",
           "json": "/sprites/buildings_romans_v4_2_atlas.json",
           "image": "/sprites/buildings_romans_v4_2_atlas.webp",
-          "bytes": 321354,
+          "bytes": 437552,
           "quality": 88,
-          "width": 1904,
-          "height": 816,
-          "frameCount": 35
+          "width": 2040,
+          "height": 972,
+          "frameCount": 52
         }
       ],
       "unitShards": [
@@ -40,126 +40,126 @@
           "name": "units_romans_v4_0_atlas",
           "json": "/sprites/units_romans_v4_0_atlas.json",
           "image": "/sprites/units_romans_v4_0_atlas.webp",
-          "bytes": 1326576,
+          "bytes": 1377768,
           "quality": 88,
-          "width": 1992,
+          "width": 2000,
           "height": 2048,
           "frameCount": 180,
           "tunicJson": "/sprites/units_romans_v4_0_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_0_tunic_atlas.webp",
-          "tunicBytes": 529772,
+          "tunicBytes": 588200,
           "tunicQuality": 88
         },
         {
           "name": "units_romans_v4_1_atlas",
           "json": "/sprites/units_romans_v4_1_atlas.json",
           "image": "/sprites/units_romans_v4_1_atlas.webp",
-          "bytes": 1344512,
+          "bytes": 1363306,
           "quality": 88,
-          "width": 2044,
+          "width": 2040,
           "height": 2016,
           "frameCount": 181,
           "tunicJson": "/sprites/units_romans_v4_1_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_1_tunic_atlas.webp",
-          "tunicBytes": 496192,
+          "tunicBytes": 546398,
           "tunicQuality": 88
         },
         {
           "name": "units_romans_v4_2_atlas",
           "json": "/sprites/units_romans_v4_2_atlas.json",
           "image": "/sprites/units_romans_v4_2_atlas.webp",
-          "bytes": 1343312,
+          "bytes": 1359894,
           "quality": 88,
           "width": 2048,
           "height": 2048,
-          "frameCount": 197,
+          "frameCount": 196,
           "tunicJson": "/sprites/units_romans_v4_2_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_2_tunic_atlas.webp",
-          "tunicBytes": 478766,
+          "tunicBytes": 517330,
           "tunicQuality": 88
         },
         {
           "name": "units_romans_v4_3_atlas",
           "json": "/sprites/units_romans_v4_3_atlas.json",
           "image": "/sprites/units_romans_v4_3_atlas.webp",
-          "bytes": 1296564,
+          "bytes": 1341590,
           "quality": 88,
           "width": 2044,
           "height": 2048,
-          "frameCount": 197,
+          "frameCount": 201,
           "tunicJson": "/sprites/units_romans_v4_3_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_3_tunic_atlas.webp",
-          "tunicBytes": 404950,
+          "tunicBytes": 423366,
           "tunicQuality": 88
         },
         {
           "name": "units_romans_v4_4_atlas",
           "json": "/sprites/units_romans_v4_4_atlas.json",
           "image": "/sprites/units_romans_v4_4_atlas.webp",
-          "bytes": 1229864,
+          "bytes": 1300790,
           "quality": 88,
           "width": 2044,
           "height": 2032,
-          "frameCount": 197,
+          "frameCount": 200,
           "tunicJson": "/sprites/units_romans_v4_4_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_4_tunic_atlas.webp",
-          "tunicBytes": 376788,
+          "tunicBytes": 395488,
           "tunicQuality": 88
         },
         {
           "name": "units_romans_v4_5_atlas",
           "json": "/sprites/units_romans_v4_5_atlas.json",
           "image": "/sprites/units_romans_v4_5_atlas.webp",
-          "bytes": 1207102,
+          "bytes": 1251668,
           "quality": 88,
           "width": 2048,
           "height": 2004,
           "frameCount": 199,
           "tunicJson": "/sprites/units_romans_v4_5_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_5_tunic_atlas.webp",
-          "tunicBytes": 334430,
+          "tunicBytes": 361504,
           "tunicQuality": 88
         },
         {
           "name": "units_romans_v4_6_atlas",
           "json": "/sprites/units_romans_v4_6_atlas.json",
           "image": "/sprites/units_romans_v4_6_atlas.webp",
-          "bytes": 1208374,
+          "bytes": 1251894,
           "quality": 88,
           "width": 2048,
-          "height": 2024,
+          "height": 2028,
           "frameCount": 202,
           "tunicJson": "/sprites/units_romans_v4_6_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_6_tunic_atlas.webp",
-          "tunicBytes": 339482,
+          "tunicBytes": 362380,
           "tunicQuality": 88
         },
         {
           "name": "units_romans_v4_7_atlas",
           "json": "/sprites/units_romans_v4_7_atlas.json",
           "image": "/sprites/units_romans_v4_7_atlas.webp",
-          "bytes": 1269698,
+          "bytes": 1300886,
           "quality": 88,
           "width": 2048,
           "height": 2048,
           "frameCount": 211,
           "tunicJson": "/sprites/units_romans_v4_7_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_7_tunic_atlas.webp",
-          "tunicBytes": 396160,
+          "tunicBytes": 412796,
           "tunicQuality": 88
         },
         {
           "name": "units_romans_v4_8_atlas",
           "json": "/sprites/units_romans_v4_8_atlas.json",
           "image": "/sprites/units_romans_v4_8_atlas.webp",
-          "bytes": 984888,
+          "bytes": 975798,
           "quality": 88,
-          "width": 2040,
-          "height": 1676,
-          "frameCount": 172,
+          "width": 2032,
+          "height": 1652,
+          "frameCount": 166,
           "tunicJson": "/sprites/units_romans_v4_8_tunic_atlas.json",
           "tunicImage": "/sprites/units_romans_v4_8_tunic_atlas.webp",
-          "tunicBytes": 324168,
+          "tunicBytes": 328364,
           "tunicQuality": 88
         }
       ]
@@ -405,23 +405,35 @@
     },
     "romans_decor_grand": {
       "faction": "romans",
-      "stages": [],
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
       "sockets": {
-        "roofRidgeY": -51.8
+        "roofRidgeY": -61.9
       }
     },
     "romans_decor_medium": {
       "faction": "romans",
-      "stages": [],
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
       "sockets": {
-        "roofRidgeY": -48.5
+        "roofRidgeY": -61.9
       }
     },
     "romans_decor_small": {
       "faction": "romans",
-      "stages": [],
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
       "sockets": {
-        "roofRidgeY": -29.8
+        "roofRidgeY": -42.2
       }
     },
     "romans_farm": {
