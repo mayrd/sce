@@ -64,6 +64,7 @@ import {
   getGroundWareSlotOffset,
   getSettlerRoleSpec,
   mixRgbHex,
+  resolveRankedUnitRole,
   resolveSettlerRole,
   resolveUnitDeathFrame,
   resolveUnitV4Dir4,
@@ -1553,8 +1554,16 @@ export class IsoWorldRenderer {
         activeCue !== 'none'
           ? pose.wareVisibleDuringAction
           : Boolean(u.carrying) || idleUsesCarryPosture;
+      const isRankedSoldier =
+        u.kind === UnitKind.Swordsman ||
+        u.kind === UnitKind.Bowman ||
+        u.kind === UnitKind.SquadLeader;
+      const unitRank = isRankedSoldier ? u.rank : 0;
       const unitNation = spriteNationKey(loop.seatNations[u.ownerId] ?? 'romans');
-      const v4Role = resolveSettlerRole(u.kind, visualCarrying, effectiveTool);
+      const v4Role = resolveRankedUnitRole(
+        resolveSettlerRole(u.kind, visualCarrying, effectiveTool),
+        unitRank,
+      );
       const isV4UnitRole = hasV4Unit(unitNation, v4Role);
       const v4Dir4 = resolveUnitV4Dir4(pose.backFacing);
       const deathFrameV4 = isDying && u.dyingTimer !== null ? resolveUnitDeathFrame(u.dyingTimer) : undefined;
@@ -1584,8 +1593,8 @@ export class IsoWorldRenderer {
         v4Dir4,
         isDying,
         deathFrameV4,
+        unitRank,
       );
-      const isRankedSoldier = u.kind === UnitKind.Swordsman || u.kind === UnitKind.Bowman;
       const rankSpec = isRankedSoldier ? getSoldierRankSpec(u.rank) : null;
       const rankScale = rankSpec ? rankSpec.visualScale : 1;
       const unitScale = UNIT_WORLD_SCALE * rankScale;
@@ -1629,9 +1638,9 @@ export class IsoWorldRenderer {
         uSp.rotation += fishingPose.bodyLeanRad;
       }
 
-      // Progressive S2×S4 visual rank regalia (richer appearance per rank 1..4)
+      // Progressive S2×S4 visual rank regalia (pips/crown/aura lifted clear of sculpted/painted helms & plumes)
       if (!isDying && rankSpec && u.rank >= 1) {
-        const crestY = pos.y - 25 * rankScale + pose.bobY * unitScale;
+        const crestY = pos.y - 29 * rankScale + pose.bobY * unitScale;
         const pulse = 0.5 + 0.5 * Math.sin(this.wallElapsed * 4.5 + u.id);
         if (u.rank === 1) {
           this.fxGfx
@@ -1643,10 +1652,6 @@ export class IsoWorldRenderer {
           this.fxGfx.ellipse(pos.x, crestY + 1.2, 4.5, 2).fill({ color: 0x16202b, alpha: 0.55 });
           this.fxGfx.circle(pos.x - 2.3, crestY, 1.3).fill({ color: 0xe3ecf5 });
           this.fxGfx.circle(pos.x + 2.3, crestY, 1.3).fill({ color: 0xe3ecf5 });
-          this.fxGfx
-            .moveTo(pos.x - 1.2, crestY + 4.5)
-            .lineTo(pos.x + 1.2, crestY + 1.8)
-            .stroke({ color: 0xf4f7fb, width: 1.8, alpha: 0.9 });
         } else if (u.rank === 3) {
           this.overlayGfx
             .ellipse(pos.x, pos.y + 1, 9.5, 4.8)
@@ -1655,10 +1660,6 @@ export class IsoWorldRenderer {
           this.fxGfx.circle(pos.x - 3.4, crestY + 0.4, 1.3).fill({ color: 0xffd54f });
           this.fxGfx.circle(pos.x, crestY - 0.8, 1.55).fill({ color: 0xffea8a });
           this.fxGfx.circle(pos.x + 3.4, crestY + 0.4, 1.3).fill({ color: 0xffd54f });
-          this.fxGfx
-            .moveTo(pos.x, crestY + 5)
-            .lineTo(pos.x + 2.8, crestY + 2)
-            .stroke({ color: 0xd93838, width: 2.0, alpha: 0.92 });
         } else if (u.rank >= 4) {
           this.overlayGfx
             .ellipse(pos.x, pos.y + 1, 11.5 + pulse * 1.4, 5.8 + pulse * 0.7)
@@ -1722,6 +1723,7 @@ export class IsoWorldRenderer {
         v4Dir4,
         isDying,
         deathFrameV4,
+        unitRank,
       );
       if (tTex !== Texture.EMPTY) {
         const tSp = this.worldPool.acquire(tTex);
@@ -1780,6 +1782,9 @@ export class IsoWorldRenderer {
             visualWalkActive ? pose.walkDir : null,
             unitNation,
             v4Dir4,
+            false,
+            undefined,
+            unitRank,
           );
           if (uNextTex !== uTex && uNextTex !== Texture.EMPTY) {
             const uNextSp = this.worldPool.acquire(uNextTex);
@@ -1804,6 +1809,9 @@ export class IsoWorldRenderer {
               visualWalkActive ? pose.walkDir : null,
               unitNation,
               v4Dir4,
+              false,
+              undefined,
+              unitRank,
             );
             if (tNextTex !== Texture.EMPTY) {
               const tNextSp = this.worldPool.acquire(tNextTex);

@@ -62,6 +62,10 @@ export const V4_MIGRATED_BUILDINGS: ReadonlySet<string> = new Set([
 
 export const V4_MIGRATED_UNITS: ReadonlySet<string> = new Set([
   "romans_archer",
+  "romans_archer_r1",
+  "romans_archer_r2",
+  "romans_archer_r3",
+  "romans_archer_r4",
   "romans_builder",
   "romans_farmer",
   "romans_geologist",
@@ -69,6 +73,10 @@ export const V4_MIGRATED_UNITS: ReadonlySet<string> = new Set([
   "romans_settler",
   "romans_settler_carry",
   "romans_swordsman",
+  "romans_swordsman_r1",
+  "romans_swordsman_r2",
+  "romans_swordsman_r3",
+  "romans_swordsman_r4",
   "romans_woodcutter",
 ]);
 
@@ -87,6 +95,10 @@ export const V4_FACTION_UNIT_SHARDS: Readonly<Record<string, readonly V4UnitShar
     { name: "units_romans_v4_2_atlas", json: "/sprites/units_romans_v4_2_atlas.json", image: "/sprites/units_romans_v4_2_atlas.webp", tunicJson: "/sprites/units_romans_v4_2_tunic_atlas.json", tunicImage: "/sprites/units_romans_v4_2_tunic_atlas.webp" },
     { name: "units_romans_v4_3_atlas", json: "/sprites/units_romans_v4_3_atlas.json", image: "/sprites/units_romans_v4_3_atlas.webp", tunicJson: "/sprites/units_romans_v4_3_tunic_atlas.json", tunicImage: "/sprites/units_romans_v4_3_tunic_atlas.webp" },
     { name: "units_romans_v4_4_atlas", json: "/sprites/units_romans_v4_4_atlas.json", image: "/sprites/units_romans_v4_4_atlas.webp", tunicJson: "/sprites/units_romans_v4_4_tunic_atlas.json", tunicImage: "/sprites/units_romans_v4_4_tunic_atlas.webp" },
+    { name: "units_romans_v4_5_atlas", json: "/sprites/units_romans_v4_5_atlas.json", image: "/sprites/units_romans_v4_5_atlas.webp", tunicJson: "/sprites/units_romans_v4_5_tunic_atlas.json", tunicImage: "/sprites/units_romans_v4_5_tunic_atlas.webp" },
+    { name: "units_romans_v4_6_atlas", json: "/sprites/units_romans_v4_6_atlas.json", image: "/sprites/units_romans_v4_6_atlas.webp", tunicJson: "/sprites/units_romans_v4_6_tunic_atlas.json", tunicImage: "/sprites/units_romans_v4_6_tunic_atlas.webp" },
+    { name: "units_romans_v4_7_atlas", json: "/sprites/units_romans_v4_7_atlas.json", image: "/sprites/units_romans_v4_7_atlas.webp", tunicJson: "/sprites/units_romans_v4_7_tunic_atlas.json", tunicImage: "/sprites/units_romans_v4_7_tunic_atlas.webp" },
+    { name: "units_romans_v4_8_atlas", json: "/sprites/units_romans_v4_8_atlas.json", image: "/sprites/units_romans_v4_8_atlas.webp", tunicJson: "/sprites/units_romans_v4_8_tunic_atlas.json", tunicImage: "/sprites/units_romans_v4_8_tunic_atlas.webp" },
   ],
 };
 
@@ -122,6 +134,34 @@ export const V4_CARRY_HAND_OFFSETS: Readonly<Record<string, Partial<Record<Canon
 
 export const V4_UNIT_ACTION_COUNTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   "romans_archer": {
+    "walk": 12,
+    "work": 8,
+    "idle": 4,
+    "crouch": 4,
+    "death": 6
+  },
+  "romans_archer_r1": {
+    "walk": 12,
+    "work": 8,
+    "idle": 4,
+    "crouch": 4,
+    "death": 6
+  },
+  "romans_archer_r2": {
+    "walk": 12,
+    "work": 8,
+    "idle": 4,
+    "crouch": 4,
+    "death": 6
+  },
+  "romans_archer_r3": {
+    "walk": 12,
+    "work": 8,
+    "idle": 4,
+    "crouch": 4,
+    "death": 6
+  },
+  "romans_archer_r4": {
     "walk": 12,
     "work": 8,
     "idle": 4,
@@ -169,6 +209,34 @@ export const V4_UNIT_ACTION_COUNTS: Readonly<Record<string, Readonly<Record<stri
     "death": 6
   },
   "romans_swordsman": {
+    "walk": 12,
+    "work": 8,
+    "idle": 4,
+    "crouch": 4,
+    "death": 6
+  },
+  "romans_swordsman_r1": {
+    "walk": 12,
+    "work": 8,
+    "idle": 4,
+    "crouch": 4,
+    "death": 6
+  },
+  "romans_swordsman_r2": {
+    "walk": 12,
+    "work": 8,
+    "idle": 4,
+    "crouch": 4,
+    "death": 6
+  },
+  "romans_swordsman_r3": {
+    "walk": 12,
+    "work": 8,
+    "idle": 4,
+    "crouch": 4,
+    "death": 6
+  },
+  "romans_swordsman_r4": {
     "walk": 12,
     "work": 8,
     "idle": 4,

@@ -1,0 +1,31 @@
+{
+  "id": "swordsman_r4",
+  "faction": "romans",
+  "role": "swordsman_r4",
+  "customMesh": null,
+  "proportions": {
+    "heightScale": 1.07,
+    "headScale": 1.02,
+    "shoulderWidth": 1.2,
+    "strideScale": 1.06,
+    "bobScale": 0.93,
+    "swingScale": 1.22
+  },
+  "outfit": {
+    "soldierTier": 5,
+    "soldierClass": "swordsman",
+    "bodyStyle": "tunic",
+    "headgear": "general_laurel",
+    "hairColor": "hairDark",
+    "beard": false,
+    "mustache": true,
+    "tool": "gladius"
+  },
+  "actions": {
+    "walk": { "frames": 12, "dirs": ["s", "se", "e", "ne", "n"] },
+    "work": { "frames": 8, "dirs": ["se", "ne"], "anim": "slash" },
+    "idle": { "frames": 4, "dirs": ["se", "ne"] },
+    "crouch": { "frames": 4, "dirs": ["se", "ne"] },
+    "death": { "frames": 6, "dirs": ["se", "ne"] }
+  }
+}

@@ -226,3 +226,14 @@ npm run generate:buildings:signs   # Rebuild icons + @2x painted building atlase
 5. For multi-variant buildings sharing one base sprite (like `CoalMine`/`IronOreMine`/`GoldMine` or `IronSmelter`/`GoldSmelter`), add the `BuildingType` to `VARIANT_SIGN_BUILDINGS` in [BuildingAnimRenderer.ts](../src/iso/BuildingAnimRenderer.ts) so the runtime overlays the exact variant plaque onto `spec.sign`.
 6. Bump `ASSET_VERSION` in [AssetManifest.ts](../src/app/AssetManifest.ts) and run `npm run check`.
 
+---
+
+## 9. 5-Tier Soldier Rank Asset Pipeline (`Stufe 1..5`)
+
+Both combat classes (`swordsman` and `archer`) across all 6 playable tribes (`romans`, `vikings`, `incas`, `egyptians`, `ottomans`, `greeks`) ship dedicated escalating assets for all 5 soldier ranks (**60 distinct soldier designs**), transitioning visually from humble iron/wood levies (Tier 1) through bronze/leather (Tier 2), steel/crested (Tier 3), gilded officers with capes & plumes (Tier 4), to royal gold-armored generals (Tier 5):
+
+- **Painterly `@2x` source cutouts:** `art_src/painted/units/{faction}/{cls}{,_r1.._r4}_{front,back}.webp` extracted from `2×5` `#FF00FF` contact sheets by `scripts/iso_sprites/extract_soldier_ranks.py` (connected-component body assignment prevents overlapping weapon tips from clipping into neighbors; `split_player_tunic` keeps all 10 player colors crisp).
+- **Painterly `@2x` runtime atlases:** Built via `npm run generate:soldiers` (`scripts/iso_sprites/build_soldier_rank_atlases.py`), refreshing base `units_{faction}_*` (`150` + `540` frames) and emitting 4 lazy-loaded ranked sheets per tribe: `assets/sprites/soldiers_{faction}_{,tunic_,walk_,walk_tunic_}atlas.{webp,json}` (`144` non-walk + `480` walk frames, `<= 1420 KB` mobile budget).
+- **Studio Pipeline v4 (`@3x` Cycles, Romans):** `pipeline/blender/roman_soldier_ranks.py` builds 10 escalating 3D Roman soldier models (`swordsman`, `swordsman_r1..r4`, `archer`, `archer_r1..r4`) driven by `outfit.soldierTier` (`1..5`) and `outfit.soldierClass` in `pipeline/specs/units/romans/*.json`.
+- **UI Portraits (`5×2` @ `96×96 px`):** `assets/ui/soldier_portraits_{faction}.{webp,json}` (`<= 128 KB`, `~20–24 KB` each) tinted to each tribe's signature color with rank-tiered frame borders, rendered via [SoldierPortrait.tsx](../src/ui/SoldierPortrait.tsx) in `CastleMilitaryPanel.tsx` and `SelectionPanel.tsx`.
+- **Runtime lookup:** `resolveRankedUnitRole()` (`src/iso/IsoAnimationMath.ts`) + `IsoSpriteBank.ts` (`FACTION_SOLDIER_ATLASES`) resolve ranked sprites with graceful fallback to Rank 0; `IsoWorldRenderer.ts` lifts floating rank badges above sculpted/painted crests & plumes.

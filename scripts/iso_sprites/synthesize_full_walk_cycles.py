@@ -255,6 +255,36 @@ ROLE_STYLES: Dict[str, RoleWalkStyle] = {
     ),
 }
 
+SOLDIER_RANK_ROLES: Tuple[str, ...] = (
+    "swordsman_r1",
+    "swordsman_r2",
+    "swordsman_r3",
+    "swordsman_r4",
+    "archer_r1",
+    "archer_r2",
+    "archer_r3",
+    "archer_r4",
+)
+
+
+def _base_role_key(role: str) -> str:
+    if len(role) > 3 and role[-3:-1] == "_r" and role[-1].isdigit():
+        return role[:-3]
+    return role
+
+
+def get_role_style(role: str) -> RoleWalkStyle:
+    if role in ROLE_STYLES:
+        return ROLE_STYLES[role]
+    base_key = _base_role_key(role)
+    if base_key not in ROLE_STYLES:
+        raise KeyError(f"Unknown role: {role}")
+    base = ROLE_STYLES[base_key]
+    from dataclasses import replace
+
+    metal = role in ("swordsman_r2", "swordsman_r3", "swordsman_r4", "archer_r3", "archer_r4")
+    return replace(base, role=role, metallic_greaves=metal)
+
 
 # ── Color & Painterly Shading Utilities ──────────────────────────────
 
@@ -342,7 +372,7 @@ def _extract_upper_layers(
 
     # Preserve thin vertical prop shafts (farmer pitchfork/scythe, archer bow limb)
     # below the tunic hem without catching wide static boots on either side.
-    if role in ("farmer", "archer"):
+    if _base_role_key(role) in ("farmer", "archer"):
         opaque = alpha > 80.0
         low_band = opaque[76:86, :]
         # Any horizontal cluster <= 6px wide at ankle height is a prop shaft, not a boot
@@ -972,7 +1002,7 @@ def synthesize_role(
 ) -> Dict[str, List[Image.Image]]:
     from animate_settlers import split_player_tunic
 
-    style = ROLE_STYLES[role]
+    style = get_role_style(role)
     role_out = out_dir / role
     role_out.mkdir(parents=True, exist_ok=True)
 
@@ -1075,7 +1105,7 @@ def main() -> None:
     unit_art_dir = args.unit_art_dir or (UNIT_ART_ROOT / args.faction if args.faction else UNIT_ART_DIR)
     out_dir = args.out_dir or (WALK_SYNTH_DIR / args.faction if args.faction else WALK_SYNTH_DIR)
     for role in args.roles:
-        if role not in ROLE_STYLES:
+        if role not in ROLE_STYLES and role not in SOLDIER_RANK_ROLES:
             raise SystemExit(f"Unknown role: {role}")
         synthesize_role(role, out_dir, args.qa_dir, unit_art_dir=unit_art_dir)
         tag = f"{args.faction}/{role}" if args.faction else role

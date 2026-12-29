@@ -3163,6 +3163,24 @@ button:disabled {
   flex: 1;
 }
 
+.m-soldier-portrait {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(220, 184, 108, 0.35);
+  background-repeat: no-repeat;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.m-soldier-portrait.m-soldier-tier-3 {
+  border-color: rgba(244, 198, 78, 0.65);
+}
+
+.m-soldier-portrait.m-soldier-tier-4 {
+  border-color: rgba(255, 224, 114, 0.9);
+  box-shadow: 0 0 6px rgba(255, 212, 76, 0.42);
+}
+
 .m-promo-title {
   font-size: 12.5px;
   font-weight: 700;

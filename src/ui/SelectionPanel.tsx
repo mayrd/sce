@@ -20,6 +20,7 @@ import { CastleMilitaryPanel } from './CastleMilitaryPanel';
 import { BuildingIcon } from './BuildingIcon';
 import { ResourceIcon, SettlerIcon } from './ResourceIcon';
 import { RankBadge } from './MenuIcons';
+import { SoldierPortrait } from './SoldierPortrait';
 
 export function SelectionPanel({ state, store }: { state: GameStoreState; store: GameStore }) {
   const { locale, t } = useTranslation();
@@ -585,6 +586,12 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                             data-testid={`tower-soldier-row-${s.id}`}
                           >
                             <div class="m-promo-info">
+                              <SoldierPortrait
+                                kind={s.kind}
+                                rank={s.rank}
+                                nation={state.nation}
+                                size={26}
+                              />
                               <RankBadge rank={s.rank} size={20} />
                               <div style={{ minWidth: 0 }}>
                                 <div class="m-promo-title">
@@ -680,6 +687,12 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                             data-testid={`castle-reserve-row-${s.id}`}
                           >
                             <div class="m-promo-info">
+                              <SoldierPortrait
+                                kind={s.kind}
+                                rank={s.rank}
+                                nation={state.nation}
+                                size={26}
+                              />
                               <RankBadge rank={s.rank} size={20} />
                               <div style={{ minWidth: 0 }}>
                                 <div class="m-promo-title">
@@ -959,6 +972,12 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
             {(p.profession === 'swordsman' || p.profession === 'archer') && (
               <div class="m-unit-row m-rank-row" data-testid="unit-rank-row">
                 <span class="m-unit-rank-head">
+                  <SoldierPortrait
+                    kind={p.profession === 'swordsman' ? 'swordsman' : 'archer'}
+                    rank={p.rank}
+                    nation={state.nation}
+                    size={34}
+                  />
                   <RankBadge rank={p.rank} size={20} />
                   <b>{tSoldierRank(p.rank, locale)}</b>
                 </span>
