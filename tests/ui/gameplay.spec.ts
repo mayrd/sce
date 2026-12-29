@@ -77,6 +77,26 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     expect(wlBox && wlBox.x >= 0 && wlBox.x + wlBox.width <= 390).toBe(true);
     expect(stripBox && fsBox && stripBox.x + stripBox.width <= fsBox.x).toBe(true);
 
+    // Verify TopBar speed button cycles cleanly through 1× -> 1.5× -> 2× -> 4× -> 8× -> 1× without mobile overflow
+    const speedBtn = page.getByTestId('btn-speed');
+    await expect(speedBtn).toBeVisible();
+    await expect(speedBtn).toHaveText('1×');
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('1.5×');
+    const speedBox15 = await speedBtn.boundingBox();
+    const stripBox15 = await page.getByTestId('topbar-resources').boundingBox();
+    const fsBox15 = await fsBtn.boundingBox();
+    expect(speedBox15 && speedBox15.x + speedBox15.width <= 390).toBe(true);
+    expect(stripBox15 && fsBox15 && stripBox15.x + stripBox15.width <= fsBox15.x).toBe(true);
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('2×');
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('4×');
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('8×');
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('1×');
+
     // 4c. Verify continuous background / screen-off catch-up advances ticks & gameTime
     await expect
       .poll(() =>

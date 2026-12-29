@@ -33,6 +33,7 @@ import {
   loadReconnectSession,
   saveReconnectSession,
 } from './game/CouchCoopActions';
+import { cycleGameSpeed } from './game/GameSpeedControl';
 import { DEFAULT_MAP_SIZE, GameStore, MapSizeOption } from './app/GameStore';
 import {
   normalizePlayerColorId,
@@ -447,10 +448,7 @@ store.commands = {
   },
   cycleGameSpeed: () => {
     if (!session) return;
-    const speeds = [1, 2, 4];
-    const cur = session.loop.state.gameSpeed;
-    const idx = speeds.indexOf(cur);
-    const next = speeds[(idx === -1 ? 0 : idx + 1) % speeds.length];
+    const next = cycleGameSpeed(session.loop.state.gameSpeed);
     session.loop.state.isPaused = false;
     session.loop.setGameSpeed(next);
     session.recordUiAction('cycle_game_speed', { gameSpeed: next });

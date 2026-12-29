@@ -518,7 +518,7 @@ export class IsoGameSession {
     const camRadius = Math.max(12, 26 / Math.max(0.5, this.camera.zoom));
 
     if (!this.loop.state.isPaused) {
-      const speedScale = Math.max(0.5, this.loop.state.gameSpeed);
+      const speedScale = Math.min(4.0, Math.max(0.5, this.loop.state.gameSpeed));
       this.wildlife.update(dt * 0.35 * speedScale);
       this.sound.updateAmbience(dt);
 
