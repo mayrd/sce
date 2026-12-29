@@ -305,7 +305,7 @@ def run_unit_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dict[st
     configure_render_quality(scene, cfg, int(cfg["render"]["unitSamples"]))
     cam = setup_dimetric_camera(scene, cfg, lw, lh, ax, ay)
     verify_projection_math(scene, cam, lw, lh, ax, ay)
-    setup_lighting_and_world(scene, cfg)
+    setup_lighting_and_world(scene, cfg, is_unit=True)
     add_shadow_catcher_plane(scene, size=0.42, z=0.0, circular=True)
     comp = setup_passes_and_compositor(scene, out_dir, "init")
     mats = MaterialLibrary(faction_spec, cfg["lighting"])

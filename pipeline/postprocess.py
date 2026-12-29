@@ -33,8 +33,9 @@ def _guided_bilateral_denoise(
     normal: np.ndarray | None,
     passes: int = 2,
     denoise_mask: np.ndarray | None = None,
+    color_sigma: float = 18.0,
 ) -> np.ndarray:
-    """2-pass fast vectorized depth+normal-guided bilateral filter over solid & yard pixels."""
+    """Fast vectorized depth+normal-guided bilateral filter over solid & yard pixels."""
     out = rgb.copy()
     solid = denoise_mask if denoise_mask is not None else (alpha > 0.35)
     if not solid.any():
@@ -54,7 +55,7 @@ def _guided_bilateral_denoise(
                 shifted_a = np.roll(np.roll(solid, dy, axis=0), dx, axis=1)
 
                 cdist = np.abs(shifted_rgb - out).mean(axis=-1)
-                w_col = np.exp(-(cdist * cdist) / (2.0 * 18.0 * 18.0))
+                w_col = np.exp(-(cdist * cdist) / (2.0 * color_sigma * color_sigma))
                 wt = (sp_w * w_col) * shifted_a.astype(np.float32)
 
                 if d_norm is not None:
@@ -201,9 +202,17 @@ def process_rendered_frame(
     sh_alpha_smooth *= edge_fade
     sh_alpha_smooth = np.where(sh_alpha_smooth < 0.025, 0.0, sh_alpha_smooth)
 
-    # 2-pass depth+normal-guided bilateral denoise on solid body + feathered yard pixels
+    # Depth+normal-guided bilateral denoise: 1 tight pass on units preserves woven fabric, scales & leather grain
     denoise_mask = (alpha > 0.35) | ((alpha > 0.06) & (eff_ground > 0.02))
-    rgb = _guided_bilateral_denoise(rgb, alpha, depth_arr, norm_arr, passes=2, denoise_mask=denoise_mask)
+    rgb = _guided_bilateral_denoise(
+        rgb,
+        alpha,
+        depth_arr,
+        norm_arr,
+        passes=(1 if is_unit else 2),
+        denoise_mask=denoise_mask,
+        color_sigma=(12.0 if is_unit else 18.0),
+    )
 
     # Warm-sepia painterly contours on architectural body only (suppress ink ring on ground skirt)
     is_pure_shadow = (~arch_core) & (alpha < 0.88)
@@ -223,8 +232,8 @@ def process_rendered_frame(
         crease_edge *= arch_ink_keep
 
     ink_col = np.array(ren_cfg.get("contourColor", [44, 29, 19]), dtype=np.float32)
-    sil_a = float(ren_cfg.get("silhouetteInkAlpha", 0.56)) * (0.85 if is_unit else 0.72)
-    cr_a = float(ren_cfg.get("creaseInkAlpha", 0.24)) * (0.58 if is_unit else 0.85)
+    sil_a = float(ren_cfg.get("silhouetteInkAlpha", 0.56)) * (0.88 if is_unit else 0.72)
+    cr_a = float(ren_cfg.get("creaseInkAlpha", 0.24)) * (0.84 if is_unit else 0.85)
     ink_w = np.clip(sil_edge * sil_a + crease_edge * cr_a, 0.0, 0.85)[..., None]
     rgb = rgb * (1.0 - ink_w) + ink_col * ink_w
 
@@ -243,11 +252,20 @@ def process_rendered_frame(
     out_rgba = np.dstack([np.clip(out_rgb, 0.0, 255.0), np.clip(out_a * 255.0, 0.0, 255.0)]).astype(np.uint8)
     full_img = Image.fromarray(out_rgba, "RGBA").resize((target_w, target_h), Image.Resampling.LANCZOS)
 
-    # Subtle warm gouache saturation/contrast polish on RGB only
+    # Subtle warm gouache saturation/contrast polish on RGB only (gentle golden harmony for units)
     r_ch, g_ch, b_ch, a_ch = full_img.split()
     rgb_only = Image.merge("RGB", (r_ch, g_ch, b_ch))
-    rgb_only = ImageEnhance.Color(rgb_only).enhance(float(ren_cfg.get("warmSaturation", 1.07)))
-    rgb_only = ImageEnhance.Contrast(rgb_only).enhance(float(ren_cfg.get("warmContrast", 1.04)))
+    if is_unit:
+        u_rgb = np.asarray(rgb_only, dtype=np.float32)
+        u_rgb[..., 0] *= 1.035
+        u_rgb[..., 1] *= 1.005
+        u_rgb[..., 2] *= 0.945
+        rgb_only = Image.fromarray(np.clip(u_rgb, 0.0, 255.0).astype(np.uint8), "RGB")
+        rgb_only = ImageEnhance.Color(rgb_only).enhance(1.13)
+        rgb_only = ImageEnhance.Contrast(rgb_only).enhance(1.07)
+    else:
+        rgb_only = ImageEnhance.Color(rgb_only).enhance(float(ren_cfg.get("warmSaturation", 1.07)))
+        rgb_only = ImageEnhance.Contrast(rgb_only).enhance(float(ren_cfg.get("warmContrast", 1.04)))
     rr, gg, bb = rgb_only.split()
     full_img = Image.merge("RGBA", (rr, gg, bb, a_ch))
 
@@ -260,7 +278,7 @@ def process_rendered_frame(
         base_a = fa[..., 3] / 255.0
         t_mask = np.clip(m_arr, 0.0, 1.0) * (base_a > 0.35).astype(np.float32)
         lum = (0.299 * fa[..., 0] + 0.587 * fa[..., 1] + 0.114 * fa[..., 2]) / 255.0
-        shade = np.clip(lum * 1.18, 0.28, 1.0) * 255.0
+        shade = np.clip(np.power(np.clip(lum, 0.0, 1.0), 1.06) * 1.04, 0.22, 0.98) * 255.0
         t_alpha = np.clip(base_a * t_mask * 255.0, 0.0, 255.0)
         full_tunic = Image.fromarray(np.dstack([shade, shade, shade, t_alpha]).astype(np.uint8), "RGBA")
 

@@ -120,7 +120,7 @@ def setup_dimetric_camera(
     return cam_obj
 
 
-def setup_lighting_and_world(scene: bpy.types.Scene, cfg: Dict[str, Any]) -> None:
+def setup_lighting_and_world(scene: bpy.types.Scene, cfg: Dict[str, Any], is_unit: bool = False) -> None:
     lt = cfg["lighting"]
 
     world = bpy.data.worlds.new("StudioWorld")
@@ -129,16 +129,21 @@ def setup_lighting_and_world(scene: bpy.types.Scene, cfg: Dict[str, Any]) -> Non
     nt = world.node_tree
     nt.nodes.clear()
     bg = nt.nodes.new("ShaderNodeBackground")
-    sky = lt["skyColor"]
-    bg.inputs["Color"].default_value = (sky[0], sky[1], sky[2], 1.0)
-    bg.inputs["Strength"].default_value = float(lt["skyEnergy"])
+    if is_unit:
+        # Warm Mediterranean haze eliminates the cold blue-gray cast on skin, steel & cloth
+        bg.inputs["Color"].default_value = (0.90, 0.84, 0.74, 1.0)
+        bg.inputs["Strength"].default_value = 0.50
+    else:
+        sky = lt["skyColor"]
+        bg.inputs["Color"].default_value = (sky[0], sky[1], sky[2], 1.0)
+        bg.inputs["Strength"].default_value = float(lt["skyEnergy"])
     out = nt.nodes.new("ShaderNodeOutputWorld")
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
     # Warm golden-hour key sun (casts crisp soft shadows toward bottom-right)
     sun_data = bpy.data.lights.new("KeySun", type="SUN")
-    sun_data.color = tuple(lt["sunColor"])
-    sun_data.energy = float(lt["sunEnergy"])
+    sun_data.color = (1.0, 0.90, 0.70) if is_unit else tuple(lt["sunColor"])
+    sun_data.energy = 3.10 if is_unit else float(lt["sunEnergy"])
     sun_data.angle = math.radians(float(lt["sunAngleDeg"]))
     sun_obj = bpy.data.objects.new("KeySun", sun_data)
     sr = lt["sunRotDeg"]
@@ -147,19 +152,20 @@ def setup_lighting_and_world(scene: bpy.types.Scene, cfg: Dict[str, Any]) -> Non
 
     # Subtle warm ground bounce fill from camera-front-bottom
     fill_data = bpy.data.lights.new("WarmBounce", type="SUN")
-    fill_data.color = tuple(lt["bounceColor"])
-    fill_data.energy = float(lt["bounceEnergy"])
+    fill_data.color = (0.96, 0.70, 0.44) if is_unit else tuple(lt["bounceColor"])
+    fill_data.energy = 0.54 if is_unit else float(lt["bounceEnergy"])
     fill_data.angle = math.radians(40.0)
     fill_obj = bpy.data.objects.new("WarmBounce", fill_data)
     fill_obj.rotation_euler = Euler((math.radians(125.0), math.radians(0.0), math.radians(38.0)), "XYZ")
     scene.collection.objects.link(fill_obj)
 
-    # Cool rim sun from rear-right to separate roofs and helmets cleanly
-    rim_data = bpy.data.lights.new("CoolRim", type="SUN")
-    rim_data.color = (0.72, 0.84, 1.0)
-    rim_data.energy = 0.65
+    # Warm sunlit rim on units (buildings keep CoolRim untouched)
+    rim_name = "WarmRim" if is_unit else "CoolRim"
+    rim_data = bpy.data.lights.new(rim_name, type="SUN")
+    rim_data.color = (1.0, 0.88, 0.68) if is_unit else (0.72, 0.84, 1.0)
+    rim_data.energy = 0.44 if is_unit else 0.65
     rim_data.angle = math.radians(18.0)
-    rim_obj = bpy.data.objects.new("CoolRim", rim_data)
+    rim_obj = bpy.data.objects.new(rim_name, rim_data)
     rim_obj.rotation_euler = Euler((math.radians(52.0), math.radians(0.0), math.radians(142.0)), "XYZ")
     scene.collection.objects.link(rim_obj)
 
