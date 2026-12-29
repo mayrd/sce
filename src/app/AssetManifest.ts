@@ -5,7 +5,7 @@
  * and PWA UI asset. Validated at build time by `scripts/validate_assets.mjs`.
  */
 
-export const ASSET_VERSION = 'iso-v34';
+export const ASSET_VERSION = 'iso-v35';
 
 export function versionedAssetUrl(url: string): string {
   return `${url}?v=${ASSET_VERSION}`;
@@ -454,6 +454,19 @@ export const FACTION_EMBLEM_ASSETS: Record<SpriteBuildingNation, string> = {
   ottomans: '/ui/emblems/ottomans.webp',
   greeks: '/ui/emblems/greeks.webp',
 } as const;
+
+export const BUILDING_ICON_SHEETS: Record<SpriteBuildingNation, string> = {
+  romans: '/ui/building_icons_romans.webp',
+  vikings: '/ui/building_icons_vikings.webp',
+  incas: '/ui/building_icons_incas.webp',
+  egyptians: '/ui/building_icons_egyptians.webp',
+  ottomans: '/ui/building_icons_ottomans.webp',
+  greeks: '/ui/building_icons_greeks.webp',
+} as const;
+
+export function getBuildingIconSheetUrl(nation?: PlayableNation | string): string {
+  return BUILDING_ICON_SHEETS[spriteNationKey(nation ?? 'romans')];
+}
 
 export const NATION_PACKS = {
   romans: '/nations/romans/nation.json',

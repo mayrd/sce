@@ -173,6 +173,18 @@ def validate_building_spec(spec: Dict[str, Any], label: str = "building") -> Lis
         stages = spec.get("constructionStages", [1, 2, 3])
         if not isinstance(stages, list):
             errors.append(f"{label}: constructionStages must be a list")
+        if "iconId" in spec and spec["iconId"] is not None:
+            if not isinstance(spec["iconId"], str) or not spec["iconId"].strip():
+                errors.append(f"{label}: iconId must be a non-empty string or null")
+        if "signPlacement" in spec and spec["signPlacement"] is not None:
+            sp = spec["signPlacement"]
+            if not isinstance(sp, dict):
+                errors.append(f"{label}: signPlacement must be an object or null")
+            else:
+                if sp.get("side", "sw") not in ("sw", "se"):
+                    errors.append(f"{label}: signPlacement.side must be 'sw' or 'se'")
+                if "pos" in sp and (not isinstance(sp["pos"], list) or len(sp["pos"]) != 3):
+                    errors.append(f"{label}: signPlacement.pos must be [x, y, z]")
     except ValueError as e:
         errors.append(str(e))
     return errors

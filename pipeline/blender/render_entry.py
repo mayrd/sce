@@ -105,7 +105,9 @@ def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dic
 
     spec_stages = spec.get("constructionStages", [1, 2, 3])
     sockets_only = bool(job.get("socketsOnly", False))
-    stages = ["finished"] if sockets_only else job.get("stages", ["finished"] + [f"build_{s}" for s in spec_stages])
+    finished_only = bool(job.get("finishedOnly", False))
+    sign_icon_path = Path(job["signIconPath"]) if job.get("signIconPath") else None
+    stages = ["finished"] if (sockets_only or finished_only) else job.get("stages", ["finished"] + [f"build_{s}" for s in spec_stages])
     base_key = f"{spec['faction']}_{spec['id']}"
     meta: Dict[str, Any] = {
         "kind": "building",
@@ -119,7 +121,7 @@ def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dic
     }
 
     for st in stages:
-        col, wsock = build_roman_building(scene, spec, mats, stage=st)
+        col, wsock = build_roman_building(scene, spec, mats, stage=st, sign_icon_path=sign_icon_path)
         frame_key = base_key if st == "finished" else f"{base_key}_{st}"
         if not sockets_only:
             _render_frame(scene, comp["output_node"], out_dir, frame_key)
@@ -191,6 +193,13 @@ def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dic
                     "h": round(max(12.0, float(d.get("h", 0.34)) * 0.94 * 39.1918), 1),
                     "style": d.get("style", "door"),
                 }
+            if wsock.get("sign"):
+                sg = wsock["sign"]
+                psock["sign"] = {
+                    **proj(sg["world"]),
+                    "side": sg["side"],
+                    "sizePx": round(float(sg.get("size", 0.28)) * 36.0, 1),
+                }
             if wsock.get("millHub"):
                 mh = proj(wsock["millHub"]["world"])
                 psock["millHub"] = {
@@ -203,7 +212,7 @@ def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dic
             meta["sockets"] = psock
         _clear_collection(col)
 
-    if sockets_only:
+    if sockets_only or finished_only:
         return meta
 
     # Isolated 3D mechanisms (rendered at dedicated centered mechanism camera)

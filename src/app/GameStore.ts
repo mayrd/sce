@@ -4,6 +4,7 @@
  * Bridges the pure simulation & PixiJS IsoGameSession with lightweight Preact drawers.
  */
 
+import type { SpriteBuildingNation } from './AssetManifest';
 import { BuildingType, RESOURCE_COUNT, ResourceType } from '../economy/types';
 import { GameAlert } from '../game/AlertInbox';
 import type { BuildingHealthStatus } from '../game/BuildCapabilities';
@@ -88,6 +89,7 @@ export interface SelectedBuildingSnapshot {
   index: number;
   kind: BuildingType;
   ownerId: number;
+  visualNation?: SpriteBuildingNation;
   isHostile: boolean;
   x: number;
   y: number;

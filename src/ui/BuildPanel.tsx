@@ -11,6 +11,7 @@ import { getDecorationsForNation } from '../game/Decorations';
 import { getBuildingUnlockStage } from '../game/CampaignMissions';
 import { buildingHousingCapacity } from '../game/HousingSystem';
 import { ResourceIcon, SettlerIcon } from './ResourceIcon';
+import { BuildingIcon } from './BuildingIcon';
 import { useTranslation } from '../i18n/i18n';
 import type { TranslationKey } from '../i18n/translations';
 import { tBuildingName, tResourceName } from '../i18n/gameNames';
@@ -122,7 +123,12 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
                 }}
               >
                 <div class="m-build-head">
-                  <span class="m-build-emoji">{locked ? '🔒' : opt.icon}</span>
+                  <BuildingIcon
+                    kind={opt.kind}
+                    nation={state.nation}
+                    size={20}
+                    locked={locked}
+                  />
                   <span class="m-build-name">{name}</span>
                 </div>
                 {locked ? (
@@ -208,15 +214,12 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
                 }}
               >
                 <div class="m-build-head">
-                  <span class="m-build-emoji">
-                    {decorLocked
-                      ? '🔒'
-                      : d.tier === 'small'
-                        ? '🌸'
-                        : d.tier === 'medium'
-                          ? '⛲'
-                          : '🏛️'}
-                  </span>
+                  <BuildingIcon
+                    decorTier={d.tier}
+                    nation={state.nation}
+                    size={20}
+                    locked={decorLocked}
+                  />
                   <span class="m-build-name">{decorName}</span>
                 </div>
                 {decorLocked ? (

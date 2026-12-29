@@ -103,6 +103,13 @@ def validate_spec(key: str, spec: Dict[str, Any], frame_w: float, frame_h: float
         ac = int(pd.get("activeCount", 0))
         if not (1 <= bc <= ac):
             errs.append(f"{key}.paddock invalid counts baseCount={bc} activeCount={ac}")
+    if "sign" in spec:
+        sg = spec["sign"]
+        chk("sign", float(sg["x"]), float(sg["y"]))
+        if sg.get("side") not in ("sw", "se"):
+            errs.append(f"{key}.sign invalid side {sg.get('side')}")
+        if not (4.0 <= float(sg.get("sizePx", 0)) <= 40.0):
+            errs.append(f"{key}.sign invalid sizePx {sg.get('sizePx')}")
     return errs
 
 
@@ -244,6 +251,13 @@ def main() -> None:
         "  readonly radius?: number;",
         "}",
         "",
+        "export interface SignSocket {",
+        "  readonly x: number;",
+        "  readonly y: number;",
+        "  readonly side: 'sw' | 'se';",
+        "  readonly sizePx: number;",
+        "}",
+        "",
         "export type RanchAnimalSpecies = 'goat' | 'sheep' | 'pig' | 'goose';",
         "",
         "export interface RanchPaddockPoint {",
@@ -272,6 +286,7 @@ def main() -> None:
         "  readonly banner?: BannerSocket;",
         "  readonly bees?: BeesSocket;",
         "  readonly paddock?: RanchPaddockSpec;",
+        "  readonly sign?: SignSocket;",
         "}",
         "",
         "const DEFAULT_ANIM_SPEC: BuildingAnimSpec = {",
