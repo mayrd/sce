@@ -1111,6 +1111,42 @@ export function computeBuildingAnimationState(
   };
 }
 
+export interface BuildingWorldIndicators {
+  showPauseBadge: boolean;
+  showProgressBar: boolean;
+  progress: number;
+}
+
+export function computeBuildingWorldIndicators(params: {
+  isOwn: boolean;
+  isConstructing: boolean;
+  isActive: boolean;
+  constructionPaused?: boolean;
+  isProducing: boolean;
+  productionProgress: number;
+  showProductionBars: boolean;
+}): BuildingWorldIndicators {
+  if (!params.isOwn) {
+    return { showPauseBadge: false, showProgressBar: false, progress: 0 };
+  }
+  if (params.isConstructing) {
+    return {
+      showPauseBadge: Boolean(params.constructionPaused),
+      showProgressBar: false,
+      progress: 0,
+    };
+  }
+  const clamped = Math.max(0, Math.min(1, params.productionProgress));
+  const showPauseBadge = !params.isActive;
+  const showProgressBar =
+    params.showProductionBars && params.isActive && params.isProducing && clamped > 0.02;
+  return {
+    showPauseBadge,
+    showProgressBar,
+    progress: showProgressBar ? clamped : 0,
+  };
+}
+
 /** Resolve animated atlas frame key for any unit, including 8-direction walk, crouch & 6-frame job actions. */
 export function resolveUnitSpriteKey(
   kind: UnitKind,

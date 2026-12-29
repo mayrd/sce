@@ -28,7 +28,7 @@ import {
 import { getStoneDepositVisual, getTreeVisualScale } from '../game/WorldResources';
 import { WildlifeSim } from '../game/WildlifeSim';
 import { getPlayerColor, resolveSeatColorId, spriteNationKey } from '../app/AssetManifest';
-import { BuildingAnimRenderer } from './BuildingAnimRenderer';
+import { BuildingAnimRenderer, drawBuildingPauseBadge } from './BuildingAnimRenderer';
 import { getBuildingAnimSpec } from './BuildingAnimationSpecs';
 import {
   BASE_ANIM_PACE,
@@ -218,6 +218,7 @@ export interface RenderOverlayState {
   plantedSaplings?: PlantedSaplingFx[];
   workBursts?: WorkBurstFx[];
   deathMists?: DeathMistFx[];
+  showProductionBars?: boolean;
 }
 
 class SpritePool {
@@ -1076,6 +1077,8 @@ export class IsoWorldRenderer {
             wallElapsed: this.wallElapsed,
             simElapsed: this.simElapsed,
             dt,
+            isOwn: b.ownerId === localPlayerId,
+            showProductionBars: overlay.showProductionBars ?? true,
             drawWorkshopFleck: (x, y, color, seed) => this.drawWorkshopFleck(x, y, color, seed),
             drawFlickerGlow: (bx, by, gx, gy, baseScale, baseAlpha, seed, tint, zBias) =>
               this.drawFlickerGlow(bx, by, gx, gy, baseScale, baseAlpha, seed, tint, zBias),
@@ -2988,15 +2991,6 @@ export class IsoWorldRenderer {
       b.constructionProgress,
       site?.phase,
     );
-    if (v4StageTex && v4StageTex !== Texture.EMPTY) {
-      const bSp = this.worldPool.acquire(v4StageTex);
-      bSp.anchor.set(0.5, 0.78);
-      bSp.position.set(pos.x, pos.y);
-      bSp.tint = visible ? 0xffffff : 0x9aa8b8;
-      bSp.zIndex = isoDepth(b.x, b.y, 21);
-      return;
-    }
-
     const vis = computeConstructionVisuals(
       sil,
       b.constructionProgress,
@@ -3004,137 +2998,132 @@ export class IsoWorldRenderer {
       site?.diggingProgress,
     );
 
-    const resetSp = (sp: Sprite): void => {
-      sp.rotation = 0;
-      sp.skew.set(0, 0);
-      sp.alpha = 1;
-      sp.tint = 0xffffff;
-      sp.scale.set(1, 1);
-      sp.anchor.set(0.5, 0.78);
-    };
-
-    // 1. Hand-painted construction stage sprites (`construct_0..3`) crossfading smoothly into target building
-    const stageTint = visible ? getConstructionFactionTint(seatNation) : 0x9aa8b8;
-    if (vis.baseSpriteKey && vis.baseSpriteAlpha > 0.01) {
-      const baseTex = this.sprites.get(vis.baseSpriteKey);
-      if (baseTex !== Texture.EMPTY) {
-        const sp = this.worldPool.acquire(baseTex);
-        resetSp(sp);
-        sp.position.set(pos.x, pos.y);
-        sp.scale.set(vis.siteScale, vis.siteScale);
-        sp.alpha = vis.baseSpriteAlpha;
-        sp.tint = stageTint;
-        sp.zIndex = isoDepth(b.x, b.y, 20.8);
-      }
-    }
-
-    if (vis.nextSpriteKey && vis.nextSpriteAlpha > 0.01) {
-      const nextTex = this.sprites.get(vis.nextSpriteKey);
-      if (nextTex !== Texture.EMPTY) {
-        const sp = this.worldPool.acquire(nextTex);
-        resetSp(sp);
-        sp.position.set(pos.x, pos.y);
-        sp.scale.set(vis.siteScale, vis.siteScale * vis.incomingScaleY);
-        sp.alpha = vis.nextSpriteAlpha;
-        sp.tint = stageTint;
-        sp.zIndex = isoDepth(b.x, b.y, 21.0);
-      }
-    }
-
-    if (vis.finishedSpriteAlpha > 0.01) {
-      const targetTex = this.sprites.get(bKey);
-      if (targetTex !== Texture.EMPTY) {
-        const sp = this.worldPool.acquire(targetTex);
-        resetSp(sp);
-        sp.position.set(pos.x, pos.y);
-        sp.scale.set(1, vis.incomingScaleY);
-        sp.alpha = vis.finishedSpriteAlpha;
-        sp.tint = visible ? vis.builtTint : 0x9aa8b8;
-        sp.zIndex = isoDepth(b.x, b.y, 21.1);
-      }
-    }
-
-    // 2. Delivered construction materials (planks / stone crates) stacked on left side of front flag
-    if (site) {
-      const hf = getTerrainHeightfield(loop.map);
-      const flagPos = tileToIso(flagTile.x, flagTile.y, hf.getElevationAt(flagTile.x, flagTile.y));
-      const consumeFactor =
-        site.phase === 'materials' || site.phase === 'digging'
-          ? 1
-          : Math.max(0, 1 - b.constructionProgress / 0.85);
-      const queued: ResourceType[] = [];
-      for (const req of site.requiredMaterials) {
-        const delivered = site.deliveredMaterials[req.resource] ?? 0;
-        const shown = Math.min(4, Math.ceil(delivered * consumeFactor));
-        for (let i = 0; i < shown && queued.length < 6; i++) {
-          queued.push(req.resource);
-        }
-        if (queued.length >= 6) break;
-      }
-      for (let idx = 0; idx < queued.length; idx++) {
-        const slot = getFlagInputWareSlotOffset(idx);
-        const wSp = this.worldPool.acquire(this.sprites.get(this.sprites.wareKey(queued[idx])));
-        resetSp(wSp);
-        wSp.anchor.set(0.5, 0.7);
-        wSp.position.set(flagPos.x + slot.ox, flagPos.y + slot.oy);
-        wSp.scale.set(GROUND_WARE_SCALE);
-        wSp.tint = visible ? 0xffffff : 0x9aa8b8;
-        wSp.zIndex = isoDepth(flagTile.x, flagTile.y, 14.8 + idx * 0.08);
-      }
-    }
-
-    // 3. Soft painterly dust puffs & sawdust/mortar flecks (no vector scaffolding)
     const isBuildPaused = Boolean(b.constructionPaused);
-    if (!isBuildPaused && (animState.isProducing || vis.transitionDust > 0.05)) {
-      const dustTint = vis.stage === 'digging' ? 0xd5be96 : 0xe8dcc2;
-      const baseAlpha = animState.isProducing ? 0.30 : 0.12;
-      for (let pi = 0; pi < 3; pi++) {
-        const phase = (this.wallElapsed * 0.58 + pi * 0.33 + b.index * 0.19) % 1;
-        const frame = Math.min(3, Math.floor(phase * 4));
-        const dTex = this.sprites.get(`smoke_wisp_${frame}`);
-        if (dTex === Texture.EMPTY) continue;
-        const spreadX = (pi - 1) * 14 * vis.siteScale + Math.sin(this.wallElapsed * 1.9 + b.index + pi * 2.1) * 4;
-        const dSp = this.worldPool.acquire(dTex);
-        resetSp(dSp);
-        dSp.anchor.set(0.5, 0.72);
-        dSp.position.set(pos.x + spreadX, pos.y + vis.workZoneRelY - phase * 11);
-        dSp.scale.set((0.48 + phase * 0.34) * vis.siteScale);
-        dSp.tint = visible ? dustTint : 0x9aa8b8;
-        dSp.alpha = Math.min(0.62, (baseAlpha + vis.transitionDust * 0.36) * Math.sin(phase * Math.PI));
-        dSp.zIndex = isoDepth(b.x, b.y, 22.0 + pi * 0.05);
+    if (v4StageTex && v4StageTex !== Texture.EMPTY) {
+      const bSp = this.worldPool.acquire(v4StageTex);
+      bSp.anchor.set(0.5, 0.78);
+      bSp.position.set(pos.x, pos.y);
+      bSp.tint = visible ? 0xffffff : 0x9aa8b8;
+      bSp.zIndex = isoDepth(b.x, b.y, 21);
+    } else {
+      const resetSp = (sp: Sprite): void => {
+        sp.rotation = 0;
+        sp.skew.set(0, 0);
+        sp.alpha = 1;
+        sp.tint = 0xffffff;
+        sp.scale.set(1, 1);
+        sp.anchor.set(0.5, 0.78);
+      };
+
+      // 1. Hand-painted construction stage sprites (`construct_0..3`) crossfading smoothly into target building
+      const stageTint = visible ? getConstructionFactionTint(seatNation) : 0x9aa8b8;
+      if (vis.baseSpriteKey && vis.baseSpriteAlpha > 0.01) {
+        const baseTex = this.sprites.get(vis.baseSpriteKey);
+        if (baseTex !== Texture.EMPTY) {
+          const sp = this.worldPool.acquire(baseTex);
+          resetSp(sp);
+          sp.position.set(pos.x, pos.y);
+          sp.scale.set(vis.siteScale, vis.siteScale);
+          sp.alpha = vis.baseSpriteAlpha;
+          sp.tint = stageTint;
+          sp.zIndex = isoDepth(b.x, b.y, 20.8);
+        }
       }
-      if (animState.isProducing) {
-        const fleckColor = vis.stage === 'digging' ? 0xc4b08b : 0xf2d99a;
-        const swayX = Math.sin(this.simElapsed * 5.2 + b.index) * 10 * vis.siteScale;
-        this.drawWorkshopFleck(pos.x + swayX, pos.y + vis.workZoneRelY, fleckColor, b.index);
-        this.drawWorkshopFleck(
-          pos.x - swayX * 0.65,
-          pos.y + vis.workZoneRelY + 4,
-          0xe6d3aa,
-          b.index + 7,
-        );
+
+      if (vis.nextSpriteKey && vis.nextSpriteAlpha > 0.01) {
+        const nextTex = this.sprites.get(vis.nextSpriteKey);
+        if (nextTex !== Texture.EMPTY) {
+          const sp = this.worldPool.acquire(nextTex);
+          resetSp(sp);
+          sp.position.set(pos.x, pos.y);
+          sp.scale.set(vis.siteScale, vis.siteScale * vis.incomingScaleY);
+          sp.alpha = vis.nextSpriteAlpha;
+          sp.tint = stageTint;
+          sp.zIndex = isoDepth(b.x, b.y, 21.0);
+        }
+      }
+
+      if (vis.finishedSpriteAlpha > 0.01) {
+        const targetTex = this.sprites.get(bKey);
+        if (targetTex !== Texture.EMPTY) {
+          const sp = this.worldPool.acquire(targetTex);
+          resetSp(sp);
+          sp.position.set(pos.x, pos.y);
+          sp.scale.set(1, vis.incomingScaleY);
+          sp.alpha = vis.finishedSpriteAlpha;
+          sp.tint = visible ? vis.builtTint : 0x9aa8b8;
+          sp.zIndex = isoDepth(b.x, b.y, 21.1);
+        }
+      }
+
+      // 2. Delivered construction materials (planks / stone crates) stacked on left side of front flag
+      if (site) {
+        const hf = getTerrainHeightfield(loop.map);
+        const flagPos = tileToIso(flagTile.x, flagTile.y, hf.getElevationAt(flagTile.x, flagTile.y));
+        const consumeFactor =
+          site.phase === 'materials' || site.phase === 'digging'
+            ? 1
+            : Math.max(0, 1 - b.constructionProgress / 0.85);
+        const queued: ResourceType[] = [];
+        for (const req of site.requiredMaterials) {
+          const delivered = site.deliveredMaterials[req.resource] ?? 0;
+          const shown = Math.min(4, Math.ceil(delivered * consumeFactor));
+          for (let i = 0; i < shown && queued.length < 6; i++) {
+            queued.push(req.resource);
+          }
+          if (queued.length >= 6) break;
+        }
+        for (let idx = 0; idx < queued.length; idx++) {
+          const slot = getFlagInputWareSlotOffset(idx);
+          const wSp = this.worldPool.acquire(this.sprites.get(this.sprites.wareKey(queued[idx])));
+          resetSp(wSp);
+          wSp.anchor.set(0.5, 0.7);
+          wSp.position.set(flagPos.x + slot.ox, flagPos.y + slot.oy);
+          wSp.scale.set(GROUND_WARE_SCALE);
+          wSp.tint = visible ? 0xffffff : 0x9aa8b8;
+          wSp.zIndex = isoDepth(flagTile.x, flagTile.y, 14.8 + idx * 0.08);
+        }
+      }
+
+      // 3. Soft painterly dust puffs & sawdust/mortar flecks (no vector scaffolding)
+      if (!isBuildPaused && (animState.isProducing || vis.transitionDust > 0.05)) {
+        const dustTint = vis.stage === 'digging' ? 0xd5be96 : 0xe8dcc2;
+        const baseAlpha = animState.isProducing ? 0.30 : 0.12;
+        for (let pi = 0; pi < 3; pi++) {
+          const phase = (this.wallElapsed * 0.58 + pi * 0.33 + b.index * 0.19) % 1;
+          const frame = Math.min(3, Math.floor(phase * 4));
+          const dTex = this.sprites.get(`smoke_wisp_${frame}`);
+          if (dTex === Texture.EMPTY) continue;
+          const spreadX = (pi - 1) * 14 * vis.siteScale + Math.sin(this.wallElapsed * 1.9 + b.index + pi * 2.1) * 4;
+          const dSp = this.worldPool.acquire(dTex);
+          resetSp(dSp);
+          dSp.anchor.set(0.5, 0.72);
+          dSp.position.set(pos.x + spreadX, pos.y + vis.workZoneRelY - phase * 11);
+          dSp.scale.set((0.48 + phase * 0.34) * vis.siteScale);
+          dSp.tint = visible ? dustTint : 0x9aa8b8;
+          dSp.alpha = Math.min(0.62, (baseAlpha + vis.transitionDust * 0.36) * Math.sin(phase * Math.PI));
+          dSp.zIndex = isoDepth(b.x, b.y, 22.0 + pi * 0.05);
+        }
+        if (animState.isProducing) {
+          const fleckColor = vis.stage === 'digging' ? 0xc4b08b : 0xf2d99a;
+          const swayX = Math.sin(this.simElapsed * 5.2 + b.index) * 10 * vis.siteScale;
+          this.drawWorkshopFleck(pos.x + swayX, pos.y + vis.workZoneRelY, fleckColor, b.index);
+          this.drawWorkshopFleck(
+            pos.x - swayX * 0.65,
+            pos.y + vis.workZoneRelY + 4,
+            0xe6d3aa,
+            b.index + 7,
+          );
+        }
       }
     }
 
-    // 4. Stage-tracking progress bar & pause pill
+    // 4. Stage-tracking progress bar & Settlers 2 pause medallion
     const barW = 36;
     const barX = pos.x - barW / 2;
     const barY = pos.y + vis.barRelY;
-    if (isBuildPaused) {
-      const pillW = 14;
-      const pillH = 12;
-      const pillX = pos.x - pillW / 2;
-      const pillY = barY - pillH - 2;
-      this.fxGfx
-        .roundRect(pillX, pillY, pillW, pillH, 3)
-        .fill({ color: 0x151a20, alpha: 0.9 })
-        .stroke({ color: 0x8e99a6, width: 1, alpha: 0.9 });
-      this.fxGfx
-        .roundRect(pillX + 4, pillY + 3, 2, 6, 0.8)
-        .fill({ color: 0xf4c44e });
-      this.fxGfx
-        .roundRect(pillX + 8, pillY + 3, 2, 6, 0.8)
-        .fill({ color: 0xf4c44e });
+    if (isBuildPaused && b.ownerId === loop.localPlayerId) {
+      drawBuildingPauseBadge(this.fxGfx, pos.x, barY - 12);
     }
     this.fxGfx.roundRect(barX, barY, barW, 5, 2).fill({ color: 0x151a20, alpha: 0.85 });
     this.fxGfx

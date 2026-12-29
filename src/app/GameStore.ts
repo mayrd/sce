@@ -5,6 +5,7 @@
  */
 
 import type { SpriteBuildingNation } from './AssetManifest';
+import { loadShowProductionBarsPreference } from './UiPreferences';
 import { BuildingType, RESOURCE_COUNT, ResourceType } from '../economy/types';
 import { GameAlert } from '../game/AlertInbox';
 import type { BuildingHealthStatus } from '../game/BuildCapabilities';
@@ -234,6 +235,7 @@ export interface GameStoreState {
   bannerAlert: GameAlert | null;
   toast: string | null;
   pauseMenuOpen: boolean;
+  showProductionBars: boolean;
   sfxVolume: number;
   ambienceVolume: number;
   musicVolume: number;
@@ -283,6 +285,7 @@ export interface GameCommands {
   // Mobile device controls
   toggleFullscreen: () => Promise<void>;
   toggleWakeLock: () => Promise<void>;
+  toggleShowProductionBars: () => void;
 
   // Build & Decor
   startPlaceBuilding: (kind: BuildingType) => void;
@@ -428,6 +431,7 @@ export class GameStore {
       bannerAlert: null,
       toast: null,
       pauseMenuOpen: false,
+      showProductionBars: loadShowProductionBarsPreference(),
       sfxVolume: 0.7,
       ambienceVolume: 0.45,
       musicVolume: 0.35,
