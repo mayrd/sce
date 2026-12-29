@@ -75,14 +75,15 @@ class MaterialLibrary:
         bump_strength: float = 0.65,
         is_player_color: bool = False,
         tint_rgb: Optional[Tuple[float, float, float]] = None,
+        tint_factor: float = 0.85,
         use_uv: bool = True,
         uv_rot_deg: float = 0.0,
         weather_z: float = 0.0,
         macro_var: float = 0.0,
     ) -> bpy.types.Material:
         key = (
-            f"tex:{slot}:{uv_scale:.2f}:{metallic:.2f}:{bump_strength:.2f}:{is_player_color}:"
-            f"{tint_rgb}:{use_uv}:{uv_rot_deg:.1f}:{weather_z:.2f}:{macro_var:.2f}"
+            f"tex:{slot}:{uv_scale:.2f}:{roughness_mul:.2f}:{metallic:.2f}:{bump_strength:.2f}:{is_player_color}:"
+            f"{tint_rgb}:{tint_factor:.2f}:{use_uv}:{uv_rot_deg:.1f}:{weather_z:.2f}:{macro_var:.2f}"
         )
         if key in self._cache:
             return self._cache[key]
@@ -97,7 +98,7 @@ class MaterialLibrary:
         out = nt.nodes.new("ShaderNodeOutputMaterial")
         bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
         bsdf.inputs["Metallic"].default_value = metallic
-        bsdf.inputs["Specular IOR Level"].default_value = 0.32 if metallic < 0.5 else 0.65
+        bsdf.inputs["Specular IOR Level"].default_value = 0.26 if metallic < 0.2 else (0.46 if metallic < 0.6 else 0.65)
         nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
         tex_coord = nt.nodes.new("ShaderNodeTexCoord")
@@ -131,7 +132,7 @@ class MaterialLibrary:
                 tmix = nt.nodes.new("ShaderNodeMix")
                 tmix.data_type = "RGBA"
                 tmix.blend_type = "MULTIPLY"
-                tmix.inputs["Factor"].default_value = 0.85
+                tmix.inputs["Factor"].default_value = tint_factor
                 nt.links.new(base_sock, tmix.inputs["A"])
                 tmix.inputs["B"].default_value = (*tint_rgb, 1.0)
                 base_sock = tmix.outputs["Result"]
@@ -184,7 +185,7 @@ class MaterialLibrary:
                 wmix.inputs["B"].default_value = (0.14, 0.09, 0.045, 1.0)
                 base_sock = wmix.outputs["Result"]
 
-            self._wire_ao_multiply(nt, bsdf, base_sock, tint_strength=0.28 if is_player_color else None)
+            self._wire_ao_multiply(nt, bsdf, base_sock, tint_strength=0.48 if is_player_color else None)
         else:
             fallback = (0.82, 0.82, 0.82) if is_player_color else (0.72, 0.62, 0.50)
             self._wire_ao_multiply(nt, bsdf, fallback)
@@ -230,8 +231,8 @@ class MaterialLibrary:
                 bw = nt.nodes.new("ShaderNodeRGBToBW")
                 nt.links.new(albedo_tex.outputs["Color"], bw.inputs["Color"])
                 bump = nt.nodes.new("ShaderNodeBump")
-                bump.inputs["Strength"].default_value = bump_strength * 0.25
-                bump.inputs["Distance"].default_value = 0.015
+                bump.inputs["Strength"].default_value = bump_strength * 0.32
+                bump.inputs["Distance"].default_value = 0.012
                 nt.links.new(bw.outputs["Val"], bump.inputs["Height"])
                 nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
@@ -462,6 +463,61 @@ class MaterialLibrary:
 
         if is_player_color:
             self._attach_aov(nt, 1.0)
+
+        self._cache[key] = mat
+        return mat
+
+    def skin(
+        self,
+        name: str,
+        rgb: Tuple[float, float, float],
+        roughness: float = 0.68,
+        ao_strength: float = 0.38,
+        noise_var: float = 0.05,
+    ) -> bpy.types.Material:
+        key = f"skin:{name}:{rgb}:{roughness:.2f}:{ao_strength:.2f}:{noise_var:.2f}"
+        if key in self._cache:
+            return self._cache[key]
+
+        mat = bpy.data.materials.new(f"Mat_{name}")
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        bsdf.inputs["Roughness"].default_value = roughness
+        bsdf.inputs["Specular IOR Level"].default_value = 0.24
+        if "Subsurface Weight" in bsdf.inputs:
+            bsdf.inputs["Subsurface Weight"].default_value = 0.20
+            bsdf.inputs["Subsurface Scale"].default_value = 0.024
+            bsdf.inputs["Subsurface Radius"].default_value = (1.0, 0.36, 0.16)
+
+        lin = (rgb[0] ** 1.85, rgb[1] ** 1.85, rgb[2] ** 1.85)
+        base_sock = lin
+        if noise_var > 0.005:
+            tc = nt.nodes.new("ShaderNodeTexCoord")
+            ns = nt.nodes.new("ShaderNodeTexNoise")
+            ns.inputs["Scale"].default_value = 8.0
+            ns.inputs["Detail"].default_value = 2.0
+            ns.inputs["Roughness"].default_value = 0.55
+            nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
+            mr = nt.nodes.new("ShaderNodeMapRange")
+            mr.clamp = True
+            mr.inputs["From Min"].default_value = 0.25
+            mr.inputs["From Max"].default_value = 0.75
+            mr.inputs["To Min"].default_value = 1.0 - noise_var
+            mr.inputs["To Max"].default_value = 1.0 + noise_var
+            nt.links.new(ns.outputs["Fac"], mr.inputs["Value"])
+            mx = nt.nodes.new("ShaderNodeMix")
+            mx.data_type = "RGBA"
+            mx.blend_type = "MULTIPLY"
+            mx.inputs["Factor"].default_value = 1.0
+            mx.inputs["A"].default_value = (*lin, 1.0)
+            nt.links.new(mr.outputs["Result"], mx.inputs["B"])
+            base_sock = mx.outputs["Result"]
+
+        self._wire_ao_multiply(nt, bsdf, base_sock, tint_strength=ao_strength)
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
         self._cache[key] = mat
         return mat
