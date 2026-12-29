@@ -14,7 +14,10 @@ import {
   markActiveSession,
   shouldAutoResumeOnBoot,
 } from './core/SessionRecovery';
-import { saveShowProductionBarsPreference } from './app/UiPreferences';
+import {
+  saveShowBuildingNamesPreference,
+  saveShowProductionBarsPreference,
+} from './app/UiPreferences';
 import {
   MultiplayerClient,
   PlayerSlotId,
@@ -496,6 +499,12 @@ store.commands = {
     saveShowProductionBarsPreference(next);
     store.update({ showProductionBars: next });
     session?.recordUiAction('toggle_production_bars', { enabled: next });
+  },
+  toggleShowBuildingNames: () => {
+    const next = !store.state.showBuildingNames;
+    saveShowBuildingNamesPreference(next);
+    store.update({ showBuildingNames: next });
+    session?.recordUiAction('toggle_building_names', { enabled: next });
   },
 
   startPlaceBuilding: (kind) => session?.startPlaceBuilding(kind),
