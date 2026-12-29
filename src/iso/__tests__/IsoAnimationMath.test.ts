@@ -7,6 +7,7 @@ import {
   GROUND_WARE_SCALE,
   GROUND_WARE_VISUAL_CENTER_DY,
   computeBuildingAnimationState,
+  computeBuildingIndicatorAnchors,
   computeBuildingWorldIndicators,
   computeFallingTreePose,
   computeFishingRigPose,
@@ -418,7 +419,7 @@ describe('IsoAnimationMath', () => {
     expect(paused.windowLit).toBe(false);
   });
 
-  test('computeBuildingWorldIndicators drives Settlers 2 pause badge and toggleable production progress bar', () => {
+  test('computeBuildingWorldIndicators drives Settlers 2 pause badge, hourglass waiting badge, progress bar and building names', () => {
     expect(
       computeBuildingWorldIndicators({
         isOwn: true,
@@ -427,8 +428,15 @@ describe('IsoAnimationMath', () => {
         isProducing: false,
         productionProgress: 0.4,
         showProductionBars: true,
+        healthStatus: 'no_inputs',
       }),
-    ).toEqual({ showPauseBadge: true, showProgressBar: false, progress: 0 });
+    ).toEqual({
+      showPauseBadge: true,
+      showWaitingBadge: false,
+      showProgressBar: false,
+      showBuildingName: true,
+      progress: 0,
+    });
 
     expect(
       computeBuildingWorldIndicators({
@@ -438,8 +446,15 @@ describe('IsoAnimationMath', () => {
         isProducing: true,
         productionProgress: 0.65,
         showProductionBars: true,
+        healthStatus: 'working',
       }),
-    ).toEqual({ showPauseBadge: false, showProgressBar: true, progress: 0.65 });
+    ).toEqual({
+      showPauseBadge: false,
+      showWaitingBadge: false,
+      showProgressBar: true,
+      showBuildingName: true,
+      progress: 0.65,
+    });
 
     expect(
       computeBuildingWorldIndicators({
@@ -449,8 +464,15 @@ describe('IsoAnimationMath', () => {
         isProducing: true,
         productionProgress: 0.65,
         showProductionBars: false,
+        showBuildingNames: false,
       }),
-    ).toEqual({ showPauseBadge: false, showProgressBar: false, progress: 0 });
+    ).toEqual({
+      showPauseBadge: false,
+      showWaitingBadge: false,
+      showProgressBar: false,
+      showBuildingName: false,
+      progress: 0,
+    });
 
     expect(
       computeBuildingWorldIndicators({
@@ -461,8 +483,15 @@ describe('IsoAnimationMath', () => {
         productionProgress: 0.01,
         showProductionBars: true,
       }),
-    ).toEqual({ showPauseBadge: false, showProgressBar: false, progress: 0 });
+    ).toEqual({
+      showPauseBadge: false,
+      showWaitingBadge: false,
+      showProgressBar: false,
+      showBuildingName: true,
+      progress: 0,
+    });
 
+    // Foreign buildings never show local overlays or labels
     expect(
       computeBuildingWorldIndicators({
         isOwn: false,
@@ -471,9 +500,18 @@ describe('IsoAnimationMath', () => {
         isProducing: true,
         productionProgress: 0.5,
         showProductionBars: true,
+        healthStatus: 'no_inputs',
+        showBuildingNames: true,
       }),
-    ).toEqual({ showPauseBadge: false, showProgressBar: false, progress: 0 });
+    ).toEqual({
+      showPauseBadge: false,
+      showWaitingBadge: false,
+      showProgressBar: false,
+      showBuildingName: false,
+      progress: 0,
+    });
 
+    // Construction sites show pause badge when paused and name when enabled, never hourglass
     expect(
       computeBuildingWorldIndicators({
         isOwn: true,
@@ -483,8 +521,76 @@ describe('IsoAnimationMath', () => {
         isProducing: false,
         productionProgress: 0.3,
         showProductionBars: true,
+        healthStatus: 'no_inputs',
+        noWorkSite: true,
       }),
-    ).toEqual({ showPauseBadge: true, showProgressBar: false, progress: 0 });
+    ).toEqual({
+      showPauseBadge: true,
+      showWaitingBadge: false,
+      showProgressBar: false,
+      showBuildingName: true,
+      progress: 0,
+    });
+
+    // Missing inputs / tools / worker / outdoor work site trigger waiting hourglass badge when idle
+    for (const status of ['no_inputs', 'no_tool', 'no_worker'] as const) {
+      expect(
+        computeBuildingWorldIndicators({
+          isOwn: true,
+          isConstructing: false,
+          isActive: true,
+          isProducing: false,
+          productionProgress: 0,
+          showProductionBars: true,
+          healthStatus: status,
+        }),
+      ).toMatchObject({ showPauseBadge: false, showWaitingBadge: true, showProgressBar: false });
+    }
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: true,
+        isConstructing: false,
+        isActive: true,
+        isProducing: false,
+        productionProgress: 0,
+        showProductionBars: true,
+        healthStatus: 'working',
+        noWorkSite: true,
+      }),
+    ).toMatchObject({ showPauseBadge: false, showWaitingBadge: true, showProgressBar: false });
+
+    // Anti-flicker: mid-cycle building that just consumed its last input stays on progress bar
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: true,
+        isConstructing: false,
+        isActive: true,
+        isProducing: true,
+        productionProgress: 0.45,
+        showProductionBars: true,
+        healthStatus: 'no_inputs',
+      }),
+    ).toMatchObject({ showPauseBadge: false, showWaitingBadge: false, showProgressBar: true, progress: 0.45 });
+
+    // Non-missing statuses do not trigger hourglass
+    for (const status of ['working', 'no_garrison', 'target_met', 'full'] as const) {
+      expect(
+        computeBuildingWorldIndicators({
+          isOwn: true,
+          isConstructing: false,
+          isActive: true,
+          isProducing: false,
+          productionProgress: 0,
+          showProductionBars: true,
+          healthStatus: status,
+        }).showWaitingBadge,
+      ).toBe(false);
+    }
+
+    // Anchors place name pill cleanly beneath medallion and medallion below progress bar
+    const anchors = computeBuildingIndicatorAnchors(200, -56);
+    expect(anchors.labelY).toBeGreaterThan(anchors.badgeY + 12);
+    expect(anchors.badgeY).toBeGreaterThan(anchors.progressBarY);
   });
 
   test('resolveUnitSpriteKey equips assigned Settlers with active tool work, crouch, and 8-direction walk sprites', () => {

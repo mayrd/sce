@@ -9,7 +9,7 @@
 
 import type { SpriteBuildingNation } from '../app/AssetManifest';
 import { BuildingType, ResourceType } from '../economy/types';
-import { getBuildingFootprintRadius } from '../game/BuildCapabilities';
+import { getBuildingFootprintRadius, type BuildingHealthStatus } from '../game/BuildCapabilities';
 import type { BuildingData } from '../game/Economy';
 import type { UnitActionCue } from '../game/Unit';
 import { UnitKind, UnitState } from '../game/types';
@@ -1113,8 +1113,22 @@ export function computeBuildingAnimationState(
 
 export interface BuildingWorldIndicators {
   showPauseBadge: boolean;
+  showWaitingBadge: boolean;
   showProgressBar: boolean;
+  showBuildingName: boolean;
   progress: number;
+}
+
+export function computeBuildingIndicatorAnchors(
+  baseY: number,
+  roofRidgeY: number,
+): { badgeY: number; labelY: number; progressBarY: number } {
+  const badgeY = baseY + Math.min(-26, roofRidgeY * 0.62);
+  return {
+    badgeY,
+    labelY: badgeY + 18,
+    progressBarY: baseY + Math.min(-44, roofRidgeY - 5),
+  };
 }
 
 export function computeBuildingWorldIndicators(params: {
@@ -1125,24 +1139,49 @@ export function computeBuildingWorldIndicators(params: {
   isProducing: boolean;
   productionProgress: number;
   showProductionBars: boolean;
+  healthStatus?: BuildingHealthStatus;
+  noWorkSite?: boolean;
+  showBuildingNames?: boolean;
 }): BuildingWorldIndicators {
   if (!params.isOwn) {
-    return { showPauseBadge: false, showProgressBar: false, progress: 0 };
+    return {
+      showPauseBadge: false,
+      showWaitingBadge: false,
+      showProgressBar: false,
+      showBuildingName: false,
+      progress: 0,
+    };
   }
+  const showBuildingName = params.showBuildingNames ?? true;
   if (params.isConstructing) {
     return {
       showPauseBadge: Boolean(params.constructionPaused),
+      showWaitingBadge: false,
       showProgressBar: false,
+      showBuildingName,
       progress: 0,
     };
   }
   const clamped = Math.max(0, Math.min(1, params.productionProgress));
   const showPauseBadge = !params.isActive;
+  const missingForProduction =
+    params.healthStatus === 'no_inputs' ||
+    params.healthStatus === 'no_tool' ||
+    params.healthStatus === 'no_worker' ||
+    Boolean(params.noWorkSite);
+  const showWaitingBadge =
+    params.isActive && !showPauseBadge && !params.isProducing && missingForProduction;
   const showProgressBar =
-    params.showProductionBars && params.isActive && params.isProducing && clamped > 0.02;
+    params.showProductionBars &&
+    params.isActive &&
+    !showWaitingBadge &&
+    params.isProducing &&
+    clamped > 0.02;
   return {
     showPauseBadge,
+    showWaitingBadge,
     showProgressBar,
+    showBuildingName,
     progress: showProgressBar ? clamped : 0,
   };
 }

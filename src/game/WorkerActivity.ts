@@ -1515,6 +1515,7 @@ export function tickWorkerActivity(
     if (job) {
       if (isPaused || outputPileFull) {
         building.workerInside = false;
+        building.noWorkSite = false;
         return true;
       }
       building.workerInside = true;
@@ -1537,9 +1538,11 @@ export function tickWorkerActivity(
         building.ownerId,
       );
       if (!site) {
+        building.noWorkSite = true;
         unit.workTimer = 12;
         return true;
       }
+      building.noWorkSite = false;
       unit.workStandX = site.standX;
       unit.workStandY = site.standY;
       unit.workTargetX = site.aimX;
@@ -1553,6 +1556,7 @@ export function tickWorkerActivity(
     }
 
     // Workshop readiness check
+    building.noWorkSite = false;
     const plan = inspectWorkshopInputs(building, economy);
     if (isPaused || outputPileFull || !plan) {
       building.workerInside = false;

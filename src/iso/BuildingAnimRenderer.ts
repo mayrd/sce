@@ -13,6 +13,7 @@
 import { Graphics, Sprite, Texture } from 'pixi.js';
 import { spriteNationKey, type SpriteBuildingNation } from '../app/AssetManifest';
 import { BuildingType, ResourceType, buildingInputs } from '../economy/types';
+import type { BuildingHealthStatus } from '../game/BuildCapabilities';
 import type { BuildingData } from '../game/Economy';
 import { MINE_FOODS, isFoodMine } from '../game/Economy';
 import type { GameLoop } from '../game/GameLoop';
@@ -20,9 +21,11 @@ import { Terrain } from '../game/types';
 import { getBuildingWorkLayout, resolveBuildingFlagTile } from '../game/WorkerActivity';
 import { getMedicineResourceForNation } from '../game/TowerMedicine';
 import { isTowerBuilding } from '../game/TowerWarfare';
+import type { Locale } from '../i18n/types';
 import { getBuildingAnimSpec } from './BuildingAnimationSpecs';
 import {
   GROUND_WARE_SCALE,
+  computeBuildingIndicatorAnchors,
   computeBuildingWorldIndicators,
   computeFireFlicker,
   computeMineCartVisual,
@@ -38,6 +41,7 @@ import {
   type BuildingMillTrack,
   type RanchHerdTrack,
 } from './IsoAnimationMath';
+import type { IsoBuildingLabelCache } from './IsoBuildingLabelCache';
 import { isoDepth, tileToIso } from './IsoProjection';
 import type { IsoSpriteBank } from './IsoSpriteBank';
 import { getTerrainHeightfield } from './IsoTerrainHeight';
@@ -71,6 +75,11 @@ export interface BuildingAnimContext {
   dt: number;
   isOwn: boolean;
   showProductionBars: boolean;
+  healthStatus?: BuildingHealthStatus;
+  showBuildingNames: boolean;
+  locale: Locale;
+  labelPool?: SpriteAcquirePool;
+  buildingLabels?: IsoBuildingLabelCache;
   drawWorkshopFleck: (x: number, y: number, color: number, seed: number) => void;
   drawFlickerGlow: (
     bx: number,
@@ -115,6 +124,47 @@ export function drawBuildingPauseBadge(fxGfx: Graphics, cx: number, cy: number):
   // Bold warm-ivory pause bars (||)
   fxGfx.roundRect(cx - 3.9, cy - 3.8, 2.5, 7.2, 0.8).fill({ color: 0xfff3cf, alpha: 0.98 });
   fxGfx.roundRect(cx + 1.2, cy - 3.8, 2.5, 7.2, 0.8).fill({ color: 0xfff3cf, alpha: 0.98 });
+}
+
+/** Render a matching Settlers 2-style bronze-rimmed amber medallion with a crisp hourglass glyph. */
+export function drawBuildingWaitingBadge(fxGfx: Graphics, cx: number, cy: number): void {
+  // Soft drop shadow
+  fxGfx.circle(cx, cy + 1.4, 9.2).fill({ color: 0x0d0906, alpha: 0.48 });
+  // Gilded-bronze medieval rim
+  fxGfx
+    .circle(cx, cy, 8.6)
+    .fill({ color: 0xd6a34a, alpha: 0.96 })
+    .stroke({ color: 0x38220e, width: 1.15, alpha: 0.95 });
+  // Warm amber-umber medallion face + subtle gold inner ring
+  fxGfx
+    .circle(cx, cy, 6.8)
+    .fill({ color: 0x6e4312, alpha: 0.96 })
+    .stroke({ color: 0xf9dd84, width: 0.75, alpha: 0.72 });
+  // Dark recess behind glass bulbs
+  fxGfx
+    .poly([cx - 2.9, cy - 3.1, cx + 3.5, cy - 3.1, cx + 0.3, cy + 0.3])
+    .fill({ color: 0x2b1704, alpha: 0.7 });
+  fxGfx
+    .poly([cx + 0.3, cy + 0.3, cx + 3.5, cy + 3.7, cx - 2.9, cy + 3.7])
+    .fill({ color: 0x2b1704, alpha: 0.7 });
+  // Warm-ivory glass hourglass bulbs
+  fxGfx
+    .poly([cx - 3.1, cy - 3.4, cx + 3.1, cy - 3.4, cx, cy])
+    .fill({ color: 0xfff3cf, alpha: 0.94 });
+  fxGfx
+    .poly([cx, cy, cx + 3.1, cy + 3.4, cx - 3.1, cy + 3.4])
+    .fill({ color: 0xfff3cf, alpha: 0.9 });
+  // Golden-amber sand wedges (upper & lower bulbs) + falling grain dot
+  fxGfx
+    .poly([cx - 2.0, cy - 2.2, cx + 2.0, cy - 2.2, cx, cy - 0.2])
+    .fill({ color: 0xf5bd3a, alpha: 0.98 });
+  fxGfx
+    .poly([cx - 2.1, cy + 3.1, cx + 2.1, cy + 3.1, cx, cy + 1.5])
+    .fill({ color: 0xf5bd3a, alpha: 0.98 });
+  fxGfx.circle(cx, cy + 0.9, 0.55).fill({ color: 0xf5bd3a, alpha: 0.95 });
+  // Ivory/gold top & bottom endcaps
+  fxGfx.roundRect(cx - 3.6, cy - 4.5, 7.2, 1.35, 0.55).fill({ color: 0xf7e3a8, alpha: 0.98 });
+  fxGfx.roundRect(cx - 3.6, cy + 3.2, 7.2, 1.35, 0.55).fill({ color: 0xf7e3a8, alpha: 0.98 });
 }
 
 export class BuildingAnimRenderer {
@@ -441,7 +491,7 @@ export class BuildingAnimRenderer {
       }
     }
 
-    // ── Layer 5: Settlers 2 Pause Icon & Toggleable Production Progress Bar ─
+    // ── Layer 5: Settlers 2 Pause / Waiting Hourglass Badge, Progress Bar & Name Pill ─
     const indicators = computeBuildingWorldIndicators({
       isOwn: ctx.isOwn,
       isConstructing: animState.isConstructing,
@@ -450,15 +500,20 @@ export class BuildingAnimRenderer {
       isProducing: animState.isProducing,
       productionProgress: animState.productionProgress,
       showProductionBars: ctx.showProductionBars,
+      healthStatus: ctx.healthStatus,
+      noWorkSite: Boolean(b.noWorkSite),
+      showBuildingNames: ctx.showBuildingNames,
     });
+    const anchors = computeBuildingIndicatorAnchors(pos.y, spec.roofRidgeY);
     if (indicators.showPauseBadge) {
-      const pauseY = pos.y + Math.min(-24, spec.roofRidgeY * 0.62);
-      drawBuildingPauseBadge(ctx.fxGfx, pos.x, pauseY);
+      drawBuildingPauseBadge(ctx.fxGfx, pos.x, anchors.badgeY);
+    } else if (indicators.showWaitingBadge) {
+      drawBuildingWaitingBadge(ctx.fxGfx, pos.x, anchors.badgeY);
     } else if (indicators.showProgressBar) {
       const bw = isSelected ? 32 : 26;
       const bh = 4.5;
       const bx = pos.x - bw / 2;
-      const by = pos.y + Math.min(-44, spec.roofRidgeY - 5);
+      const by = anchors.progressBarY;
       ctx.fxGfx
         .roundRect(bx, by, bw, bh, 2)
         .fill({ color: 0x15120e, alpha: 0.86 })
@@ -466,6 +521,16 @@ export class BuildingAnimRenderer {
       ctx.fxGfx
         .roundRect(bx + 1, by + 1, Math.max(1.5, (bw - 2) * indicators.progress), bh - 2, 1)
         .fill({ color: 0x6ce5ff, alpha: 0.96 });
+    }
+    if (indicators.showBuildingName && ctx.labelPool && ctx.buildingLabels) {
+      const lblTex = ctx.buildingLabels.getLabel(b.kind, ctx.locale);
+      if (lblTex !== Texture.EMPTY) {
+        const lblSp = ctx.labelPool.acquire(lblTex);
+        resetPooledSprite(lblSp);
+        lblSp.anchor.set(0.5, 0.5);
+        lblSp.position.set(pos.x, anchors.labelY);
+        lblSp.scale.set(0.5);
+      }
     }
   }
 

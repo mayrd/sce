@@ -1966,6 +1966,13 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(progBarBtn).toHaveAttribute('aria-pressed', 'false');
     await progBarBtn.click();
     await expect(progBarBtn).toHaveAttribute('aria-pressed', 'true');
+    const bldgNamesBtn = page.getByTestId('pause-btn-building-names');
+    await expect(bldgNamesBtn).toBeVisible();
+    await expect(bldgNamesBtn).toHaveAttribute('aria-pressed', 'true');
+    await bldgNamesBtn.click();
+    await expect(bldgNamesBtn).toHaveAttribute('aria-pressed', 'false');
+    await bldgNamesBtn.click();
+    await expect(bldgNamesBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('pause-btn-fullscreen')).toBeVisible();
     await expect(page.getByTestId('pause-btn-wakelock')).toBeVisible();
     await expect(page.getByTestId('bg-sim-note')).toBeVisible();
