@@ -1,10 +1,10 @@
 import { BuildSubTab, GameStore, GameStoreState } from '../app/GameStore';
 import {
   BuildingType,
-  ResourceType,
   buildCost,
   buildingInputs,
   buildingOutputs,
+  decorationTierToBuildingType,
 } from '../economy/types';
 import { BUILD_SUBTAB_ORDER, getBuildMenuItems } from '../economy/buildCategories';
 import { getDecorationsForNation } from '../game/Decorations';
@@ -190,26 +190,33 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
       ) : (
         <div class="m-build-grid">
           {decorList.map((d) => {
-            const ok =
-              !decorLocked &&
-              (state.resources[ResourceType.Planks] ?? 0) >= d.cost.planks &&
-              (state.resources[ResourceType.Stone] ?? 0) >= d.cost.stone &&
-              (state.resources[ResourceType.Gold] ?? 0) >= d.cost.gold;
-            const built = state.decorationCounts[d.tier] ?? 0;
-            const countLabel = t('m.build.countBuilt', { built });
+            const kind = decorationTierToBuildingType(d.tier);
+            const costs = buildCost(kind);
+            const status = state.buildingStatusCounts[kind];
+            const built = status?.built ?? 0;
+            const constructing = status?.constructing ?? 0;
+            const countLabel =
+              constructing > 0
+                ? t('m.build.countBuiltAndBuilding', { built, building: constructing })
+                : t('m.build.countBuilt', { built });
             const decorName = d.names[locale] ?? d.names.en;
+            const unlockStage = state.campaign
+              ? getBuildingUnlockStage(kind, state.campaign.missionId)
+              : 5;
             return (
               <button
                 type="button"
                 key={d.tier}
-                class={`m-build-card ${decorLocked ? 'locked' : ok ? '' : 'dim'}`}
+                class={`m-build-card ${decorLocked ? 'locked' : ''}`}
+                data-testid={`build-btn-${kind}`}
+                data-building-kind={kind}
                 data-locked={decorLocked ? 'true' : 'false'}
                 title={decorLocked ? decorName : `${decorName} — ${countLabel}`}
                 onClick={() => {
                   if (decorLocked) {
-                    store.showToast(t('m.campaign.lockedToast', { stage: 5 }));
+                    store.showToast(t('m.campaign.lockedToast', { stage: unlockStage }));
                   } else {
-                    store.commands.startPlaceDecoration(d.tier);
+                    store.commands.startPlaceBuilding(kind);
                   }
                 }}
               >
@@ -223,19 +230,23 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
                   <span class="m-build-name">{decorName}</span>
                   {decorLocked ? (
                     <div class="m-cost-row">
-                      <span class="m-lock-chip">{t('m.campaign.lockedStage', { stage: 5 })}</span>
+                      <span class="m-lock-chip">{t('m.campaign.lockedStage', { stage: unlockStage })}</span>
                     </div>
                   ) : (
                     <div class="m-cost-row">
                       <span class="m-cost-chip">+{d.combatBonus}% ⚔️</span>
-                      <span class="m-cost-chip">
-                        <ResourceIcon resource={ResourceType.Stone} size={12} />
-                        {d.cost.stone}
-                      </span>
-                      <span class="m-cost-chip">
-                        <ResourceIcon resource={ResourceType.Gold} size={12} />
-                        {d.cost.gold}
-                      </span>
+                      {costs.map((c) => {
+                        const missing = (state.resources[c.resource] ?? 0) < c.amount;
+                        return (
+                          <span
+                            class={`m-cost-chip ${missing ? 'missing' : ''}`}
+                            key={c.resource}
+                          >
+                            <ResourceIcon resource={c.resource} size={12} />
+                            <span>{c.amount}</span>
+                          </span>
+                        );
+                      })}
                       <span
                         class="m-build-counts"
                         data-testid={`decor-counts-${d.tier}`}
@@ -248,6 +259,14 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
                         >
                           {built}
                         </span>
+                        {constructing > 0 && (
+                          <span
+                            class="m-build-constructing"
+                            data-testid={`decor-constructing-${d.tier}`}
+                          >
+                            +{constructing}
+                          </span>
+                        )}
                       </span>
                     </div>
                   )}

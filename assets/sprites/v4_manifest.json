@@ -8,31 +8,31 @@
           "name": "buildings_romans_v4_0_atlas",
           "json": "/sprites/buildings_romans_v4_0_atlas.json",
           "image": "/sprites/buildings_romans_v4_0_atlas.webp",
-          "bytes": 856138,
+          "bytes": 870690,
           "quality": 88,
           "width": 2044,
           "height": 2048,
-          "frameCount": 40
+          "frameCount": 41
         },
         {
           "name": "buildings_romans_v4_1_atlas",
           "json": "/sprites/buildings_romans_v4_1_atlas.json",
           "image": "/sprites/buildings_romans_v4_1_atlas.webp",
-          "bytes": 995914,
+          "bytes": 994082,
           "quality": 88,
-          "width": 2048,
-          "height": 2048,
-          "frameCount": 62
+          "width": 2016,
+          "height": 2036,
+          "frameCount": 53
         },
         {
           "name": "buildings_romans_v4_2_atlas",
           "json": "/sprites/buildings_romans_v4_2_atlas.json",
           "image": "/sprites/buildings_romans_v4_2_atlas.webp",
-          "bytes": 321354,
+          "bytes": 437552,
           "quality": 88,
-          "width": 1904,
-          "height": 816,
-          "frameCount": 35
+          "width": 2040,
+          "height": 972,
+          "frameCount": 52
         }
       ],
       "unitShards": [
@@ -405,23 +405,35 @@
     },
     "romans_decor_grand": {
       "faction": "romans",
-      "stages": [],
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
       "sockets": {
-        "roofRidgeY": -51.8
+        "roofRidgeY": -61.9
       }
     },
     "romans_decor_medium": {
       "faction": "romans",
-      "stages": [],
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
       "sockets": {
-        "roofRidgeY": -48.5
+        "roofRidgeY": -61.9
       }
     },
     "romans_decor_small": {
       "faction": "romans",
-      "stages": [],
+      "stages": [
+        "build_1",
+        "build_2",
+        "build_3"
+      ],
       "sockets": {
-        "roofRidgeY": -29.8
+        "roofRidgeY": -42.2
       }
     },
     "romans_farm": {

@@ -142,14 +142,13 @@ def run_qa(strict: bool = False) -> Dict[str, Any]:
         solid_border = int((a[0, :] > 40).sum() + (a[-1, :] > 40).sum() + (a[:, 0] > 40).sum() + (a[:, -1] > 40).sum())
         if solid_border > 0:
             warnings.append(f"Building {bk} has {solid_border} solid border pixels")
-        is_decor = len(manifest.get("buildings", {}).get(bk, {}).get("stages", [])) == 0
-        if not is_decor:
-            if bk not in b_anim_specs:
-                errors.append(f"Missing socket entry in building_anim_specs.json for {bk}")
-            for st in (1, 2, 3):
-                sk = f"{bk}_build_{st}"
-                if sk not in v4_b_tex:
-                    errors.append(f"Missing construction stage {sk}")
+        is_decor = "_decor_" in bk
+        if not is_decor and bk not in b_anim_specs:
+            errors.append(f"Missing socket entry in building_anim_specs.json for {bk}")
+        for st in (1, 2, 3):
+            sk = f"{bk}_build_{st}"
+            if sk not in v4_b_tex:
+                errors.append(f"Missing construction stage {sk}")
 
     # 3. Check unit foot contact, tunic coverage, border clipping & height CV
     unit_metrics: Dict[str, Any] = {}

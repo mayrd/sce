@@ -11,7 +11,7 @@
  * roll fresh maps or share exact numeric seeds.
  */
 
-import { BuildingType, ResourceType } from '../economy/types';
+import { BuildingType, ResourceType, isDecorationBuilding } from '../economy/types';
 import { Locale } from '../i18n/types';
 import { GameLoop } from './GameLoop';
 import { Map as GameMap } from './Map';
@@ -215,7 +215,15 @@ export function evaluateVictoryCondition(
     specialWon = gold >= ECONOMIC_GOLD_TARGET;
     progress = `${Math.min(ECONOMIC_GOLD_TARGET, gold)}/${ECONOMIC_GOLD_TARGET}`;
   } else if (mode === 'monument') {
-    const count = loop.decorations.getDecorations().filter((d) => d.ownerId === 1).length;
+    const builtCount = loop.economy.buildings.filter(
+      (b) =>
+        b.ownerId === 1 &&
+        b.hp > 0 &&
+        b.constructionProgress >= 1.0 &&
+        isDecorationBuilding(b.kind),
+    ).length;
+    const legacyCount = loop.decorations.getDecorations().filter((d) => d.ownerId === 1).length;
+    const count = builtCount + legacyCount;
     specialWon = count >= MONUMENT_COUNT_TARGET;
     progress = `${Math.min(MONUMENT_COUNT_TARGET, count)}/${MONUMENT_COUNT_TARGET}`;
   } else if (mode === 'diplomatic') {
