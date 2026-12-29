@@ -104,7 +104,8 @@ def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dic
     mats = MaterialLibrary(faction_spec, cfg["lighting"])
 
     spec_stages = spec.get("constructionStages", [1, 2, 3])
-    stages = job.get("stages", ["finished"] + [f"build_{s}" for s in spec_stages])
+    sockets_only = bool(job.get("socketsOnly", False))
+    stages = ["finished"] if sockets_only else job.get("stages", ["finished"] + [f"build_{s}" for s in spec_stages])
     base_key = f"{spec['faction']}_{spec['id']}"
     meta: Dict[str, Any] = {
         "kind": "building",
@@ -120,7 +121,8 @@ def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dic
     for st in stages:
         col, wsock = build_roman_building(scene, spec, mats, stage=st)
         frame_key = base_key if st == "finished" else f"{base_key}_{st}"
-        _render_frame(scene, comp["output_node"], out_dir, frame_key)
+        if not sockets_only:
+            _render_frame(scene, comp["output_node"], out_dir, frame_key)
         meta["frames"].append({"key": frame_key, "stage": st, "w": lw, "h": lh, "ax": ax, "ay": ay})
 
         if st == "finished":
@@ -181,7 +183,14 @@ def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dic
             if wsock.get("banner"):
                 psock["banner"] = {**proj(wsock["banner"]["world"]), "scale": wsock["banner"]["scale"]}
             if wsock.get("door"):
-                psock["door"] = {**proj(wsock["door"]["world"]), "side": wsock["door"]["side"]}
+                d = wsock["door"]
+                psock["door"] = {
+                    **proj(d["world"]),
+                    "side": d["side"],
+                    "w": round(max(7.2, float(d.get("w", 0.22)) * 34.0), 1),
+                    "h": round(max(12.0, float(d.get("h", 0.34)) * 0.94 * 39.1918), 1),
+                    "style": d.get("style", "door"),
+                }
             if wsock.get("millHub"):
                 mh = proj(wsock["millHub"]["world"])
                 psock["millHub"] = {
@@ -193,6 +202,9 @@ def run_building_job(job: Dict[str, Any], cfg: Dict[str, Any], faction_spec: Dic
                 psock["saw"] = {"x": sv["x"], "y": sv["y"], "kind": wsock["saw"]["kind"], "scale": 1.0}
             meta["sockets"] = psock
         _clear_collection(col)
+
+    if sockets_only:
+        return meta
 
     # Isolated 3D mechanisms (rendered at dedicated centered mechanism camera)
     mech = spec.get("mechanism", {})

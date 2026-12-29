@@ -40,6 +40,7 @@ import {
 import { isoDepth, tileToIso } from './IsoProjection';
 import type { IsoSpriteBank } from './IsoSpriteBank';
 import { getTerrainHeightfield } from './IsoTerrainHeight';
+import { hasV4Building } from './V4AssetRegistry';
 
 export interface SpriteAcquirePool {
   acquire(tex: Texture): Sprite;
@@ -84,7 +85,12 @@ function resetPooledSprite(sp: Sprite): void {
 export class BuildingAnimRenderer {
   private millTracks = new Map<number, BuildingMillTrack>();
   private smoothCartT = new Map<number, number>();
+  private renderedCartT = new Map<number, number>();
   private ranchHerds = new Map<number, RanchHerdTrack>();
+
+  getRenderedMineCartT(buildingIndex: number): number | undefined {
+    return this.renderedCartT.get(buildingIndex);
+  }
 
   prune(seenBuildings: Set<number>): void {
     for (const idx of this.millTracks.keys()) {
@@ -95,6 +101,11 @@ export class BuildingAnimRenderer {
     for (const idx of this.smoothCartT.keys()) {
       if (!seenBuildings.has(idx)) {
         this.smoothCartT.delete(idx);
+      }
+    }
+    for (const idx of this.renderedCartT.keys()) {
+      if (!seenBuildings.has(idx)) {
+        this.renderedCartT.delete(idx);
       }
     }
     for (const idx of this.ranchHerds.keys()) {
@@ -138,7 +149,7 @@ export class BuildingAnimRenderer {
       }
     }
 
-    // ── Layer 2b: Calibrated Doorway Swing & Warm Threshold Spill ───────────
+    // ── Layer 2b: Calibrated 2:1 Isometric Arched Doorway Swing & Spill ───────
     if (doorP > 0.02) {
       const layout = getBuildingWorkLayout(b.kind, seatNation);
       if (layout.doorPx.style !== 'open') {
@@ -146,34 +157,55 @@ export class BuildingAnimRenderer {
         const dx = pos.x + ox;
         const dy = pos.y + oy;
         const halfW = w * 0.5;
-        const topY = dy - h;
-        const cornerR = Math.min(2.4, halfW * 0.55);
+        const slope = side === 'right' ? -0.5 : 0.5;
+        const jambH = h * 0.72;
+        const archH = h - jambH;
+        const xL = dx - halfW;
+        const yL = dy - slope * halfW;
+        const xR = dx + halfW;
+        const yR = dy + slope * halfW;
+
+        const archPts: number[] = [xL, yL];
+        const archSteps = 6;
+        for (let i = 0; i <= archSteps; i++) {
+          const a = Math.PI - (i / archSteps) * Math.PI;
+          const oxOff = Math.cos(a) * halfW;
+          archPts.push(dx + oxOff, dy + slope * oxOff - jambH - Math.sin(a) * archH);
+        }
+        archPts.push(xR, yR);
+
         const dGfx = ctx.doorPool.acquire();
         dGfx.zIndex = isoDepth(b.x, b.y, 22);
         dGfx
-          .roundRect(dx - halfW, topY, w, h, cornerR)
-          .fill({ color: 0x1b110b, alpha: (style === 'arch' ? 0.58 : 0.92) * doorP });
+          .poly(archPts, true)
+          .fill({ color: 0x1b110b, alpha: (style === 'arch' ? 0.62 : 0.94) * doorP });
         dGfx
-          .ellipse(dx, dy - h * 0.42, halfW * 0.72, h * 0.36)
+          .ellipse(dx, dy - h * 0.42, halfW * 0.68, h * 0.34)
           .fill({ color: 0xf8bd56, alpha: (style === 'arch' ? 0.28 : 0.36) * doorP });
 
         if (style === 'door') {
           dGfx
-            .roundRect(dx - halfW - 0.5, topY - 0.5, w + 1, h + 1, cornerR + 0.2)
+            .poly(archPts, true)
             .stroke({ color: 0x4b2f19, width: 1.0, alpha: 0.86 * doorP });
-          const swingDir = side === 'right' ? -1 : 1;
-          const hingeX = side === 'right' ? dx + halfW : dx - halfW;
-          const tipX = hingeX + swingDir * w * (1 - doorP * 0.48);
-          const swingY = doorP * 3.2;
+          const hx = side === 'right' ? xR : xL;
+          const hy = side === 'right' ? yR : yL;
+          const closedDx = side === 'right' ? -w : w;
+          const closedDy = side === 'right' ? -slope * w : slope * w;
+          const outX = side === 'right' ? 1 : -1;
+          const outY = 0.5;
+          const theta = doorP * (Math.PI * 0.56);
+          const tipX = hx + Math.cos(theta) * closedDx + Math.sin(theta) * outX * w * 0.86;
+          const tipY = hy + Math.cos(theta) * closedDy + Math.sin(theta) * outY * w * 0.86;
+          const leafH = h * 0.90;
           dGfx
-            .poly([hingeX, topY + 0.5, tipX, topY + 0.5 + swingY, tipX, dy + swingY, hingeX, dy])
+            .poly([hx, hy, tipX, tipY, tipX, tipY - leafH, hx, hy - leafH], true)
             .fill({ color: 0x764925, alpha: 0.96 * doorP })
             .stroke({ color: 0x3b2312, width: 0.95, alpha: 0.94 * doorP });
         }
 
         const dSp = ctx.worldPool.acquire(ctx.sprites.get('anim_door_glow'));
         resetPooledSprite(dSp);
-        dSp.position.set(dx, dy - 1);
+        dSp.position.set(dx, dy - h * 0.16);
         dSp.scale.set(style === 'arch' ? 0.52 : 0.48);
         dSp.alpha = (style === 'arch' ? 0.26 : 0.30) * doorP;
         dSp.zIndex = isoDepth(b.x, b.y, 23);
@@ -426,8 +458,10 @@ export class BuildingAnimRenderer {
       ? rawTargetT
       : prevT + (rawTargetT - prevT) * Math.min(1, Math.max(0.18, ctx.dt * 8));
     this.smoothCartT.set(b.index, smoothT);
+    this.renderedCartT.set(b.index, smoothT);
 
     const vis = computeMineCartVisual(b.mineCartPhase, smoothT, b.mineCartOre, animState.isProducing, ctx.wallElapsed, b.index);
+    const isV4Mine = hasV4Building(`${nation}_mine`);
 
     // Subtle hanging entrance lantern glow always breathes softly at idle
     ctx.drawFlickerGlow(
@@ -466,10 +500,10 @@ export class BuildingAnimRenderer {
         const cSp = ctx.worldPool.acquire(cartTex);
         resetPooledSprite(cSp);
         cSp.anchor.set(0.5, 0.85);
-        cSp.position.set(cx, cy + 4);
-        cSp.scale.set(0.86);
+        cSp.position.set(cx, isV4Mine ? cy : cy + 4);
+        cSp.scale.set(isV4Mine ? 1.0 : 0.86);
         cSp.alpha = vis.alpha;
-        cSp.zIndex = isoDepth(b.x, b.y, 23.6 - vis.railT * 0.4);
+        cSp.zIndex = isoDepth(b.x, b.y, isV4Mine ? 23.8 - vis.railT * 0.6 : 23.6 - vis.railT * 0.4);
       }
       if (vis.oreKey) {
         const oreTex = ctx.sprites.get(vis.oreKey);
@@ -477,10 +511,10 @@ export class BuildingAnimRenderer {
           const oSp = ctx.worldPool.acquire(oreTex);
           resetPooledSprite(oSp);
           oSp.anchor.set(0.5, 0.72);
-          oSp.position.set(cx, cy - 3.5);
-          oSp.scale.set(0.76);
+          oSp.position.set(cx, isV4Mine ? cy - 7.5 : cy - 3.5);
+          oSp.scale.set(isV4Mine ? 0.74 : 0.76);
           oSp.alpha = vis.alpha;
-          oSp.zIndex = isoDepth(b.x, b.y, 23.7 - vis.railT * 0.4);
+          oSp.zIndex = isoDepth(b.x, b.y, isV4Mine ? 23.9 - vis.railT * 0.6 : 23.7 - vis.railT * 0.4);
         }
       }
     }

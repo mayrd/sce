@@ -14,7 +14,7 @@ import { IsoSpriteBank } from '../iso/IsoSpriteBank';
 import { getBuildingAnimSpec } from '../iso/BuildingAnimationSpecs';
 import { UNIT_WORLD_SCALE } from '../iso/IsoAnimationMath';
 import { ISO_HALF_H, ISO_HALF_W, tileToIso } from '../iso/IsoProjection';
-import { V4_BUILDING_DOORS } from '../iso/V4AssetRegistry';
+import { V4_BUILDING_DOORS, hasV4Building } from '../iso/V4AssetRegistry';
 
 export type WorkbenchMode = 'single' | 'compare' | 'turntable' | 'colors10' | 'diorama';
 export type UnitActionName = 'walk' | 'idle' | 'crouch' | 'work' | 'death';
@@ -343,13 +343,14 @@ export class WorkbenchStage {
           }
           const mcKey = `${this.state.faction}_minecart_${Math.floor(this.elapsed * 8) % 2}`;
           if (this.sprites.has(mcKey)) {
+            const isV4Mine = hasV4Building(`${this.state.faction}_mine`);
             const railT = 0.5 - 0.5 * Math.cos(this.elapsed * 1.6);
             const cx = x + rail.outerX + (rail.archX - rail.outerX) * railT;
             const cy = y + rail.outerY + (rail.archY - rail.outerY) * railT;
             const cSp = new Sprite(this.sprites.get(mcKey));
             cSp.anchor.set(0.5, 0.85);
-            cSp.position.set(cx, cy + 4);
-            cSp.scale.set(0.86);
+            cSp.position.set(cx, isV4Mine ? cy : cy + 4);
+            cSp.scale.set(isV4Mine ? 1.0 : 0.86);
             this.contentLayer.addChild(cSp);
           }
         }
@@ -361,7 +362,23 @@ export class WorkbenchStage {
       this.overlayGfx.circle(x, y, 3).fill({ color: 0x00ff88 });
       const door = V4_BUILDING_DOORS[key];
       if (door) {
-        this.overlayGfx.circle(x + door.x, y + door.y, 3.2).fill({ color: 0x4ea1ff });
+        const dx = x + door.x;
+        const dy = y + door.y;
+        const dw = door.w ?? 8;
+        const dh = door.h ?? 12;
+        const halfW = dw * 0.5;
+        const slope = door.side === 'se' ? -0.5 : 0.5;
+        const jambH = dh * 0.72;
+        const archH = dh - jambH;
+        const pts: number[] = [dx - halfW, dy - slope * halfW];
+        for (let i = 0; i <= 6; i++) {
+          const a = Math.PI - (i / 6) * Math.PI;
+          const ox = Math.cos(a) * halfW;
+          pts.push(dx + ox, dy + slope * ox - jambH - Math.sin(a) * archH);
+        }
+        pts.push(dx + halfW, dy + slope * halfW);
+        this.overlayGfx.poly(pts, true).stroke({ color: 0x4ea1ff, width: 1.4, alpha: 0.92 });
+        this.overlayGfx.circle(dx, dy, 2.8).fill({ color: 0x4ea1ff });
       }
     }
     if (showLabel) {

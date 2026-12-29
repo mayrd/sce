@@ -30,6 +30,9 @@ import {
   isMineBuilding,
   type BuildingHealthStatus,
 } from './BuildCapabilities';
+import { getBuildingAnimSpec } from '../iso/BuildingAnimationSpecs';
+import { buildingSpriteKey } from '../iso/BuildingSilhouettes';
+import { V4_BUILDING_DOORS, hasV4Building } from '../iso/V4AssetRegistry';
 
 /** Fractional tile offset from a building's flag tile to its left-side waiting input stack (~-12, +2 px iso). */
 export const FLAG_INPUT_WARE_TILE_OFFSET = { dx: -0.125, dy: 0.25 } as const;
@@ -68,12 +71,19 @@ export interface BuildingDoorAnchor {
   style: DoorVisualStyle;
 }
 
+export interface BuildingMineRailOffsets {
+  outer: { dx: number; dy: number };
+  arch: { dx: number; dy: number };
+  pushStart: { dx: number; dy: number };
+}
+
 export interface BuildingWorkLayout {
   doorThreshold: { dx: number; dy: number };
   doorFront: { dx: number; dy: number };
   doorPx: BuildingDoorAnchor;
   inputPile: { dx: number; dy: number };
   station: { dx: number; dy: number; aimDx: number; aimDy: number } | null;
+  mineRail?: BuildingMineRailOffsets;
   tool: 'axe' | 'pickaxe' | 'scythe' | 'rod' | 'bucket' | 'hammer' | 'saw';
   chipKind: 'wood' | 'stone' | 'grain' | 'water';
   workTicks: number;
@@ -95,7 +105,7 @@ export const FISHERMAN_WORK_TICKS = 22;
 
 const DOOR_ANIM_TICKS = 3;
 const DEPOSIT_PAUSE_TICKS = 4;
-const MINE_CART_PUSH_TICKS = 5;
+const MINE_CART_PUSH_TICKS = 8;
 const LOCAL_WALK_STEP = 0.11;
 
 function resetMineCart(building: BuildingData): void {
@@ -286,6 +296,7 @@ export function buildingDoorSuffix(kind: BuildingType): BuildingDoorSuffix {
     case BuildingType.Brewery:
     case BuildingType.MeadMaker:
     case BuildingType.Distillery:
+    case BuildingType.Winery:
       return 'brewery';
     case BuildingType.Smelter:
     case BuildingType.IronSmelter:
@@ -310,24 +321,24 @@ export const BUILDING_DOOR_ANCHORS: Record<
   Record<BuildingDoorSuffix, BuildingDoorAnchor>
 > = {
   romans: {
-    woodcutter: { x: -19, y: -2, w: 8, h: 12, side: 'left', style: 'door' },
-    forester: { x: 12, y: -8, w: 8, h: 12, side: 'right', style: 'door' },
-    sawmill: { x: -32, y: -6, w: 8, h: 13, side: 'left', style: 'door' },
-    stonecutter: { x: -12, y: -7, w: 8, h: 12, side: 'left', style: 'arch' },
-    mine: { x: -2, y: -5, w: 13, h: 15, side: 'left', style: 'arch' },
-    fisherman: { x: -11, y: -4, w: 8, h: 13, side: 'left', style: 'door' },
-    waterworks: { x: -8, y: -4, w: 8, h: 12, side: 'left', style: 'open' },
-    farm: { x: 4, y: -10, w: 8, h: 12, side: 'right', style: 'door' },
-    mill: { x: -12, y: -4, w: 8, h: 13, side: 'left', style: 'door' },
-    bakery: { x: -11, y: -7, w: 8, h: 12, side: 'left', style: 'door' },
-    butcher: { x: 12, y: -10, w: 8, h: 12, side: 'right', style: 'door' },
-    ranch: { x: -27, y: -10, w: 8, h: 13, side: 'left', style: 'door' },
-    brewery: { x: 18, y: -8, w: 9, h: 13, side: 'right', style: 'arch' },
-    smelter: { x: -23, y: -11, w: 8, h: 12, side: 'left', style: 'door' },
-    toolsmith: { x: 30, y: -2, w: 8, h: 13, side: 'right', style: 'door' },
-    weaponsmith: { x: -23, y: -7, w: 8, h: 12, side: 'left', style: 'door' },
-    residence_s: { x: 12, y: -5, w: 8, h: 12, side: 'right', style: 'door' },
-    residence_m: { x: -26, y: -3, w: 8, h: 12, side: 'left', style: 'door' },
+    woodcutter: { x: -11.8, y: -1.11, w: 7.5, h: 12.5, side: 'left', style: 'door' },
+    forester: { x: -10.32, y: -2.5, w: 7.5, h: 12.2, side: 'left', style: 'door' },
+    sawmill: { x: -21.62, y: -2.45, w: 8.2, h: 12.9, side: 'left', style: 'door' },
+    stonecutter: { x: -15.58, y: -3.06, w: 7.5, h: 12.2, side: 'left', style: 'door' },
+    mine: { x: -5.06, y: 0.76, w: 13.6, h: 16.2, side: 'left', style: 'arch' },
+    fisherman: { x: -11.22, y: -2.04, w: 7.2, h: 12.2, side: 'left', style: 'door' },
+    waterworks: { x: -10.18, y: 4.16, w: 8.2, h: 12, side: 'left', style: 'open' },
+    farm: { x: -19.08, y: -2.59, w: 7.2, h: 12.5, side: 'left', style: 'door' },
+    mill: { x: 12.94, y: 1.37, w: 7.5, h: 12.9, side: 'right', style: 'door' },
+    bakery: { x: -10.33, y: 1.35, w: 7.5, h: 12.9, side: 'left', style: 'door' },
+    butcher: { x: -4.33, y: 3.47, w: 7.5, h: 12.9, side: 'left', style: 'door' },
+    ranch: { x: -11.78, y: -6.24, w: 7.5, h: 12.2, side: 'left', style: 'door' },
+    brewery: { x: -8.43, y: 1.68, w: 7.5, h: 12.9, side: 'left', style: 'door' },
+    smelter: { x: -16.07, y: -0.9, w: 7.5, h: 13.3, side: 'left', style: 'door' },
+    toolsmith: { x: 9.96, y: -0.11, w: 7.5, h: 12.5, side: 'right', style: 'door' },
+    weaponsmith: { x: -12.27, y: -0.88, w: 7.5, h: 12.9, side: 'left', style: 'door' },
+    residence_s: { x: -10.18, y: 4.47, w: 7.5, h: 12.9, side: 'left', style: 'door' },
+    residence_m: { x: -11.37, y: 0.59, w: 7.5, h: 12.9, side: 'left', style: 'door' },
   },
   vikings: {
     woodcutter: { x: -19, y: -10, w: 8, h: 12, side: 'left', style: 'door' },
@@ -436,6 +447,20 @@ export function getBuildingDoorAnchor(
   kind: BuildingType,
   nation: BuildingSpriteNation = 'romans',
 ): BuildingDoorAnchor {
+  const v4Key = buildingSpriteKey(kind, nation);
+  if (hasV4Building(v4Key)) {
+    const d = V4_BUILDING_DOORS[v4Key];
+    if (d) {
+      return {
+        x: d.x,
+        y: d.y,
+        w: d.w,
+        h: d.h,
+        side: d.side === 'se' ? 'right' : 'left',
+        style: d.style,
+      };
+    }
+  }
   const table = BUILDING_DOOR_ANCHORS[nation] ?? BUILDING_DOOR_ANCHORS.romans;
   return table[buildingDoorSuffix(kind)];
 }
@@ -452,8 +477,8 @@ export function doorPxToTileOffsets(doorPx: BuildingDoorAnchor): {
   // Exact inverse of tileToIso(dx, dy) = ((dx - dy) * 32, (dx + dy) * 16)
   const tx = doorPx.x / 64 + doorPx.y / 32;
   const ty = doorPx.y / 32 - doorPx.x / 64;
-  const stepX = doorPx.side === 'right' ? 0.48 : 0.10;
-  const stepY = doorPx.side === 'right' ? 0.10 : 0.48;
+  const stepX = doorPx.side === 'right' ? 0.46 : 0;
+  const stepY = doorPx.side === 'right' ? 0 : 0.46;
   return {
     doorThreshold: {
       dx: Math.round(tx * 1000) / 1000,
@@ -650,12 +675,31 @@ export function getBuildingWorkLayout(
       };
     default: {
       const mine = isFoodMine(kind);
+      let mineRail: BuildingMineRailOffsets | undefined;
+      if (mine) {
+        const mr = getBuildingAnimSpec(kind, nation).mineRail;
+        if (mr) {
+          const isoToOff = (px: number, py: number) => ({
+            dx: Math.round((px / 64 + py / 32) * 1000) / 1000,
+            dy: Math.round((py / 32 - px / 64) * 1000) / 1000,
+          });
+          mineRail = {
+            outer: isoToOff(mr.outerX, mr.outerY),
+            arch: isoToOff(mr.archX, mr.archY),
+            pushStart: isoToOff(
+              mr.outerX + (mr.archX - mr.outerX) * -0.28,
+              mr.outerY + (mr.archY - mr.outerY) * -0.28,
+            ),
+          };
+        }
+      }
       return {
         doorThreshold,
         doorFront,
         doorPx,
         inputPile: mine ? { dx: 0.08, dy: 0.62 } : { dx: 0.04, dy: 0.68 },
         station: null,
+        ...(mineRail ? { mineRail } : {}),
         tool: mine ? 'pickaxe' : 'hammer',
         chipKind: mine ? 'stone' : 'grain',
         workTicks: mine ? 10 : 18,
@@ -1364,6 +1408,12 @@ export function tickWorkerActivity(
   const doorThresholdY = building.y + layout.doorThreshold.dy;
   const doorFrontX = building.x + layout.doorFront.dx;
   const doorFrontY = building.y + layout.doorFront.dy;
+  const mineOuterX = layout.mineRail ? building.x + layout.mineRail.outer.dx : doorFrontX;
+  const mineOuterY = layout.mineRail ? building.y + layout.mineRail.outer.dy : doorFrontY;
+  const mineArchX = layout.mineRail ? building.x + layout.mineRail.arch.dx : doorThresholdX;
+  const mineArchY = layout.mineRail ? building.y + layout.mineRail.arch.dy : doorThresholdY;
+  const minePushStartX = layout.mineRail ? building.x + layout.mineRail.pushStart.dx : doorFrontX;
+  const minePushStartY = layout.mineRail ? building.y + layout.mineRail.pushStart.dy : doorFrontY;
   const dropTile = resolveBuildingFlagTile(map, building);
   const inputX = dropTile.x + FLAG_INPUT_WARE_TILE_OFFSET.dx + slotOffX;
   const inputY = dropTile.y + FLAG_INPUT_WARE_TILE_OFFSET.dy + slotOffY;
@@ -1380,13 +1430,10 @@ export function tickWorkerActivity(
   const enterWorkshopStationOrIndoor = (): void => {
     if (isFoodMine(building.kind)) {
       unit.workshopIndoorWork = true;
-      unit.workPhase = 'mine_pushing_in';
-      unit.workTimer = MINE_CART_PUSH_TICKS;
-      unit.workTargetX = doorFrontX;
-      unit.workTargetY = doorFrontY;
-      building.mineCartPhase = 'pushing_in';
-      building.mineCartProgress = 0;
-      building.mineCartOre = null;
+      unit.workPhase = 'walking_to_station';
+      unit.workTimer = 0;
+      unit.workTargetX = minePushStartX;
+      unit.workTargetY = minePushStartY;
       return;
     }
     if (layout.station !== null) {
@@ -1673,6 +1720,23 @@ export function tickWorkerActivity(
       return true;
     }
 
+    if (isFoodMine(building.kind)) {
+      const arrived = stepTowardLocal(unit, minePushStartX, minePushStartY);
+      if (!arrived) return true;
+      unit.carrying = null;
+      unit.workTool = 'pickaxe';
+      unit.workPhase = 'mine_pushing_in';
+      unit.workTimer = MINE_CART_PUSH_TICKS;
+      unit.workTargetX = mineArchX;
+      unit.workTargetY = mineArchY;
+      unit.targetX = mineArchX;
+      unit.targetY = mineArchY;
+      building.mineCartPhase = 'pushing_in';
+      building.mineCartProgress = 0;
+      building.mineCartOre = null;
+      return true;
+    }
+
     if (layout.station !== null && !unit.workshopIndoorWork) {
       const stX = building.x + layout.station.dx + slotOffX;
       const stY = building.y + layout.station.dy + slotOffY;
@@ -1731,6 +1795,7 @@ export function tickWorkerActivity(
     if (isPaused) {
       refundWorkshopInputs(unit, building, economy, map);
       unit.carrying = null;
+      unit.workTool = null;
       unit.workshopIndoorWork = false;
       resetMineCart(building);
       unit.workPhase = 'walking_to_door';
@@ -1739,16 +1804,20 @@ export function tickWorkerActivity(
     }
 
     unit.carrying = null;
+    unit.workTool = 'pickaxe';
     unit.state = UnitState.Moving;
     const total = Math.max(1, MINE_CART_PUSH_TICKS);
     const stepFrac = Math.min(1, Math.max(0, (total - unit.workTimer + 1) / total));
+    const minerT = stepFrac - 0.28;
     building.mineCartPhase = 'pushing_in';
     building.mineCartProgress = stepFrac;
     building.mineCartOre = null;
-    unit.x = doorFrontX + (doorThresholdX - doorFrontX) * stepFrac;
-    unit.y = doorFrontY + (doorThresholdY - doorFrontY) * stepFrac;
-    unit.targetX = doorThresholdX;
-    unit.targetY = doorThresholdY;
+    unit.x = mineOuterX + (mineArchX - mineOuterX) * minerT;
+    unit.y = mineOuterY + (mineArchY - mineOuterY) * minerT;
+    unit.workTargetX = mineArchX;
+    unit.workTargetY = mineArchY;
+    unit.targetX = mineArchX;
+    unit.targetY = mineArchY;
     setDoorOpenProgress(building, 0);
 
     if (unit.workTimer > 1) {
@@ -1773,19 +1842,22 @@ export function tickWorkerActivity(
   if (unit.workPhase === 'mine_pushing_out') {
     unit.isInsideBuilding = false;
     building.workerInside = false;
-    unit.workTool = null;
+    unit.workTool = 'pickaxe';
     unit.carrying = null;
     unit.state = UnitState.Moving;
     const outRes = unit.pendingWorkshopOutputs?.[0]?.resource ?? null;
     const total = Math.max(1, MINE_CART_PUSH_TICKS);
     const stepFrac = Math.min(1, Math.max(0, (unit.workTimer - 1) / total));
+    const minerT = Math.min(1.05, stepFrac + 0.24);
     building.mineCartPhase = 'pushing_out';
     building.mineCartProgress = stepFrac;
     building.mineCartOre = outRes;
-    unit.x = doorFrontX + (doorThresholdX - doorFrontX) * stepFrac;
-    unit.y = doorFrontY + (doorThresholdY - doorFrontY) * stepFrac;
-    unit.targetX = doorFrontX;
-    unit.targetY = doorFrontY;
+    unit.x = mineOuterX + (mineArchX - mineOuterX) * minerT;
+    unit.y = mineOuterY + (mineArchY - mineOuterY) * minerT;
+    unit.workTargetX = mineOuterX;
+    unit.workTargetY = mineOuterY;
+    unit.targetX = mineOuterX;
+    unit.targetY = mineOuterY;
     setDoorOpenProgress(building, 0);
 
     if (unit.workTimer > 1) {
@@ -1797,6 +1869,7 @@ export function tickWorkerActivity(
     building.mineCartPhase = 'parked_empty';
     building.mineCartProgress = 0;
     building.mineCartOre = null;
+    unit.workTool = null;
     unit.workshopIndoorWork = false;
     unit.carrying = outRes !== null ? { resource: outRes, amount: 1 } : null;
     unit.workPhase = 'carrying_output';
@@ -2057,8 +2130,16 @@ export function tickWorkerActivity(
       building.mineCartPhase = 'pushing_out';
       building.mineCartProgress = 1;
       unit.isInsideBuilding = false;
+      unit.workTool = 'pickaxe';
       unit.workPhase = 'mine_pushing_out';
       unit.workTimer = MINE_CART_PUSH_TICKS;
+      const startMinerT = 1.05;
+      unit.x = mineOuterX + (mineArchX - mineOuterX) * startMinerT;
+      unit.y = mineOuterY + (mineArchY - mineOuterY) * startMinerT;
+      unit.workTargetX = mineOuterX;
+      unit.workTargetY = mineOuterY;
+      unit.targetX = mineOuterX;
+      unit.targetY = mineOuterY;
       return true;
     }
 
@@ -2632,7 +2713,18 @@ export function computeBuildingProductionInfo(
         workTicks +
         carryFromStationTicks;
     } else if (phase === 'walking_to_station' && (hasPendingInputs || hasPendingOutputs || !hasInputs)) {
-      if (layout.station !== null && !worker.workshopIndoorWork) {
+      if (isFoodMine(building.kind)) {
+        const pushStartX = layout.mineRail ? building.x + layout.mineRail.pushStart.dx : doorFrontX;
+        const pushStartY = layout.mineRail ? building.y + layout.mineRail.pushStart.dy : doorFrontY;
+        const toPushStart = localWalkTicksEstimate(worker.x, worker.y, pushStartX, pushStartY);
+        midRem =
+          toPushStart +
+          MINE_CART_PUSH_TICKS +
+          workTicks +
+          MINE_CART_PUSH_TICKS +
+          localWalkTicksEstimate(doorFrontX, doorFrontY, dropTile.x, dropTile.y) +
+          1;
+      } else if (layout.station !== null && !worker.workshopIndoorWork) {
         midRem =
           localWalkTicksEstimate(worker.x, worker.y, stX, stY) + workTicks + carryFromStationTicks;
       } else {

@@ -55,6 +55,8 @@ PROFILES: Tuple[MaterialProfile, ...] = (
     MaterialProfile("iron_forged", 1.8, 0.36, 0.18, 0.35, 46.0, 0.04, 0.15, 1.04, 1.08, 1.0),
     MaterialProfile("cloth_canvas_sail", 1.1, 0.88, 0.06, 0.35, 50.0, 0.04, 0.0, 1.00, 1.02, 1.0),
     MaterialProfile("cloth_player_tunic", 0.20, 0.90, 0.04, 0.70, 48.0, 0.06, 1.0, 1.04, 0.65, 1.0, 1.8),
+    MaterialProfile("roman_rock_cliff", 3.6, 0.90, 0.14, 0.28, 46.0, 0.06, 0.0, 0.96, 1.16, 1.06),
+    MaterialProfile("cloth_burlap_sack", 2.6, 0.94, 0.08, 0.25, 48.0, 0.05, 0.0, 0.92, 1.16, 1.12),
 )
 
 

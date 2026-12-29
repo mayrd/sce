@@ -111,17 +111,17 @@
     ]
   },
   "romans_mine": {
-    "roofRidgeY": -37.6,
+    "roofRidgeY": -34.5,
     "mineRail": {
-      "outerX": -24.32,
-      "outerY": 10.59,
-      "archX": -5.76,
-      "archY": 0.53,
+      "outerX": -20.48,
+      "outerY": 8.47,
+      "archX": -4.48,
+      "archY": 0.48,
       "dir": "sw_ne",
-      "fireX": -4.48,
-      "fireY": -7.16,
-      "lanternX": 2.88,
-      "lanternY": -4.99
+      "fireX": -2.56,
+      "fireY": -8.12,
+      "lanternX": 0.96,
+      "lanternY": -6.91
     }
   },
   "romans_fisherman": {
@@ -381,8 +381,8 @@
     ],
     "windows": [
       {
-        "x": 12.59,
-        "y": -17.54,
+        "x": 18.35,
+        "y": -20.42,
         "scale": 0.44
       }
     ],

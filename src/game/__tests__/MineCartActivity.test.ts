@@ -50,8 +50,18 @@ describe('MineCartActivity simulation state machine', () => {
       miner.assignTo(mine.index);
       mine.assignedSettlers.push(miner.id);
 
+      const { getBuildingWorkLayout } = require('../WorkerActivity');
+      const layout = getBuildingWorkLayout(kind, 'romans');
+      const outerX = mine.x + layout.mineRail.outer.dx;
+      const outerY = mine.y + layout.mineRail.outer.dy;
+      const archX = mine.x + layout.mineRail.arch.dx;
+      const archY = mine.y + layout.mineRail.arch.dy;
+      const pushStartX = mine.x + layout.mineRail.pushStart.dx;
+      const pushStartY = mine.y + layout.mineRail.pushStart.dy;
+
       const events: WorkerVisualEvent[] = [];
       let sawParkedEmpty = false;
+      let sawWalkToPushStart = false;
       let sawPushingIn = false;
       let maxPushInProgress = -1;
       let sawUnderground = false;
@@ -59,8 +69,11 @@ describe('MineCartActivity simulation state machine', () => {
       let minPushOutProgress = 2;
       let sawLoadedOre = false;
       let sawPostDepositEmpty = false;
+      let prevPhase = miner.workPhase;
+      let prevX = miner.x;
+      let prevY = miner.y;
 
-      for (let t = 0; t < 180; t++) {
+      for (let t = 0; t < 200; t++) {
         const goal = miner.path?.goal();
         if (goal) {
           const dx = goal.x - miner.x;
@@ -78,14 +91,30 @@ describe('MineCartActivity simulation state machine', () => {
 
         tickWorkerActivity(miner, mine, economy, map, events, t, 'romans');
 
+        if (prevPhase === 'fetching_input' && miner.workPhase === 'walking_to_station') {
+          sawWalkToPushStart = true;
+          expect(mine.mineCartPhase ?? 'parked_empty').toBe('parked_empty');
+        }
+        if (prevPhase === 'walking_to_station' && miner.workPhase === 'mine_pushing_in') {
+          // Miner walked smoothly to pushStart behind parked cart with no teleport jump
+          expect(Math.hypot(miner.x - prevX, miner.y - prevY)).toBeLessThanOrEqual(0.35);
+          expect(Math.hypot(miner.x - pushStartX, miner.y - pushStartY)).toBeLessThanOrEqual(0.35);
+        }
+
         const phase = mine.mineCartPhase ?? 'parked_empty';
         if (phase === 'parked_empty' && !sawPushingIn) {
           sawParkedEmpty = true;
         }
         if (miner.workPhase === 'mine_pushing_in') {
           expect(phase).toBe('pushing_in');
+          expect(miner.workTool).toBe('pickaxe');
+          const p = mine.mineCartProgress ?? 0;
+          const expectedT = p - 0.28;
+          const ex = outerX + (archX - outerX) * expectedT;
+          const ey = outerY + (archY - outerY) * expectedT;
+          expect(Math.hypot(miner.x - ex, miner.y - ey)).toBeLessThanOrEqual(0.05);
           sawPushingIn = true;
-          maxPushInProgress = Math.max(maxPushInProgress, mine.mineCartProgress ?? 0);
+          maxPushInProgress = Math.max(maxPushInProgress, p);
           const info = computeBuildingProductionInfo(mine, economy, map, [miner], 'working', 0.4, false, 'romans');
           expect(info?.activityState).toBe('producing');
           expect(info?.status).toBe('working');
@@ -96,8 +125,14 @@ describe('MineCartActivity simulation state machine', () => {
         }
         if (miner.workPhase === 'mine_pushing_out') {
           expect(phase).toBe('pushing_out');
+          expect(miner.workTool).toBe('pickaxe');
+          const p = mine.mineCartProgress ?? 1;
+          const expectedT = Math.min(1.05, p + 0.24);
+          const ex = outerX + (archX - outerX) * expectedT;
+          const ey = outerY + (archY - outerY) * expectedT;
+          expect(Math.hypot(miner.x - ex, miner.y - ey)).toBeLessThanOrEqual(0.05);
           sawPushingOut = true;
-          minPushOutProgress = Math.min(minPushOutProgress, mine.mineCartProgress ?? 1);
+          minPushOutProgress = Math.min(minPushOutProgress, p);
           if (mine.mineCartOre === ore) sawLoadedOre = true;
           const info = computeBuildingProductionInfo(mine, economy, map, [miner], 'working', 0.4, false, 'romans');
           expect(info?.activityState).toBe('producing');
@@ -107,9 +142,13 @@ describe('MineCartActivity simulation state machine', () => {
           sawPostDepositEmpty = true;
           break;
         }
+        prevPhase = miner.workPhase;
+        prevX = miner.x;
+        prevY = miner.y;
       }
 
       expect(sawParkedEmpty).toBe(true);
+      expect(sawWalkToPushStart).toBe(true);
       expect(sawPushingIn).toBe(true);
       expect(maxPushInProgress).toBeGreaterThanOrEqual(0.8);
       expect(sawUnderground).toBe(true);
