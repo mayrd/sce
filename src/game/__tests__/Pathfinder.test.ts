@@ -252,4 +252,60 @@ describe('Pathfinder.findPath', () => {
       { x: 4, y: 2 },
     ]);
   });
+
+  test('blocks diagonal corner-cutting around Mountain, Water, DeepWater, and Snow for ground units while allowing Geologists on Mountain', () => {
+    const { UnitKind } = require('../types') as typeof import('../types');
+
+    // Exact Mountain corner geometry: (92,81) -> (91,82) past Mountain (91,81)
+    const mtnMap = makeOpenMap(10, 10);
+    mtnMap.setTerrain(1, 1, Terrain.Mountain);
+    const mtnPath = Pathfinder.findPathForUnit(mtnMap, { x: 2, y: 1 }, { x: 1, y: 2 }, UnitKind.Swordsman);
+    expect(mtnPath).toBeDefined();
+    const mtnTiles = mtnPath!.getTiles();
+    expect(mtnTiles.length).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < mtnTiles.length; i++) {
+      const dx = mtnTiles[i].x - mtnTiles[i - 1].x;
+      const dy = mtnTiles[i].y - mtnTiles[i - 1].y;
+      if (dx !== 0 && dy !== 0) {
+        expect(Pathfinder.isPassableFor(mtnMap, mtnTiles[i - 1].x + dx, mtnTiles[i - 1].y, UnitKind.Swordsman)).toBe(true);
+        expect(Pathfinder.isPassableFor(mtnMap, mtnTiles[i - 1].x, mtnTiles[i - 1].y + dy, UnitKind.Swordsman)).toBe(true);
+      }
+    }
+
+    // Geologist can step diagonally past Mountain because Mountain is passable for Geologists
+    const geoPath = Pathfinder.findPathForUnit(mtnMap, { x: 2, y: 1 }, { x: 1, y: 2 }, UnitKind.Geologist);
+    expect(geoPath?.getTiles()).toEqual([
+      { x: 2, y: 1 },
+      { x: 1, y: 2 },
+    ]);
+
+    // Check Water, DeepWater, and Snow diagonal pinch points never cut corners and diagonal walls block completely
+    for (const terrain of [Terrain.Water, Terrain.DeepWater, Terrain.Snow]) {
+      const pinchMap = makeOpenMap(6, 6);
+      pinchMap.setTerrain(2, 1, terrain);
+      pinchMap.setTerrain(1, 2, terrain);
+      for (const kind of [UnitKind.Swordsman, UnitKind.Settler]) {
+        const detoured = Pathfinder.findPathForUnit(pinchMap, { x: 1, y: 1 }, { x: 2, y: 2 }, kind);
+        expect(detoured).toBeDefined();
+        const tiles = detoured!.getTiles();
+        expect(tiles.length).toBeGreaterThan(2);
+        for (let i = 1; i < tiles.length; i++) {
+          const dx = tiles[i].x - tiles[i - 1].x;
+          const dy = tiles[i].y - tiles[i - 1].y;
+          if (dx !== 0 && dy !== 0) {
+            expect(Pathfinder.isPassableFor(pinchMap, tiles[i - 1].x + dx, tiles[i - 1].y, kind)).toBe(true);
+            expect(Pathfinder.isPassableFor(pinchMap, tiles[i - 1].x, tiles[i - 1].y + dy, kind)).toBe(true);
+          }
+        }
+      }
+
+      const wallMap = makeOpenMap(6, 6);
+      wallMap.setTerrain(0, 3, terrain);
+      wallMap.setTerrain(1, 2, terrain);
+      wallMap.setTerrain(2, 1, terrain);
+      wallMap.setTerrain(3, 0, terrain);
+      expect(Pathfinder.findPathForUnit(wallMap, { x: 1, y: 1 }, { x: 2, y: 2 }, UnitKind.Swordsman)).toBeUndefined();
+      expect(Pathfinder.findPathForUnit(wallMap, { x: 1, y: 1 }, { x: 2, y: 2 }, UnitKind.Settler)).toBeUndefined();
+    }
+  });
 });

@@ -93,13 +93,22 @@ export class UnitManager {
 
   // ── Commands ─────────────────────────────────────────────────────
 
+  private resolveUnitStartTile(map: GameMap, unit: Unit): { x: number; y: number } {
+    const rx = Math.round(unit.x);
+    const ry = Math.round(unit.y);
+    if (Pathfinder.isPassableFor(map, rx, ry, unit.kind) || map.isBlockedByBuilding(rx, ry)) {
+      return { x: rx, y: ry };
+    }
+    return { x: Math.floor(unit.x), y: Math.floor(unit.y) };
+  }
+
   moveUnitTo(unitId: number, x: number, y: number, map: GameMap): boolean {
     const unit = this.getUnit(unitId);
     if (!unit || !unit.isAlive()) return false;
 
     const path = Pathfinder.findPathForUnit(
       map,
-      { x: Math.floor(unit.x), y: Math.floor(unit.y) },
+      this.resolveUnitStartTile(map, unit),
       { x, y },
       unit.kind,
     );
@@ -335,8 +344,8 @@ export class UnitManager {
         !unit.isInsideBuilding &&
         typeof map?.isBlockedByBuilding === 'function'
       ) {
-        const ux = Math.floor(unit.x);
-        const uy = Math.floor(unit.y);
+        const ux = Math.round(unit.x);
+        const uy = Math.round(unit.y);
         if (
           !Pathfinder.isPassableFor(map, ux, uy, unit.kind) &&
           !map.isBlockedByBuilding(ux, uy)
@@ -362,6 +371,9 @@ export class UnitManager {
             unit.x = bestTile.x;
             unit.y = bestTile.y;
             unit.path = null;
+            if (unit.state === UnitState.Moving) {
+              unit.state = UnitState.Idle;
+            }
           }
         }
       }
@@ -582,8 +594,7 @@ export class UnitManager {
             !curGoal ||
             Math.hypot(curGoal.x - targetTileX, curGoal.y - targetTileY) > 1.5;
           if (needsRepath) {
-            const startX = Math.floor(unit.x);
-            const startY = Math.floor(unit.y);
+            const { x: startX, y: startY } = this.resolveUnitStartTile(map, unit);
             let path: Path | undefined;
             if (startX === targetTileX && startY === targetTileY) {
               path = Path.new([{ x: target.x, y: target.y }]);

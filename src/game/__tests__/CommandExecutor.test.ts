@@ -2,12 +2,12 @@ import { BuildingType, ResourceType } from '../../economy/types';
 import { executeGameCommand } from '../CommandExecutor';
 import { createCouchMatch } from '../CouchMatchSetup';
 import { findBuildSpots } from '../../mcp/GameStateView';
-import { UnitKind } from '../types';
+import { Terrain, UnitKind } from '../types';
 
-function makeSoloLoop() {
+function makeSoloLoop(mapSize = 64) {
   return createCouchMatch({
-    width: 64,
-    height: 64,
+    width: mapSize,
+    height: mapSize,
     seats: [
       { playerId: 1, kind: 'human', nation: 'romans', team: 1 },
       { playerId: 2, kind: 'ai', nation: 'vikings', team: 2, difficulty: 'easy' },
@@ -223,5 +223,44 @@ describe('CommandExecutor', () => {
     };
     expect(revealed.spots[0].note).toContain('tiles to enemy');
     expect(revealed.spots[0].score).toBeGreaterThan(90);
+  });
+
+  test('findBuildSpots(GuardTower) pushes toward unexplored fog once map center is explored', () => {
+    const loop = makeSoloLoop(160);
+    const map = loop.map;
+    const enemyCastle = loop.economy.buildings.find(
+      (b) => b.ownerId === 2 && b.kind === BuildingType.Castle,
+    )!;
+    loop.state.showFullMap = false;
+
+    // Expand player territory and explored fog past map center while enemy Castle stays hidden
+    for (let y = 0; y < map.height; y++) {
+      for (let x = 0; x < map.width; x++) {
+        const distFromEnemy = Math.hypot(x - enemyCastle.x, y - enemyCastle.y);
+        if (x < map.width * 0.72 && y < map.height * 0.72 && distFromEnemy > 18) {
+          map.explored[y][x] = true;
+          if (x > map.width * 0.2 && y > map.height * 0.2) {
+            const t = map.get(x, y);
+            if (t && t.terrain === Terrain.Grass) {
+              t.territory = 1;
+            }
+          }
+        } else {
+          map.explored[y][x] = false;
+        }
+      }
+    }
+    const cx = Math.floor(map.width / 2);
+    const cy = Math.floor(map.height / 2);
+    expect(map.isExplored(cx, cy)).toBe(true);
+    expect(map.isExplored(enemyCastle.x, enemyCastle.y)).toBe(false);
+
+    const spots = findBuildSpots(loop, 1, BuildingType.GuardTower, 3) as {
+      spots: Array<{ x: number; y: number; score: number; note: string }>;
+    };
+    expect(spots.spots.length).toBeGreaterThan(0);
+    expect(spots.spots[0].note).toContain('toward unexplored fog');
+    expect(spots.spots[0].x).toBeGreaterThan(cx);
+    expect(spots.spots[0].y).toBeGreaterThan(cy);
   });
 });
