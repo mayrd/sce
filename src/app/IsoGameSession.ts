@@ -643,7 +643,7 @@ export class IsoGameSession {
               ? 'pickaxe_clink'
               : wev.kind === 'water'
                 ? 'water_splash'
-                : wev.kind === 'grain'
+                : wev.kind === 'grain' || wev.kind === 'grapes'
                   ? 'scythe_swish'
                   : 'axe_chop';
           this.sound.playSpatial(foleyId, wev.x, wev.y, centerTile.x, centerTile.y, camRadius, 0.58);

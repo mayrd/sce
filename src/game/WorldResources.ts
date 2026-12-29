@@ -6,11 +6,14 @@
  * 100% unit-testable in Node/Jest.
  */
 
+import { BuildingType } from '../economy/types';
 import { Terrain } from './types';
 
 export type TreeSpecies = 'oak' | 'pine' | 'birch' | 'palm';
 export type TreeStage = 'sapling' | 'young' | 'growing' | 'mature' | 'stump';
 export type StoneVariant = 'rock_0' | 'rock_1' | 'mossy_stones';
+export type CropKind = 'wheat' | 'vine';
+export type CropStage = 0 | 1 | 2 | 3;
 
 /** Growth & decay timings at 2.5 TPS (0.4s per simulation tick). */
 export const TREE_YOUNG_TICKS = 50;   // ~20s at 1×
@@ -18,8 +21,57 @@ export const TREE_GROWING_TICKS = 100; // ~40s at 1×
 export const TREE_MATURE_TICKS = 150;  // ~60s at 1×
 export const STUMP_DECAY_TICKS = 45;   // ~18s at 1×
 
+export const MAX_CROP_PLOTS_PER_BUILDING = 24;
+export const CROP_WORK_RADIUS = 6;
+export const CROP_STAGE1_TICKS = 50;
+export const CROP_STAGE2_TICKS = 100;
+export const CROP_MATURE_TICKS = 150;
+
 export const MOUNTAIN_BOULDER_AMOUNT = 6;
 export const MEADOW_BOULDER_AMOUNT = 6;
+
+export interface CropPlot {
+  x: number;
+  y: number;
+  kind: CropKind;
+  ownerBuildingIndex: number;
+  stage: CropStage;
+  growthTicks: number;
+}
+
+export interface CropBuildingLike {
+  index: number;
+  kind: number;
+  x: number;
+  y: number;
+  ownerId: number;
+  hp: number;
+  constructionProgress: number;
+  workCenterX?: number;
+  workCenterY?: number;
+}
+
+export function cropStageFromTicks(growthTicks: number): CropStage {
+  if (growthTicks >= CROP_MATURE_TICKS) return 3;
+  if (growthTicks >= CROP_STAGE2_TICKS) return 2;
+  if (growthTicks >= CROP_STAGE1_TICKS) return 1;
+  return 0;
+}
+
+export function cropKindForBuildingType(kind: number): CropKind | null {
+  if (kind === BuildingType.Farm || kind === BuildingType.TrojanFarm) return 'wheat';
+  if (kind === BuildingType.Vineyard) return 'vine';
+  return null;
+}
+
+export function computeCropWorkTimings(plotCount: number): { workTicks: number; restTicks: number } {
+  const clamped = Math.max(1, Math.min(MAX_CROP_PLOTS_PER_BUILDING, Math.floor(plotCount)));
+  const t = (clamped - 1) / (MAX_CROP_PLOTS_PER_BUILDING - 1);
+  return {
+    workTicks: Math.round(24 - t * 14),
+    restTicks: Math.round(18 - t * 15),
+  };
+}
 
 export interface TreeRecord {
   x: number;
@@ -76,11 +128,13 @@ export interface SerializedWorldResources {
     maxAmount: number;
   }>;
   depletedStoneTiles: number[];
+  crops?: CropPlot[];
 }
 
 const VALID_SPECIES = new Set<TreeSpecies>(['oak', 'pine', 'birch', 'palm']);
 const VALID_STAGES = new Set<TreeStage>(['sapling', 'young', 'growing', 'mature', 'stump']);
 const VALID_STONE_VARIANTS = new Set<StoneVariant>(['rock_0', 'rock_1', 'mossy_stones']);
+const VALID_CROP_KINDS = new Set<CropKind>(['wheat', 'vine']);
 const TEMPERATE_SPECIES: readonly TreeSpecies[] = ['oak', 'pine', 'birch'];
 
 /** Exact pixel & world trunk jitter matching `WorkerActivity.getForestTreeInfo`. */
@@ -209,6 +263,8 @@ export class WorldResourceState {
   private clearedTreeTiles = new Set<number>();
   private stones = new Map<number, StoneDeposit>();
   private depletedStoneTiles = new Set<number>();
+  private crops = new Map<number, CropPlot>();
+  private lastCropSync = new Map<number, { cx: number; cy: number; tick: number }>();
 
   constructor(width: number, height: number) {
     this.width = width;
@@ -290,6 +346,7 @@ export class WorldResourceState {
     if ((map.getRoadSpeedMultiplier?.(ix, iy) ?? 1.0) > 1.05) return false;
     if (this.getTreeAt(map, ix, iy) !== null) return false;
     if (this.getStoneAt(map, ix, iy) !== null) return false;
+    if (this.crops.has(this.key(ix, iy))) return false;
     return true;
   }
 
@@ -405,11 +462,228 @@ export class WorldResourceState {
     return st !== undefined && st.remaining > 0;
   }
 
+  getCropAt(tx: number, ty: number): CropPlot | null {
+    const ix = Math.floor(tx);
+    const iy = Math.floor(ty);
+    if (!this.inBounds(ix, iy)) return null;
+    return this.crops.get(this.key(ix, iy)) ?? null;
+  }
+
+  getAllCrops(): CropPlot[] {
+    return Array.from(this.crops.values());
+  }
+
+  getBuildingCropPlots(buildingIndex: number): CropPlot[] {
+    const out: CropPlot[] = [];
+    for (const plot of this.crops.values()) {
+      if (plot.ownerBuildingIndex === buildingIndex) out.push(plot);
+    }
+    return out;
+  }
+
+  getBuildingCropCount(buildingIndex: number): number {
+    let count = 0;
+    for (const plot of this.crops.values()) {
+      if (plot.ownerBuildingIndex === buildingIndex) count++;
+    }
+    return count;
+  }
+
+  removeBuildingCrops(buildingIndex: number): void {
+    for (const [k, plot] of this.crops.entries()) {
+      if (plot.ownerBuildingIndex === buildingIndex) {
+        this.crops.delete(k);
+      }
+    }
+    this.lastCropSync.delete(buildingIndex);
+  }
+
+  private isValidCropTile(
+    map: WorldMapLike,
+    ix: number,
+    iy: number,
+    ownerId: number,
+    buildingX: number,
+    buildingY: number,
+    flagTile?: { x: number; y: number } | null,
+  ): boolean {
+    if (!this.inBounds(ix, iy)) return false;
+    if (ix < 1 || ix > this.width - 2 || iy < 1 || iy > this.height - 2) return false;
+    const tile = map.get(ix, iy);
+    if (!tile || tile.terrain !== Terrain.Grass) return false;
+    if (ownerId > 0) {
+      const bTile = map.get(Math.round(buildingX), Math.round(buildingY));
+      if (bTile && bTile.territory === ownerId) {
+        if (tile.territory !== ownerId) return false;
+      } else if (tile.territory !== 0 && tile.territory !== ownerId) {
+        return false;
+      }
+    }
+    if (Math.abs(ix - Math.round(buildingX)) <= 1 && Math.abs(iy - Math.round(buildingY)) <= 1) {
+      return false;
+    }
+    if (flagTile && ix === flagTile.x && iy === flagTile.y) return false;
+    if (map.isBlockedByBuilding?.(ix, iy)) return false;
+    if (map.isNearBuildingEaves?.(ix, iy)) return false;
+    if ((map.getRoadSpeedMultiplier?.(ix, iy) ?? 1.0) > 1.05) return false;
+    if (this.getTreeAt(map, ix, iy) !== null) return false;
+    if (this.getStoneAt(map, ix, iy) !== null) return false;
+    return true;
+  }
+
+  canPlaceCropPlot(
+    map: WorldMapLike,
+    tx: number,
+    ty: number,
+    ownerId: number,
+    buildingX: number,
+    buildingY: number,
+    flagTile?: { x: number; y: number } | null,
+  ): boolean {
+    const ix = Math.floor(tx);
+    const iy = Math.floor(ty);
+    if (!this.isValidCropTile(map, ix, iy, ownerId, buildingX, buildingY, flagTile)) return false;
+    return !this.crops.has(this.key(ix, iy));
+  }
+
+  syncSingleBuildingCrops(
+    map: WorldMapLike,
+    building: CropBuildingLike,
+    flagTile?: { x: number; y: number } | null,
+    tick = 0,
+    force = false,
+  ): number {
+    const kind = cropKindForBuildingType(building.kind);
+    if (!kind) return 0;
+    if (building.hp <= 0 || building.constructionProgress < 1.0) {
+      this.removeBuildingCrops(building.index);
+      return 0;
+    }
+
+    const cx = Math.round(building.workCenterX ?? building.x);
+    const cy = Math.round(building.workCenterY ?? building.y);
+    const prev = this.lastCropSync.get(building.index);
+    if (
+      !force &&
+      prev &&
+      prev.cx === cx &&
+      prev.cy === cy &&
+      tick - prev.tick >= 0 &&
+      tick - prev.tick < 10
+    ) {
+      return this.getBuildingCropCount(building.index);
+    }
+
+    // Prune any plot belonging to this building that moved out of range or became invalid
+    let existingCount = 0;
+    for (const [k, p] of this.crops.entries()) {
+      if (p.ownerBuildingIndex !== building.index) continue;
+      if (
+        p.kind !== kind ||
+        Math.hypot(p.x - cx, p.y - cy) > CROP_WORK_RADIUS ||
+        !this.isValidCropTile(map, p.x, p.y, building.ownerId, building.x, building.y, flagTile)
+      ) {
+        this.crops.delete(k);
+        continue;
+      }
+      existingCount++;
+    }
+
+    if (existingCount < MAX_CROP_PLOTS_PER_BUILDING) {
+      const candidates: Array<{ x: number; y: number; dist: number; tie: number }> = [];
+      const minX = Math.max(1, cx - CROP_WORK_RADIUS);
+      const maxX = Math.min(this.width - 2, cx + CROP_WORK_RADIUS);
+      const minY = Math.max(1, cy - CROP_WORK_RADIUS);
+      const maxY = Math.min(this.height - 2, cy + CROP_WORK_RADIUS);
+
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          const dist = Math.hypot(x - cx, y - cy);
+          if (dist > CROP_WORK_RADIUS) continue;
+          if (!this.canPlaceCropPlot(map, x, y, building.ownerId, building.x, building.y, flagTile)) {
+            continue;
+          }
+          candidates.push({ x, y, dist, tie: (x * 31 + y * 17) & 15 });
+        }
+      }
+
+      candidates.sort((a, b) => a.dist - b.dist || a.tie - b.tie || a.y - b.y || a.x - b.x);
+      const toAdd = Math.min(candidates.length, MAX_CROP_PLOTS_PER_BUILDING - existingCount);
+      for (let i = 0; i < toAdd; i++) {
+        const c = candidates[i];
+        const growthTicks = Math.max(
+          0,
+          Math.min(
+            CROP_MATURE_TICKS - 10,
+            Math.round(CROP_MATURE_TICKS - 10 - Math.max(0, c.dist - 2) * 18),
+          ),
+        );
+        this.crops.set(this.key(c.x, c.y), {
+          x: c.x,
+          y: c.y,
+          kind,
+          ownerBuildingIndex: building.index,
+          stage: cropStageFromTicks(growthTicks),
+          growthTicks,
+        });
+        existingCount++;
+      }
+    }
+
+    this.lastCropSync.set(building.index, { cx, cy, tick });
+    return existingCount;
+  }
+
+  syncCropFields(
+    map: WorldMapLike,
+    buildings: ReadonlyArray<CropBuildingLike>,
+    resolveFlag?: (b: CropBuildingLike) => { x: number; y: number },
+    tick = 0,
+  ): void {
+    const activeCropIds = new Set<number>();
+    const activeCropBuildings: CropBuildingLike[] = [];
+    for (const b of buildings) {
+      if (b.hp > 0 && b.constructionProgress >= 1.0 && cropKindForBuildingType(b.kind) !== null) {
+        activeCropIds.add(b.index);
+        activeCropBuildings.push(b);
+      }
+    }
+
+    for (const [k, plot] of this.crops.entries()) {
+      if (!activeCropIds.has(plot.ownerBuildingIndex)) {
+        this.crops.delete(k);
+      }
+    }
+    for (const idx of this.lastCropSync.keys()) {
+      if (!activeCropIds.has(idx)) {
+        this.lastCropSync.delete(idx);
+      }
+    }
+
+    for (const b of activeCropBuildings) {
+      this.syncSingleBuildingCrops(map, b, resolveFlag ? resolveFlag(b) : null, tick, false);
+    }
+  }
+
+  harvestCropPlot(tx: number, ty: number): { kind: CropKind; ownerBuildingIndex: number } | null {
+    const ix = Math.floor(tx);
+    const iy = Math.floor(ty);
+    if (!this.inBounds(ix, iy)) return null;
+    const plot = this.crops.get(this.key(ix, iy));
+    if (!plot || plot.stage !== 3) return null;
+    plot.stage = 0;
+    plot.growthTicks = 0;
+    return { kind: plot.kind, ownerBuildingIndex: plot.ownerBuildingIndex };
+  }
+
   onTerrainChanged(tx: number, ty: number, terrain: Terrain): void {
     const ix = Math.floor(tx);
     const iy = Math.floor(ty);
     if (!this.inBounds(ix, iy)) return;
     const k = this.key(ix, iy);
+    if (terrain !== Terrain.Grass) {
+      this.crops.delete(k);
+    }
     if (terrain === Terrain.Forest) {
       this.clearedTreeTiles.delete(k);
     } else if (terrain === Terrain.Mountain) {
@@ -452,6 +726,26 @@ export class WorldResourceState {
         }
       }
     }
+
+    for (const [k, plot] of this.crops.entries()) {
+      const tile = map.get(plot.x, plot.y);
+      if (
+        !tile ||
+        tile.terrain !== Terrain.Grass ||
+        map.isBlockedByBuilding?.(plot.x, plot.y) ||
+        map.isNearBuildingEaves?.(plot.x, plot.y) ||
+        (map.getRoadSpeedMultiplier?.(plot.x, plot.y) ?? 1.0) > 1.05 ||
+        this.trees.has(k) ||
+        this.stones.has(k)
+      ) {
+        this.crops.delete(k);
+        continue;
+      }
+      if (plot.growthTicks < CROP_MATURE_TICKS) {
+        plot.growthTicks++;
+        plot.stage = cropStageFromTicks(plot.growthTicks);
+      }
+    }
   }
 
   serialize(): SerializedWorldResources {
@@ -470,11 +764,20 @@ export class WorldResourceState {
       remaining: s.remaining,
       maxAmount: s.maxAmount,
     }));
+    const crops = Array.from(this.crops.values()).map((c) => ({
+      x: c.x,
+      y: c.y,
+      kind: c.kind,
+      ownerBuildingIndex: c.ownerBuildingIndex,
+      stage: c.stage,
+      growthTicks: c.growthTicks,
+    }));
     return {
       trees,
       clearedTreeTiles: Array.from(this.clearedTreeTiles),
       stones,
       depletedStoneTiles: Array.from(this.depletedStoneTiles),
+      crops,
     };
   }
 
@@ -483,6 +786,8 @@ export class WorldResourceState {
     this.clearedTreeTiles.clear();
     this.stones.clear();
     this.depletedStoneTiles.clear();
+    this.crops.clear();
+    this.lastCropSync.clear();
     if (!data || typeof data !== 'object') return;
     const raw = data as Partial<SerializedWorldResources>;
 
@@ -530,6 +835,30 @@ export class WorldResourceState {
         if (remaining <= 0) continue;
         const variant: StoneVariant = VALID_STONE_VARIANTS.has(s.variant) ? s.variant : 'rock_0';
         this.stones.set(this.key(x, y), { x, y, variant, remaining, maxAmount });
+      }
+    }
+    if (Array.isArray(raw.crops)) {
+      for (const c of raw.crops) {
+        if (!c || typeof c !== 'object') continue;
+        const x = Math.floor(Number(c.x));
+        const y = Math.floor(Number(c.y));
+        if (!this.inBounds(x, y)) continue;
+        const kind: CropKind = VALID_CROP_KINDS.has(c.kind) ? c.kind : 'wheat';
+        const ownerBuildingIndex = Math.floor(Number(c.ownerBuildingIndex));
+        if (!Number.isFinite(ownerBuildingIndex)) continue;
+        const growthTicks = Math.max(0, Math.min(CROP_MATURE_TICKS, Math.floor(Number(c.growthTicks) || 0)));
+        const stage: CropStage =
+          c.stage === 0 || c.stage === 1 || c.stage === 2 || c.stage === 3
+            ? c.stage
+            : cropStageFromTicks(growthTicks);
+        this.crops.set(this.key(x, y), {
+          x,
+          y,
+          kind,
+          ownerBuildingIndex,
+          stage,
+          growthTicks,
+        });
       }
     }
   }

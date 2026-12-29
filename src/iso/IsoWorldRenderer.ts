@@ -66,6 +66,7 @@ import {
   getGroundWareSlotOffset,
   getSettlerRoleSpec,
   mixRgbHex,
+  resolveCropSpriteKey,
   resolveRankedUnitRole,
   resolveSettlerRole,
   resolveUnitDeathFrame,
@@ -195,7 +196,7 @@ export interface WorkBurstFx {
   y: number;
   age: number;
   duration: number;
-  kind: 'wood' | 'stone' | 'grain' | 'water' | 'produce';
+  kind: 'wood' | 'stone' | 'grain' | 'grapes' | 'water' | 'produce';
 }
 
 export interface DeathMistFx {
@@ -762,6 +763,19 @@ export class IsoWorldRenderer {
           const tileKey = `${tx},${ty}`;
           const tree = map.worldResources.getTreeAt(map, tx, ty);
           const stone = map.worldResources.getStoneAt(map, tx, ty);
+          const crop = map.worldResources.getCropAt(tx, ty);
+
+          if (crop) {
+            const cSp = this.roadPool.acquire(
+              this.sprites.get(resolveCropSpriteKey(crop.kind, crop.stage)),
+            );
+            cSp.anchor.set(0.5, TERRAIN_ANCHOR_Y);
+            cSp.position.set(pos.x, pos.y);
+            if (crop.stage >= 1) {
+              const swayAmp = crop.stage >= 2 ? 0.022 : 0.01;
+              cSp.skew.set(Math.sin(windWt * 1.35 + tx * 0.7 + ty * 0.5) * swayAmp, 0);
+            }
+          }
 
           if (tree) {
             if (tree.stage === 'stump') {
@@ -806,7 +820,7 @@ export class IsoWorldRenderer {
             }
           }
 
-          if (!tree && !stone && isMeadow(tile.terrain) && roadWear < FOOTPATH_VISIBLE_WEAR) {
+          if (!tree && !stone && !crop && isMeadow(tile.terrain) && roadWear < FOOTPATH_VISIBLE_WEAR) {
             const flip = ((tx * 3 + ty * 7) & 1) === 1 ? -1 : 1;
             if (touchesWater && hash < 14) {
               // Smoothly swaying cattail reeds along lakeshores & streams
@@ -1160,27 +1174,6 @@ export class IsoWorldRenderer {
               alpha: filled ? 0.98 : 0.7,
             });
             cx += pipGap;
-          }
-        }
-
-        // Dense 4-stage swaying golden wheat plots synced smoothly around Farms
-        if (b.kind === BuildingType.Farm) {
-          const stage = animState.isProducing
-            ? Math.min(3, Math.floor(animState.productionProgress * 4))
-            : Math.min(3, Math.floor((this.simElapsed * 0.16 + b.index) % 4));
-          const plotOffsets = [[-2, 0], [-2, 1], [-1, 2], [2, 1]];
-          for (const [dx, dy] of plotOffsets) {
-            const fx = b.x + dx;
-            const fy = b.y + dy;
-            const ft = map.get(fx, fy);
-            if (!ft || ft.terrain !== Terrain.Grass || map.isBlockedByBuilding(fx, fy)) continue;
-            const fPos = tileToIso(fx, fy, hf.getTileElevation(fx, fy));
-            const wSp = this.roadPool.acquire(this.sprites.get(`wheat_${stage}`));
-            wSp.anchor.set(0.5, TERRAIN_ANCHOR_Y);
-            wSp.position.set(fPos.x, fPos.y);
-          }
-          if (animState.isProducing) {
-            this.drawWorkshopFleck(pos.x + 12, pos.y + 4, 0xf6d868, b.index + 3);
           }
         }
       } else {
@@ -2881,18 +2874,22 @@ export class IsoWorldRenderer {
       const p = Math.min(1, wb.age / Math.max(0.01, wb.duration));
       const elev = hf.getElevationAt(wb.x, wb.y);
       const pos = tileToIso(wb.x, wb.y, elev);
-      const col =
-        wb.kind === 'produce'
-          ? 0xffea75
-          : wb.kind === 'stone'
-            ? 0xd8dce4
-            : wb.kind === 'water'
-              ? 0x9fe4ff
-              : wb.kind === 'grain'
-                ? 0xf4d862
-                : 0xdca862;
       const count = wb.kind === 'produce' ? 6 : 4;
       for (let i = 0; i < count; i++) {
+        const col =
+          wb.kind === 'grapes'
+            ? i % 2 === 0
+              ? 0xa254c4
+              : 0x72c24e
+            : wb.kind === 'produce'
+              ? 0xffea75
+              : wb.kind === 'stone'
+                ? 0xd8dce4
+                : wb.kind === 'water'
+                  ? 0x9fe4ff
+                  : wb.kind === 'grain'
+                    ? 0xf4d862
+                    : 0xdca862;
         const ang = (i / count) * Math.PI * 2 + wb.x;
         const spread = wb.kind === 'produce' ? 14 : 11;
         const bx = pos.x + Math.cos(ang) * spread * p;

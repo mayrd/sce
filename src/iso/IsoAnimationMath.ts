@@ -1205,6 +1205,12 @@ export function resolveVeinSignSpriteKey(
   return 'sign_coal';
 }
 
+/** Resolve the nature_atlas crop sprite key for dynamic wheat and grapevine growth stages (0..3). */
+export function resolveCropSpriteKey(kind: 'wheat' | 'vine', stage: 0 | 1 | 2 | 3): string {
+  const clamped = Math.max(0, Math.min(3, Math.floor(stage)));
+  return kind === 'vine' ? `vine_${clamped}` : `wheat_${clamped}`;
+}
+
 /** Map base unit role + soldier rank (0..4) to dedicated ranked role key for swordsman/archer. */
 export function resolveRankedUnitRole(baseRole: string, rank = 0): string {
   if (baseRole !== 'swordsman' && baseRole !== 'archer') return baseRole;
