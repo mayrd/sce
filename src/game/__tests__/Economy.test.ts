@@ -741,8 +741,8 @@ describe('Economy — deferred-material construction (Settlers IV)', () => {
     castle2.isActive = true;
 
     expect(economy.isStorageBuilding(BuildingType.Castle)).toBe(true);
-    expect(Economy.CASTLE_STORAGE_CAPACITY).toBe(200);
-    expect(economy.getStorageBuildingCapacity(BuildingType.Castle)).toBe(200);
+    expect(Economy.CASTLE_STORAGE_CAPACITY).toBe(1000);
+    expect(economy.getStorageBuildingCapacity(BuildingType.Castle)).toBe(1000);
     expect(economy.getBuildingInputCap(castle1, ResourceType.Wood)).toBe(Economy.CASTLE_STORAGE_CAPACITY);
 
     // 1 or 2 Castles must NOT inflate global storageCapacity beyond BASE_STORAGE (50)
@@ -847,10 +847,10 @@ describe('Economy — deferred-material construction (Settlers IV)', () => {
     yard.isActive = true;
     expect(economy.seedCastleStartingStock(yard, 1)).toBe(0);
 
-    // Respects CASTLE_STORAGE_CAPACITY cap (200)
+    // Respects CASTLE_STORAGE_CAPACITY cap (1000)
     economy.resources.fill(0);
-    economy.resources[ResourceType.Wood] = 150;
-    economy.resources[ResourceType.Stone] = 80;
+    economy.resources[ResourceType.Wood] = 700;
+    economy.resources[ResourceType.Stone] = 400;
     expect(economy.seedCastleStartingStock(castle, 1)).toBe(Economy.CASTLE_STORAGE_CAPACITY);
     const totalAfterCap = ALL_RESOURCES.reduce((s, r) => s + castle.inputBuffer[r], 0);
     expect(totalAfterCap).toBe(Economy.CASTLE_STORAGE_CAPACITY);
