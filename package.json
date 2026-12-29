@@ -22,6 +22,7 @@
     "extract:silhouettes": "python3 scripts/iso_sprites/extract_building_silhouettes.py",
     "generate:icons": "python3 scripts/iso_sprites/build_building_icons.py",
     "generate:buildings:signs": "python3 scripts/iso_sprites/build_building_icons.py && python3 scripts/iso_sprites/build_painted_atlases.py --buildings-only && python3 scripts/iso_sprites/export_building_anim_specs.py && python3 scripts/iso_sprites/extract_building_silhouettes.py",
+    "generate:soldiers": "python3 scripts/iso_sprites/build_soldier_rank_atlases.py",
     "generate:audio": "python3 scripts/audio_pipeline/build_all.py",
     "asset:materials": "python3 pipeline/cli.py materials",
     "asset:build": "python3 pipeline/cli.py build",

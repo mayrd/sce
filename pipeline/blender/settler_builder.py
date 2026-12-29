@@ -23,6 +23,7 @@ from typing import Any, Dict, Tuple
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from roman_soldier_ranks import apply_roman_soldier_rank_gear
 from roman_unit_gear import apply_roman_unit_gear
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -295,6 +296,77 @@ def build_roman_settler(
     arm = _create_armature(col, props)
     arm.parent = pivot
 
+    # ── Expressive Sculpted Roman Head, Face & Layered Hair (~4.5 heads ratio) ──
+    hr = 0.124 * head_sc
+    _attach_part(col, arm, "head", "Neck", _make_cyl_along_y("Neck", 0.052, 0.054, 0.068, 12), m_skin, (0.0, 0.018, 0.0))
+    _attach_part(col, arm, "head", "HeadSphere", _make_sphere_mesh("HeadM", hr, (0.98, 1.06, 0.98), u=18, v=14), m_skin, (0.0, 0.042 + hr * 0.92, 0.0))
+    _attach_part(col, arm, "head", "Jaw", _make_sphere_mesh("JawM", hr * 0.72, (0.98, 0.74, 0.88), u=12, v=10), m_skin, (0.0, 0.042 + hr * 0.44, hr * 0.20))
+    _attach_part(col, arm, "head", "Nose", _make_sphere_mesh("NoseM", hr * 0.21, (0.82, 0.88, 1.24), u=10, v=8), m_skin, (0.0, 0.042 + hr * 0.78, hr * 1.01))
+    if not outfit.get("beard"):
+        _attach_part(col, arm, "head", "Mouth", _make_box_mesh("MouthM", (hr * 0.34, hr * 0.06, hr * 0.05)), m_lip, (0.0, 0.042 + hr * 0.46, hr * 0.90), bevel=0.002)
+    for sgn in (-1.0, 1.0):
+        _attach_part(col, arm, "head", f"Sclera_{sgn}", _make_sphere_mesh(f"Scl_{sgn}", hr * 0.145, (1.05, 0.95, 0.55), u=10, v=8), m_sclera, (sgn * hr * 0.34, 0.042 + hr * 0.97, hr * 0.90))
+        _attach_part(col, arm, "head", f"Eye_{sgn}", _make_sphere_mesh(f"EyeM_{sgn}", hr * 0.095, u=10, v=8), m_eye, (sgn * hr * 0.35, 0.042 + hr * 0.97, hr * 0.965))
+        _attach_part(col, arm, "head", f"Brow_{sgn}", _make_box_mesh(f"BrowM_{sgn}", (hr * 0.32, hr * 0.08, hr * 0.08)), m_hair, (sgn * hr * 0.35, 0.042 + hr * 1.18, hr * 0.93), local_rot=(0.0, 0.0, sgn * math.radians(-8.0)), bevel=0.003)
+        _attach_part(col, arm, "head", f"Cheek_{sgn}", _make_sphere_mesh(f"Chk_{sgn}", hr * 0.17, (1.1, 0.65, 0.38), u=8, v=6), m_cheek, (sgn * hr * 0.54, 0.042 + hr * 0.72, hr * 0.79))
+        _attach_part(col, arm, "head", f"Ear_{sgn}", _make_sphere_mesh(f"EarM_{sgn}", hr * 0.21, (0.50, 0.88, 0.72)), m_skin, (sgn * hr * 0.95, 0.042 + hr * 0.88, -hr * 0.02))
+
+    if outfit.get("beard"):
+        _attach_part(col, arm, "head", "BeardCore", _make_sphere_mesh("BeardM", hr * 0.78, (1.02, 0.82, 0.80)), m_hair, (0.0, 0.042 + hr * 0.32, hr * 0.56))
+        _attach_part(col, arm, "head", "BeardTip", _make_sphere_mesh("BeardT", hr * 0.42, (0.95, 0.92, 0.72)), m_hair, (0.0, 0.042 + hr * 0.02, hr * 0.66))
+        for sgn in (-1.0, 1.0):
+            _attach_part(col, arm, "head", f"Must_{sgn}", _make_sphere_mesh(f"Must_{sgn}", hr * 0.28, (1.35, 0.58, 0.62)), m_hair, (sgn * hr * 0.24, 0.042 + hr * 0.58, hr * 0.90), local_rot=(0.0, 0.0, sgn * math.radians(-18.0)))
+    elif outfit.get("mustache"):
+        for sgn in (-1.0, 1.0):
+            _attach_part(col, arm, "head", f"Must_{sgn}", _make_sphere_mesh(f"Must_{sgn}", hr * 0.24, (1.30, 0.46, 0.55)), m_hair, (sgn * hr * 0.22, 0.042 + hr * 0.56, hr * 0.90), local_rot=(0.0, 0.0, sgn * math.radians(-14.0)))
+
+    if outfit.get("soldierTier"):
+        soldier_mats = {
+            "tunic": m_tunic,
+            "plume": m_plume,
+            "trim": m_trim,
+            "skin": m_skin,
+            "hair": m_hair,
+            "leather": m_leather,
+            "leather_tan": m_leather_tan,
+            "boot": m_boot,
+            "sole": m_sole,
+            "trouser": m_trouser,
+            "steel": m_steel,
+            "iron_dark": mats.solid("soldier_iron", (0.28, 0.30, 0.33), roughness=0.44, metallic=0.78, ao_strength=0.35),
+            "bronze": m_bronze,
+            "gold": m_gold,
+            "wood": m_wood,
+            "feather": m_feather,
+        }
+        apply_roman_soldier_rank_gear(
+            col, arm, outfit, hr, sw, hs, soldier_mats,
+            _attach_part, _make_sphere_mesh, _make_cyl_along_y, _make_box_mesh,
+            _make_curved_scutum_mesh, _make_tapered_blade_mesh,
+        )
+        carry_empty = bpy.data.objects.new("socket_carry", None)
+        col.objects.link(carry_empty)
+        carry_empty.parent = arm
+        carry_empty.parent_type = "BONE"
+        carry_empty.parent_bone = "chest"
+        carry_empty.location = (0.0, 0.02, 0.24)
+
+        mouth_empty = bpy.data.objects.new("socket_mouth", None)
+        col.objects.link(mouth_empty)
+        mouth_empty.parent = arm
+        mouth_empty.parent_type = "BONE"
+        mouth_empty.parent_bone = "head"
+        mouth_empty.location = (0.0, hr * 0.62, hr * 0.96)
+
+        return {
+            "pivot": pivot,
+            "armature": arm,
+            "col": col,
+            "carry_socket": carry_empty,
+            "mouth_socket": mouth_empty,
+            "custom": False,
+        }
+
     is_lorica = outfit.get("armor") == "lorica"
     t_shrink = 0.015 if is_lorica else 0.0
 
@@ -393,33 +465,6 @@ def build_roman_settler(
         _attach_part(col, arm, "chest", "ScarfTail", _make_box_mesh("ScarfT", (0.056, 0.085, 0.022)), m_scarf, (0.020, 0.062 * hs, 0.124 * sw), local_rot=(math.radians(12.0), 0.0, math.radians(-16.0)), bevel=0.005)
         # Diagonal leather cross-body strap connecting to side satchel
         _attach_part(col, arm, "spine", "CrossStrap", _make_box_mesh("CStrap", (0.026, 0.25 * hs, 0.022)), m_leather, (0.0, 0.095 * hs, 0.128 * sw), local_rot=(0.0, 0.0, math.radians(-38.0)), bevel=0.003)
-
-    # ── Expressive Sculpted Roman Head, Face & Layered Hair (~4.5 heads ratio) ──
-    hr = 0.124 * head_sc
-    _attach_part(col, arm, "head", "Neck", _make_cyl_along_y("Neck", 0.052, 0.054, 0.068, 12), m_skin, (0.0, 0.018, 0.0))
-    _attach_part(col, arm, "head", "HeadSphere", _make_sphere_mesh("HeadM", hr, (0.98, 1.06, 0.98), u=18, v=14), m_skin, (0.0, 0.042 + hr * 0.92, 0.0))
-    _attach_part(col, arm, "head", "Jaw", _make_sphere_mesh("JawM", hr * 0.72, (0.98, 0.74, 0.88), u=12, v=10), m_skin, (0.0, 0.042 + hr * 0.44, hr * 0.20))
-    _attach_part(col, arm, "head", "Nose", _make_sphere_mesh("NoseM", hr * 0.21, (0.82, 0.88, 1.24), u=10, v=8), m_skin, (0.0, 0.042 + hr * 0.78, hr * 1.01))
-    # Subtle warm mouth line when no full beard covers it
-    if not outfit.get("beard"):
-        _attach_part(col, arm, "head", "Mouth", _make_box_mesh("MouthM", (hr * 0.34, hr * 0.06, hr * 0.05)), m_lip, (0.0, 0.042 + hr * 0.46, hr * 0.90), bevel=0.002)
-    for sgn in (-1.0, 1.0):
-        # Soft sclera backing + dark expressive iris
-        _attach_part(col, arm, "head", f"Sclera_{sgn}", _make_sphere_mesh(f"Scl_{sgn}", hr * 0.145, (1.05, 0.95, 0.55), u=10, v=8), m_sclera, (sgn * hr * 0.34, 0.042 + hr * 0.97, hr * 0.90))
-        _attach_part(col, arm, "head", f"Eye_{sgn}", _make_sphere_mesh(f"EyeM_{sgn}", hr * 0.095, u=10, v=8), m_eye, (sgn * hr * 0.35, 0.042 + hr * 0.97, hr * 0.965))
-        _attach_part(col, arm, "head", f"Brow_{sgn}", _make_box_mesh(f"BrowM_{sgn}", (hr * 0.32, hr * 0.08, hr * 0.08)), m_hair, (sgn * hr * 0.35, 0.042 + hr * 1.18, hr * 0.93), local_rot=(0.0, 0.0, sgn * math.radians(-8.0)), bevel=0.003)
-        _attach_part(col, arm, "head", f"Cheek_{sgn}", _make_sphere_mesh(f"Chk_{sgn}", hr * 0.17, (1.1, 0.65, 0.38), u=8, v=6), m_cheek, (sgn * hr * 0.54, 0.042 + hr * 0.72, hr * 0.79))
-        _attach_part(col, arm, "head", f"Ear_{sgn}", _make_sphere_mesh(f"EarM_{sgn}", hr * 0.21, (0.50, 0.88, 0.72)), m_skin, (sgn * hr * 0.95, 0.042 + hr * 0.88, -hr * 0.02))
-
-    if outfit.get("beard"):
-        # Multi-tuft full burly lumberjack beard + bushy mustache
-        _attach_part(col, arm, "head", "BeardCore", _make_sphere_mesh("BeardM", hr * 0.78, (1.02, 0.82, 0.80)), m_hair, (0.0, 0.042 + hr * 0.32, hr * 0.56))
-        _attach_part(col, arm, "head", "BeardTip", _make_sphere_mesh("BeardT", hr * 0.42, (0.95, 0.92, 0.72)), m_hair, (0.0, 0.042 + hr * 0.02, hr * 0.66))
-        for sgn in (-1.0, 1.0):
-            _attach_part(col, arm, "head", f"Must_{sgn}", _make_sphere_mesh(f"Must_{sgn}", hr * 0.28, (1.35, 0.58, 0.62)), m_hair, (sgn * hr * 0.24, 0.042 + hr * 0.58, hr * 0.90), local_rot=(0.0, 0.0, sgn * math.radians(-18.0)))
-    elif outfit.get("mustache"):
-        for sgn in (-1.0, 1.0):
-            _attach_part(col, arm, "head", f"Must_{sgn}", _make_sphere_mesh(f"Must_{sgn}", hr * 0.24, (1.30, 0.46, 0.55)), m_hair, (sgn * hr * 0.22, 0.042 + hr * 0.56, hr * 0.90), local_rot=(0.0, 0.0, sgn * math.radians(-14.0)))
 
     # ── Layered Hair & Role-Distinct Headgear ──
     hg = outfit.get("headgear", "hair_short")

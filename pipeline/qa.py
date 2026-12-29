@@ -308,6 +308,13 @@ def _gen_before_after_units(manifest, v4_u_tex, v4_t_tex) -> None:
         return
     l_f, l_img, l_sc = _load_atlas_frames(leg_json)
     lt_f, lt_img, _ = _load_atlas_frames(leg_t_json)
+    s_leg_json = SPRITES_DIR / "soldiers_romans_walk_atlas.json"
+    s_leg_t_json = SPRITES_DIR / "soldiers_romans_walk_tunic_atlas.json"
+    if s_leg_json.exists() and s_leg_t_json.exists():
+        sl_f, sl_img, sl_sc = _load_atlas_frames(s_leg_json)
+        slt_f, slt_img, _ = _load_atlas_frames(s_leg_t_json)
+    else:
+        sl_f, sl_img, sl_sc, slt_f, slt_img = {}, None, l_sc, {}, None
     ukeys = sorted(manifest.get("units", {}).keys())
     if not ukeys:
         return
@@ -329,6 +336,13 @@ def _gen_before_after_units(manifest, v4_u_tex, v4_t_tex) -> None:
             lt = _reconstruct_full(lt_f[f"{lk}_tunic"], lt_img)
             comb = _tint_unit(lb, lt, crimson)
             sz = (int(comb.width / l_sc * 1.6), int(comb.height / l_sc * 1.6))
+            cd = comb.resize(sz, Image.Resampling.LANCZOS)
+            sheet.alpha_composite(cd, (10 + (cw - sz[0]) // 2, y0 + ch - sz[1] - 8))
+        elif lk in sl_f and f"{lk}_tunic" in slt_f and sl_img is not None and slt_img is not None:
+            lb = _reconstruct_full(sl_f[lk], sl_img)
+            lt = _reconstruct_full(slt_f[f"{lk}_tunic"], slt_img)
+            comb = _tint_unit(lb, lt, crimson)
+            sz = (int(comb.width / sl_sc * 1.6), int(comb.height / sl_sc * 1.6))
             cd = comb.resize(sz, Image.Resampling.LANCZOS)
             sheet.alpha_composite(cd, (10 + (cw - sz[0]) // 2, y0 + ch - sz[1] - 8))
 

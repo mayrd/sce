@@ -11,6 +11,7 @@ import { Assets, Rectangle, Spritesheet, Texture } from 'pixi.js';
 import {
   BUILDING_ICON_SHEETS,
   FACTION_BUILDING_ATLASES,
+  FACTION_SOLDIER_ATLASES,
   FACTION_UNIT_ATLASES,
   SPRITE_ATLASES,
   SPRITE_BUILDING_NATIONS,
@@ -35,7 +36,12 @@ import {
   factionBorderStoneSpriteKey,
   factionBorderStoneTintKey,
 } from './IsoBorderStones';
-import { resolveSettlerRole, resolveUnitSpriteKey, type CanonicalWalkDir } from './IsoAnimationMath';
+import {
+  resolveRankedUnitRole,
+  resolveSettlerRole,
+  resolveUnitSpriteKey,
+  type CanonicalWalkDir,
+} from './IsoAnimationMath';
 import {
   V4_FACTION_BUILDING_SHARDS,
   V4_FACTION_UNIT_SHARDS,
@@ -89,6 +95,15 @@ export class IsoSpriteBank {
             versionedAssetUrl(unitPack.tunicJson),
             versionedAssetUrl(unitPack.walkJson),
             versionedAssetUrl(unitPack.walkTunicJson),
+          );
+        }
+        const soldierPack = FACTION_SOLDIER_ATLASES[f];
+        if (soldierPack) {
+          legacyUrls.push(
+            versionedAssetUrl(soldierPack.json),
+            versionedAssetUrl(soldierPack.tunicJson),
+            versionedAssetUrl(soldierPack.walkJson),
+            versionedAssetUrl(soldierPack.walkTunicJson),
           );
         }
         const iconSheetUrl = BUILDING_ICON_SHEETS[f];
@@ -369,28 +384,33 @@ export class IsoSpriteBank {
     actionDir4?: 'se' | 'ne',
     isDying?: boolean,
     deathFrame?: number,
+    rank = 0,
   ): string | null {
     if (!nation) return null;
-    const role = resolveSettlerRole(kind, carrying, workTool);
+    const baseRole = resolveSettlerRole(kind, carrying, workTool);
+    const rankedRole = resolveRankedUnitRole(baseRole, rank);
+    const rolesToTry = rankedRole !== baseRole ? [rankedRole, baseRole] : [baseRole];
     const dir4: 'se' | 'ne' = actionDir4 ?? (isBackFacing ? 'ne' : 'se');
 
-    if (isDying && deathFrame !== undefined) {
-      const dk = `${nation}_${role}_death_${dir4}_${deathFrame}`;
-      if (this.has(dk)) return dk;
-    }
-    if (crouchFrame !== null && crouchFrame !== undefined) {
-      const ck = `${nation}_${role}_crouch_${dir4}_${crouchFrame}`;
-      if (this.has(ck)) return ck;
-    }
-    if (state === UnitState.Working || state === UnitState.Fighting) {
-      const wk = `${nation}_${role}_work_${dir4}_${workFrame}`;
-      if (this.has(wk)) return wk;
-      const ik = `${nation}_${role}_idle_${dir4}_${idleFrame % 4}`;
-      if (this.has(ik)) return ik;
-    }
-    if (state === UnitState.Idle && !isDying && (crouchFrame === null || crouchFrame === undefined)) {
-      const ik = `${nation}_${role}_idle_${dir4}_${idleFrame}`;
-      if (this.has(ik)) return ik;
+    for (const role of rolesToTry) {
+      if (isDying && deathFrame !== undefined) {
+        const dk = `${nation}_${role}_death_${dir4}_${deathFrame}`;
+        if (this.has(dk)) return dk;
+      }
+      if (crouchFrame !== null && crouchFrame !== undefined) {
+        const ck = `${nation}_${role}_crouch_${dir4}_${crouchFrame}`;
+        if (this.has(ck)) return ck;
+      }
+      if (state === UnitState.Working || state === UnitState.Fighting) {
+        const wk = `${nation}_${role}_work_${dir4}_${workFrame}`;
+        if (this.has(wk)) return wk;
+        const ik = `${nation}_${role}_idle_${dir4}_${idleFrame % 4}`;
+        if (this.has(ik)) return ik;
+      }
+      if (state === UnitState.Idle && !isDying && (crouchFrame === null || crouchFrame === undefined)) {
+        const ik = `${nation}_${role}_idle_${dir4}_${idleFrame}`;
+        if (this.has(ik)) return ik;
+      }
     }
     return null;
   }
@@ -411,38 +431,45 @@ export class IsoSpriteBank {
     actionDir4?: 'se' | 'ne',
     isDying = false,
     deathFrame?: number,
+    rank = 0,
   ): Texture {
     const v4Key = this.resolveV4UnitKey(
       nation, kind, state, carrying, workTool, isBackFacing,
-      idleFrame, workFrame, crouchFrame, actionDir4, isDying, deathFrame,
+      idleFrame, workFrame, crouchFrame, actionDir4, isDying, deathFrame, rank,
     );
     if (v4Key) return this.get(v4Key);
 
-    const key = resolveUnitSpriteKey(
-      kind, state, carrying, workTool, isBackFacing,
-      walkFrame, idleFrame, workFrame, crouchFrame, walkDir,
-    );
-    const fallbackWalk = resolveUnitSpriteKey(
-      kind, state, carrying, workTool, isBackFacing,
-      walkFrame, idleFrame, workFrame, crouchFrame,
-    );
-    const idleFallback = resolveUnitSpriteKey(
-      kind, UnitState.Idle, carrying, workTool, isBackFacing, 0, idleFrame % 2,
-    );
-    if (nation) {
-      const p = `${nation}_`;
-      if (this.has(p + key)) return this.get(p + key);
-      if (this.has(p + fallbackWalk)) return this.get(p + fallbackWalk);
-      if (this.has(p + idleFallback)) return this.get(p + idleFallback);
+    const ranksToTry = rank >= 1 ? [rank, 0] : [0];
+    for (const r of ranksToTry) {
+      const key = resolveUnitSpriteKey(
+        kind, state, carrying, workTool, isBackFacing,
+        walkFrame, idleFrame, workFrame, crouchFrame, walkDir, r,
+      );
+      const fallbackWalk = resolveUnitSpriteKey(
+        kind, state, carrying, workTool, isBackFacing,
+        walkFrame, idleFrame, workFrame, crouchFrame, undefined, r,
+      );
+      const idleFallback = resolveUnitSpriteKey(
+        kind, UnitState.Idle, carrying, workTool, isBackFacing, 0, idleFrame % 2, 0, null, undefined, r,
+      );
+      if (nation) {
+        const p = `${nation}_`;
+        if (this.has(p + key)) return this.get(p + key);
+        if (this.has(p + fallbackWalk)) return this.get(p + fallbackWalk);
+        if (this.has(p + idleFallback)) return this.get(p + idleFallback);
+      }
+      if (r === 0) {
+        if (nation !== 'romans') {
+          if (this.has(`romans_${key}`)) return this.get(`romans_${key}`);
+          if (this.has(`romans_${fallbackWalk}`)) return this.get(`romans_${fallbackWalk}`);
+          if (this.has(`romans_${idleFallback}`)) return this.get(`romans_${idleFallback}`);
+        }
+        if (this.has(key)) return this.get(key);
+        if (this.has(fallbackWalk)) return this.get(fallbackWalk);
+        return this.get(idleFallback);
+      }
     }
-    if (nation !== 'romans') {
-      if (this.has(`romans_${key}`)) return this.get(`romans_${key}`);
-      if (this.has(`romans_${fallbackWalk}`)) return this.get(`romans_${fallbackWalk}`);
-      if (this.has(`romans_${idleFallback}`)) return this.get(`romans_${idleFallback}`);
-    }
-    if (this.has(key)) return this.get(key);
-    if (this.has(fallbackWalk)) return this.get(fallbackWalk);
-    return this.get(idleFallback);
+    return Texture.EMPTY;
   }
 
   /** Matching grayscale shaded tunic overlay (`{key}_tunic`) tinted with the owning player's color. */
@@ -461,38 +488,45 @@ export class IsoSpriteBank {
     actionDir4?: 'se' | 'ne',
     isDying = false,
     deathFrame?: number,
+    rank = 0,
   ): Texture {
     const v4Key = this.resolveV4UnitKey(
       nation, kind, state, carrying, workTool, isBackFacing,
-      idleFrame, workFrame, crouchFrame, actionDir4, isDying, deathFrame,
+      idleFrame, workFrame, crouchFrame, actionDir4, isDying, deathFrame, rank,
     );
     if (v4Key && this.has(`${v4Key}_tunic`)) return this.get(`${v4Key}_tunic`);
 
-    const key = `${resolveUnitSpriteKey(
-      kind, state, carrying, workTool, isBackFacing,
-      walkFrame, idleFrame, workFrame, crouchFrame, walkDir,
-    )}_tunic`;
-    const fallbackWalk = `${resolveUnitSpriteKey(
-      kind, state, carrying, workTool, isBackFacing,
-      walkFrame, idleFrame, workFrame, crouchFrame,
-    )}_tunic`;
-    const idleFallback = `${resolveUnitSpriteKey(
-      kind, UnitState.Idle, carrying, workTool, isBackFacing, 0, idleFrame % 2,
-    )}_tunic`;
-    if (nation) {
-      const p = `${nation}_`;
-      if (this.has(p + key)) return this.get(p + key);
-      if (this.has(p + fallbackWalk)) return this.get(p + fallbackWalk);
-      if (this.has(p + idleFallback)) return this.get(p + idleFallback);
+    const ranksToTry = rank >= 1 ? [rank, 0] : [0];
+    for (const r of ranksToTry) {
+      const key = `${resolveUnitSpriteKey(
+        kind, state, carrying, workTool, isBackFacing,
+        walkFrame, idleFrame, workFrame, crouchFrame, walkDir, r,
+      )}_tunic`;
+      const fallbackWalk = `${resolveUnitSpriteKey(
+        kind, state, carrying, workTool, isBackFacing,
+        walkFrame, idleFrame, workFrame, crouchFrame, undefined, r,
+      )}_tunic`;
+      const idleFallback = `${resolveUnitSpriteKey(
+        kind, UnitState.Idle, carrying, workTool, isBackFacing, 0, idleFrame % 2, 0, null, undefined, r,
+      )}_tunic`;
+      if (nation) {
+        const p = `${nation}_`;
+        if (this.has(p + key)) return this.get(p + key);
+        if (this.has(p + fallbackWalk)) return this.get(p + fallbackWalk);
+        if (this.has(p + idleFallback)) return this.get(p + idleFallback);
+      }
+      if (r === 0) {
+        if (nation !== 'romans') {
+          if (this.has(`romans_${key}`)) return this.get(`romans_${key}`);
+          if (this.has(`romans_${fallbackWalk}`)) return this.get(`romans_${fallbackWalk}`);
+          if (this.has(`romans_${idleFallback}`)) return this.get(`romans_${idleFallback}`);
+        }
+        if (this.has(key)) return this.get(key);
+        if (this.has(fallbackWalk)) return this.get(fallbackWalk);
+        return this.get(idleFallback);
+      }
     }
-    if (nation !== 'romans') {
-      if (this.has(`romans_${key}`)) return this.get(`romans_${key}`);
-      if (this.has(`romans_${fallbackWalk}`)) return this.get(`romans_${fallbackWalk}`);
-      if (this.has(`romans_${idleFallback}`)) return this.get(`romans_${idleFallback}`);
-    }
-    if (this.has(key)) return this.get(key);
-    if (this.has(fallbackWalk)) return this.get(fallbackWalk);
-    return this.get(idleFallback);
+    return Texture.EMPTY;
   }
 
   /** Hand-painted Settlers IV Grenzstein base texture. */

@@ -5,7 +5,7 @@
  * and PWA UI asset. Validated at build time by `scripts/validate_assets.mjs`.
  */
 
-export const ASSET_VERSION = 'iso-v35';
+export const ASSET_VERSION = 'iso-v36';
 
 export function versionedAssetUrl(url: string): string {
   return `${url}?v=${ASSET_VERSION}`;
@@ -324,6 +324,54 @@ export const SPRITE_ATLASES = {
   unitsGreeksWalkImage: '/sprites/units_greeks_walk_atlas.webp',
   unitsGreeksWalkTunicJson: '/sprites/units_greeks_walk_tunic_atlas.json',
   unitsGreeksWalkTunicImage: '/sprites/units_greeks_walk_tunic_atlas.webp',
+  soldiersRomansJson: '/sprites/soldiers_romans_atlas.json',
+  soldiersRomansImage: '/sprites/soldiers_romans_atlas.webp',
+  soldiersRomansTunicJson: '/sprites/soldiers_romans_tunic_atlas.json',
+  soldiersRomansTunicImage: '/sprites/soldiers_romans_tunic_atlas.webp',
+  soldiersRomansWalkJson: '/sprites/soldiers_romans_walk_atlas.json',
+  soldiersRomansWalkImage: '/sprites/soldiers_romans_walk_atlas.webp',
+  soldiersRomansWalkTunicJson: '/sprites/soldiers_romans_walk_tunic_atlas.json',
+  soldiersRomansWalkTunicImage: '/sprites/soldiers_romans_walk_tunic_atlas.webp',
+  soldiersVikingsJson: '/sprites/soldiers_vikings_atlas.json',
+  soldiersVikingsImage: '/sprites/soldiers_vikings_atlas.webp',
+  soldiersVikingsTunicJson: '/sprites/soldiers_vikings_tunic_atlas.json',
+  soldiersVikingsTunicImage: '/sprites/soldiers_vikings_tunic_atlas.webp',
+  soldiersVikingsWalkJson: '/sprites/soldiers_vikings_walk_atlas.json',
+  soldiersVikingsWalkImage: '/sprites/soldiers_vikings_walk_atlas.webp',
+  soldiersVikingsWalkTunicJson: '/sprites/soldiers_vikings_walk_tunic_atlas.json',
+  soldiersVikingsWalkTunicImage: '/sprites/soldiers_vikings_walk_tunic_atlas.webp',
+  soldiersIncasJson: '/sprites/soldiers_incas_atlas.json',
+  soldiersIncasImage: '/sprites/soldiers_incas_atlas.webp',
+  soldiersIncasTunicJson: '/sprites/soldiers_incas_tunic_atlas.json',
+  soldiersIncasTunicImage: '/sprites/soldiers_incas_tunic_atlas.webp',
+  soldiersIncasWalkJson: '/sprites/soldiers_incas_walk_atlas.json',
+  soldiersIncasWalkImage: '/sprites/soldiers_incas_walk_atlas.webp',
+  soldiersIncasWalkTunicJson: '/sprites/soldiers_incas_walk_tunic_atlas.json',
+  soldiersIncasWalkTunicImage: '/sprites/soldiers_incas_walk_tunic_atlas.webp',
+  soldiersEgyptiansJson: '/sprites/soldiers_egyptians_atlas.json',
+  soldiersEgyptiansImage: '/sprites/soldiers_egyptians_atlas.webp',
+  soldiersEgyptiansTunicJson: '/sprites/soldiers_egyptians_tunic_atlas.json',
+  soldiersEgyptiansTunicImage: '/sprites/soldiers_egyptians_tunic_atlas.webp',
+  soldiersEgyptiansWalkJson: '/sprites/soldiers_egyptians_walk_atlas.json',
+  soldiersEgyptiansWalkImage: '/sprites/soldiers_egyptians_walk_atlas.webp',
+  soldiersEgyptiansWalkTunicJson: '/sprites/soldiers_egyptians_walk_tunic_atlas.json',
+  soldiersEgyptiansWalkTunicImage: '/sprites/soldiers_egyptians_walk_tunic_atlas.webp',
+  soldiersOttomansJson: '/sprites/soldiers_ottomans_atlas.json',
+  soldiersOttomansImage: '/sprites/soldiers_ottomans_atlas.webp',
+  soldiersOttomansTunicJson: '/sprites/soldiers_ottomans_tunic_atlas.json',
+  soldiersOttomansTunicImage: '/sprites/soldiers_ottomans_tunic_atlas.webp',
+  soldiersOttomansWalkJson: '/sprites/soldiers_ottomans_walk_atlas.json',
+  soldiersOttomansWalkImage: '/sprites/soldiers_ottomans_walk_atlas.webp',
+  soldiersOttomansWalkTunicJson: '/sprites/soldiers_ottomans_walk_tunic_atlas.json',
+  soldiersOttomansWalkTunicImage: '/sprites/soldiers_ottomans_walk_tunic_atlas.webp',
+  soldiersGreeksJson: '/sprites/soldiers_greeks_atlas.json',
+  soldiersGreeksImage: '/sprites/soldiers_greeks_atlas.webp',
+  soldiersGreeksTunicJson: '/sprites/soldiers_greeks_tunic_atlas.json',
+  soldiersGreeksTunicImage: '/sprites/soldiers_greeks_tunic_atlas.webp',
+  soldiersGreeksWalkJson: '/sprites/soldiers_greeks_walk_atlas.json',
+  soldiersGreeksWalkImage: '/sprites/soldiers_greeks_walk_atlas.webp',
+  soldiersGreeksWalkTunicJson: '/sprites/soldiers_greeks_walk_tunic_atlas.json',
+  soldiersGreeksWalkTunicImage: '/sprites/soldiers_greeks_walk_tunic_atlas.webp',
 } as const;
 
 export const FACTION_BUILDING_ATLASES: Readonly<Record<SpriteBuildingNation, { json: string; image: string }>> = {
@@ -428,6 +476,70 @@ export const FACTION_UNIT_ATLASES: Readonly<Record<SpriteBuildingNation, Faction
   },
 };
 
+/** Lazy-loaded 5-tier ranked soldier atlases (`swordsman_r1..r4`, `archer_r1..r4`) per faction. */
+export const FACTION_SOLDIER_ATLASES: Readonly<Record<SpriteBuildingNation, FactionUnitAtlasPack>> = {
+  romans: {
+    json: SPRITE_ATLASES.soldiersRomansJson,
+    image: SPRITE_ATLASES.soldiersRomansImage,
+    tunicJson: SPRITE_ATLASES.soldiersRomansTunicJson,
+    tunicImage: SPRITE_ATLASES.soldiersRomansTunicImage,
+    walkJson: SPRITE_ATLASES.soldiersRomansWalkJson,
+    walkImage: SPRITE_ATLASES.soldiersRomansWalkImage,
+    walkTunicJson: SPRITE_ATLASES.soldiersRomansWalkTunicJson,
+    walkTunicImage: SPRITE_ATLASES.soldiersRomansWalkTunicImage,
+  },
+  vikings: {
+    json: SPRITE_ATLASES.soldiersVikingsJson,
+    image: SPRITE_ATLASES.soldiersVikingsImage,
+    tunicJson: SPRITE_ATLASES.soldiersVikingsTunicJson,
+    tunicImage: SPRITE_ATLASES.soldiersVikingsTunicImage,
+    walkJson: SPRITE_ATLASES.soldiersVikingsWalkJson,
+    walkImage: SPRITE_ATLASES.soldiersVikingsWalkImage,
+    walkTunicJson: SPRITE_ATLASES.soldiersVikingsWalkTunicJson,
+    walkTunicImage: SPRITE_ATLASES.soldiersVikingsWalkTunicImage,
+  },
+  incas: {
+    json: SPRITE_ATLASES.soldiersIncasJson,
+    image: SPRITE_ATLASES.soldiersIncasImage,
+    tunicJson: SPRITE_ATLASES.soldiersIncasTunicJson,
+    tunicImage: SPRITE_ATLASES.soldiersIncasTunicImage,
+    walkJson: SPRITE_ATLASES.soldiersIncasWalkJson,
+    walkImage: SPRITE_ATLASES.soldiersIncasWalkImage,
+    walkTunicJson: SPRITE_ATLASES.soldiersIncasWalkTunicJson,
+    walkTunicImage: SPRITE_ATLASES.soldiersIncasWalkTunicImage,
+  },
+  egyptians: {
+    json: SPRITE_ATLASES.soldiersEgyptiansJson,
+    image: SPRITE_ATLASES.soldiersEgyptiansImage,
+    tunicJson: SPRITE_ATLASES.soldiersEgyptiansTunicJson,
+    tunicImage: SPRITE_ATLASES.soldiersEgyptiansTunicImage,
+    walkJson: SPRITE_ATLASES.soldiersEgyptiansWalkJson,
+    walkImage: SPRITE_ATLASES.soldiersEgyptiansWalkImage,
+    walkTunicJson: SPRITE_ATLASES.soldiersEgyptiansWalkTunicJson,
+    walkTunicImage: SPRITE_ATLASES.soldiersEgyptiansWalkTunicImage,
+  },
+  ottomans: {
+    json: SPRITE_ATLASES.soldiersOttomansJson,
+    image: SPRITE_ATLASES.soldiersOttomansImage,
+    tunicJson: SPRITE_ATLASES.soldiersOttomansTunicJson,
+    tunicImage: SPRITE_ATLASES.soldiersOttomansTunicImage,
+    walkJson: SPRITE_ATLASES.soldiersOttomansWalkJson,
+    walkImage: SPRITE_ATLASES.soldiersOttomansWalkImage,
+    walkTunicJson: SPRITE_ATLASES.soldiersOttomansWalkTunicJson,
+    walkTunicImage: SPRITE_ATLASES.soldiersOttomansWalkTunicImage,
+  },
+  greeks: {
+    json: SPRITE_ATLASES.soldiersGreeksJson,
+    image: SPRITE_ATLASES.soldiersGreeksImage,
+    tunicJson: SPRITE_ATLASES.soldiersGreeksTunicJson,
+    tunicImage: SPRITE_ATLASES.soldiersGreeksTunicImage,
+    walkJson: SPRITE_ATLASES.soldiersGreeksWalkJson,
+    walkImage: SPRITE_ATLASES.soldiersGreeksWalkImage,
+    walkTunicJson: SPRITE_ATLASES.soldiersGreeksWalkTunicJson,
+    walkTunicImage: SPRITE_ATLASES.soldiersGreeksWalkTunicImage,
+  },
+};
+
 export {
   V4_FACTION_BUILDING_SHARDS,
   V4_FACTION_UNIT_SHARDS,
@@ -466,6 +578,19 @@ export const BUILDING_ICON_SHEETS: Record<SpriteBuildingNation, string> = {
 
 export function getBuildingIconSheetUrl(nation?: PlayableNation | string): string {
   return BUILDING_ICON_SHEETS[spriteNationKey(nation ?? 'romans')];
+}
+
+export const SOLDIER_PORTRAIT_SHEETS: Record<SpriteBuildingNation, string> = {
+  romans: '/ui/soldier_portraits_romans.webp',
+  vikings: '/ui/soldier_portraits_vikings.webp',
+  incas: '/ui/soldier_portraits_incas.webp',
+  egyptians: '/ui/soldier_portraits_egyptians.webp',
+  ottomans: '/ui/soldier_portraits_ottomans.webp',
+  greeks: '/ui/soldier_portraits_greeks.webp',
+} as const;
+
+export function getSoldierPortraitSheetUrl(nation?: PlayableNation | string): string {
+  return SOLDIER_PORTRAIT_SHEETS[spriteNationKey(nation ?? 'romans')];
 }
 
 export const NATION_PACKS = {

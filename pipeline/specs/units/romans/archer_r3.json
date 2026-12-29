@@ -1,0 +1,31 @@
+{
+  "id": "archer_r3",
+  "faction": "romans",
+  "role": "archer_r3",
+  "customMesh": null,
+  "proportions": {
+    "heightScale": 1.04,
+    "headScale": 1.02,
+    "shoulderWidth": 1.09,
+    "strideScale": 1.06,
+    "bobScale": 0.95,
+    "swingScale": 1.08
+  },
+  "outfit": {
+    "soldierTier": 4,
+    "soldierClass": "archer",
+    "bodyStyle": "tunic",
+    "headgear": "praetorian_archer",
+    "hairColor": "hairDark",
+    "beard": false,
+    "mustache": false,
+    "tool": "bow"
+  },
+  "actions": {
+    "walk": { "frames": 12, "dirs": ["s", "se", "e", "ne", "n"] },
+    "work": { "frames": 8, "dirs": ["se", "ne"], "anim": "bow_draw" },
+    "idle": { "frames": 4, "dirs": ["se", "ne"] },
+    "crouch": { "frames": 4, "dirs": ["se", "ne"] },
+    "death": { "frames": 6, "dirs": ["se", "ne"] }
+  }
+}
