@@ -266,30 +266,35 @@ def build_roman_settler(
     head_sc = float(props.get("headScale", 1.05))
     sw = float(props.get("shoulderWidth", 1.0))
 
-    # Moiré-free soft painterly tunic cloth (smoothed albedo, zero tangent normal artifact)
-    m_tunic = mats.textured("tunic", uv_scale=1.6, bump_strength=0.0, use_uv=False, is_player_color=True)
-    m_plume = mats.solid("plume_pc", (0.86, 0.86, 0.86), roughness=0.80, is_player_color=True)
-    m_trim = mats.solid("tunic_trim", (0.93, 0.86, 0.72), roughness=0.84, ao_strength=0.28)
-    m_skin = mats.solid("skin", mats.color("skin"), roughness=0.72, ao_strength=0.20)
-    m_cheek = mats.solid("cheek", (0.90, 0.56, 0.44), roughness=0.76, ao_strength=0.14)
-    m_lip = mats.solid("lip", (0.68, 0.36, 0.30), roughness=0.74, ao_strength=0.14)
+    # Warm painterly PBR character materials matching the Roman buildings & @2x art
+    m_tunic = mats.textured("tunic", uv_scale=2.2, bump_strength=0.24, use_uv=False, is_player_color=True, macro_var=0.07)
+    m_plume = mats.textured("tunic", uv_scale=2.8, bump_strength=0.34, use_uv=False, is_player_color=True, macro_var=0.09)
+    m_trim = mats.textured("linenWarm", uv_scale=3.2, bump_strength=0.35, use_uv=False, macro_var=0.06)
+    m_skin = mats.skin("skin", mats.color("skin"))
+    m_cheek = mats.skin("cheek", (0.84, 0.44, 0.32), roughness=0.72, ao_strength=0.22)
+    m_lip = mats.skin("lip", (0.66, 0.34, 0.26), roughness=0.70, ao_strength=0.20)
     m_sclera = mats.solid("sclera", (0.97, 0.94, 0.90), roughness=0.35, ao_strength=0.08)
     m_eye = mats.solid("eye", (0.09, 0.06, 0.04), roughness=0.24)
-    m_hair = mats.solid("hair", mats.color(outfit.get("hairColor", "hairDark")), roughness=0.84, noise_var=0.08)
-    m_leather = mats.solid("leather", mats.color("leather"), roughness=0.72, noise_var=0.08)
-    m_leather_tan = mats.solid("leather_tan", (0.66, 0.44, 0.24), roughness=0.78, noise_var=0.08)
-    m_boot = mats.solid("boot", mats.color("leatherDark"), roughness=0.66, noise_var=0.06)
+    m_hair = mats.textured("hair", uv_scale=3.4, bump_strength=0.45, use_uv=False, tint_rgb=mats.color(outfit.get("hairColor", "hairDark")), tint_factor=0.92, macro_var=0.08)
+    m_leather = mats.textured("leatherDark", uv_scale=2.8, bump_strength=0.48, use_uv=False, macro_var=0.08)
+    m_leather_tan = mats.textured("leatherTan", uv_scale=2.8, bump_strength=0.45, use_uv=False, macro_var=0.08)
+    m_boot = mats.textured("leatherDark", uv_scale=3.2, bump_strength=0.50, use_uv=False, tint_rgb=(0.68, 0.56, 0.48), macro_var=0.08)
     m_sole = mats.solid("sole", (0.14, 0.09, 0.05), roughness=0.88)
-    m_trouser = mats.solid("trouser", (0.44, 0.34, 0.24), roughness=0.84, noise_var=0.07)
-    m_steel = mats.solid("steel", (0.80, 0.84, 0.89), roughness=0.36, metallic=0.72, ao_strength=0.34)
-    m_bronze = mats.solid("bronze", (0.86, 0.64, 0.28), roughness=0.34, metallic=0.76, ao_strength=0.32)
-    m_gold = mats.solid("gold", (0.96, 0.78, 0.30), roughness=0.28, metallic=0.82, ao_strength=0.26)
-    m_wood = mats.textured("planks", uv_scale=2.2, bump_strength=0.20, use_uv=False)
-    m_straw = mats.solid("straw_hat", (0.88, 0.70, 0.34), roughness=0.88, noise_var=0.12)
-    m_scarf = mats.solid("scarf_terra", (0.78, 0.30, 0.18), roughness=0.84, noise_var=0.06)
-    m_band = mats.solid("headband_ochre", (0.82, 0.38, 0.16), roughness=0.84, noise_var=0.06)
-    m_green_felt = mats.solid("green_felt", (0.20, 0.42, 0.20), roughness=0.86, noise_var=0.10)
-    m_feather = mats.solid("feather_cream", (0.96, 0.84, 0.46), roughness=0.76)
+    m_trouser = mats.textured("wool", uv_scale=3.0, bump_strength=0.38, use_uv=False, tint_rgb=(0.56, 0.44, 0.32), tint_factor=0.92, macro_var=0.06)
+    m_steel = mats.textured("romanSteel", uv_scale=2.8, roughness_mul=1.18, metallic=0.42, bump_strength=0.48, use_uv=False, macro_var=0.10)
+    m_iron_dark = mats.textured("iron", uv_scale=2.8, roughness_mul=1.35, metallic=0.38, bump_strength=0.46, tint_rgb=(0.68, 0.62, 0.54), use_uv=False, macro_var=0.10)
+    m_bronze = mats.textured("romanBronze", uv_scale=2.8, roughness_mul=1.12, metallic=0.48, bump_strength=0.48, use_uv=False, macro_var=0.08)
+    m_gold = mats.textured("romanGold", uv_scale=3.0, roughness_mul=1.08, metallic=0.52, bump_strength=0.52, use_uv=False, macro_var=0.08)
+    m_scale_steel = mats.textured("romanScale", uv_scale=3.4, roughness_mul=1.12, metallic=0.42, bump_strength=0.58, tint_rgb=(0.82, 0.80, 0.76), use_uv=False, macro_var=0.08)
+    m_scale_bronze = mats.textured("romanScale", uv_scale=3.4, roughness_mul=1.06, metallic=0.50, bump_strength=0.58, tint_rgb=(0.94, 0.74, 0.38), use_uv=False, macro_var=0.08)
+    m_wood = mats.textured("planks", uv_scale=2.6, bump_strength=0.36, use_uv=False)
+    m_timber_dark = mats.textured("timber", uv_scale=2.6, bump_strength=0.38, use_uv=False)
+    m_burlap = mats.textured("burlap", uv_scale=3.2, bump_strength=0.48, use_uv=False, macro_var=0.08)
+    m_straw = mats.textured("strawHat", uv_scale=3.0, bump_strength=0.55, use_uv=False, macro_var=0.08)
+    m_scarf = mats.textured("wool", uv_scale=3.2, bump_strength=0.38, use_uv=False, tint_rgb=(0.82, 0.32, 0.18), tint_factor=0.92)
+    m_band = mats.textured("wool", uv_scale=3.2, bump_strength=0.38, use_uv=False, tint_rgb=(0.88, 0.48, 0.16), tint_factor=0.92)
+    m_green_felt = mats.textured("wool", uv_scale=3.0, bump_strength=0.42, use_uv=False, tint_rgb=(0.28, 0.44, 0.20), tint_factor=0.92)
+    m_feather = mats.textured("linenWarm", uv_scale=3.5, bump_strength=0.30, use_uv=False, tint_rgb=(0.96, 0.84, 0.48))
 
     pivot = bpy.data.objects.new("TurnPivot", None)
     col.objects.link(pivot)
@@ -333,10 +338,15 @@ def build_roman_settler(
             "sole": m_sole,
             "trouser": m_trouser,
             "steel": m_steel,
-            "iron_dark": mats.solid("soldier_iron", (0.28, 0.30, 0.33), roughness=0.44, metallic=0.78, ao_strength=0.35),
+            "iron_dark": m_iron_dark,
             "bronze": m_bronze,
             "gold": m_gold,
+            "scale_steel": m_scale_steel,
+            "scale_bronze": m_scale_bronze,
             "wood": m_wood,
+            "timber_dark": m_timber_dark,
+            "burlap": m_burlap,
+            "scarf": m_scarf,
             "feather": m_feather,
         }
         apply_roman_soldier_rank_gear(
@@ -372,6 +382,16 @@ def build_roman_settler(
 
     # ── Torso, Tunic Skirt, Contrasting Woven Trim, Belt & Satchel ──
     _attach_part(col, arm, "pelvis", "TunicSkirt", _make_cyl_along_y("Skirt", 0.146 * sw, 0.118 * sw, 0.195 * hs, 16), m_tunic, (0.0, 0.010 * hs, 0.0))
+    for pi in range(6):
+        ang = (pi / 6.0) * math.pi * 2.0 + 0.15
+        pr = 0.138 * sw
+        _attach_part(
+            col, arm, "pelvis", f"SkPleat_{pi}",
+            _make_box_mesh(f"SP_{pi}", (0.022, 0.165 * hs, 0.018)),
+            m_tunic, (math.sin(ang) * pr, 0.006 * hs, math.cos(ang) * pr),
+            local_rot=(0.0, ang, 0.0), bevel=0.005,
+        )
+    _attach_part(col, arm, "pelvis", "SkirtAccent", _make_cyl_along_y("SkirtAcc", 0.149 * sw, 0.147 * sw, 0.012 * hs, 16), m_scarf, (0.0, -0.056 * hs, 0.0))
     _attach_part(col, arm, "pelvis", "SkirtTrim", _make_cyl_along_y("SkirtTrim", 0.150 * sw, 0.148 * sw, 0.024 * hs, 16), m_trim, (0.0, -0.072 * hs, 0.0))
     _attach_part(col, arm, "pelvis", "SkirtHem", _make_cyl_along_y("SkirtHem", 0.152 * sw, 0.150 * sw, 0.016 * hs, 16), m_leather, (0.0, -0.088 * hs, 0.0))
 
@@ -440,6 +460,8 @@ def build_roman_settler(
         for sgn, nm in ((-1.0, "L"), (1.0, "R")):
             _attach_part(col, arm, "spine", f"VestF_{nm}", _make_box_mesh(f"VF_{nm}", (0.104 * sw, 0.15 * hs, 0.032)), m_leather, (sgn * 0.074 * sw, 0.072 * hs, 0.112 * sw), local_rot=(0.0, sgn * math.radians(-24.0), 0.0), bevel=0.007)
             _attach_part(col, arm, "chest", f"VestC_{nm}", _make_box_mesh(f"VC_{nm}", (0.100 * sw, 0.11 * hs, 0.032)), m_leather, (sgn * 0.078 * sw, 0.052 * hs, 0.114 * sw), local_rot=(0.0, sgn * math.radians(-24.0), 0.0), bevel=0.007)
+            for ri, (rbone, ry) in enumerate((("spine", 0.055 * hs), ("chest", 0.048 * hs))):
+                _attach_part(col, arm, rbone, f"VestRiv_{nm}_{ri}", _make_sphere_mesh(f"VR_{nm}_{ri}", 0.009, u=6, v=5), m_bronze, (sgn * 0.046 * sw, ry, 0.138 * sw))
         _attach_part(col, arm, "spine", "VestBack", _make_box_mesh("VB", (0.23 * sw, 0.25 * hs, 0.038)), m_leather, (0.0, 0.11 * hs, -0.138 * sw), bevel=0.008)
         # Lumberjack rugged waist wrap/apron panel in front
         _attach_part(col, arm, "pelvis", "WoodApron", _make_box_mesh("WApr", (0.14 * sw, 0.17 * hs, 0.028)), m_boot, (0.0, 0.012 * hs, 0.132 * sw), bevel=0.007)
@@ -449,14 +471,19 @@ def build_roman_settler(
         _attach_part(col, arm, "pelvis", "ApronLower", _make_box_mesh("ApronL", (0.178 * sw, 0.185 * hs, 0.028)), m_leather_tan, (0.0, 0.010 * hs, 0.142 * sw), bevel=0.008)
         _attach_part(col, arm, "spine", "ApronUpper", _make_box_mesh("ApronU", (0.158 * sw, 0.165 * hs, 0.028)), m_leather_tan, (0.0, 0.078 * hs, 0.142 * sw), bevel=0.008)
         _attach_part(col, arm, "spine", "ApronPocket", _make_box_mesh("AprPkt", (0.105 * sw, 0.068 * hs, 0.024)), m_leather, (0.0, 0.048 * hs, 0.160 * sw), bevel=0.005)
+        for sgn in (-1.0, 1.0):
+            _attach_part(col, arm, "spine", f"AprPktRiv_{sgn}", _make_sphere_mesh(f"APR_{sgn}", 0.008, u=6, v=5), m_bronze, (sgn * 0.040 * sw, 0.070 * hs, 0.172 * sw))
         # Protruding brass carpenter square tucked into pocket!
         _attach_part(col, arm, "spine", "ApronTool", _make_box_mesh("AprTool", (0.018, 0.075, 0.012)), m_gold, (0.028, 0.095 * hs, 0.164 * sw), local_rot=(0.0, 0.0, math.radians(-14.0)), bevel=0.002)
         for sgn, nm in ((-1.0, "L"), (1.0, "R")):
             _attach_part(col, arm, "chest", f"AprStrap_{nm}", _make_box_mesh(f"AS_{nm}", (0.024, 0.14 * hs, 0.024)), m_leather, (sgn * 0.068 * sw, 0.072 * hs, 0.118 * sw), local_rot=(math.radians(14.0), 0.0, 0.0), bevel=0.004)
 
     if outfit.get("yoke"):
-        # Porter padded tan canvas/leather shoulder yoke visible over shoulders & upper back
-        _attach_part(col, arm, "chest", "YokePad", _make_sphere_mesh("YokeM", 0.132 * sw, (1.28, 0.56, 0.92)), m_leather_tan, (0.0, 0.092 * hs, -0.010))
+        # Porter padded burlap shoulder yoke with leather binding strip & brass rivets
+        _attach_part(col, arm, "chest", "YokePad", _make_sphere_mesh("YokeM", 0.132 * sw, (1.28, 0.56, 0.92)), m_burlap, (0.0, 0.092 * hs, -0.010))
+        _attach_part(col, arm, "chest", "YokeBind", _make_box_mesh("YokeB", (0.295 * sw, 0.032 * hs, 0.042)), m_leather, (0.0, 0.104 * hs, 0.020), bevel=0.004)
+        for sgn in (-1.0, 1.0):
+            _attach_part(col, arm, "chest", f"YokeRiv_{sgn}", _make_sphere_mesh(f"YR_{sgn}", 0.009, u=6, v=5), m_bronze, (sgn * 0.115 * sw, 0.104 * hs, 0.042))
         _attach_part(col, arm, "chest", "YokeStrapF", _make_box_mesh("YokeF", (0.036, 0.11 * hs, 0.022)), m_leather, (0.0, 0.065 * hs, 0.125 * sw), bevel=0.004)
 
     if outfit.get("neckerchief"):
@@ -525,13 +552,17 @@ def build_roman_settler(
         shin_mat = m_bronze if is_lorica else m_boot
         _attach_part(col, arm, f"shin_{side}", f"Shin_{side}", _make_cyl_along_y(f"Shin_{side}", 0.052, 0.046, 0.142 * hs, 12), shin_mat, (0.0, 0.072 * hs, 0.0))
         _attach_part(col, arm, f"shin_{side}", f"Cuff_{side}", _make_cyl_along_y(f"Cuff_{side}", 0.060, 0.056, 0.036 * hs, 12), m_leather if not is_lorica else m_gold, (0.0, 0.030 * hs, 0.0))
+        if not is_lorica:
+            for li, (ly, lr) in enumerate(((0.062 * hs, 0.055), (0.098 * hs, 0.052))):
+                _attach_part(col, arm, f"shin_{side}", f"Lace_{side}_{li}", _make_cyl_along_y(f"Lc_{side}_{li}", lr, lr, 0.014 * hs, 12), m_leather_tan, (0.0, ly, 0.0))
         _attach_part(col, arm, f"foot_{side}", f"Boot_{side}", _make_box_mesh(f"Boot_{side}", (0.090, 0.152, 0.062)), m_boot, (0.0, 0.048, -0.002), bevel=0.014)
         _attach_part(col, arm, f"foot_{side}", f"Sole_{side}", _make_box_mesh(f"Sole_{side}", (0.094, 0.158, 0.020)), m_sole, (0.0, 0.048, -0.036), bevel=0.004)
 
     # ── Detailed Held Tools & Curved Roman Weapons ──
     tool = outfit.get("tool", "none")
     if tool == "axe":
-        _attach_part(col, arm, "hand_R", "AxeHandle", _make_cyl_along_y("AxeH", 0.020, 0.017, 0.50, 8), m_wood, (0.0, 0.03, 0.19), local_rot=(math.pi * 0.5, 0.0, 0.0))
+        _attach_part(col, arm, "hand_R", "AxeHandle", _make_cyl_along_y("AxeH", 0.020, 0.017, 0.50, 8), m_timber_dark, (0.0, 0.03, 0.19), local_rot=(math.pi * 0.5, 0.0, 0.0))
+        _attach_part(col, arm, "hand_R", "AxeGrip", _make_cyl_along_y("AxeG", 0.023, 0.022, 0.11, 8), m_leather, (0.0, 0.03, 0.03), local_rot=(math.pi * 0.5, 0.0, 0.0))
         _attach_part(col, arm, "hand_R", "AxeButt", _make_sphere_mesh("AxeButt", 0.022, u=8, v=6), m_bronze, (0.0, 0.03, -0.06))
         _attach_part(col, arm, "hand_R", "AxeCollar", _make_box_mesh("AxeC", (0.036, 0.048, 0.052)), m_leather, (0.0, 0.03, 0.36), bevel=0.004)
         _attach_part(col, arm, "hand_R", "AxeBlade", _make_box_mesh("AxeB", (0.024, 0.17, 0.12)), m_steel, (0.0, 0.03, 0.38), bevel=0.005)
@@ -574,10 +605,12 @@ def build_roman_settler(
             "straw": m_straw,
             "hair": m_hair,
             "wood": m_wood,
-            "timber_dark": m_boot,
+            "timber_dark": m_timber_dark,
+            "burlap": m_burlap,
+            "scarf": m_scarf,
             "trim": m_trim,
             "feather": m_feather,
-            "iron_dark": mats.solid("miner_iron", (0.26, 0.27, 0.30), roughness=0.45, metallic=0.80, ao_strength=0.35),
+            "iron_dark": m_iron_dark,
             "lamp_glow": mats.solid("lamp_glow", (1.0, 0.84, 0.34), roughness=0.25, emission=3.4),
         }
         apply_roman_unit_gear(

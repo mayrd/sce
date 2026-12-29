@@ -13,7 +13,7 @@ SCE uses **100% original assets** in standard web formats under `assets/` (serve
 - **Zero original *Settlers IV* assets** (sprites, textures, sounds, music) may ever be extracted, referenced, or committed.
 - All runtime media must be generated from scratch under `assets/`.
 - Standard web formats only: `.webp`, `.png`, `.ico`, `.json`, `.ogg` — never proprietary containers.
-- Bump `ASSET_VERSION` (currently `'iso-v35'`) in [AssetManifest.ts](../src/app/AssetManifest.ts) whenever regenerating runtime sprites or audio so browsers and PWAs invalidate cached assets cleanly.
+- Bump `ASSET_VERSION` (currently `'iso-v37'`) in [AssetManifest.ts](../src/app/AssetManifest.ts) whenever regenerating runtime sprites or audio so browsers and PWAs invalidate cached assets cleanly.
 
 ---
 
@@ -92,7 +92,7 @@ Studio Pipeline v4 is a deterministic headless **Blender 4.0 Cycles CPU** pipeli
 ### Full Roman Faction Set (100%)
 
 - **26 buildings + 3 decorations + 4 mechanisms** (`buildings_romans_v4_{0..2}_atlas`): `bakery`, `barracks`, `brewery`, `butcher`, `castle`, `farm`, `fisherman`, `forester`, `fortress`, `healer`, `mill`, `mine`, `ranch`, `residence_m`, `residence_s`, `sawmill`, `smelter`, `stonecutter`, `storage`, `toolsmith`, `tower`, `vineyard`, `waterworks`, `weaponsmith`, `winery`, `woodcutter` (each with 3D `build_1..3` construction stages), plus `decor_small`, `decor_medium`, `decor_grand` and animated 3D mechanisms (`mill` sails/shadows, `sawmill` blade, `bakery_oven` fire, `mine` fire/minecart).
-- **9 units** (`units_romans_v4_{0..4}{,_tunic}_atlas`): `archer`, `builder`, `farmer`, `geologist`, `miner`, `settler`, `settler_carry`, `swordsman`, `woodcutter` (12-frame 5-dir walk, 8-frame 2-dir work on the 7 non-carrier roles, 4-frame idle, 4-frame crouch, 6-frame death, plus `PlayerMask` tunic AOV sheets for all 10 player colors).
+- **17 units** (`units_romans_v4_{0..8}{,_tunic}_atlas`): `settler`, `settler_carry`, `woodcutter`, `builder`, `farmer`, `geologist`, `miner`, plus all 5 escalating tiers of `swordsman` (`swordsman`, `swordsman_r1..r4`) and `archer` (`archer`, `archer_r1..r4`) (12-frame 5-dir walk, 8-frame 2-dir work on non-carrier roles, 4-frame idle, 4-frame crouch, 6-frame death, warm Mediterranean unit lighting in `scene_rig.py`, SSS skin shading in `materials.py`, unclipped player-color `PlayerMask` tunic luminance curve in `postprocess.py`, and sculpted pleats/rivets/lacing across `settler_builder.py`, `roman_unit_gear.py`, and `roman_soldier_ranks.py`).
 
 ### Directory Layout (`pipeline/`)
 
@@ -100,10 +100,10 @@ Studio Pipeline v4 is a deterministic headless **Blender 4.0 Cycles CPU** pipeli
 | :--- | :--- |
 | `pipeline/cli.py` | Unified CLI orchestrator (`materials`, `build`, `qa`). |
 | `pipeline/schema.py` | JSON spec validation for `pipeline_config.json`, factions, buildings, and units. |
-| `pipeline/cache.py` | SHA-256 cache stamps and cache directory helpers (`art_cache/`). |
-| `pipeline/materials/build_materials.py` | Builds 10 seamless `512×512` PBR material sets (`albedo.png`, `normal.png`, `roughness.png`) under `art_src/materials/`. |
-| `pipeline/blender/` | `scene_rig.py`, `materials.py`, `building_primitives.py`, `building_builder.py`, `settler_builder.py`, `settler_anims.py`, `render_entry.py`. |
-| `pipeline/postprocess.py` | Bilateral denoise, shadow feathering, warm-sepia micro-contours, trimming. |
+| `pipeline/cache.py` | SHA-256 cache stamps (`v4.3.0`) and cache directory helpers (`art_cache/`). |
+| `pipeline/materials/build_materials.py` | Builds **22** seamless `512×512` PBR material sets (`albedo.png`, `normal.png`, `roughness.png`) under `art_src/materials/` — 12 architectural/shared sets (incl. rebuilt moiré-free `cloth_player_tunic` mapped to `[170..236]`) + 10 painterly character sets (`leather_roman_dark`, `leather_roman_tan`, `cloth_linen_warm`, `cloth_wool_dyed`, `straw_woven_hat`, `metal_roman_steel`, `metal_roman_bronze`, `metal_roman_gold`, `armor_roman_scale`, `hair_painterly`). |
+| `pipeline/blender/` | `scene_rig.py` (with warm `is_unit=True` lighting rig), `materials.py` (box-projected PBR + SSS `skin()`), `building_primitives.py`, `building_builder.py`, `settler_builder.py`, `roman_unit_gear.py`, `roman_soldier_ranks.py`, `settler_anims.py`, `render_entry.py`. |
+| `pipeline/postprocess.py` | Bilateral denoise, shadow feathering, warm-sepia micro-contours, warm unit color grade & unclipped tunic shading curve, trimming. |
 | `pipeline/packer.py` | Row-shelf sharded `@3x` WebP/JSON packer and `v4_manifest.json` writer. |
 | `pipeline/qa.py` | Strict automated QA gate and visual review sheet generator (`art_cache/qa/`). |
 | `pipeline/sync_ts_specs.py` | Merges building sockets and regenerates `src/iso/V4AssetRegistry.ts`. |
