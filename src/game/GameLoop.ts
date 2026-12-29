@@ -1316,8 +1316,8 @@ export class GameLoop {
 
   // ── Save / Load ──────────────────────────────────────────────
 
-  save(slot = 0, nation?: string, extras?: SaveExtras): boolean {
-    const mergedExtras: SaveExtras = {
+  private buildSaveExtras(extras?: SaveExtras): SaveExtras {
+    return {
       difficulty: this.enemyAI.getDifficulty(),
       localPlayerId: this.localPlayerId,
       seatNations: { ...this.seatNations },
@@ -1329,8 +1329,12 @@ export class GameLoop {
       diplomacy: this.diplomacy.serialize(),
       campaign: serializeCampaignState(this),
       constructionSites: this.constructionManager.serialize(),
+      distribution: this.distribution.serialize(),
       ...(extras ?? {}),
     };
+  }
+
+  save(slot = 0, nation?: string, extras?: SaveExtras): boolean {
     return SaveManager.save(
       this.state,
       this.map,
@@ -1338,7 +1342,18 @@ export class GameLoop {
       this.unitManager,
       slot,
       nation,
-      mergedExtras,
+      this.buildSaveExtras(extras),
+    );
+  }
+
+  saveAutosave(nation?: string, extras?: SaveExtras): boolean {
+    return SaveManager.saveAutosave(
+      this.state,
+      this.map,
+      this.economy,
+      this.unitManager,
+      nation,
+      this.buildSaveExtras(extras),
     );
   }
 
@@ -1354,7 +1369,29 @@ export class GameLoop {
     };
     this.map = SaveManager.restoreMap(data);
     this.economy = SaveManager.restoreEconomy(data);
-    this.unitManager = SaveManager.restoreUnits(data);
+    this.unitManager = SaveManager.restoreUnits(data, { preserveUnassignedCarrying: true });
+    for (const u of this.unitManager.units) {
+      if (
+        (u.kind === UnitKind.Settler || u.kind === UnitKind.Worker) &&
+        u.isAlive() &&
+        !u.isGarrisoned() &&
+        u.assignedBuilding === null &&
+        u.specialistMission === null &&
+        u.recruitBarracksIndex === null &&
+        u.carrying !== null
+      ) {
+        const dropRes = u.carrying.resource as ResourceType;
+        const dropCount = Math.max(1, Math.floor(u.carrying.amount || 1));
+        const rx = Math.round(u.x);
+        const ry = Math.round(u.y);
+        for (let i = 0; i < dropCount; i++) {
+          if (!this.economy.logistics.spawnItem(dropRes, rx, ry, false, u.ownerId)) {
+            this.economy.logistics.spawnItem(dropRes, rx, ry, true, u.ownerId);
+          }
+        }
+        u.carrying = null;
+      }
+    }
 
     if (typeof data.localPlayerId === 'number' && data.localPlayerId >= 1 && data.localPlayerId <= 4) {
       this.localPlayerId = data.localPlayerId;
@@ -1460,6 +1497,10 @@ export class GameLoop {
     if (data.decorations) {
       this.decorations.deserialize(data.decorations);
       this.economy.decorationCombatBonus = this.decorations.getTotalCombatBonus(this.localPlayerId);
+    }
+    this.distribution = new EconomyDistribution();
+    if (data.distribution) {
+      this.distribution.deserialize(data.distribution);
     }
     this.matchStatsSeeded = false;
     this.autoGarrisonPausedUntil.clear();
