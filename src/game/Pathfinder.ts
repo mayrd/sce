@@ -306,14 +306,31 @@ export class Pathfinder {
 
         const dx = neighbor.x - currentX;
         const dy = neighbor.y - currentY;
-        if (
-          dx !== 0 &&
-          dy !== 0 &&
-          !(currentIdx === startIdx && map.isBlockedByBuilding(currentX, currentY)) &&
-          (map.isBlockedByBuilding(currentX + dx, currentY) ||
-            map.isBlockedByBuilding(currentX, currentY + dy))
-        ) {
-          continue;
+        if (dx !== 0 && dy !== 0) {
+          const orth1Passable = Pathfinder.isPassableFor(
+            map,
+            currentX + dx,
+            currentY,
+            unitKind,
+            allowMountain,
+          );
+          const orth2Passable = Pathfinder.isPassableFor(
+            map,
+            currentX,
+            currentY + dy,
+            unitKind,
+            allowMountain,
+          );
+          if (!orth1Passable || !orth2Passable) {
+            const leavingBuildingStart =
+              currentIdx === startIdx && map.isBlockedByBuilding(currentX, currentY);
+            const onlyBuildingBlocked =
+              (orth1Passable || map.isBlockedByBuilding(currentX + dx, currentY)) &&
+              (orth2Passable || map.isBlockedByBuilding(currentX, currentY + dy));
+            if (!(leavingBuildingStart && onlyBuildingBlocked)) {
+              continue;
+            }
+          }
         }
 
         // Terrain traversal cost: speedMultiplier gives 0.5-1.0 for difficult terrain.

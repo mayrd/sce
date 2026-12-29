@@ -13,7 +13,7 @@ SCE uses **100% original assets** in standard web formats under `assets/` (serve
 - **Zero original *Settlers IV* assets** (sprites, textures, sounds, music) may ever be extracted, referenced, or committed.
 - All runtime media must be generated from scratch under `assets/`.
 - Standard web formats only: `.webp`, `.png`, `.ico`, `.json`, `.ogg` — never proprietary containers.
-- Bump `ASSET_VERSION` (currently `'iso-v32'`) in [AssetManifest.ts](../src/app/AssetManifest.ts) whenever regenerating runtime sprites or audio so browsers and PWAs invalidate cached assets cleanly.
+- Bump `ASSET_VERSION` (currently `'iso-v35'`) in [AssetManifest.ts](../src/app/AssetManifest.ts) whenever regenerating runtime sprites or audio so browsers and PWAs invalidate cached assets cleanly.
 
 ---
 
@@ -23,12 +23,13 @@ Verified by `npm run validate:assets` ([validate_assets.mjs](../scripts/validate
 
 | Category | Count | Format & Limit |
 | :--- | :---: | :--- |
-| **Total referenced assets** | `163` | Scanned across `AssetManifest.ts`, `V4AssetRegistry.ts`, `styles.css`, and `index.html` |
+| **Total referenced assets** | `179` | Scanned across `AssetManifest.ts`, `V4AssetRegistry.ts`, `styles.css`, and `index.html` |
 | **Sprite atlases (WebP + JSON)** | `42` sheets (`34` painted `@2x` + `8` Studio v4 `@3x` shards), `10,140` frames | `RIFF/WEBP`, valid JSON `frames` + `meta.image`, `<= 1536 KB` (`1.5 MB`) per sheet |
 | **Audio — Music** | `8` tracks | `OggS` Vorbis, `<= 1536 KB` (`1.5 MB`) per track |
 | **Audio — Ambience** | `8` files (`4` biome loops + `4` bird calls) | `OggS` Vorbis, `<= 320 KB` per file |
 | **Audio — SFX** | `41` cues (UI & world Foley) | `OggS` Vorbis, `<= 128 KB` per cue |
 | **UI Faction Emblems** | `6` WebPs (`assets/ui/emblems/*.webp`) | `RIFF/WEBP`, `<= 128 KB` per emblem |
+| **UI Building Guild-Sign Icon Sheets** | `6` WebP + JSON pairs (`assets/ui/building_icons_{faction}.{webp,json}`) | `RIFF/WEBP`, `8×5` grid @ `96×96`, `<= 128 KB` per sheet |
 | **Nation Packs & PWA Icons** | `6` referenced `nation.json` packs (`8` total on disk) + icons/manifest/splash | JSON / PNG / ICO |
 
 Current aggregate validated media size: `~21.6 MB` sprites (lazy-loaded per faction) and `~9.4 MB` audio.
@@ -189,3 +190,50 @@ At runtime, [SoundManager.ts](../src/audio/SoundManager.ts) manages separate gai
 ## 7. Build-Time Validator (`npm run validate:assets`)
 
 [validate_assets.mjs](../scripts/validate_assets.mjs) runs as part of `npm run check`, `npm run check:full`, and Docker Stage 1 builds. It scans `src/app/AssetManifest.ts`, `src/iso/V4AssetRegistry.ts`, `src/ui/styles.css`, and `index.html`, verifies every referenced `/sprites/`, `/ui/`, `/nations/`, and `/audio/` asset exists under `assets/`, validates file headers (`RIFF/WEBP`, `OggS`) and atlas JSON schema (`frames`, `meta.image`), and enforces the mobile byte budgets listed in §2.
+
+---
+
+## 8. Building Guild-Sign & Icon Pipeline
+
+Every build-menu icon and in-world building plaque shares one single source of truth so UI cards ([BuildPanel.tsx](../src/ui/BuildPanel.tsx), [SelectionPanel.tsx](../src/ui/SelectionPanel.tsx)) and building textures match per tribe (`romans`, `vikings`, `incas`, `egyptians`, `ottomans`, `greeks`).
+
+### Source & Config Files
+
+| Path | Responsibility |
+| :--- | :--- |
+| `art_src/icons/frames/{faction}.png` | 6 empty `256×256` RGBA faction plaque frames (style-matched to `assets/ui/emblems/`). |
+| `art_src/icons/motifs/{icon_id}.png` | 39 painterly `256×256` RGBA craft/building motifs (shared across tribes). |
+| `scripts/iso_sprites/building_icons_spec.json` | Grid layout (`8×5` @ `96×96`), faction interior framing/tint/shadow, icon list, procedural fallbacks, and `BuildingType`/sprite override maps. |
+| `scripts/iso_sprites/extract_icon_sources.py` | Cutout extractor supporting `--add-motif`, `--add-frame`, and `--faction-override` when adding new art sheets. |
+| `scripts/iso_sprites/build_building_icons.py` | Deterministic compiler emitting `assets/ui/building_icons_{faction}.{webp,json}` (`<= 128 KB`, auto quality ladder) and regenerating [BuildingIconRegistry.ts](../src/ui/BuildingIconRegistry.ts). |
+| `scripts/iso_sprites/guild_signs.py` | 2:1 isometric affine-shear plaque compositor (`sw` `+0.46` / `se` `-0.46`) with doorway-derived auto-placement, opaque wall-alpha checks, and obstacle avoidance. |
+| `scripts/iso_sprites/building_sign_anchors.json` | Optional per-building `{ x, y, side, size }` overrides for `@2x` painted buildings. |
+| `pipeline/blender/building_primitives.py` (`add_guild_sign`) | 3D UV-mapped Blender plaque mounted on finished Roman v4 buildings via `spec.signPlacement` or `_resolve_roman_sign_placement` in `pipeline/blender/building_builder.py`, emitting `sockets["sign"]`. |
+
+### Commands
+
+```bash
+npm run generate:icons             # Rebuild 6 UI icon sheets + src/ui/BuildingIconRegistry.ts
+npm run generate:buildings:signs   # Rebuild icons + @2x painted building atlases with signs + anim specs + silhouettes
+```
+
+### Adding a New Building in the Future
+
+1. Extract a painterly motif PNG (`--add-motif <id>`) into `art_src/icons/motifs/` (or rely on `fallbackShape` in `building_icons_spec.json` for instant bootstrapping).
+2. Add the icon entry and `buildingTypeMap` / `buildingSpriteMap` (and any `faction*Overrides`) to `scripts/iso_sprites/building_icons_spec.json`.
+3. Run `npm run generate:buildings:signs` to update all 6 UI sheets, `BuildingIconRegistry.ts`, `@2x` painted building atlases (raw `art_src/painted/buildings/*.webp` stay untouched), and non-v4 `sign` sockets.
+4. For Blender Studio v4 buildings, optionally specify `"iconId"` and `"signPlacement": { "side": "sw"|"se", "pos": [x, y, z], "size": 0.26 }` in the building's JSON spec under `pipeline/specs/buildings/`, then run `npm run asset:build -- <faction>/<id> --finished-only --force --qa`.
+5. For multi-variant buildings sharing one base sprite (like `CoalMine`/`IronOreMine`/`GoldMine` or `IronSmelter`/`GoldSmelter`), add the `BuildingType` to `VARIANT_SIGN_BUILDINGS` in [BuildingAnimRenderer.ts](../src/iso/BuildingAnimRenderer.ts) so the runtime overlays the exact variant plaque onto `spec.sign`.
+6. Bump `ASSET_VERSION` in [AssetManifest.ts](../src/app/AssetManifest.ts) and run `npm run check`.
+
+---
+
+## 9. 5-Tier Soldier Rank Asset Pipeline (`Stufe 1..5`)
+
+Both combat classes (`swordsman` and `archer`) across all 6 playable tribes (`romans`, `vikings`, `incas`, `egyptians`, `ottomans`, `greeks`) ship dedicated escalating assets for all 5 soldier ranks (**60 distinct soldier designs**), transitioning visually from humble iron/wood levies (Tier 1) through bronze/leather (Tier 2), steel/crested (Tier 3), gilded officers with capes & plumes (Tier 4), to royal gold-armored generals (Tier 5):
+
+- **Painterly `@2x` source cutouts:** `art_src/painted/units/{faction}/{cls}{,_r1.._r4}_{front,back}.webp` extracted from `2×5` `#FF00FF` contact sheets by `scripts/iso_sprites/extract_soldier_ranks.py` (connected-component body assignment prevents overlapping weapon tips from clipping into neighbors; `split_player_tunic` keeps all 10 player colors crisp).
+- **Painterly `@2x` runtime atlases:** Built via `npm run generate:soldiers` (`scripts/iso_sprites/build_soldier_rank_atlases.py`), refreshing base `units_{faction}_*` (`150` + `540` frames) and emitting 4 lazy-loaded ranked sheets per tribe: `assets/sprites/soldiers_{faction}_{,tunic_,walk_,walk_tunic_}atlas.{webp,json}` (`144` non-walk + `480` walk frames, `<= 1420 KB` mobile budget).
+- **Studio Pipeline v4 (`@3x` Cycles, Romans):** `pipeline/blender/roman_soldier_ranks.py` builds 10 escalating 3D Roman soldier models (`swordsman`, `swordsman_r1..r4`, `archer`, `archer_r1..r4`) driven by `outfit.soldierTier` (`1..5`) and `outfit.soldierClass` in `pipeline/specs/units/romans/*.json`.
+- **UI Portraits (`5×2` @ `96×96 px`):** `assets/ui/soldier_portraits_{faction}.{webp,json}` (`<= 128 KB`, `~20–24 KB` each) tinted to each tribe's signature color with rank-tiered frame borders, rendered via [SoldierPortrait.tsx](../src/ui/SoldierPortrait.tsx) in `CastleMilitaryPanel.tsx` and `SelectionPanel.tsx`.
+- **Runtime lookup:** `resolveRankedUnitRole()` (`src/iso/IsoAnimationMath.ts`) + `IsoSpriteBank.ts` (`FACTION_SOLDIER_ATLASES`) resolve ranked sprites with graceful fallback to Rank 0; `IsoWorldRenderer.ts` lifts floating rank badges above sculpted/painted crests & plumes.

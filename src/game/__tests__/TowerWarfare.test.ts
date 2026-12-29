@@ -7,6 +7,7 @@ import { buildingSpriteKey } from '../../iso/BuildingSilhouettes';
 import { getBuildingVisualNation, type BuildingData } from '../Economy';
 import { GameLoop } from '../GameLoop';
 import { Map as GameMap } from '../Map';
+import { Pathfinder } from '../Pathfinder';
 import {
   MAX_SOLDIER_RANK,
   SOLDIER_RANK_SPECS,
@@ -1420,5 +1421,132 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
 
     expect(castle.inputBuffer[ResourceType.Gold]).toBeGreaterThanOrEqual(1);
     expect(castle.inputBuffer[ResourceType.Wine]).toBeGreaterThanOrEqual(1);
+  });
+
+  test('marching garrison soldiers navigate Mountain & Water corners without rescue-loop freezing and stranded soldiers rescue to Idle', () => {
+    const map = makeFlatMap(112, 100);
+    // Reproduce exact live corner coordinates: Mountain (91, 81) and Water (90, 83)
+    map.get(91, 81)!.terrain = Terrain.Mountain;
+    map.get(90, 83)!.terrain = Terrain.Water;
+
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+
+    const srcTower = addBuilding(loop, BuildingType.GuardTower, 96, 80, 1);
+    srcTower.desiredSwordsmen = 1;
+    const dstTower = addBuilding(loop, BuildingType.GuardTower, 88, 86, 1);
+    dstTower.desiredSwordsmen = 2;
+
+    const mtnMarcher = loop.unitManager.spawnUnit(UnitKind.Swordsman, 92, 81);
+    mtnMarcher.ownerId = 1;
+    mtnMarcher.garrisonTargetBuildingIndex = dstTower.index;
+    const wtrMarcher = loop.unitManager.spawnUnit(UnitKind.Swordsman, 90, 84);
+    wtrMarcher.ownerId = 1;
+    wtrMarcher.garrisonTargetBuildingIndex = dstTower.index;
+
+    expect(loop.unitManager.moveUnitTo(mtnMarcher.id, dstTower.x, dstTower.y, map)).toBe(true);
+    expect(loop.unitManager.moveUnitTo(wtrMarcher.id, dstTower.x, dstTower.y, map)).toBe(true);
+
+    // Ensure generated paths never step diagonally across Mountain (91,81) or Water (90,83)
+    for (const u of [mtnMarcher, wtrMarcher]) {
+      const tiles = u.path!.getTiles();
+      for (let i = 1; i < tiles.length; i++) {
+        const dx = tiles[i].x - tiles[i - 1].x;
+        const dy = tiles[i].y - tiles[i - 1].y;
+        if (dx !== 0 && dy !== 0) {
+          expect(Pathfinder.isPassableFor(map, tiles[i - 1].x + dx, tiles[i - 1].y, u.kind)).toBe(true);
+          expect(Pathfinder.isPassableFor(map, tiles[i - 1].x, tiles[i - 1].y + dy, u.kind)).toBe(true);
+        }
+      }
+    }
+
+    // Also place a truly stranded soldier in Water (90, 83) with state=Moving & path=null
+    const stranded = loop.unitManager.spawnUnit(UnitKind.Swordsman, 90, 83);
+    stranded.ownerId = 1;
+    stranded.state = UnitState.Moving;
+
+    for (let t = 0; t < 200; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (t === 0) {
+        expect(map.get(Math.round(stranded.x), Math.round(stranded.y))?.terrain).not.toBe(Terrain.Water);
+        expect(stranded.state).toBe(UnitState.Idle);
+      }
+      if (mtnMarcher.isGarrisoned() && wtrMarcher.isGarrisoned()) break;
+    }
+
+    expect(mtnMarcher.garrisonBuildingIndex).toBe(dstTower.index);
+    expect(wtrMarcher.garrisonBuildingIndex).toBe(dstTower.index);
+  });
+
+  test('reinforces newly captured GuardTower from trailing wave attackers up to maxSwordsmen and routes excess home', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const p1Castle = addBuilding(loop, BuildingType.Castle, 10, 20, 1);
+    const enemyTower = addBuilding(loop, BuildingType.GuardTower, 26, 20, 2);
+
+    const lead = loop.unitManager.spawnUnit(UnitKind.Swordsman, 25, 20);
+    lead.ownerId = 1;
+    lead.homeBuildingIndex = p1Castle.index;
+    lead.assaultTargetBuildingIndex = enemyTower.index;
+
+    const trail1 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 20);
+    trail1.ownerId = 1;
+    trail1.homeBuildingIndex = p1Castle.index;
+    trail1.assaultTargetBuildingIndex = enemyTower.index;
+
+    const trail2 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 21);
+    trail2.ownerId = 1;
+    trail2.homeBuildingIndex = p1Castle.index;
+    trail2.assaultTargetBuildingIndex = enemyTower.index;
+
+    const excess = loop.unitManager.spawnUnit(UnitKind.Swordsman, 18, 20);
+    excess.ownerId = 1;
+    excess.homeBuildingIndex = p1Castle.index;
+    excess.assaultTargetBuildingIndex = enemyTower.index;
+
+    loop.tickPlayerDefenseAndHealing();
+    expect(enemyTower.ownerId).toBe(1);
+    expect(lead.garrisonBuildingIndex).toBe(enemyTower.index);
+    expect(trail1.garrisonTargetBuildingIndex).toBe(enemyTower.index);
+    expect(trail2.garrisonTargetBuildingIndex).toBe(enemyTower.index);
+    expect(excess.garrisonTargetBuildingIndex).toBe(p1Castle.index);
+    expect(enemyTower.desiredSwordsmen).toBe(3);
+
+    for (let t = 0; t < 160; t++) loop.update(GameLoop.BASE_TICK_INTERVAL);
+    expect(getBuildingGarrisonBreakdown(enemyTower, loop.unitManager).swordsmen).toHaveLength(3);
+    expect(excess.garrisonBuildingIndex).toBe(p1Castle.index);
+  });
+
+  test('lone capture sets desiredSwordsmen=2 and pulls a second defender from friendly surplus immediately', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const p1Castle = addBuilding(loop, BuildingType.Castle, 16, 20, 1);
+    const reserve = stationSoldier(loop, p1Castle, UnitKind.Swordsman, 0);
+    const enemyTower = addBuilding(loop, BuildingType.GuardTower, 26, 20, 2);
+
+    const capturer = loop.unitManager.spawnUnit(UnitKind.Swordsman, 25, 20);
+    capturer.ownerId = 1;
+    capturer.assaultTargetBuildingIndex = enemyTower.index;
+
+    loop.tickPlayerDefenseAndHealing();
+    expect(enemyTower.ownerId).toBe(1);
+    expect(capturer.garrisonBuildingIndex).toBe(enemyTower.index);
+    expect(enemyTower.desiredSwordsmen).toBe(2);
+
+    loop.update(GameLoop.BASE_TICK_INTERVAL);
+    loop.update(GameLoop.BASE_TICK_INTERVAL);
+    expect(reserve.garrisonTargetBuildingIndex).toBe(enemyTower.index);
   });
 });

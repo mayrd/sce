@@ -286,4 +286,55 @@ describe('HQSpecialists (Settlers II-style Castle Geologist & Scout)', () => {
     const dispatch = dispatchScoutToBorderStone(loop, 1, 18, 18);
     expect(dispatch.ok).toBe(true);
   });
+
+  test('recruitHQSpecialist recruits busy free settlers, releases crate reservations, drops carried wares, and prefers idle settlers', () => {
+    const loop = makeFlatLoop(44, 44, 18);
+    const castle = loop.economy.buildings[0];
+
+    // Part A: only a settler walking to a reserved crate -> succeeds & frees item reservation
+    const crate = loop.economy.logistics.spawnItem(ResourceType.Wood, castle.x + 3, castle.y, true, 1)!;
+    crate.isReserved = true;
+    const walker = loop.unitManager.spawnUnit(UnitKind.Settler, castle.x + 2, castle.y);
+    walker.ownerId = 1;
+    walker.logisticsTargetItemId = crate.id;
+    walker.logisticsTargetBuildingIndex = castle.index;
+
+    const r1 = recruitHQSpecialist(loop, 1, UnitKind.Scout, castle.index);
+    expect(r1.ok).toBe(true);
+    expect(r1.unitId).toBe(walker.id);
+    expect(crate.isReserved).toBe(false);
+    expect(walker.logisticsTargetItemId).toBeNull();
+    expect(walker.logisticsTargetBuildingIndex).toBeNull();
+
+    // Part B: kill Scout; only a settler carrying a ware -> succeeds & drops crate safely on ground
+    walker.takeDamage(999);
+    const itemsBefore = loop.economy.logistics.getItems().length;
+    const hauler = loop.unitManager.spawnUnit(UnitKind.Settler, castle.x + 4, castle.y + 1);
+    hauler.ownerId = 1;
+    hauler.carrying = { resource: ResourceType.Planks, amount: 1 };
+    hauler.logisticsTargetBuildingIndex = castle.index;
+
+    const r2 = recruitHQSpecialist(loop, 1, UnitKind.Scout, castle.index);
+    expect(r2.ok).toBe(true);
+    expect(r2.unitId).toBe(hauler.id);
+    expect(hauler.carrying).toBeNull();
+    expect(loop.economy.logistics.getItems().length).toBe(itemsBefore + 1);
+    expect(
+      loop.economy.logistics
+        .getItems()
+        .some((i) => i.type === ResourceType.Planks && Math.round(i.x) === castle.x + 4),
+    ).toBe(true);
+
+    // Part C: idle settler AND closer busy hauler both exist -> prefers the idle settler
+    const busyClose = loop.unitManager.spawnUnit(UnitKind.Settler, castle.x + 1, castle.y);
+    busyClose.ownerId = 1;
+    busyClose.carrying = { resource: ResourceType.Stone, amount: 1 };
+    const idleFar = loop.unitManager.spawnUnit(UnitKind.Settler, castle.x + 6, castle.y);
+    idleFar.ownerId = 1;
+
+    const r3 = recruitHQSpecialist(loop, 1, UnitKind.Geologist, castle.index);
+    expect(r3.ok).toBe(true);
+    expect(r3.unitId).toBe(idleFar.id);
+    expect(busyClose.carrying?.resource).toBe(ResourceType.Stone);
+  });
 });

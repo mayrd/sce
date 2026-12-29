@@ -170,22 +170,58 @@ export function recruitHQSpecialist(
     return { ok: false, reason: 'already_exists' };
   }
 
-  const freeSettler = loop.unitManager
+  const candidates = loop.unitManager
     .getAliveUnits()
-    .find(
+    .filter(
       (u) =>
         u.ownerId === ownerId &&
-        u.kind === UnitKind.Settler &&
+        (u.kind === UnitKind.Settler || u.kind === UnitKind.Worker) &&
         u.assignedBuilding === null &&
         u.constructionRole === null &&
         u.recruitBarracksIndex === null &&
-        !u.carrying &&
-        u.logisticsTargetItemId === null &&
         !u.isRetreatingHome,
-    );
+    )
+    .map((u) => {
+      const tier =
+        !u.carrying && u.logisticsTargetItemId === null && u.logisticsTargetBuildingIndex === null
+          ? 0
+          : !u.carrying
+            ? 1
+            : 2;
+      const dist = Math.hypot(u.x - castle.x, u.y - castle.y);
+      return { u, tier, dist };
+    })
+    .sort((a, b) => a.tier - b.tier || a.dist - b.dist || a.u.id - b.u.id);
+
+  const freeSettler = candidates[0]?.u;
   if (!freeSettler) {
     return { ok: false, reason: 'no_settler' };
   }
+
+  // Cleanly release any in-flight logistics reservation or carried ware before converting
+  if (freeSettler.logisticsTargetItemId !== null) {
+    const item = loop.economy.logistics
+      .getItems()
+      .find((it) => it.id === freeSettler.logisticsTargetItemId);
+    if (item) {
+      item.isReserved = false;
+    }
+    freeSettler.logisticsTargetItemId = null;
+  }
+  if (freeSettler.carrying !== null) {
+    const { resource, amount } = freeSettler.carrying;
+    const rx = Math.round(freeSettler.x);
+    const ry = Math.round(freeSettler.y);
+    for (let i = 0; i < amount; i++) {
+      if (!loop.economy.logistics.spawnItem(resource, rx, ry, false, ownerId)) {
+        loop.economy.logistics.spawnItem(resource, rx, ry, true, ownerId);
+      }
+    }
+    freeSettler.carrying = null;
+  }
+  freeSettler.logisticsTargetBuildingIndex = null;
+  freeSettler.actionCue = 'none';
+  freeSettler.actionCueTimer = 0;
 
   if (kind === UnitKind.Geologist && loop.economy.getResource(ResourceType.Tools, ownerId) >= 1) {
     loop.economy.removeResource(ResourceType.Tools, 1, ownerId);

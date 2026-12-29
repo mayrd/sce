@@ -57,13 +57,51 @@ def _discover_specs(targets: Optional[List[str]]) -> Tuple[List[Path], List[Path
     sel_u: List[Path] = []
     for p in b_files:
         tag = f"{p.parent.name}/{p.stem}".lower()
-        if tag in norm or p.parent.name.lower() in norm or p.stem.lower() in norm:
+        cat_tag = f"buildings/{tag}"
+        if cat_tag in norm or tag in norm or p.parent.name.lower() in norm or p.stem.lower() in norm:
             sel_b.append(p)
     for p in u_files:
         tag = f"{p.parent.name}/{p.stem}".lower()
-        if tag in norm or p.parent.name.lower() in norm or p.stem.lower() in norm:
+        cat_tag = f"units/{tag}"
+        if cat_tag in norm or tag in norm or p.parent.name.lower() in norm or p.stem.lower() in norm:
             sel_u.append(p)
     return sel_b, sel_u
+
+
+ICON_SPEC_PATH = ROOT / "scripts" / "iso_sprites" / "building_icons_spec.json"
+UI_DIR = ROOT / "assets" / "ui"
+
+
+def _prepare_guild_sign_icon(spec: Dict[str, Any], out_dir: Path) -> Optional[Path]:
+    """Slice a building's 96x96 faction guild sign PNG from assets/ui/building_icons_{faction}.webp."""
+    if spec.get("sizeClass", "").startswith("decor_"):
+        return None
+    if not ICON_SPEC_PATH.exists():
+        return None
+    fac = spec["faction"]
+    sheet_path = UI_DIR / f"building_icons_{fac}.webp"
+    if not sheet_path.exists():
+        return None
+    icon_spec = json.loads(ICON_SPEC_PATH.read_text(encoding="utf-8"))
+    icon_id = spec.get("iconId")
+    if not icon_id:
+        ov = icon_spec.get("factionSpriteOverrides", {}).get(fac, {})
+        icon_id = ov.get(spec["id"]) or icon_spec.get("buildingSpriteMap", {}).get(spec["id"])
+    if not icon_id:
+        return None
+    icons_list = icon_spec.get("icons", [])
+    idx = next((i for i, e in enumerate(icons_list) if e.get("id") == icon_id), None)
+    if idx is None:
+        return None
+    cols = int(icon_spec["grid"]["cols"])
+    tile = int(icon_spec["grid"]["tileSize"])
+    c, r = idx % cols, idx // cols
+    sheet = Image.open(sheet_path).convert("RGBA")
+    crop = sheet.crop((c * tile, r * tile, (c + 1) * tile, (r + 1) * tile))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dst = out_dir / "_guild_sign.png"
+    crop.save(dst)
+    return dst
 
 
 def _run_blender_job(
@@ -74,24 +112,36 @@ def _run_blender_job(
     out_dir: Path,
     force: bool,
     digest: str,
+    sign_icon_path: Optional[Path] = None,
+    finished_only: bool = False,
 ) -> Tuple[Dict[str, Any], bool]:
     if not force and is_cache_hit(out_dir, digest):
         meta = json.loads((out_dir / "metadata.json").read_text(encoding="utf-8"))
         return meta, True
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    # Invalidate processed cache whenever Blender re-renders
-    proc_manifest = out_dir / "processed" / "frames.json"
-    if proc_manifest.exists():
-        proc_manifest.unlink()
+    prev_meta: Optional[Dict[str, Any]] = None
+    prev_meta_path = out_dir / "metadata.json"
+    if finished_only and prev_meta_path.exists():
+        prev_meta = json.loads(prev_meta_path.read_text(encoding="utf-8"))
+    else:
+        # Invalidate processed cache whenever Blender performs a full re-render
+        proc_manifest = out_dir / "processed" / "frames.json"
+        if proc_manifest.exists():
+            proc_manifest.unlink()
 
-    job = {
+    job: Dict[str, Any] = {
         "kind": kind,
         "spec": spec,
         "configPath": str(cfg_path),
         "factionPath": str(fac_path),
         "outDir": str(out_dir),
     }
+    if sign_icon_path is not None:
+        job["signIconPath"] = str(sign_icon_path)
+    if finished_only and prev_meta is not None:
+        job["finishedOnly"] = True
+
     job_path = out_dir / "job.json"
     job_path.write_text(json.dumps(job, indent=2), encoding="utf-8")
 
@@ -109,9 +159,55 @@ def _run_blender_job(
         print(res.stderr[-2000:], file=sys.stderr, flush=True)
         raise RuntimeError(f"Blender failed for {kind} {spec['faction']}/{spec['id']}")
 
-    write_cache_stamp(out_dir, digest)
     meta = json.loads((out_dir / "metadata.json").read_text(encoding="utf-8"))
+    if finished_only and prev_meta is not None:
+        # Merge freshly rendered finished frame + sockets with preserved build_1..3 & mechanism frames
+        new_frames = {fr["key"]: fr for fr in meta.get("frames", [])}
+        merged_frames = [new_frames.get(fr["key"], fr) for fr in prev_meta.get("frames", [])]
+        for fk, fr in new_frames.items():
+            if not any(f["key"] == fk for f in merged_frames):
+                merged_frames.insert(0, fr)
+        meta["frames"] = merged_frames
+        (out_dir / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+
+    write_cache_stamp(out_dir, digest)
     return meta, False
+
+
+def _run_blender_sockets_job(
+    spec: Dict[str, Any],
+    cfg_path: Path,
+    fac_path: Path,
+    out_dir: Path,
+) -> Dict[str, Any]:
+    sock_dir = out_dir / "_sockets_tmp"
+    sock_dir.mkdir(parents=True, exist_ok=True)
+    job = {
+        "kind": "building",
+        "spec": spec,
+        "configPath": str(cfg_path),
+        "factionPath": str(fac_path),
+        "outDir": str(sock_dir),
+        "socketsOnly": True,
+        "renderMechanisms": False,
+    }
+    job_path = sock_dir / "job.json"
+    job_path.write_text(json.dumps(job, indent=2), encoding="utf-8")
+    cmd = [
+        "blender",
+        "--background",
+        "--python-exit-code", "1",
+        "--python", str(BLENDER_ENTRY),
+        "--",
+        "--job", str(job_path),
+    ]
+    res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    if res.returncode != 0:
+        print(res.stdout[-2000:], flush=True)
+        print(res.stderr[-2000:], file=sys.stderr, flush=True)
+        raise RuntimeError(f"Blender socket refresh failed for {spec['faction']}/{spec['id']}")
+    sock_meta = json.loads((sock_dir / "metadata.json").read_text(encoding="utf-8"))
+    return sock_meta.get("sockets", {})
 
 
 def _expected_building_frame_keys(spec: Dict[str, Any]) -> List[Tuple[str, str]]:
@@ -323,36 +419,55 @@ def _load_or_process_frames(
     is_unit: bool,
     digest: str,
     force_process: bool,
+    only_finished_update: bool = False,
 ) -> List[Dict[str, Any]]:
     proc_dir = cdir / "processed"
     proc_meta_path = proc_dir / "frames.json"
-    if not force_process and proc_meta_path.exists():
+    prev_entries: Dict[str, Dict[str, Any]] = {}
+    if proc_meta_path.exists():
         saved = json.loads(proc_meta_path.read_text(encoding="utf-8"))
-        if saved.get("digest") in (digest, f"hydrated:{digest}"):
-            loaded: List[Dict[str, Any]] = []
-            all_ok = True
-            for entry in saved.get("frames", []):
-                bp = proc_dir / f"{entry['key']}.png"
-                if not bp.exists():
-                    all_ok = False
-                    break
-                im = Image.open(bp).convert("RGBA")
-                tim = None
-                if is_unit:
-                    tp = proc_dir / f"{entry['key']}_tunic.png"
-                    if not tp.exists():
+        prev_entries = {e["key"]: e for e in saved.get("frames", [])}
+        if not force_process:
+            has_raw_beauty = any((cdir / f"{fr['key']}_beauty.png").exists() for fr in meta.get("frames", []))
+            saved_digest = str(saved.get("digest", ""))
+            if saved_digest in (digest, f"hydrated:{digest}") or (saved_digest.startswith("hydrated:") and not has_raw_beauty):
+                loaded: List[Dict[str, Any]] = []
+                all_ok = True
+                for entry in saved.get("frames", []):
+                    bp = proc_dir / f"{entry['key']}.png"
+                    if not bp.exists():
                         all_ok = False
                         break
-                    tim = Image.open(tp).convert("RGBA")
-                loaded.append({**entry, "image": im, "tunic": tim})
-            if all_ok:
-                return loaded
+                    im = Image.open(bp).convert("RGBA")
+                    tim = None
+                    if is_unit:
+                        tp = proc_dir / f"{entry['key']}_tunic.png"
+                        if not tp.exists():
+                            all_ok = False
+                            break
+                        tim = Image.open(tp).convert("RGBA")
+                    loaded.append({**entry, "image": im, "tunic": tim})
+                if all_ok:
+                    return loaded
 
     proc_dir.mkdir(parents=True, exist_ok=True)
     items: List[Dict[str, Any]] = []
     manifest_entries: List[Dict[str, Any]] = []
     for fr in meta["frames"]:
         fk = fr["key"]
+        if only_finished_update and fr.get("stage") != "finished":
+            prev_e = prev_entries.get(fk)
+            bp = proc_dir / f"{fk}.png"
+            if prev_e is not None and bp.exists():
+                im = Image.open(bp).convert("RGBA")
+                tim = None
+                if is_unit:
+                    tp = proc_dir / f"{fk}_tunic.png"
+                    if tp.exists():
+                        tim = Image.open(tp).convert("RGBA")
+                manifest_entries.append(prev_e)
+                items.append({**prev_e, "image": im, "tunic": tim})
+                continue
         is_mech = fr.get("stage") == "mechanism"
         is_shadow = "mill_shadow" in fk
         res = process_rendered_frame(
@@ -377,7 +492,14 @@ def _load_or_process_frames(
     return items
 
 
-def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool, render_only: bool = False) -> Dict[str, Any]:
+def cmd_build(
+    targets: Optional[List[str]],
+    force: bool,
+    do_qa: bool,
+    render_only: bool = False,
+    refresh_sockets: bool = False,
+    finished_only: bool = False,
+) -> Dict[str, Any]:
     t0 = time.time()
     cfg_path = SPECS_DIR / "pipeline_config.json"
     cfg = load_json(cfg_path)
@@ -474,11 +596,19 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool, render_onl
         fac_path = SPECS_DIR / "factions" / f"{fac}.json"
         fac_spec = load_json(fac_path)
         cdir = get_asset_cache_dir("buildings", fac, spec["id"])
-        digest = compute_asset_hash("building", cfg, fac_spec, spec)
+        sign_icon_path = _prepare_guild_sign_icon(spec, cdir)
+        digest = compute_asset_hash(
+            "building", cfg, fac_spec, spec,
+            extra_files=[sign_icon_path] if sign_icon_path is not None else (),
+        )
         selected = bfile.resolve() in sel_set
         rerendered = False
         if not selected and (cdir / "metadata.json").exists():
             meta = json.loads((cdir / "metadata.json").read_text(encoding="utf-8"))
+            if refresh_sockets and meta.get("frames") and any(f.get("stage") == "build_1" for f in meta["frames"]):
+                print(f"  [sockets] refreshing {fac}/{spec['id']}", flush=True)
+                meta["sockets"] = _run_blender_sockets_job(spec, cfg_path, fac_path, cdir)
+                (cdir / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
             cache_hits += 1
         elif not selected and existing_manifest is not None:
             hydrated = _hydrate_asset_from_existing_atlases(
@@ -486,11 +616,18 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool, render_onl
             )
             if hydrated is not None:
                 meta = hydrated
+                if refresh_sockets and spec.get("constructionStages", [1, 2, 3]):
+                    print(f"  [sockets] refreshing {fac}/{spec['id']}", flush=True)
+                    meta["sockets"] = _run_blender_sockets_job(spec, cfg_path, fac_path, cdir)
+                    (cdir / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
                 cache_hits += 1
                 print(f"  [hydrate] building {fac}/{spec['id']}", flush=True)
             else:
                 print(f"[build] Rendering building {fac}/{spec['id']}...", flush=True)
-                meta, hit = _run_blender_job("building", spec, cfg_path, fac_path, cdir, False, digest)
+                meta, hit = _run_blender_job(
+                    "building", spec, cfg_path, fac_path, cdir, False, digest,
+                    sign_icon_path=sign_icon_path, finished_only=finished_only,
+                )
                 if hit:
                     cache_hits += 1
                     print(f"  [cache hit] {fac}/{spec['id']}", flush=True)
@@ -499,7 +636,10 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool, render_onl
                     rerendered = True
         else:
             print(f"[build] Rendering building {fac}/{spec['id']}...", flush=True)
-            meta, hit = _run_blender_job("building", spec, cfg_path, fac_path, cdir, force and selected, digest)
+            meta, hit = _run_blender_job(
+                "building", spec, cfg_path, fac_path, cdir, force and selected, digest,
+                sign_icon_path=sign_icon_path, finished_only=finished_only,
+            )
             if hit:
                 cache_hits += 1
                 print(f"  [cache hit] {fac}/{spec['id']}", flush=True)
@@ -573,7 +713,7 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool, render_onl
                     "stages": [f["stage"] for f in meta["frames"] if f["stage"] in ("build_1", "build_2", "build_3")],
                     "sockets": meta.get("sockets", {}),
                 }
-                b_items.extend(_load_or_process_frames(cdir, meta, scale, ren_cfg, is_unit=False, digest=digest, force_process=rerendered))
+                b_items.extend(_load_or_process_frames(cdir, meta, scale, ren_cfg, is_unit=False, digest=digest, force_process=rerendered, only_finished_update=finished_only))
             if b_items:
                 fac_entry["buildingShards"] = pack_sharded_group(f"buildings_{fac}_v4", b_items, atlas_cfg, scale, with_tunic=False)
 
@@ -633,6 +773,8 @@ def main() -> None:
     p_bld.add_argument("--force", action="store_true", help="Ignore cache for selected targets")
     p_bld.add_argument("--qa", action="store_true", help="Run visual QA report after build")
     p_bld.add_argument("--render-only", action="store_true", help="Only render targeted assets into cache without packing")
+    p_bld.add_argument("--refresh-sockets", action="store_true", help="Refresh projected 3D sockets for cached/hydrated buildings without re-rendering pixels")
+    p_bld.add_argument("--finished-only", action="store_true", help="Re-render only the finished stage of targeted buildings while preserving cached build_1..3 and mechanism frames")
 
     p_qa = sub.add_parser("qa", help="Run strict automated QA gate and generate visual sheets")
     p_qa.add_argument("--strict", action="store_true")
@@ -641,7 +783,14 @@ def main() -> None:
     if args.cmd == "materials":
         build_materials(args.names or None)
     elif args.cmd == "build":
-        res = cmd_build(args.targets or None, force=args.force, do_qa=args.qa, render_only=args.render_only)
+        res = cmd_build(
+            args.targets or None,
+            force=args.force,
+            do_qa=args.qa,
+            render_only=args.render_only,
+            refresh_sockets=args.refresh_sockets,
+            finished_only=args.finished_only,
+        )
         print(json.dumps({"summary": {k: v for k, v in res.items() if k != "qa"}}), flush=True)
     elif args.cmd == "qa":
         run_qa(strict=args.strict)

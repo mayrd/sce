@@ -4,25 +4,22 @@
   "role": "swordsman",
   "customMesh": null,
   "proportions": {
-    "heightScale": 1.04,
+    "heightScale": 1.01,
     "headScale": 1.02,
-    "shoulderWidth": 1.16,
-    "strideScale": 1.05,
-    "bobScale": 0.95,
-    "swingScale": 1.18
+    "shoulderWidth": 1.08,
+    "strideScale": 1.04,
+    "bobScale": 0.96,
+    "swingScale": 1.14
   },
   "outfit": {
+    "soldierTier": 1,
+    "soldierClass": "swordsman",
     "bodyStyle": "tunic",
-    "headgear": "galea_helmet",
+    "headgear": "iron_cap",
     "hairColor": "hairDark",
     "beard": false,
-    "apron": false,
-    "armor": "lorica",
-    "cape": true,
-    "pteruges": true,
-    "tool": "gladius",
-    "shield": "scutum",
-    "pouch": false
+    "mustache": false,
+    "tool": "gladius"
   },
   "actions": {
     "walk": { "frames": 12, "dirs": ["s", "se", "e", "ne", "n"] },

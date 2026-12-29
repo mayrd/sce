@@ -17,8 +17,10 @@ import {
   tUnitActivity,
 } from '../i18n/gameNames';
 import { CastleMilitaryPanel } from './CastleMilitaryPanel';
+import { BuildingIcon } from './BuildingIcon';
 import { ResourceIcon, SettlerIcon } from './ResourceIcon';
 import { RankBadge } from './MenuIcons';
+import { SoldierPortrait } from './SoldierPortrait';
 
 export function SelectionPanel({ state, store }: { state: GameStoreState; store: GameStore }) {
   const { locale, t } = useTranslation();
@@ -79,7 +81,12 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
     return (
       <section class={`m-context-sheet ${storageInv ? 'is-storage' : ''} ${isTower ? 'is-tower' : ''}`} data-testid="selection-sheet">
         <div class="m-sheet-header">
-          <div>
+          <div class="m-sheet-title-wrap">
+            <BuildingIcon
+              kind={b.kind}
+              nation={b.visualNation ?? state.nation}
+              size={26}
+            />
             <strong class="m-sheet-title">{tBuildingName(b.kind, locale)}</strong>
             <span class="m-status-pill">
               {isComplete
@@ -579,6 +586,12 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                             data-testid={`tower-soldier-row-${s.id}`}
                           >
                             <div class="m-promo-info">
+                              <SoldierPortrait
+                                kind={s.kind}
+                                rank={s.rank}
+                                nation={state.nation}
+                                size={26}
+                              />
                               <RankBadge rank={s.rank} size={20} />
                               <div style={{ minWidth: 0 }}>
                                 <div class="m-promo-title">
@@ -674,6 +687,12 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                             data-testid={`castle-reserve-row-${s.id}`}
                           >
                             <div class="m-promo-info">
+                              <SoldierPortrait
+                                kind={s.kind}
+                                rank={s.rank}
+                                nation={state.nation}
+                                size={26}
+                              />
                               <RankBadge rank={s.rank} size={20} />
                               <div style={{ minWidth: 0 }}>
                                 <div class="m-promo-title">
@@ -953,6 +972,12 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
             {(p.profession === 'swordsman' || p.profession === 'archer') && (
               <div class="m-unit-row m-rank-row" data-testid="unit-rank-row">
                 <span class="m-unit-rank-head">
+                  <SoldierPortrait
+                    kind={p.profession === 'swordsman' ? 'swordsman' : 'archer'}
+                    rank={p.rank}
+                    nation={state.nation}
+                    size={34}
+                  />
                   <RankBadge rank={p.rank} size={20} />
                   <b>{tSoldierRank(p.rank, locale)}</b>
                 </span>

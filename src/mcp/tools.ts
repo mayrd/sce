@@ -12,6 +12,7 @@ import type { DifficultyLevel } from '../game/EnemyAI';
 import type { GameSessionManager } from './GameSessionManager';
 import {
   buildGameSummary,
+  buildGoodsDistributionView,
   buildMapOverview,
   buildProductionGuide,
   findBuildSpots,
@@ -180,8 +181,17 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
         owner: { type: 'string', enum: ['self', 'ally', 'enemy', 'all'], description: 'Default: self.' },
         kind: { type: 'string', description: 'Optional building type name filter (e.g. Woodcutter).' },
         onlyStalled: { type: 'boolean', description: 'Only return buildings not actively working or building.' },
-        limit: { type: 'number', description: 'Max buildings returned (default: 60).' },
+        limit: { type: 'number', description: 'Max buildings returned (default: 150, max: 300).' },
       },
+    },
+  },
+  {
+    name: 'get_goods_distribution',
+    description:
+      'Inspect current goods distribution priorities (1..5) and target stock caps (0=unlimited) with current stock levels.',
+    inputSchema: {
+      type: 'object',
+      properties: { gameId: GAME_ID_PROP },
     },
   },
   {
@@ -648,6 +658,12 @@ export async function callMcpTool(
             limit: typeof args.limit === 'number' ? args.limit : undefined,
           }),
         );
+      }
+
+      case 'get_goods_distribution': {
+        const session = manager.getSession(gameId);
+        const loop = manager.requireLoop(session);
+        return okJson(buildGoodsDistributionView(loop, session.playerId));
       }
 
       case 'list_units': {

@@ -99,6 +99,7 @@ export function TopBar({ state, store }: { state: GameStoreState; store: GameSto
             class="m-icon-btn"
             onClick={() => store.commands.cycleGameSpeed()}
             title={t('m.top.speed')}
+            data-testid="btn-speed"
           >
             {state.isPaused ? '⏸' : `${state.gameSpeed}×`}
           </button>

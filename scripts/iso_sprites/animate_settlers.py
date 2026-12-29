@@ -420,6 +420,66 @@ def build_non_walk_unit_frames_with_tunics(
     return base_frames, tunic_frames, plans
 
 
+SOLDIER_RANK_ROLES: Tuple[str, ...] = (
+    "swordsman_r1",
+    "swordsman_r2",
+    "swordsman_r3",
+    "swordsman_r4",
+    "archer_r1",
+    "archer_r2",
+    "archer_r3",
+    "archer_r4",
+)
+
+
+def _base_role_key(role: str) -> str:
+    if len(role) > 3 and role[-3:-1] == "_r" and role[-1].isdigit():
+        return role[:-3]
+    return role
+
+
+def build_soldier_rank_non_walk_frames_with_tunics(
+    art_dir: Path = UNIT_ART_DIR,
+) -> Tuple[Dict[str, Image.Image], Dict[str, Image.Image]]:
+    """
+    Render idle (2f×2 dirs), crouch (4f×2 dirs), and combat work (6f) frames for
+    all 8 ranked soldier roles (`swordsman_r1..r4`, `archer_r1..r4`) = 144 base + 144 tunic frames.
+    """
+    plans = build_settler_plans()
+    validate_plans(plans)
+    base_frames: Dict[str, Image.Image] = {}
+    tunic_frames: Dict[str, Image.Image] = {}
+
+    for role in SOLDIER_RANK_ROLES:
+        plan = plans[_base_role_key(role)]
+        split_cache: Dict[str, Tuple[Image.Image, Image.Image]] = {}
+        for dir_key in ("front", "back"):
+            raw_cut = _fit_cutout(art_dir / f"{role}_{dir_key}.webp", 68, 68)
+            base_cut, tunic_cut = split_player_tunic(raw_cut)
+            split_cache[dir_key] = (base_cut, tunic_cut)
+
+            for f in range(2):
+                k = f"{role}_idle_{dir_key}_{f}"
+                base_frames[k] = render_idle_frame(base_cut, plan, f, draw_shadow=True)
+                tunic_frames[f"{k}_tunic"] = render_idle_frame(tunic_cut, plan, f, draw_shadow=False)
+            for f, kf in enumerate(plan.crouch):
+                k = f"{role}_crouch_{dir_key}_{f}"
+                base_frames[k] = render_crouch_frame(
+                    base_cut, plan, kf, back_facing=(dir_key == "back"), draw_shadow=True
+                )
+                tunic_frames[f"{k}_tunic"] = render_crouch_frame(
+                    tunic_cut, plan, kf, back_facing=(dir_key == "back"), draw_shadow=False
+                )
+
+        base_front, tunic_front = split_cache["front"]
+        for f, kf in enumerate(plan.work):
+            k = f"{role}_work_{f}"
+            base_frames[k] = render_work_frame(base_front, plan, kf, draw_shadow=True)
+            tunic_frames[f"{k}_tunic"] = render_work_frame(tunic_front, plan, kf, draw_shadow=False)
+
+    return base_frames, tunic_frames
+
+
 def build_non_walk_unit_frames(
     art_dir: Path = UNIT_ART_DIR,
 ) -> Tuple[Dict[str, Image.Image], Dict[str, SettlerChoreographyPlan]]:

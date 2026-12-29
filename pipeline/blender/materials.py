@@ -490,3 +490,46 @@ class MaterialLibrary:
                     if bsdf:
                         bsdf.inputs["Base Color"].default_value = (0.82, 0.82, 0.82, 1.0)
                     self._attach_aov(nt, 1.0)
+
+    def guild_sign(self, icon_path: Path) -> bpy.types.Material:
+        """UV-mapped alpha-cutout faction guild sign material with subtle carved relief bump."""
+        key = f"guild_sign:{icon_path}"
+        if key in self._cache:
+            return self._cache[key]
+
+        mat = bpy.data.materials.new(f"Mat_GuildSign_{len(self._cache)}")
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        bsdf.inputs["Roughness"].default_value = 0.46
+        bsdf.inputs["Specular IOR Level"].default_value = 0.38
+        bsdf.inputs["Metallic"].default_value = 0.14
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+        if icon_path.exists():
+            img = bpy.data.images.load(str(icon_path), check_existing=False)
+            img.colorspace_settings.name = "sRGB"
+            tex = nt.nodes.new("ShaderNodeTexImage")
+            tex.image = img
+            tex.interpolation = "Cubic"
+            tex.extension = "CLIP"
+            nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+            nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+
+            # Slight warm luminance bump so embossed gold border & motif catch Cycles sunlight
+            bw = nt.nodes.new("ShaderNodeRGBToBW")
+            bump = nt.nodes.new("ShaderNodeBump")
+            bump.inputs["Strength"].default_value = 0.22
+            bump.inputs["Distance"].default_value = 0.008
+            nt.links.new(tex.outputs["Color"], bw.inputs["Color"])
+            nt.links.new(bw.outputs["Val"], bump.inputs["Height"])
+            nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+        else:
+            bsdf.inputs["Base Color"].default_value = (0.72, 0.24, 0.18, 1.0)
+
+        self._attach_aov(nt, 0.0)
+        self._cache[key] = mat
+        return mat

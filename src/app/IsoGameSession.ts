@@ -604,7 +604,7 @@ export class IsoGameSession {
     const camRadius = Math.max(12, 26 / Math.max(0.5, this.camera.zoom));
 
     if (!this.loop.state.isPaused) {
-      const speedScale = Math.max(0.5, this.loop.state.gameSpeed);
+      const speedScale = Math.min(4.0, Math.max(0.5, this.loop.state.gameSpeed));
       this.wildlife.update(dt * 0.35 * speedScale);
       this.sound.updateAmbience(dt);
 
@@ -870,6 +870,7 @@ export class IsoGameSession {
       plantedSaplings: this.plantedSaplings,
       workBursts: this.workBursts,
       deathMists: this.deathMists,
+      showProductionBars: this.store.state.showProductionBars,
     });
 
     this.uiSyncTimer += dt;
@@ -2311,6 +2312,7 @@ export class IsoGameSession {
           index: b.index,
           kind: b.kind,
           ownerId: b.ownerId,
+          visualNation: spriteNationKey(getBuildingVisualNation(b, this.loop.seatNations)),
           isHostile: isHostileB,
           x: b.x,
           y: b.y,

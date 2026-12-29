@@ -1698,7 +1698,15 @@ def _draw_mine_ore_heap(kind: str) -> Image.Image:
     return img.resize((w, h), Image.LANCZOS)
 
 
-def build_faction_buildings_atlas(faction: str) -> Dict[str, Image.Image]:
+def build_faction_buildings_atlas(
+    faction: str,
+    sign_sockets_out: Dict[str, dict] | None = None,
+    anim_specs: dict | None = None,
+    door_anchors: dict | None = None,
+    overrides: dict | None = None,
+) -> Dict[str, Image.Image]:
+    from guild_signs import composite_painted_guild_sign
+
     frames: Dict[str, Image.Image] = {}
     b_dir = ART_DIR / "buildings"
 
@@ -1712,6 +1720,17 @@ def build_faction_buildings_atlas(faction: str) -> Dict[str, Image.Image]:
         frame = fit_building_to_frame(b_dir / f"{faction}_{bkey}.webp", fw, fh)
         if bkey == "ranch":
             frame = _neutralize_pink_soil_fringe(frame, edge_only=True)
+        frame, sign_sock = composite_painted_guild_sign(
+            frame,
+            faction,
+            bkey,
+            anchor_y=0.78,
+            anim_specs=anim_specs,
+            door_anchors=door_anchors,
+            overrides=overrides,
+        )
+        if sign_sockets_out is not None and sign_sock is not None:
+            sign_sockets_out[f"{faction}_{bkey}"] = sign_sock
         frames[f"{faction}_{bkey}"] = frame
 
     for tier, (dw, dh) in (("small", (104, 116)), ("medium", (124, 136)), ("grand", (144, 156))):
@@ -1748,7 +1767,14 @@ def build_faction_buildings_atlas(faction: str) -> Dict[str, Image.Image]:
     return frames
 
 
-def build_buildings_common_atlas() -> Dict[str, Image.Image]:
+def build_buildings_common_atlas(
+    sign_sockets_out: Dict[str, dict] | None = None,
+    anim_specs: dict | None = None,
+    door_anchors: dict | None = None,
+    overrides: dict | None = None,
+) -> Dict[str, Image.Image]:
+    from guild_signs import composite_painted_guild_sign
+
     frames: Dict[str, Image.Image] = {}
     b_dir = ART_DIR / "buildings"
 
@@ -1758,10 +1784,25 @@ def build_buildings_common_atlas() -> Dict[str, Image.Image]:
         frames[f"construct_{st}"] = fit_building_to_frame(b_dir / f"construct_{st}.webp", 228, 214)
 
     # Faction-unique medicine production buildings (placed in common atlas so every match has them)
-    frames["romans_vineyard"] = fit_building_to_frame(b_dir / "romans_vineyard.webp", 240, 228)
-    frames["romans_winery"] = fit_building_to_frame(b_dir / "romans_winery.webp", 240, 228)
-    frames["vikings_apiary"] = fit_building_to_frame(b_dir / "vikings_apiary.webp", 212, 202)
-    frames["incas_agave"] = fit_building_to_frame(b_dir / "incas_agave.webp", 240, 228)
+    for fac, bkey, fw, fh in (
+        ("romans", "vineyard", 240, 228),
+        ("romans", "winery", 240, 228),
+        ("vikings", "apiary", 212, 202),
+        ("incas", "agave", 240, 228),
+    ):
+        u_frame = fit_building_to_frame(b_dir / f"{fac}_{bkey}.webp", fw, fh)
+        u_frame, sign_sock = composite_painted_guild_sign(
+            u_frame,
+            fac,
+            bkey,
+            anchor_y=0.78,
+            anim_specs=anim_specs,
+            door_anchors=door_anchors,
+            overrides=overrides,
+        )
+        if sign_sockets_out is not None and sign_sock is not None:
+            sign_sockets_out[f"{fac}_{bkey}"] = sign_sock
+        frames[f"{fac}_{bkey}"] = u_frame
 
     # Animated fountain (136x144)
     fnt_base = fit_building_to_frame(ART_DIR / "decor" / "fountain.webp", 136, 144, anchor_y=0.80)
@@ -2186,6 +2227,20 @@ def main() -> None:
             ])
         return out
 
+    from guild_signs import ANIM_SPECS_PATH, load_sign_anchors_config, parse_door_anchors, reload_caches
+
+    reload_caches()
+    sign_sockets_out: Dict[str, dict] = {}
+    anim_specs = json.loads(ANIM_SPECS_PATH.read_text(encoding="utf-8")) if ANIM_SPECS_PATH.exists() else {}
+    door_anchors = parse_door_anchors()
+    sign_overrides = load_sign_anchors_config().get("overrides", {})
+    b_kwargs = {
+        "sign_sockets_out": sign_sockets_out,
+        "anim_specs": anim_specs,
+        "door_anchors": door_anchors,
+        "overrides": sign_overrides,
+    }
+
     if args.units_faction:
         f = args.units_faction
         uf, utf = build_faction_unit_atlases(f)
@@ -2202,7 +2257,7 @@ def main() -> None:
         ]
     elif args.faction:
         atlases = [
-            (f"buildings_{args.faction}_atlas", build_faction_buildings_atlas(args.faction)),
+            (f"buildings_{args.faction}_atlas", build_faction_buildings_atlas(args.faction, **b_kwargs)),
         ]
     elif args.nature_only:
         atlases = [
@@ -2214,9 +2269,9 @@ def main() -> None:
         ]
     elif args.buildings_only:
         atlases = [
-            ("buildings_common_atlas", build_buildings_common_atlas()),
+            ("buildings_common_atlas", build_buildings_common_atlas(**b_kwargs)),
             *[
-                (f"buildings_{f}_atlas", build_faction_buildings_atlas(f))
+                (f"buildings_{f}_atlas", build_faction_buildings_atlas(f, **b_kwargs))
                 for f in ALL_BUILDING_FACTIONS
             ],
         ]
@@ -2236,13 +2291,28 @@ def main() -> None:
         atlases = [
             ("terrain_atlas", build_terrain_atlas()),
             ("nature_atlas", build_nature_atlas()),
-            ("buildings_common_atlas", build_buildings_common_atlas()),
+            ("buildings_common_atlas", build_buildings_common_atlas(**b_kwargs)),
             *[
-                (f"buildings_{f}_atlas", build_faction_buildings_atlas(f))
+                (f"buildings_{f}_atlas", build_faction_buildings_atlas(f, **b_kwargs))
                 for f in ALL_BUILDING_FACTIONS
             ],
             *_all_unit_atlases(),
         ]
+
+    if sign_sockets_out and ANIM_SPECS_PATH.exists():
+        v4_manifest_path = OUT_DIR / "v4_manifest.json"
+        v4_buildings = set()
+        if v4_manifest_path.exists():
+            v4_buildings = set(json.loads(v4_manifest_path.read_text(encoding="utf-8")).get("buildings", {}).keys())
+        updated_specs = 0
+        for skey, s_sock in sign_sockets_out.items():
+            if skey in v4_buildings or skey not in anim_specs:
+                continue
+            anim_specs[skey]["sign"] = s_sock
+            updated_specs += 1
+        if updated_specs > 0:
+            ANIM_SPECS_PATH.write_text(json.dumps(anim_specs, indent=2) + "\n", encoding="utf-8")
+            print(f"  ✓ Updated {updated_specs} non-v4 sign sockets in {ANIM_SPECS_PATH.relative_to(ROOT)}")
 
     total_bytes = 0
     total_frames = 0

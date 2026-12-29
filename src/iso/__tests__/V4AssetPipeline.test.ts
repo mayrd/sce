@@ -61,7 +61,15 @@ const EXPECTED_ROMAN_UNITS = [
   'woodcutter',
   'builder',
   'swordsman',
+  'swordsman_r1',
+  'swordsman_r2',
+  'swordsman_r3',
+  'swordsman_r4',
   'archer',
+  'archer_r1',
+  'archer_r2',
+  'archer_r3',
+  'archer_r4',
   'farmer',
   'geologist',
   'miner',
@@ -168,6 +176,24 @@ describe('Studio Asset Pipeline v4 shards, parity & pure helpers', () => {
     expect(hasV4Unit('egyptians', 'archer')).toBe(false);
     expect(Object.keys(manifest.buildings).length).toBeGreaterThanOrEqual(29);
     expect(Object.keys(manifest.units).length).toBeGreaterThanOrEqual(9);
+  });
+
+  test('V4_BUILDING_DOORS includes exact finite door metadata for all 26 Roman buildings', () => {
+    const { V4_BUILDING_DOORS } = require('../V4AssetRegistry');
+    for (const bk of EXPECTED_ROMAN_BUILDINGS) {
+      const d = V4_BUILDING_DOORS[bk];
+      expect(d).toBeDefined();
+      expect(Number.isFinite(d.x)).toBe(true);
+      expect(Number.isFinite(d.y)).toBe(true);
+      expect(Number.isFinite(d.w) && d.w >= 7).toBe(true);
+      expect(Number.isFinite(d.h) && d.h >= 11).toBe(true);
+      expect(['sw', 'se']).toContain(d.side);
+      expect(['door', 'arch', 'open']).toContain(d.style);
+    }
+    expect(V4_BUILDING_DOORS.romans_toolsmith.side).toBe('se');
+    expect(V4_BUILDING_DOORS.romans_mill.side).toBe('se');
+    expect(V4_BUILDING_DOORS.romans_mine.style).toBe('arch');
+    expect(V4_BUILDING_DOORS.romans_waterworks.style).toBe('open');
   });
 
   test('pure v4 animation math helpers map directions, death collapse, work/idle cycles, and carry offsets', () => {

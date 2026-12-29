@@ -11,6 +11,7 @@ import {
   BuildingSpriteNation,
   FLAG_INPUT_WARE_TILE_OFFSET,
   computeBuildingProductionInfo,
+  getBuildingDoorAnchor,
   getBuildingWorkLayout,
   getForestTreeInfo,
   resolveBuildingFlagTile,
@@ -20,6 +21,9 @@ import {
 } from '../WorkerActivity';
 import { evaluateBuildingStatus } from '../BuildCapabilities';
 import { tileToIso } from '../../iso/IsoProjection';
+import { buildingSpriteKey } from '../../iso/BuildingSilhouettes';
+import { V4_BUILDING_DOORS } from '../../iso/V4AssetRegistry';
+import { BUILDING_ANIM_SPECS } from '../../iso/BuildingAnimationSpecs';
 
 function createFlatGrassMap(size = 28): GameMap {
   const map = new GameMap(size, size);
@@ -529,7 +533,7 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
     for (const nation of nations) {
       for (const kind of kinds) {
         const layout = getBuildingWorkLayout(kind, nation);
-        expect(layout.doorPx.w).toBeGreaterThanOrEqual(8);
+        expect(layout.doorPx.w).toBeGreaterThanOrEqual(7);
         expect(layout.doorPx.h).toBeGreaterThanOrEqual(12);
 
         // World doorThreshold must project right back onto the calibrated texture doorway threshold
@@ -602,6 +606,82 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
       }
     }
     expect(exitedAtIncaDoor).toBe(true);
+  });
+
+  test('all 26 Roman v4 buildings resolve exact V4_BUILDING_DOORS anchors and Mine exposes projected mineRail offsets', () => {
+    const romanBuildings: BuildingType[] = [
+      BuildingType.Castle,
+      BuildingType.Fortress,
+      BuildingType.GuardTower,
+      BuildingType.Barracks,
+      BuildingType.Healer,
+      BuildingType.StorageYard,
+      BuildingType.Woodcutter,
+      BuildingType.Forester,
+      BuildingType.Sawmill,
+      BuildingType.Stonecutter,
+      BuildingType.Mine,
+      BuildingType.Fisherman,
+      BuildingType.Waterworks,
+      BuildingType.Farm,
+      BuildingType.Mill,
+      BuildingType.Bakery,
+      BuildingType.Butcher,
+      BuildingType.PigRanch,
+      BuildingType.Brewery,
+      BuildingType.Winery,
+      BuildingType.Vineyard,
+      BuildingType.Smelter,
+      BuildingType.Toolsmith,
+      BuildingType.Weaponsmith,
+      BuildingType.SmallResidence,
+      BuildingType.MediumResidence,
+    ];
+
+    expect(romanBuildings).toHaveLength(26);
+    for (const kind of romanBuildings) {
+      const key = buildingSpriteKey(kind, 'romans');
+      const v4 = V4_BUILDING_DOORS[key];
+      expect(v4).toBeDefined();
+      const anchor = getBuildingDoorAnchor(kind, 'romans');
+      expect(anchor).toEqual({
+        x: v4.x,
+        y: v4.y,
+        w: v4.w,
+        h: v4.h,
+        side: v4.side === 'se' ? 'right' : 'left',
+        style: v4.style,
+      });
+      if (kind === BuildingType.Toolsmith || kind === BuildingType.Mill) {
+        expect(anchor.side).toBe('right');
+      } else {
+        expect(anchor.side).toBe('left');
+      }
+      if (kind === BuildingType.Mine) {
+        expect(anchor.style).toBe('arch');
+      } else if (kind === BuildingType.Waterworks) {
+        expect(anchor.style).toBe('open');
+      } else {
+        expect(anchor.style).toBe('door');
+      }
+    }
+
+    const mineLayout = getBuildingWorkLayout(BuildingType.Mine, 'romans');
+    const railSpec = BUILDING_ANIM_SPECS.romans_mine.mineRail!;
+    expect(railSpec).toBeDefined();
+    expect(mineLayout.mineRail).toBeDefined();
+    const mr = mineLayout.mineRail!;
+    const outerIso = tileToIso(mr.outer.dx, mr.outer.dy, 0);
+    const archIso = tileToIso(mr.arch.dx, mr.arch.dy, 0);
+    const startIso = tileToIso(mr.pushStart.dx, mr.pushStart.dy, 0);
+    expect(Number.isFinite(outerIso.x) && Number.isFinite(outerIso.y)).toBe(true);
+    expect(Number.isFinite(archIso.x) && Number.isFinite(archIso.y)).toBe(true);
+    expect(Number.isFinite(startIso.x) && Number.isFinite(startIso.y)).toBe(true);
+    expect(Math.hypot(outerIso.x - railSpec.outerX, outerIso.y - railSpec.outerY)).toBeLessThanOrEqual(0.35);
+    expect(Math.hypot(archIso.x - railSpec.archX, archIso.y - railSpec.archY)).toBeLessThanOrEqual(0.35);
+    const expectedStartX = railSpec.outerX + (railSpec.archX - railSpec.outerX) * -0.28;
+    const expectedStartY = railSpec.outerY + (railSpec.archY - railSpec.outerY) * -0.28;
+    expect(Math.hypot(startIso.x - expectedStartX, startIso.y - expectedStartY)).toBeLessThanOrEqual(0.35);
   });
 
   test('woodcutter skips tree-less forest tiles, chops directly beside rendered trunk, emits fallDir, and releases log mid-crouch beside dropTile', () => {

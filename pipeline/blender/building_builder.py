@@ -34,6 +34,7 @@ from building_primitives import (
     add_flour_sacks,
     add_flower_box,
     add_gable_roof,
+    add_guild_sign,
     add_hay_bale,
     add_hip_roof,
     add_ivy_vines,
@@ -53,9 +54,11 @@ from building_primitives import (
     add_window,
     add_woodchips_pile,
     link_obj,
+    make_door_socket,
 )
 from roman_buildings_industry import (
     build_mine,
+    build_mine_construction_stage,
     build_mine_fire,
     build_minecart,
     build_smelter,
@@ -158,6 +161,7 @@ def build_roman_building(
     spec: Dict[str, Any],
     mats,
     stage: str = "finished",
+    sign_icon_path: Path | None = None,
 ) -> Tuple[bpy.types.Collection, Dict[str, Any]]:
     """
     Build a Roman building at `stage` in {'finished', 'build_1', 'build_2', 'build_3'}.
@@ -188,6 +192,8 @@ def build_roman_building(
     m_thatch = mats.textured("thatch", uv_scale=1.10, bump_strength=0.75, use_uv=True, macro_var=0.08)
     m_iron = mats.textured("iron", uv_scale=1.60, metallic=0.82, bump_strength=0.35, use_uv=True)
     m_canvas = mats.textured("canvas", uv_scale=1.40, bump_strength=0.25, use_uv=True)
+    m_burlap = mats.textured("burlap", uv_scale=2.20, bump_strength=0.72, use_uv=True, weather_z=0.18, macro_var=0.10)
+    m_rope = mats.solid("rope_twine", (0.36, 0.23, 0.11), roughness=0.92, noise_var=0.10)
     m_yard_rural = mats.yard_organic("cobble", style="rural")
     m_yard_town = mats.yard_organic("cobble", style="town")
 
@@ -221,8 +227,34 @@ def build_roman_building(
         "mineRail": None,
     }
 
+    m_rock = mats.textured("rock", uv_scale=1.35, bump_strength=0.95, use_uv=True, weather_z=0.36, macro_var=0.14)
+    m_rock_dark = mats.textured("rock", uv_scale=1.50, bump_strength=1.0, use_uv=True, tint_rgb=(0.74, 0.70, 0.66), weather_z=0.32, macro_var=0.14)
+    m_dict = {
+        "roof": m_roof, "plaster": m_plaster, "stone": m_stone, "timber": m_timber,
+        "planks": m_planks, "thatch": m_thatch, "iron": m_iron, "canvas": m_canvas,
+        "burlap": m_burlap, "rope": m_rope,
+        "yard_rural": m_yard_rural, "yard_town": m_yard_town, "brick": m_brick,
+        "dark": m_dark, "win": m_win, "fire": m_fire, "fol": m_fol,
+        "fol_dark": m_fol_dark, "fol_light": m_fol_light, "cut_wood": m_cut_wood,
+        "sawdust": m_sawdust, "fl_red": m_fred, "fl_yel": m_fyel, "earth": m_earth,
+        "gold": m_gold,
+        "water": mats.solid("water", mats.color("water"), roughness=0.18, noise_var=0.06),
+        "ore": mats.solid("ore_dark", (0.24, 0.22, 0.24), roughness=0.72, metallic=0.45, noise_var=0.12),
+        "copper": mats.solid("copper", (0.80, 0.44, 0.22), roughness=0.30, metallic=0.86, noise_var=0.06),
+        "grape": mats.solid("grape", (0.38, 0.14, 0.42), roughness=0.58, noise_var=0.10),
+        "marble": mats.solid("marble", (0.91, 0.88, 0.82), roughness=0.42, noise_var=0.06),
+        "steel": mats.solid("steel_b", mats.color("steel"), roughness=0.34, metallic=0.80),
+        "awning_red": mats.solid("awning_red", (0.76, 0.20, 0.16), roughness=0.82, noise_var=0.06),
+        "rock": m_rock,
+        "rock_cliff": m_rock,
+        "rock_dark": m_rock_dark,
+    }
+
     if stage in ("build_1", "build_2", "build_3"):
-        _build_construction_stage(col, w, d, wh, rh, stage, m_yard_rural, m_stone, m_plaster, m_timber, m_planks, m_roof, m_earth, m_fol_dark)
+        if arch == "mine":
+            build_mine_construction_stage(col, w, d, stage, m_dict)
+        else:
+            _build_construction_stage(col, w, d, wh, rh, stage, m_yard_rural, m_stone, m_plaster, m_timber, m_planks, m_roof, m_earth, m_fol_dark)
         return col, sockets
 
     if arch == "castle":
@@ -240,30 +272,12 @@ def build_roman_building(
     elif arch == "farm":
         _build_farm(col, w, d, wh, rh, ov, sockets, m_yard_rural, m_stone, m_plaster, m_roof, m_timber, m_planks, m_thatch, m_brick, m_iron, m_dark, m_win, m_fol_dark)
     elif arch == "mill":
-        _build_mill(col, w, d, wh, rh, p, sockets, m_yard_town, m_stone, m_plaster, m_roof, m_timber, m_planks, m_canvas, m_iron, m_dark, m_win, m_fol_dark)
+        _build_mill(col, w, d, wh, rh, p, sockets, m_yard_town, m_stone, m_plaster, m_roof, m_timber, m_planks, m_burlap, m_rope, m_iron, m_dark, m_win, m_fol_dark)
     elif arch == "bakery":
         _build_bakery(col, w, d, wh, rh, ov, sockets, m_yard_town, m_stone, m_plaster, m_roof, m_timber, m_planks, m_brick, m_canvas, m_iron, m_dark, m_win, m_fire, m_fol_dark)
     elif arch == "tower":
         _build_tower(col, w, d, wh, rh, sockets, m_yard_town, m_stone, m_plaster, m_roof, m_timber, m_planks, m_iron, m_dark, m_win, m_fire, m_gold, m_fol_dark)
     else:
-        m_dict = {
-            "roof": m_roof, "plaster": m_plaster, "stone": m_stone, "timber": m_timber,
-            "planks": m_planks, "thatch": m_thatch, "iron": m_iron, "canvas": m_canvas,
-            "yard_rural": m_yard_rural, "yard_town": m_yard_town, "brick": m_brick,
-            "dark": m_dark, "win": m_win, "fire": m_fire, "fol": m_fol,
-            "fol_dark": m_fol_dark, "fol_light": m_fol_light, "cut_wood": m_cut_wood,
-            "sawdust": m_sawdust, "fl_red": m_fred, "fl_yel": m_fyel, "earth": m_earth,
-            "gold": m_gold,
-            "water": mats.solid("water", mats.color("water"), roughness=0.18, noise_var=0.06),
-            "ore": mats.solid("ore_dark", (0.24, 0.22, 0.24), roughness=0.72, metallic=0.45, noise_var=0.12),
-            "copper": mats.solid("copper", (0.80, 0.44, 0.22), roughness=0.30, metallic=0.86, noise_var=0.06),
-            "grape": mats.solid("grape", (0.38, 0.14, 0.42), roughness=0.58, noise_var=0.10),
-            "marble": mats.solid("marble", (0.91, 0.88, 0.82), roughness=0.42, noise_var=0.06),
-            "steel": mats.solid("steel_b", mats.color("steel"), roughness=0.34, metallic=0.80),
-            "awning_red": mats.solid("awning_red", (0.76, 0.20, 0.16), roughness=0.82, noise_var=0.06),
-            "rock_cliff": mats.solid("rock_cliff", (0.38, 0.32, 0.25), roughness=0.94, noise_var=0.16),
-            "rock_dark": mats.solid("rock_dark", (0.26, 0.22, 0.18), roughness=0.95, noise_var=0.14),
-        }
         dispatch = {
             "mine": build_mine,
             "smelter": build_smelter,
@@ -293,7 +307,117 @@ def build_roman_building(
         else:
             raise ValueError(f"Unknown Roman building archetype: {arch}")
 
+    if stage == "finished" and sign_icon_path is not None and sign_icon_path.exists() and not arch.startswith("decor_"):
+        placement = _resolve_roman_sign_placement(scene, arch, w, d, wh, rh, p, spec, sockets)
+        if placement is not None:
+            s_pos, s_side, s_size = placement
+            m_sign = mats.guild_sign(sign_icon_path)
+            sockets["sign"] = add_guild_sign(
+                col,
+                "GuildSign",
+                s_pos,
+                s_side,
+                s_size,
+                m_sign,
+                frame_mat=m_timber,
+                iron_mat=m_iron,
+            )
+
     return col, sockets
+
+
+def _snap_sign_to_outer_wall(
+    scene: bpy.types.Scene,
+    pos: Tuple[float, float, float],
+    side: str,
+    max_shift: float = 0.65,
+) -> Tuple[float, float, float]:
+    """Ray-cast inward along the sign's wall normal so the plaque mounts flush on the outermost surface."""
+    from mathutils import Vector
+
+    x, y, z = pos
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    if side == "se":
+        orig = Vector((x + max_shift, y, z))
+        direc = Vector((-1.0, 0.0, 0.0))
+        hit, loc, _n, _i, obj, _m = scene.ray_cast(dg, orig, direc)
+        if hit and obj is not None and not obj.name.startswith(("Yard", "Shadow", "Grass")):
+            return (round(float(loc.x), 4), y, z)
+    else:
+        orig = Vector((x, y - max_shift, z))
+        direc = Vector((0.0, 1.0, 0.0))
+        hit, loc, _n, _i, obj, _m = scene.ray_cast(dg, orig, direc)
+        if hit and obj is not None and not obj.name.startswith(("Yard", "Shadow", "Grass")):
+            return (x, round(float(loc.y), 4), z)
+    return pos
+
+
+def _resolve_roman_sign_placement(
+    scene: bpy.types.Scene,
+    arch: str,
+    w: float,
+    d: float,
+    wh: float,
+    rh: float,
+    p: Dict[str, Any],
+    spec: Dict[str, Any],
+    sockets: Dict[str, Any],
+) -> Optional[Tuple[Tuple[float, float, float], str, float]]:
+    """Return (pos, side, size) snapped flush to the outer wall surface for a Roman v4 building."""
+    override = spec.get("signPlacement")
+    if isinstance(override, dict) and "pos" in override and "side" in override:
+        pos = override["pos"]
+        side = str(override["side"])
+        size = float(override.get("size", 0.34))
+        snapped = _snap_sign_to_outer_wall(scene, (float(pos[0]), float(pos[1]), float(pos[2])), side)
+        return (snapped, side, size)
+
+    # Calibrated target coordinates on unobstructed outer walls / gables (camera-ray verified 26/26)
+    table: Dict[str, Tuple[Tuple[float, float, float], str, float]] = {
+        "bakery": ((0.41, 0.06, 0.84), "se", 0.28),
+        "barracks": ((0.51, 0.12, 0.50), "se", 0.34),
+        "brewery": ((0.08, -0.31, 0.68), "sw", 0.28),
+        "butcher": ((0.41, 0.24, 0.56), "se", 0.28),
+        "castle": ((0.0, -1.00, 0.82), "sw", 0.38),
+        "farm": ((-0.22, -0.36, 0.73), "sw", 0.34),
+        "fisherman": ((0.38, 0.10, 0.72), "se", 0.33),
+        "forester": ((0.38, 0.12, 0.78), "se", 0.34),
+        "fortress": ((0.0, -0.33, 0.84), "sw", 0.37),
+        "healer": ((0.0, -0.45, 0.72), "sw", 0.34),
+        "mill": ((float(p.get("towerRadiusBottom", 0.42)) * 0.90, 0.0, 0.74), "se", 0.32),
+        "mine": ((0.0, -0.24, 0.56), "sw", 0.36),
+        "ranch": ((0.30, 0.18, 0.74), "se", 0.33),
+        "residence_m": ((0.0, -0.37, 0.73), "sw", 0.34),
+        "residence_s": ((0.38, 0.0, 0.76), "se", 0.33),
+        "sawmill": ((-0.26, -0.42, 0.88), "sw", 0.32),
+        "smelter": ((-0.12, -0.36, 0.68), "sw", 0.28),
+        "stonecutter": ((-0.18, -0.37, 0.52), "sw", 0.28),
+        "storage": ((0.0, -0.30, 0.56), "sw", 0.34),
+        "toolsmith": ((0.30, 0.0, 0.72), "se", 0.34),
+        "tower": ((0.0, -0.42, 1.44), "sw", 0.34),
+        "vineyard": ((0.30, 0.22, 0.72), "se", 0.33),
+        "waterworks": ((0.02, 0.08, 0.82), "sw", 0.31),
+        "weaponsmith": ((0.42, 0.08, 0.58), "se", 0.34),
+        "winery": ((-0.12, -0.20, 0.74), "sw", 0.34),
+        "woodcutter": ((0.38, 0.07, 0.78), "se", 0.34),
+    }
+    entry = table.get(arch)
+    if entry is None:
+        d_sock = sockets.get("door")
+        if d_sock:
+            wx, wy, wz = d_sock["world"]
+            side = d_sock["side"]
+            pos = (wx, wy, wz + float(d_sock.get("h", 0.34)) + 0.22)
+            return (_snap_sign_to_outer_wall(scene, pos, side), side, 0.34)
+        return None
+
+    pos, side, size = entry
+    # Skip ray-snap on protruding ornaments / conical / arch facades already placed flush
+    if arch in ("castle", "fortress", "healer", "mine", "mill", "waterworks", "stonecutter", "tower"):
+        return (pos, side, size)
+    snapped = _snap_sign_to_outer_wall(scene, pos, side, max_shift=0.45)
+    return (snapped, side, size)
 
 
 def _build_construction_stage(col, w, d, wh, rh, stage, m_yard, m_stone, m_plaster, m_timber, m_planks, m_roof, m_earth, m_fol_dark):
@@ -364,7 +488,7 @@ def _build_castle(col, w, d, wh, rh, ov, p, sockets, m_yard, m_stone, m_plaster,
 
     add_box(col, "Gatehouse", (0.58, 0.28, wh * 0.92), (0.0, -d * 0.52, 0.10 + wh * 0.46), m_stone, bevel=0.02, grain_along_longest=False)
     add_arched_door(col, "MainGate", (0.0, -d * 0.66, 0.05), "sw", m_stone, m_planks, m_iron, m_dark, w=0.34, h=0.46)
-    sockets["door"] = {"world": (0.0, -d * 0.66, 0.24), "side": "sw"}
+    sockets["door"] = make_door_socket((0.0, -d * 0.66, 0.05), "sw", 0.34, 0.46, "door")
 
     for wx in (-0.24, 0.22):
         add_window(col, f"KeepW_{wx}", (wx, 0.04 - kd * 0.5, 0.14 + kh * 0.66), "sw", m_stone, m_win, w=0.14, h=0.18)
@@ -396,7 +520,7 @@ def _build_residence_s(col, w, d, wh, rh, ov, sockets, m_yard, m_stone, m_plaste
     sockets["chimneys"].append({"world": cpos, "style": "light", "scale": 0.46})
 
     add_arched_door(col, "Door", (0.14, -d * 0.5, 0.05), "sw", m_stone, m_planks, m_iron, m_dark, w=0.22, h=0.35)
-    sockets["door"] = {"world": (0.14, -d * 0.5, 0.22), "side": "sw"}
+    sockets["door"] = make_door_socket((0.14, -d * 0.5, 0.05), "sw", 0.22, 0.35, "door")
     add_window(col, "Win_SW", (-0.22, -d * 0.5, 0.15 + wh * 0.56), "sw", m_timber, m_win, m_planks, w=0.17, h=0.17)
     add_window(col, "Win_SE", (w * 0.5, 0.04, 0.15 + wh * 0.56), "se", m_timber, m_win, m_planks, w=0.17, h=0.17)
     sockets["windows"].extend([
@@ -436,7 +560,7 @@ def _build_woodcutter(col, w, d, wh, rh, ov, sockets, m_yard, m_stone, m_plaster
     for sx in (-0.15, 0.15):
         add_box(col, f"PorchPost_{sx}", (0.036, 0.036, 0.43), (bx + 0.04 + sx, door_y - 0.17, 0.25), m_timber, bevel=0.004)
     add_arched_door(col, "Door", (bx + 0.04, door_y, 0.05), "sw", m_stone, m_planks, m_iron, m_dark, w=0.22, h=0.34)
-    sockets["door"] = {"world": (bx + 0.04, door_y, 0.21), "side": "sw"}
+    sockets["door"] = make_door_socket((bx + 0.04, door_y, 0.05), "sw", 0.22, 0.34, "door")
 
     # Shuttered cabin window with flower box
     add_window(col, "Win_SW", (bx - 0.26, door_y, 0.15 + wh * 0.60), "sw", m_timber, m_win, m_timber, w=0.14, h=0.15)
@@ -480,7 +604,7 @@ def _build_forester(col, w, d, wh, rh, ov, sockets, m_yard, m_stone, m_plaster, 
     for sx in (-0.14, 0.14):
         add_box(col, f"EntryPost_{sx}", (0.032, 0.032, 0.43), (bx + 0.06 + sx, door_y - 0.16, 0.25), m_timber, bevel=0.004)
     add_arched_door(col, "Door", (bx + 0.06, door_y, 0.05), "sw", m_stone, m_planks, m_iron, m_dark, w=0.22, h=0.33)
-    sockets["door"] = {"world": (bx + 0.06, door_y, 0.21), "side": "sw"}
+    sockets["door"] = make_door_socket((bx + 0.06, door_y, 0.05), "sw", 0.22, 0.33, "door")
 
     add_ivy_vines(col, "IvySW", (bx - 0.26, door_y, 0.18), "sw", m_fol, m_fol_dark, spread=0.22, height=0.40, seed=2)
     add_ivy_vines(col, "IvySE", (bx + bw * 0.5, by + 0.14, 0.22), "se", m_fol, m_fol_dark, spread=0.24, height=0.34, seed=7)
@@ -546,7 +670,7 @@ def _build_sawmill(col, w, d, wh, rh, ov, sockets, m_yard, m_stone, m_plaster, m
     add_ivy_vines(col, "Ivy", (mx - mw * 0.42, my - md * 0.5, 0.20), "sw", m_fol, m_fol_dark, spread=0.18, height=0.38, seed=3)
 
     add_arched_door(col, "Door", (mx, my - md * 0.5, 0.05), "sw", m_stone, m_planks, m_iron, m_dark, w=0.24, h=0.35)
-    sockets["door"] = {"world": (mx, my - md * 0.5, 0.22), "side": "sw"}
+    sockets["door"] = make_door_socket((mx, my - md * 0.5, 0.05), "sw", 0.24, 0.35, "door")
     add_window(col, "Win_SW", (mx - 0.16, my - md * 0.5, 0.15 + wh * 0.58), "sw", m_timber, m_win, m_planks, w=0.14, h=0.16)
     add_window(col, "Win_Loft", (mx, my - md * 0.5, 0.15 + wh + rh * 0.34), "sw", m_timber, m_win, w=0.12, h=0.13)
     sockets["windows"].append({"world": (mx - 0.16, my - md * 0.5, 0.15 + wh * 0.58), "scale": 0.45})
@@ -563,7 +687,7 @@ def _build_stonecutter(col, w, d, wh, rh, ov, sockets, m_yard, m_stone, m_plaste
     add_stone_blocks(col, "Blocks", (0.20, -0.34, 0.036), m_stone)
     add_box(col, "Workbench", (0.34, 0.18, 0.16), (-0.28, -0.44, 0.12), m_timber, bevel=0.008)
     add_arched_door(col, "Door", (-0.18, 0.08 - d * 0.41, 0.05), "sw", m_stone, m_planks, m_iron, m_dark, w=0.22, h=0.33)
-    sockets["door"] = {"world": (-0.18, 0.08 - d * 0.41, 0.21), "side": "sw"}
+    sockets["door"] = make_door_socket((-0.18, 0.08 - d * 0.41, 0.05), "sw", 0.22, 0.33, "door")
     add_window(col, "Win_SE", (-0.18 + w * 0.37, 0.08, 0.14 + wh * 0.56), "se", m_timber, m_win, w=0.14, h=0.14)
     sockets["windows"].append({"world": (-0.18 + w * 0.37, 0.08, 0.14 + wh * 0.56), "scale": 0.42})
 
@@ -584,7 +708,7 @@ def _build_farm(col, w, d, wh, rh, ov, sockets, m_yard, m_stone, m_plaster, m_ro
     add_gable_roof(col, "BarnRoof", bw, bd, rh * 0.78, ov * 0.85, 0.12 + bh, 0.32, 0.12, m_thatch, m_timber, m_planks, ridge_axis="x")
     add_door(col, "BarnDoor", (0.32, 0.12 - bd * 0.5, 0.05), "sw", m_timber, m_planks, m_dark, w=0.28, h=0.38)
     add_arched_door(col, "HouseDoor", (-0.22, 0.06 - d * 0.41, 0.05), "sw", m_stone, m_planks, m_iron, m_dark, w=0.20, h=0.34)
-    sockets["door"] = {"world": (-0.22, 0.06 - d * 0.41, 0.22), "side": "sw"}
+    sockets["door"] = make_door_socket((-0.22, 0.06 - d * 0.41, 0.05), "sw", 0.20, 0.34, "door")
 
     add_farm_cart(col, "Cart", (0.28, -0.52, 0.036), m_planks, m_timber, m_thatch)
     add_hay_bale(col, "Hay0", (-0.42, -0.50, 0.036), m_thatch, 1.05)
@@ -594,7 +718,7 @@ def _build_farm(col, w, d, wh, rh, ov, sockets, m_yard, m_stone, m_plaster, m_ro
     sockets["windows"].append({"world": (-0.38, 0.06 - d * 0.41, 0.14 + wh * 0.58), "scale": 0.42})
 
 
-def _build_mill(col, w, d, wh, rh, p, sockets, m_yard, m_stone, m_plaster, m_roof, m_timber, m_planks, m_canvas, m_iron, m_dark, m_win, m_fol_dark):
+def _build_mill(col, w, d, wh, rh, p, sockets, m_yard, m_stone, m_plaster, m_roof, m_timber, m_planks, m_burlap, m_rope, m_iron, m_dark, m_win, m_fol_dark):
     add_organic_yard(col, w + 0.48, d + 0.46, m_yard, m_stone, m_fol_dark, style="town", seed=7)
     rb = float(p.get("towerRadiusBottom", 0.42))
     rt = float(p.get("towerRadiusTop", 0.25))
@@ -617,11 +741,11 @@ def _build_mill(col, w, d, wh, rh, p, sockets, m_yard, m_stone, m_plaster, m_roo
     sockets["millHub"] = {"world": (0.0, hub_y - 0.03, hub_z), "facing": "sw"}
 
     add_arched_door(col, "Door", (rb * 0.92, 0.0, 0.05), "se", m_stone, m_planks, m_iron, m_dark, w=0.22, h=0.35)
-    sockets["door"] = {"world": (rb * 0.92, 0.0, 0.22), "side": "se"}
+    sockets["door"] = make_door_socket((rb * 0.92, 0.0, 0.05), "se", 0.22, 0.35, "door")
     add_window(col, "Win_SE", (rb * 0.72, 0.0, 0.20 + wh * 0.62), "se", m_timber, m_win, m_planks, w=0.13, h=0.15)
     sockets["windows"].append({"world": (rb * 0.72, 0.0, 0.20 + wh * 0.62), "scale": 0.38})
 
-    add_flour_sacks(col, "Sacks", (0.44, -0.32, 0.036), m_canvas)
+    add_flour_sacks(col, "Sacks", (0.44, -0.32, 0.036), m_burlap, m_rope)
     add_barrel(col, "Barrel", (-0.42, 0.22, 0.036), m_planks, m_iron, 0.95)
 
 
@@ -642,7 +766,7 @@ def _build_bakery(col, w, d, wh, rh, ov, sockets, m_yard, m_stone, m_plaster, m_
     add_lean_to_roof(col, "Awning", 0.44, 0.24, 0.40, 0.49, -0.24, -d * 0.50, m_canvas, m_timber, slope_dir="-y", thickness=0.025)
     add_box(col, "Counter", (0.38, 0.16, 0.18), (-0.24, -d * 0.48, 0.13), m_planks, bevel=0.006)
     add_arched_door(col, "Door", (0.04, 0.06 - d * 0.44, 0.05), "sw", m_stone, m_planks, m_iron, m_dark, w=0.22, h=0.35)
-    sockets["door"] = {"world": (0.04, 0.06 - d * 0.44, 0.22), "side": "sw"}
+    sockets["door"] = make_door_socket((0.04, 0.06 - d * 0.44, 0.05), "sw", 0.22, 0.35, "door")
     add_window(col, "Win_SW", (-0.24, 0.06 - d * 0.44, 0.14 + wh * 0.64), "sw", m_timber, m_win, w=0.14, h=0.14)
     sockets["windows"].append({"world": (-0.24, 0.06 - d * 0.44, 0.14 + wh * 0.64), "scale": 0.44})
 
@@ -664,7 +788,7 @@ def _build_tower(col, w, d, wh, rh, sockets, m_yard, m_stone, m_plaster, m_roof,
     sockets["banner"] = {"world": bpos, "scale": 0.92}
 
     add_arched_door(col, "Door", (0.0, -td * 0.5, 0.05), "sw", m_stone, m_planks, m_iron, m_dark, w=0.22, h=0.36)
-    sockets["door"] = {"world": (0.0, -td * 0.5, 0.22), "side": "sw"}
+    sockets["door"] = make_door_socket((0.0, -td * 0.5, 0.05), "sw", 0.22, 0.36, "door")
     add_window(col, "Slit_SW", (0.0, -td * 0.5, 0.78), "sw", m_stone, m_win, w=0.10, h=0.22)
     add_window(col, "Slit_SE", (tw * 0.5, 0.0, 0.78), "se", m_stone, m_win, w=0.10, h=0.22)
     sockets["windows"].extend([

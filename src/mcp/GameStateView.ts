@@ -412,7 +412,7 @@ export function listBuildingsView(
 ): Record<string, unknown> {
   const ownerFilter = filter.owner ?? 'self';
   const kindFilter = filter.kind ? parseBuildingType(filter.kind) : null;
-  const limit = Math.max(1, Math.min(200, filter.limit ?? 60));
+  const limit = Math.max(1, Math.min(300, filter.limit ?? 150));
   const toolStock = loop.economy.getResource(ResourceType.Tools, playerId);
 
   const items: Array<Record<string, unknown>> = [];
@@ -461,8 +461,30 @@ export function listBuildingsView(
 
   return {
     total: items.length,
+    truncated: items.length > limit,
     buildings: items.slice(0, limit),
   };
+}
+
+export function buildGoodsDistributionView(
+  loop: GameLoop,
+  playerId: SeatPlayerId,
+): Record<string, unknown> {
+  const priorities = loop.distribution.getRules().map((r) => ({
+    resource: resourceName(r.resource),
+    building: buildingName(r.building),
+    priority: r.priority,
+  }));
+  const targetQuantities = loop.distribution.getTargetQuantities().map((t) => {
+    const currentStock = loop.economy.getResource(t.resource, playerId);
+    return {
+      resource: resourceName(t.resource),
+      target: t.target,
+      currentStock,
+      targetMet: loop.distribution.isTargetMet(t.resource, currentStock),
+    };
+  });
+  return { priorities, targetQuantities };
 }
 
 export interface ListUnitsFilter {
@@ -585,6 +607,61 @@ export function findBuildSpots(
   const mapCenterX = loop.map.width / 2;
   const mapCenterY = loop.map.height / 2;
 
+  const isMilitaryExpansion = kind === BuildingType.GuardTower || kind === BuildingType.Fortress;
+  const w = loop.map.width;
+  const h = loop.map.height;
+  const centerExplored = loop.map.isExplored(Math.floor(mapCenterX), Math.floor(mapCenterY));
+  let unexploredPrefix: Int32Array | null = null;
+  let unexploredCount = 0;
+  let fogCenterX = mapCenterX;
+  let fogCenterY = mapCenterY;
+
+  if (!enemyAnchor && isMilitaryExpansion) {
+    unexploredPrefix = new Int32Array((w + 1) * (h + 1));
+    let fogSumX = 0;
+    let fogSumY = 0;
+    for (let ty = 0; ty < h; ty++) {
+      let rowSum = 0;
+      const inBoxY = ty >= 6 && ty < h - 6;
+      const inCentY = ty >= 8 && ty < h - 8;
+      for (let tx = 0; tx < w; tx++) {
+        const t = loop.map.get(tx, ty);
+        const isUnexploredNonDeep =
+          inBoxY && !loop.map.isExplored(tx, ty) && t?.terrain !== Terrain.DeepWater;
+        if (isUnexploredNonDeep) {
+          rowSum++;
+          if (inCentY && tx >= 8 && tx < w - 8) {
+            fogSumX += tx;
+            fogSumY += ty;
+            unexploredCount++;
+          }
+        }
+        unexploredPrefix[(ty + 1) * (w + 1) + (tx + 1)] =
+          unexploredPrefix[ty * (w + 1) + (tx + 1)] + rowSum;
+      }
+    }
+    if (unexploredCount > 0) {
+      fogCenterX = fogSumX / unexploredCount;
+      fogCenterY = fogSumY / unexploredCount;
+    }
+  }
+
+  const queryUnexploredBox = (cx: number, cy: number, r: number): number => {
+    if (!unexploredPrefix) return 0;
+    const x0 = Math.max(0, cx - r);
+    const y0 = Math.max(0, cy - r);
+    const x1 = Math.min(w - 1, cx + r);
+    const y1 = Math.min(h - 1, cy + r);
+    if (x0 > x1 || y0 > y1) return 0;
+    const stride = w + 1;
+    return (
+      unexploredPrefix[(y1 + 1) * stride + (x1 + 1)] -
+      unexploredPrefix[y0 * stride + (x1 + 1)] -
+      unexploredPrefix[(y1 + 1) * stride + x0] +
+      unexploredPrefix[y0 * stride + x0]
+    );
+  };
+
   const isMine = isMineBuilding(kind);
   const spots: Array<{ x: number; y: number; score: number; note: string }> = [];
 
@@ -652,7 +729,7 @@ export function findBuildSpots(
           d < Infinity
             ? `water ${d.toFixed(1)} tiles away${southClear ? ' (clear shore)' : ''}`
             : 'no nearby water';
-      } else if (kind === BuildingType.GuardTower || kind === BuildingType.Fortress) {
+      } else if (isMilitaryExpansion) {
         let onBorder = false;
         for (const [ox, oy] of [[2, 0], [-2, 0], [0, 2], [0, -2]] as const) {
           const nt = loop.map.get(x + ox, y + oy);
@@ -667,12 +744,22 @@ export function findBuildSpots(
           score += Math.max(0, 1 - dEnemy / mapDiag) * 30;
           note = onBorder ? `border expansion (${dEnemy.toFixed(0)} tiles to enemy)` : 'interior defense';
         } else {
-          const dCenter = Math.hypot(mapCenterX - x, mapCenterY - y);
-          score += Math.max(0, 1 - dCenter / mapDiag) * 20;
-          if (x < 8 || y < 8 || x >= loop.map.width - 8 || y >= loop.map.height - 8) {
-            score -= 12;
+          const localFogRatio = Math.min(1, Math.max(0, queryUnexploredBox(x, y, 14) / (29 * 29)));
+          if (!centerExplored || unexploredCount === 0) {
+            const dCenter = Math.hypot(mapCenterX - x, mapCenterY - y);
+            score += Math.max(0, 1 - dCenter / mapDiag) * 20 + localFogRatio * 8;
+            if (x < 8 || y < 8 || x >= loop.map.width - 8 || y >= loop.map.height - 8) {
+              score -= 12;
+            }
+            note = onBorder ? 'border expansion (toward center)' : 'interior defense';
+          } else {
+            const dFog = Math.hypot(fogCenterX - x, fogCenterY - y);
+            score += localFogRatio * 22 + Math.max(0, 1 - dFog / mapDiag) * 14;
+            if (x < 8 || y < 8 || x >= loop.map.width - 8 || y >= loop.map.height - 8) {
+              score -= 12;
+            }
+            note = onBorder ? 'border expansion (toward unexplored fog)' : 'interior defense';
           }
-          note = onBorder ? 'border expansion (toward center)' : 'interior defense';
         }
       } else if (castle) {
         const d = Math.hypot(castle.x - x, castle.y - y);

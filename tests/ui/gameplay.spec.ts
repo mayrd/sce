@@ -77,6 +77,26 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     expect(wlBox && wlBox.x >= 0 && wlBox.x + wlBox.width <= 390).toBe(true);
     expect(stripBox && fsBox && stripBox.x + stripBox.width <= fsBox.x).toBe(true);
 
+    // Verify TopBar speed button cycles cleanly through 1× -> 1.5× -> 2× -> 4× -> 8× -> 1× without mobile overflow
+    const speedBtn = page.getByTestId('btn-speed');
+    await expect(speedBtn).toBeVisible();
+    await expect(speedBtn).toHaveText('1×');
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('1.5×');
+    const speedBox15 = await speedBtn.boundingBox();
+    const stripBox15 = await page.getByTestId('topbar-resources').boundingBox();
+    const fsBox15 = await fsBtn.boundingBox();
+    expect(speedBox15 && speedBox15.x + speedBox15.width <= 390).toBe(true);
+    expect(stripBox15 && fsBox15 && stripBox15.x + stripBox15.width <= fsBox15.x).toBe(true);
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('2×');
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('4×');
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('8×');
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('1×');
+
     // 4c. Verify continuous background / screen-off catch-up advances ticks & gameTime
     await expect
       .poll(() =>
@@ -1939,6 +1959,13 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
 
     await page.getByTestId('btn-menu').click();
     await expect(page.getByTestId('pause-modal')).toBeVisible();
+    const progBarBtn = page.getByTestId('pause-btn-progress-bars');
+    await expect(progBarBtn).toBeVisible();
+    await expect(progBarBtn).toHaveAttribute('aria-pressed', 'true');
+    await progBarBtn.click();
+    await expect(progBarBtn).toHaveAttribute('aria-pressed', 'false');
+    await progBarBtn.click();
+    await expect(progBarBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('pause-btn-fullscreen')).toBeVisible();
     await expect(page.getByTestId('pause-btn-wakelock')).toBeVisible();
     await expect(page.getByTestId('bg-sim-note')).toBeVisible();
@@ -2082,10 +2109,12 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
 
     await page.getByTestId('btn-menu').click();
     await expect(page.getByTestId('pause-modal')).toContainText('Spielmenü');
+    await expect(page.getByTestId('pause-modal')).toContainText('Fortschrittsbalken');
     await expect(page.getByTestId('pause-modal')).toContainText('Fortsetzen');
 
     await page.getByTestId('pause-lang-en').click();
     await expect(page.getByTestId('pause-modal')).toContainText('Game Menu');
+    await expect(page.getByTestId('pause-modal')).toContainText('Production Bars');
     await expect(page.getByTestId('pause-modal')).toContainText('Resume');
     await page.getByRole('button', { name: /Resume/i }).click();
     await expect(page.getByTestId('alert-item').first()).toContainText('Woodcutter complete');
