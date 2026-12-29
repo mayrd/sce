@@ -79,7 +79,7 @@ All container services are exposed strictly on **one port (`:80` inside the cont
 
 ### MCP Server (AI Gameplay)
 
-The container bundles a zero-dependency **Model Context Protocol (MCP)** server (`/opt/sce/sce-mcp.mjs`, protocol `2025-03-26`) exposing **36 gameplay tools** and **2 resources** (plus **8 optional Workbench tools** and **2 resources** when `WORKBENCH_ENABLED=true`) so AI agents can play solo headless matches or join live 2–4 player Couch Multiplayer rooms via `mp-relay.mjs`:
+The container bundles a zero-dependency **Model Context Protocol (MCP)** server (`/opt/sce/sce-mcp.mjs`, protocol `2025-03-26`) exposing **37 gameplay tools** and **2 resources** (plus **8 optional Workbench tools** and **2 resources** when `WORKBENCH_ENABLED=true`) so AI agents can play solo headless matches or join live 2–4 player Couch Multiplayer rooms via `mp-relay.mjs`:
 
 - **Streamable HTTP endpoint:** `http://localhost:8766/mcp` (trailing slash `/mcp/` also accepted; local CLI `npm run mcp:http` listens on `:8768`)
 - **Health check:** `GET http://localhost:8766/mcp/healthz`
@@ -170,7 +170,7 @@ npm run asset:qa        # Strict automated QA gate + review sheets in art_cache/
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — SCE v3/v4 layered system architecture and module map
 - **[docs/TRIBES.md](docs/TRIBES.md)** — 6 playable tribes, 10 player colors, legacy migrations, and `trojans`/`dark` status
 - **[docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md)** — `@2x` painterly pipeline, Studio Pipeline v4 (`@3x` Cycles), `/workbench`, audio pipeline, and validator budgets
-- **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)** — zero-dependency MCP server, HTTP/stdio modes, env vars, 36 gameplay + 8 optional Workbench tools, and 2 + 2 resources
+- **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)** — zero-dependency MCP server, HTTP/stdio modes, env vars, 37 gameplay + 8 optional Workbench tools, and 2 + 2 resources
 - **[AGENTS.md](AGENTS.md)** — project conventions, commands, asset policy, and recent session log
 - **[BASE.md](BASE.md)** — immutable *Settlers IV History Edition* buildings, resources, settlers, and tutorial reference
 - **[plans/IMPLEMENTATION_STATUS.md](plans/IMPLEMENTATION_STATUS.md)** — completed milestones and upcoming roadmap
