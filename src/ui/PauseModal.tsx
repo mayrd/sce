@@ -71,6 +71,19 @@ export function PauseModal({ state, store }: { state: GameStoreState; store: Gam
           </button>
         </div>
 
+        <div class="m-modal-row">
+          <span class="m-modal-row-label">{t('m.pause.buildingNames')}</span>
+          <button
+            type="button"
+            class={`m-secondary-btn m-compact-btn ${state.showBuildingNames ? 'active' : ''}`}
+            data-testid="pause-btn-building-names"
+            aria-pressed={state.showBuildingNames}
+            onClick={() => store.commands.toggleShowBuildingNames()}
+          >
+            {state.showBuildingNames ? t('m.pause.toggleOn') : t('m.pause.toggleOff')}
+          </button>
+        </div>
+
         <div class="m-audio-panel">
           <div class="m-slider-group">
             <label>
