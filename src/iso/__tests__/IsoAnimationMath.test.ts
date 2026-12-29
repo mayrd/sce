@@ -6,14 +6,17 @@ import {
   BASE_ANIM_PACE,
   GROUND_WARE_SCALE,
   GROUND_WARE_VISUAL_CENTER_DY,
+  GUARD_TOWER_ROOF_SLOTS,
   computeBuildingAnimationState,
   computeBuildingIndicatorAnchors,
   computeBuildingWorldIndicators,
   computeFallingTreePose,
   computeFishingRigPose,
+  computeGuardTowerRoofArcherPose,
   computeSproutSaplingScale,
   createUnitMotionTrack,
   getGroundWareSlotOffset,
+  getGuardTowerRoofArcherSlot,
   resolveGroundWareRenderTile,
   resolveSettlerRole,
   resolveRankedUnitRole,
@@ -1555,5 +1558,77 @@ describe('IsoAnimationMath', () => {
       expect(natureMeta.frames[key].frame.w).toBe(56);
       expect(natureMeta.frames[key].frame.h).toBe(68);
     }
+  });
+
+  test('GUARD_TOWER_ROOF_SLOTS defines 2 distinct high roof positions for all 6 factions and poses track/fire accurately', () => {
+    const factions = ['romans', 'vikings', 'incas', 'egyptians', 'ottomans', 'greeks'] as const;
+    for (const fac of factions) {
+      const pair = GUARD_TOWER_ROOF_SLOTS[fac];
+      expect(pair).toHaveLength(2);
+      expect(pair[0].x).toBeLessThan(pair[1].x);
+      expect(pair[0].y).toBeLessThan(-25);
+      expect(pair[1].y).toBeLessThan(-25);
+      expect(getGuardTowerRoofArcherSlot(fac, 0)).toEqual(pair[0]);
+      expect(getGuardTowerRoofArcherSlot(fac, 1)).toEqual(pair[1]);
+      expect(getGuardTowerRoofArcherSlot(fac, 2)).toEqual(pair[0]);
+    }
+
+    // Idle sentry uses default facing and sits high on Roman roof
+    const idlePose = computeGuardTowerRoofArcherPose({
+      nation: 'romans',
+      slot: 0,
+      towerX: 10,
+      towerY: 10,
+      targetX: null,
+      targetY: null,
+      towerFireAnimTicks: 0,
+      tickAlpha: 0,
+      wallElapsed: 1.0,
+      unitId: 1,
+      buildingIndex: 2,
+    });
+    expect(idlePose.isFiring).toBe(false);
+    expect(idlePose.facingFlip).toBe(true);
+    expect(idlePose.backFacing).toBe(false);
+    expect(idlePose.arrowOriginY).toBeLessThan(-35);
+
+    // Firing toward SE/front-right faces right, front-facing, triggers apex frame
+    const fireRight = computeGuardTowerRoofArcherPose({
+      nation: 'romans',
+      slot: 1,
+      towerX: 10,
+      towerY: 10,
+      targetX: 15,
+      targetY: 11,
+      towerFireAnimTicks: 2,
+      maxFireAnimTicks: 6,
+      tickAlpha: 0.2,
+      wallElapsed: 1.0,
+      unitId: 2,
+      buildingIndex: 2,
+    });
+    expect(fireRight.isFiring).toBe(true);
+    expect(fireRight.facingFlip).toBe(false);
+    expect(fireRight.backFacing).toBe(false);
+    expect(fireRight.isReleaseApex).toBe(true);
+    expect(fireRight.v4WorkFrame).toBe(5);
+
+    // Target to the NW behind tower flips to backFacing
+    const fireBack = computeGuardTowerRoofArcherPose({
+      nation: 'romans',
+      slot: 0,
+      towerX: 10,
+      towerY: 10,
+      targetX: 7,
+      targetY: 8,
+      towerFireAnimTicks: 4,
+      maxFireAnimTicks: 6,
+      tickAlpha: 0.0,
+      wallElapsed: 1.0,
+      unitId: 1,
+      buildingIndex: 2,
+    });
+    expect(fireBack.backFacing).toBe(true);
+    expect(fireBack.facingFlip).toBe(true);
   });
 });
