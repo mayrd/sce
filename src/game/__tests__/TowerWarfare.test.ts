@@ -4,7 +4,7 @@ import { createCampaignMatch } from '../CampaignMissions';
 import { createCouchMatch } from '../CouchMatchSetup';
 import { spriteNationKey } from '../../app/AssetManifest';
 import { buildingSpriteKey } from '../../iso/BuildingSilhouettes';
-import { getBuildingVisualNation, type BuildingData } from '../Economy';
+import { Economy, getBuildingVisualNation, type BuildingData } from '../Economy';
 import { GameLoop } from '../GameLoop';
 import { Map as GameMap } from '../Map';
 import { Pathfinder } from '../Pathfinder';
@@ -1382,8 +1382,9 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     const castle = addBuilding(loop, BuildingType.Castle, 10, 20, 1);
     const yard = addBuilding(loop, BuildingType.StorageYard, 18, 20, 1);
 
-    // Fill Castle to 184 bulk wares (200 - 16 reserve)
-    castle.inputBuffer[ResourceType.Planks] = 184;
+    // Fill Castle to bulk limit (CASTLE_STORAGE_CAPACITY - CASTLE_PROMO_RESERVE)
+    castle.inputBuffer[ResourceType.Planks] =
+      Economy.CASTLE_STORAGE_CAPACITY - Economy.CASTLE_PROMO_RESERVE;
     yard.inputBuffer[ResourceType.Gold] = 1;
     yard.inputBuffer[ResourceType.Wine] = 1;
     loop.economy.resources[ResourceType.Gold] = 1;

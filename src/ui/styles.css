@@ -1223,13 +1223,13 @@ button:disabled {
 }
 
 .m-drawer.m-build-drawer {
-  padding: 9px 10px;
+  padding: 7px 9px;
   max-height: 36vh;
 }
 
 .m-build-drawer .m-subtabs {
   gap: 4px;
-  margin-bottom: 7px;
+  margin-bottom: 5px;
 }
 
 .m-build-drawer .m-pill-tab {
@@ -1241,28 +1241,22 @@ button:disabled {
 .m-build-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
-}
-
-@media (min-width: 520px) {
-  .m-build-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 .m-build-card {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  padding: 4px 7px;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px 2px 4px;
   border-radius: 10px;
   background: var(--card-bg);
   border: 1px solid var(--card-border);
   box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.1);
   text-align: left;
-  min-height: 44px;
+  min-height: 48px;
   min-width: 0;
 }
 
@@ -1282,6 +1276,15 @@ button:disabled {
   min-width: 0;
 }
 
+.m-build-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+
 .m-build-emoji {
   font-size: 14px;
   line-height: 1;
@@ -1292,8 +1295,15 @@ button:disabled {
   position: relative;
   display: inline-block;
   flex-shrink: 0;
+  width: 24px;
+  height: 24px;
   background-repeat: no-repeat;
-  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 1.5px 2px rgba(0, 0, 0, 0.6));
+}
+
+.m-build-card-icon {
+  width: 44px;
+  height: 44px;
 }
 
 .m-build-icon.is-locked {
@@ -1309,15 +1319,47 @@ button:disabled {
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.85));
 }
 
+.m-build-card-icon .m-build-icon-lock {
+  right: -2px;
+  bottom: -2px;
+  font-size: 13px;
+}
+
 .m-build-name {
-  flex: 1;
   min-width: 0;
   font-size: 11.5px;
+  line-height: 1.2;
   font-weight: 700;
   color: var(--text-main);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (min-width: 520px) {
+  .m-drawer.m-build-drawer {
+    max-height: 40vh;
+  }
+
+  .m-build-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .m-build-card {
+    gap: 8px;
+    padding: 5px 9px 5px 6px;
+    min-height: 62px;
+  }
+
+  .m-build-card-icon {
+    width: 52px;
+    height: 52px;
+  }
+
+  .m-build-name {
+    font-size: 12.5px;
+  }
 }
 
 .m-cost-row {

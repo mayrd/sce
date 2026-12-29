@@ -923,21 +923,33 @@ def make_wheat_stages() -> Dict[str, Image.Image]:
     return stages
 
 
-def make_signpost(color: Tuple[int, int, int], empty: bool = False) -> Image.Image:
-    w, h = 48, 60
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    cx, by = 24, 50
-    d.ellipse([cx - 10, by - 4, cx + 10, by + 4], fill=(16, 24, 14, 85))
-    d.rectangle([cx - 2, by - 32, cx + 2, by], fill=(122, 82, 46, 255), outline=OUTLINE)
-    if empty:
-        d.line([(cx - 9, by - 29), (cx + 9, by - 15)], fill=(196, 68, 56, 255), width=3)
-        d.line([(cx + 9, by - 29), (cx - 9, by - 15)], fill=(196, 68, 56, 255), width=3)
+def make_painted_signpost(name: str) -> Image.Image:
+    """Create a crisp @2x hand-painted geologist mountain signpost (56x68, anchor 0.5/0.84)."""
+    fw, fh = 56, 68
+    cx, by = fw // 2, 57  # 68 * 0.84 = 57.12
+    src_path = ART_DIR / "nature" / f"{name}.webp"
+    canvas = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
+    if src_path.exists():
+        shad = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
+        ImageDraw.Draw(shad).ellipse([cx - 15, by - 6, cx + 15, by + 6], fill=(16, 18, 20, 96))
+        shad = shad.filter(ImageFilter.GaussianBlur(radius=2.2))
+        canvas.alpha_composite(shad)
+        cut = _fit_cutout(src_path, 48, 56)
+        px = (fw - cut.width) // 2
+        py = max(2, min(fh - cut.height - 2, by - cut.height + 4))
+        canvas.alpha_composite(cut, (px, py))
+        return canvas
+
+    # Minimal fallback if painted WebP source is missing
+    d = ImageDraw.Draw(canvas)
+    d.ellipse([cx - 12, by - 4, cx + 12, by + 4], fill=(16, 18, 20, 88))
+    d.rectangle([cx - 2, by - 34, cx + 2, by], fill=(122, 82, 46, 255), outline=OUTLINE)
+    if name == "sign_empty":
+        d.line([(cx - 10, by - 31), (cx + 10, by - 15)], fill=(196, 68, 56, 255), width=3)
+        d.line([(cx + 10, by - 31), (cx - 10, by - 15)], fill=(196, 68, 56, 255), width=3)
     else:
-        d.rounded_rectangle([cx - 12, by - 38, cx + 12, by - 19], radius=3, fill=(238, 222, 186, 255), outline=OUTLINE)
-        d.ellipse([cx - 6, by - 34, cx + 6, by - 23], fill=(*color, 255), outline=OUTLINE)
-        d.ellipse([cx - 3, by - 32, cx + 1, by - 28], fill=(255, 250, 232, 180))
-    return img
+        d.rounded_rectangle([cx - 13, by - 40, cx + 13, by - 20], radius=3, fill=(238, 222, 186, 255), outline=OUTLINE)
+    return canvas
 
 
 BORDER_STONE_COLORS: Dict[int, Tuple[float, float, float]] = {
@@ -1164,10 +1176,8 @@ def build_nature_atlas() -> Dict[str, Image.Image]:
 
     frames.update(make_wheat_stages())
 
-    frames["sign_coal"] = make_signpost((44, 48, 56))
-    frames["sign_iron"] = make_signpost((172, 114, 72))
-    frames["sign_gold"] = make_signpost((248, 206, 64))
-    frames["sign_empty"] = make_signpost((180, 70, 70), empty=True)
+    for sign_name in ("sign_coal", "sign_iron", "sign_gold", "sign_sulfur", "sign_empty"):
+        frames[sign_name] = make_painted_signpost(sign_name)
 
     for player_id in range(1, 11):
         for variant in range(3):

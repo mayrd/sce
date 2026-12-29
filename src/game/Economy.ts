@@ -76,6 +76,8 @@ export interface BuildingData {
   housingSpawnCursor?: number;
   /** Original faction architectural style preserved across captures (e.g. 'romans', 'vikings'). */
   visualNation?: string;
+  /** True when an outdoor harvester (Woodcutter, Stonecutter, Fisherman, Farm, Forester) has no valid target in range. */
+  noWorkSite?: boolean;
 }
 
 /** Resolve the architectural nation key for rendering/hit-testing a building (keeps original style after capture). */
@@ -144,7 +146,7 @@ export class Economy {
   /** Base storage capacity without any StorageYard buildings. */
   static readonly BASE_STORAGE = 50;
   /** Internal warehouse capacity of each Castle building (holds full starting stockpile plus early surplus). */
-  static readonly CASTLE_STORAGE_CAPACITY = 200;
+  static readonly CASTLE_STORAGE_CAPACITY = 1000;
   /** Slots inside Castle kept exclusively for soldier promotion goods (Gold, Wine, Mead, Tequila). */
   static readonly CASTLE_PROMO_RESERVE = 16;
   /** Additional storage capacity per completed StorageYard building. */

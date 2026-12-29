@@ -1,4 +1,4 @@
-import { BuildingType } from '../../economy/types';
+import { BuildingType, ResourceType } from '../../economy/types';
 import { GameLoop } from '../../game/GameLoop';
 import { Map as GameMap } from '../../game/Map';
 import { UnitKind, UnitState } from '../../game/types';
@@ -7,6 +7,7 @@ import {
   GROUND_WARE_SCALE,
   GROUND_WARE_VISUAL_CENTER_DY,
   computeBuildingAnimationState,
+  computeBuildingIndicatorAnchors,
   computeBuildingWorldIndicators,
   computeFallingTreePose,
   computeFishingRigPose,
@@ -17,6 +18,7 @@ import {
   resolveSettlerRole,
   resolveRankedUnitRole,
   resolveUnitSpriteKey,
+  resolveVeinSignSpriteKey,
   stepUnitMotionTrack,
 } from '../IsoAnimationMath';
 import { isoDepth, tileToIso } from '../IsoProjection';
@@ -417,7 +419,7 @@ describe('IsoAnimationMath', () => {
     expect(paused.windowLit).toBe(false);
   });
 
-  test('computeBuildingWorldIndicators drives Settlers 2 pause badge and toggleable production progress bar', () => {
+  test('computeBuildingWorldIndicators drives Settlers 2 pause badge, hourglass waiting badge, progress bar and building names', () => {
     expect(
       computeBuildingWorldIndicators({
         isOwn: true,
@@ -426,8 +428,15 @@ describe('IsoAnimationMath', () => {
         isProducing: false,
         productionProgress: 0.4,
         showProductionBars: true,
+        healthStatus: 'no_inputs',
       }),
-    ).toEqual({ showPauseBadge: true, showProgressBar: false, progress: 0 });
+    ).toEqual({
+      showPauseBadge: true,
+      showWaitingBadge: false,
+      showProgressBar: false,
+      showBuildingName: true,
+      progress: 0,
+    });
 
     expect(
       computeBuildingWorldIndicators({
@@ -437,8 +446,15 @@ describe('IsoAnimationMath', () => {
         isProducing: true,
         productionProgress: 0.65,
         showProductionBars: true,
+        healthStatus: 'working',
       }),
-    ).toEqual({ showPauseBadge: false, showProgressBar: true, progress: 0.65 });
+    ).toEqual({
+      showPauseBadge: false,
+      showWaitingBadge: false,
+      showProgressBar: true,
+      showBuildingName: true,
+      progress: 0.65,
+    });
 
     expect(
       computeBuildingWorldIndicators({
@@ -448,8 +464,15 @@ describe('IsoAnimationMath', () => {
         isProducing: true,
         productionProgress: 0.65,
         showProductionBars: false,
+        showBuildingNames: false,
       }),
-    ).toEqual({ showPauseBadge: false, showProgressBar: false, progress: 0 });
+    ).toEqual({
+      showPauseBadge: false,
+      showWaitingBadge: false,
+      showProgressBar: false,
+      showBuildingName: false,
+      progress: 0,
+    });
 
     expect(
       computeBuildingWorldIndicators({
@@ -460,8 +483,15 @@ describe('IsoAnimationMath', () => {
         productionProgress: 0.01,
         showProductionBars: true,
       }),
-    ).toEqual({ showPauseBadge: false, showProgressBar: false, progress: 0 });
+    ).toEqual({
+      showPauseBadge: false,
+      showWaitingBadge: false,
+      showProgressBar: false,
+      showBuildingName: true,
+      progress: 0,
+    });
 
+    // Foreign buildings never show local overlays or labels
     expect(
       computeBuildingWorldIndicators({
         isOwn: false,
@@ -470,9 +500,18 @@ describe('IsoAnimationMath', () => {
         isProducing: true,
         productionProgress: 0.5,
         showProductionBars: true,
+        healthStatus: 'no_inputs',
+        showBuildingNames: true,
       }),
-    ).toEqual({ showPauseBadge: false, showProgressBar: false, progress: 0 });
+    ).toEqual({
+      showPauseBadge: false,
+      showWaitingBadge: false,
+      showProgressBar: false,
+      showBuildingName: false,
+      progress: 0,
+    });
 
+    // Construction sites show pause badge when paused and name when enabled, never hourglass
     expect(
       computeBuildingWorldIndicators({
         isOwn: true,
@@ -482,8 +521,76 @@ describe('IsoAnimationMath', () => {
         isProducing: false,
         productionProgress: 0.3,
         showProductionBars: true,
+        healthStatus: 'no_inputs',
+        noWorkSite: true,
       }),
-    ).toEqual({ showPauseBadge: true, showProgressBar: false, progress: 0 });
+    ).toEqual({
+      showPauseBadge: true,
+      showWaitingBadge: false,
+      showProgressBar: false,
+      showBuildingName: true,
+      progress: 0,
+    });
+
+    // Missing inputs / tools / worker / outdoor work site trigger waiting hourglass badge when idle
+    for (const status of ['no_inputs', 'no_tool', 'no_worker'] as const) {
+      expect(
+        computeBuildingWorldIndicators({
+          isOwn: true,
+          isConstructing: false,
+          isActive: true,
+          isProducing: false,
+          productionProgress: 0,
+          showProductionBars: true,
+          healthStatus: status,
+        }),
+      ).toMatchObject({ showPauseBadge: false, showWaitingBadge: true, showProgressBar: false });
+    }
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: true,
+        isConstructing: false,
+        isActive: true,
+        isProducing: false,
+        productionProgress: 0,
+        showProductionBars: true,
+        healthStatus: 'working',
+        noWorkSite: true,
+      }),
+    ).toMatchObject({ showPauseBadge: false, showWaitingBadge: true, showProgressBar: false });
+
+    // Anti-flicker: mid-cycle building that just consumed its last input stays on progress bar
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: true,
+        isConstructing: false,
+        isActive: true,
+        isProducing: true,
+        productionProgress: 0.45,
+        showProductionBars: true,
+        healthStatus: 'no_inputs',
+      }),
+    ).toMatchObject({ showPauseBadge: false, showWaitingBadge: false, showProgressBar: true, progress: 0.45 });
+
+    // Non-missing statuses do not trigger hourglass
+    for (const status of ['working', 'no_garrison', 'target_met', 'full'] as const) {
+      expect(
+        computeBuildingWorldIndicators({
+          isOwn: true,
+          isConstructing: false,
+          isActive: true,
+          isProducing: false,
+          productionProgress: 0,
+          showProductionBars: true,
+          healthStatus: status,
+        }).showWaitingBadge,
+      ).toBe(false);
+    }
+
+    // Anchors place name pill cleanly beneath medallion and medallion below progress bar
+    const anchors = computeBuildingIndicatorAnchors(200, -56);
+    expect(anchors.labelY).toBeGreaterThan(anchors.badgeY + 12);
+    expect(anchors.badgeY).toBeGreaterThan(anchors.progressBarY);
   });
 
   test('resolveUnitSpriteKey equips assigned Settlers with active tool work, crouch, and 8-direction walk sprites', () => {
@@ -1427,6 +1534,26 @@ describe('IsoAnimationMath', () => {
       expect(fs.statSync(portraitWebp).size).toBeLessThanOrEqual(128 * 1024);
       const pMeta = JSON.parse(fs.readFileSync(portraitJson, 'utf8'));
       expect(Object.keys(pMeta.frames).length).toBe(10);
+    }
+  });
+
+  test('resolveVeinSignSpriteKey maps every mineral vein type and all 5 painted signs exist at 56x68 in nature_atlas.json', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    expect(resolveVeinSignSpriteKey(ResourceType.Coal, 5)).toBe('sign_coal');
+    expect(resolveVeinSignSpriteKey(ResourceType.IronOre, 3)).toBe('sign_iron');
+    expect(resolveVeinSignSpriteKey(ResourceType.GoldOre, 2)).toBe('sign_gold');
+    expect(resolveVeinSignSpriteKey(ResourceType.Sulfur, 4)).toBe('sign_sulfur');
+    expect(resolveVeinSignSpriteKey(ResourceType.GoldOre, 0)).toBe('sign_empty');
+    expect(resolveVeinSignSpriteKey(ResourceType.IronOre, -1)).toBe('sign_empty');
+
+    const natureAtlasPath = path.resolve(__dirname, '../../../assets/sprites/nature_atlas.json');
+    const natureMeta = JSON.parse(fs.readFileSync(natureAtlasPath, 'utf8'));
+    for (const key of ['sign_coal', 'sign_iron', 'sign_gold', 'sign_sulfur', 'sign_empty'] as const) {
+      expect(natureMeta.frames[key]).toBeDefined();
+      expect(natureMeta.frames[key].sourceSize).toEqual({ w: 56, h: 68 });
+      expect(natureMeta.frames[key].frame.w).toBe(56);
+      expect(natureMeta.frames[key].frame.h).toBe(68);
     }
   });
 });

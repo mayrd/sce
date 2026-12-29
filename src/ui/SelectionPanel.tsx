@@ -92,7 +92,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
             <BuildingIcon
               kind={b.kind}
               nation={b.visualNation ?? state.nation}
-              size={26}
+              size={36}
             />
             <strong class="m-sheet-title">
               {tBuildingName(b.kind, locale, b.visualNation ?? state.nation)}

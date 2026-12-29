@@ -321,6 +321,10 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(390);
       expect(box!.height).toBeGreaterThanOrEqual(44);
+      const iconBox = await page.getByTestId(testId).locator('.m-build-card-icon').boundingBox();
+      expect(iconBox, `Missing icon boundingBox for ${testId}`).not.toBeNull();
+      expect(iconBox!.width).toBeGreaterThanOrEqual(40);
+      expect(iconBox!.height).toBeGreaterThanOrEqual(40);
     }
 
     // Verify live built & under-construction badges per building type
@@ -431,10 +435,11 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('btn-cancel-mode').click();
     await expect(page.getByTestId('placement-bar')).not.toBeVisible();
 
-    await page.evaluate(() => {
+    const wasPausedBeforeDecor = await page.evaluate(() => {
       const s = (window as unknown as {
         s4wnSession?: {
           loop: {
+            state: { isPaused: boolean };
             localPlayerId: number;
             map: {
               get: (x: number, y: number) => { territory: number; terrain: number } | null;
@@ -447,6 +452,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
           dispatchCommand: (cmd: { type: string; payload: Record<string, unknown> }) => void;
         };
       }).s4wnSession!;
+      const prevPaused = s.loop.state.isPaused;
+      s.loop.state.isPaused = true;
       const castle = s.loop.economy.buildings.find((b) => b.ownerId === s.loop.localPlayerId && b.kind === 0)!;
       for (let dy = 3; dy <= 8; dy++) {
         for (let dx = -4; dx <= 4; dx++) {
@@ -456,11 +463,12 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
           if (tile && tile.territory === s.loop.localPlayerId && s.loop.map.isBuildable(tx, ty)) {
             s.dispatchCommand({ type: 'place_decoration', payload: { tier: 'small', x: tx, y: ty } });
             if (s.loop.economy.buildings.some((b) => b.kind === 90 && b.x === tx && b.y === ty)) {
-              return;
+              return prevPaused;
             }
           }
         }
       }
+      return prevPaused;
     });
     await expect(page.getByTestId('selection-sheet')).toBeVisible();
     await expect(page.getByTestId('construction-materials')).toBeVisible();
@@ -469,12 +477,13 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('build-subtab-decor').click();
     await expect(page.getByTestId('decor-count-small')).toHaveText('0');
     await expect(page.getByTestId('decor-constructing-small')).toHaveText('+1');
-    await page.evaluate(() => {
+    await page.evaluate((prevPaused) => {
       const s = (window as unknown as {
         s4wnSession?: {
           syncStore: () => void;
           selectedBuildingIndex: number | null;
           loop: {
+            state: { isPaused: boolean };
             economy: { buildings: Array<{ index: number; kind: number }> };
             constructionManager: { removeSite: (idx: number) => void };
           };
@@ -486,8 +495,9 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       }
       s.loop.economy.buildings = s.loop.economy.buildings.filter((x) => x.kind !== 90);
       s.selectedBuildingIndex = null;
+      s.loop.state.isPaused = prevPaused;
       s.syncStore();
-    });
+    }, wasPausedBeforeDecor);
     await expect(page.getByTestId('decor-constructing-small')).toHaveCount(0);
 
     await page.getByTestId('build-subtab-raw').click();
@@ -522,7 +532,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('storage-inventory-card')).toBeVisible();
     await expect(page.getByTestId('storage-stocked-chips')).toHaveCount(0);
     await expect(page.getByTestId('castle-promotion-card')).toHaveCount(0);
-    await expect(page.getByTestId('storage-summary')).toContainText('114/200');
+    await expect(page.getByTestId('storage-summary')).toContainText('114/1000');
     const woodStorageBtn = page.getByTestId('storage-row-0');
     await expect(woodStorageBtn).toHaveAttribute('data-stored', '30');
     await expect(page.getByTestId('storage-row-11')).toHaveAttribute('data-stored', '22');
@@ -615,7 +625,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     // Switch back to Storage tab -> verify Gold deduction reflected in warehouse grid & summary
     await page.getByTestId('btn-castle-tab-storage').click();
     await expect(page.getByTestId('storage-row-3')).toHaveAttribute('data-stored', '3');
-    await expect(page.getByTestId('storage-summary')).toContainText('113/200');
+    await expect(page.getByTestId('storage-summary')).toContainText('113/1000');
 
     // 5c. Add friendly GuardTower near enemy GuardTower -> test 3/2 role staffing UI & S2 Attack Planner
     await page.evaluate(() => {
@@ -2031,6 +2041,13 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(progBarBtn).toHaveAttribute('aria-pressed', 'false');
     await progBarBtn.click();
     await expect(progBarBtn).toHaveAttribute('aria-pressed', 'true');
+    const bldgNamesBtn = page.getByTestId('pause-btn-building-names');
+    await expect(bldgNamesBtn).toBeVisible();
+    await expect(bldgNamesBtn).toHaveAttribute('aria-pressed', 'true');
+    await bldgNamesBtn.click();
+    await expect(bldgNamesBtn).toHaveAttribute('aria-pressed', 'false');
+    await bldgNamesBtn.click();
+    await expect(bldgNamesBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('pause-btn-fullscreen')).toBeVisible();
     await expect(page.getByTestId('pause-btn-wakelock')).toBeVisible();
     await expect(page.getByTestId('bg-sim-note')).toBeVisible();

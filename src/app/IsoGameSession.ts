@@ -879,6 +879,7 @@ export class IsoGameSession {
       workBursts: this.workBursts,
       deathMists: this.deathMists,
       showProductionBars: this.store.state.showProductionBars,
+      showBuildingNames: this.store.state.showBuildingNames,
     });
 
     this.uiSyncTimer += dt;
