@@ -29,6 +29,7 @@ import { getStoneDepositVisual, getTreeVisualScale } from '../game/WorldResource
 import { WildlifeSim } from '../game/WildlifeSim';
 import { getPlayerColor, resolveSeatColorId, spriteNationKey } from '../app/AssetManifest';
 import { BuildingAnimRenderer } from './BuildingAnimRenderer';
+import { getBuildingAnimSpec } from './BuildingAnimationSpecs';
 import {
   BASE_ANIM_PACE,
   type BuildingAnimState,
@@ -1400,11 +1401,13 @@ export class IsoWorldRenderer {
           : 0;
       const effectiveTool =
         u.workTool ??
-        (u.constructionRole === 'builder' && u.state === UnitState.Working
-          ? 'hammer'
-          : u.constructionRole === 'digger' && u.state === UnitState.Working
-            ? 'pickaxe'
-            : null);
+        (u.workPhase === 'mine_pushing_in' || u.workPhase === 'mine_pushing_out'
+          ? 'pickaxe'
+          : u.constructionRole === 'builder' && u.state === UnitState.Working
+            ? 'hammer'
+            : u.constructionRole === 'digger' && u.state === UnitState.Working
+              ? 'pickaxe'
+              : null);
       const unitRole = resolveSettlerRole(u.kind, Boolean(u.carrying), effectiveTool);
 
       let terrainSlope = 0;
@@ -1440,8 +1443,47 @@ export class IsoWorldRenderer {
         terrainSlope,
       );
 
-      const elev = hf.getElevationAt(pose.renderX, pose.renderY);
-      const pos = tileToIso(pose.renderX, pose.renderY, elev);
+      let elev = hf.getElevationAt(pose.renderX, pose.renderY);
+      let pos = tileToIso(pose.renderX, pose.renderY, elev);
+      let mineTunnelAlpha = 1;
+      let mineOverrideZ: number | null = null;
+      if (
+        !isDying &&
+        u.assignedBuilding !== null &&
+        (u.workPhase === 'mine_pushing_in' ||
+          u.workPhase === 'mine_pushing_out' ||
+          u.workPhase === 'exiting_door' ||
+          u.workPhase === 'entering_door')
+      ) {
+        const ab = loop.economy.getBuilding(u.assignedBuilding);
+        if (ab) {
+          const bElev = hf.getTileElevation(ab.x, ab.y);
+          if (u.workPhase === 'exiting_door' || u.workPhase === 'entering_door') {
+            elev = bElev;
+            pos = tileToIso(pose.renderX, pose.renderY, bElev);
+          } else {
+            const bNation = spriteNationKey(getBuildingVisualNation(ab, loop.seatNations));
+            const rail = getBuildingAnimSpec(ab.kind, bNation).mineRail;
+            if (rail) {
+              const bPos = tileToIso(ab.x, ab.y, bElev);
+              const cartT = this.buildingAnimRenderer.getRenderedMineCartT(ab.index) ?? ab.mineCartProgress ?? 0;
+              const minerRailT =
+                u.workPhase === 'mine_pushing_in'
+                  ? cartT - 0.28
+                  : Math.min(1.05, cartT + 0.24);
+              pos = {
+                x: bPos.x + rail.outerX + (rail.archX - rail.outerX) * minerRailT,
+                y: bPos.y + rail.outerY + (rail.archY - rail.outerY) * minerRailT,
+              };
+              mineTunnelAlpha = minerRailT > 0.78 ? Math.max(0, 1 - (minerRailT - 0.78) / 0.26) : 1;
+              mineOverrideZ =
+                u.workPhase === 'mine_pushing_in'
+                  ? isoDepth(ab.x, ab.y, 24.1 - cartT * 0.6)
+                  : isoDepth(ab.x, ab.y, 23.4 - cartT * 0.6);
+            }
+          }
+        }
+      }
       const pCol = getPlayerColor(u.ownerId || 1, loop.seatColors).num;
 
       // Spawn subtle biome-tinted alternating ground footstep dust motes on stride crossings or jump-rope landings
@@ -1643,9 +1685,12 @@ export class IsoWorldRenderer {
           uSp.rotation = (spriteMirrorX ? -1 : 1) * dp * 1.15;
           uSp.position.y += dp * 3.5;
         }
+      } else if (mineTunnelAlpha < 1) {
+        uSp.alpha = mineTunnelAlpha;
       }
-      let unitZ = isoDepth(pose.renderX, pose.renderY, 19);
+      let unitZ = mineOverrideZ ?? isoDepth(pose.renderX, pose.renderY, 19);
       if (
+        mineOverrideZ === null &&
         !isDying &&
         u.assignedBuilding !== null &&
         (u.workPhase === 'exiting_door' ||

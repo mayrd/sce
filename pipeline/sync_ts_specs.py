@@ -174,7 +174,7 @@ def write_v4_registry_ts(manifest: Dict[str, Any]) -> Optional[Path]:
     )
     lines.append("")
     lines.append(
-        "export const V4_BUILDING_DOORS: Readonly<Record<string, { x: number; y: number; side: string }>> = "
+        "export const V4_BUILDING_DOORS: Readonly<Record<string, { x: number; y: number; w: number; h: number; side: 'sw' | 'se'; style: 'door' | 'arch' | 'open' }>> = "
         + json.dumps(doors_map, indent=2)
         + ";"
     )

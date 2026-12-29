@@ -1292,3 +1292,75 @@ def add_banner_pole(col, name, loc, timber_mat, gold_mat) -> Tuple[float, float,
     add_cyl(col, f"{name}_pole", 0.02, 0.016, 0.56, (x, y, z + 0.28), timber_mat, verts=8)
     add_sphere(col, f"{name}_finial", 0.036, (x, y, z + 0.57), gold_mat)
     return (x, y, z + 0.38)
+
+
+def make_door_socket(
+    pos: Tuple[float, float, float],
+    side: str,
+    w: float,
+    h: float,
+    style: str = "door",
+) -> dict:
+    """Return exact door-leaf bottom-center world socket matching add_arched_door/add_door geometry."""
+    x, y, z = pos
+    z_bot = max(z, 0.13) if style == "door" else z
+    x_leaf = x + (0.018 if side == "se" else 0.0)
+    y_leaf = y - (0.018 if side == "sw" else 0.0)
+    return {
+        "world": (round(x_leaf, 4), round(y_leaf, 4), round(z_bot, 4)),
+        "side": side,
+        "w": float(w),
+        "h": float(h),
+        "style": style,
+    }
+
+
+def add_craggy_rock(
+    col: bpy.types.Collection,
+    name: str,
+    radius: float,
+    loc: Tuple[float, float, float],
+    mat: bpy.types.Material,
+    scale: Tuple[float, float, float] = (1.0, 1.0, 1.0),
+    subdivisions: int = 3,
+    rot: Tuple[float, float, float] = (0.0, 0.0, 0.0),
+    seed: int = 0,
+    strata: float = 0.18,
+    roughness: float = 0.22,
+) -> bpy.types.Object:
+    """Create a faceted, stratified Mediterranean cliff rock or boulder with world-scale box UVs."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=radius)
+    ph = float(seed) * 1.73
+    for vert in bm.verts:
+        p = vert.co
+        nx, ny, nz = p.x / max(1e-4, radius), p.y / max(1e-4, radius), p.z / max(1e-4, radius)
+        # Multi-octave deterministic ridged displacement
+        n1 = math.sin(nx * 2.9 + ph) * math.cos(ny * 3.1 - ph * 0.7) * math.sin(nz * 2.5 + ph * 0.4)
+        n2 = math.sin(nx * 5.7 - ny * 4.3 + ph * 1.3) * math.cos(nz * 5.1 + ph)
+        n3 = math.cos(nx * 9.3 + nz * 8.1 - ph * 0.5) * 0.5
+        ridge = 1.0 - abs(n1) * 0.9
+        disp = 1.0 + roughness * (0.52 * (ridge - 0.55) + 0.34 * n2 + 0.14 * n3)
+        # Subtle horizontal sedimentary strata ledges
+        if strata > 0.0:
+            disp += strata * 0.32 * math.sin(nz * 7.8 + n1 * 1.6 + ph * 0.5)
+        # Slightly flatten underside so rocks anchor solidly into the ground apron
+        base_mul = 0.80 if nz < -0.35 else 1.0
+        flare = 1.0 + max(0.0, -nz) * 0.22
+        vert.co.x = p.x * disp * flare * scale[0]
+        vert.co.y = p.y * disp * flare * scale[1]
+        vert.co.z = p.z * disp * base_mul * scale[2]
+    bm.normal_update()
+    _apply_box_uvs(bm, 1.15, 1.15)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    # Flat shading preserves crisp chiseled limestone planes instead of glossy spheres
+    for poly in mesh.polygons:
+        poly.use_smooth = False
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = loc
+    obj.rotation_euler = rot
+    link_obj(obj, col)
+    set_mat(obj, mat)
+    return obj

@@ -22,6 +22,7 @@ from building_primitives import (
     add_stone_quoins,
     add_timber_frame,
     add_window,
+    make_door_socket,
 )
 from roman_props import add_archery_target, add_roman_column, add_weapon_rack
 
@@ -36,7 +37,7 @@ def build_barracks(col, w, d, wh, rh, ov, sockets: Dict[str, Any], m: Dict[str, 
     sockets["roofRidgeZ"] = 0.15 + wh + rh + 0.10
 
     add_arched_door(col, "Gate", (0.0, 0.12 - d * 0.38, 0.05), "sw", m["stone"], m["planks"], m["gold"], m["dark"], w=0.30, h=0.40)
-    sockets["door"] = {"world": (0.0, 0.12 - d * 0.38, 0.24), "side": "sw"}
+    sockets["door"] = make_door_socket((0.0, 0.12 - d * 0.38, 0.05), "sw", 0.30, 0.40, "door")
     # Twin terracotta Roman shield emblems flanking gate
     for sx in (-0.30, 0.30):
         add_box(col, f"EmblemRim_{sx:.2f}", (0.14, 0.03, 0.20), (sx, 0.12 - d * 0.40, 0.48), m["gold"], bevel=0.005)
@@ -82,7 +83,7 @@ def build_fortress(col, w, d, wh, rh, ov, sockets: Dict[str, Any], m: Dict[str, 
 
     # Portcullis gatehouse & glowing keep windows
     add_arched_door(col, "Gate", (0.0, -d * 0.50, 0.06), "sw", m["stone"], m["iron"], m["gold"], m["dark"], w=0.34, h=0.44)
-    sockets["door"] = {"world": (0.0, -d * 0.50, 0.24), "side": "sw"}
+    sockets["door"] = make_door_socket((0.0, -d * 0.50, 0.06), "sw", 0.34, 0.44, "door")
     for wx, wy, side in ((-0.20, 0.02 - kd * 0.50, "sw"), (0.20, 0.02 - kd * 0.50, "sw"), (kw * 0.50, 0.02, "se")):
         pos_w = (wx, wy, 0.16 + kh * 0.72)
         add_window(col, f"Win_{side}_{wx:.2f}", pos_w, side, m["stone"], m["win"], w=0.13, h=0.18)

@@ -114,6 +114,42 @@ def _run_blender_job(
     return meta, False
 
 
+def _run_blender_sockets_job(
+    spec: Dict[str, Any],
+    cfg_path: Path,
+    fac_path: Path,
+    out_dir: Path,
+) -> Dict[str, Any]:
+    sock_dir = out_dir / "_sockets_tmp"
+    sock_dir.mkdir(parents=True, exist_ok=True)
+    job = {
+        "kind": "building",
+        "spec": spec,
+        "configPath": str(cfg_path),
+        "factionPath": str(fac_path),
+        "outDir": str(sock_dir),
+        "socketsOnly": True,
+        "renderMechanisms": False,
+    }
+    job_path = sock_dir / "job.json"
+    job_path.write_text(json.dumps(job, indent=2), encoding="utf-8")
+    cmd = [
+        "blender",
+        "--background",
+        "--python-exit-code", "1",
+        "--python", str(BLENDER_ENTRY),
+        "--",
+        "--job", str(job_path),
+    ]
+    res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    if res.returncode != 0:
+        print(res.stdout[-2000:], flush=True)
+        print(res.stderr[-2000:], file=sys.stderr, flush=True)
+        raise RuntimeError(f"Blender socket refresh failed for {spec['faction']}/{spec['id']}")
+    sock_meta = json.loads((sock_dir / "metadata.json").read_text(encoding="utf-8"))
+    return sock_meta.get("sockets", {})
+
+
 def _expected_building_frame_keys(spec: Dict[str, Any]) -> List[Tuple[str, str]]:
     fac = spec["faction"]
     base = f"{fac}_{spec['id']}"
@@ -377,7 +413,13 @@ def _load_or_process_frames(
     return items
 
 
-def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool, render_only: bool = False) -> Dict[str, Any]:
+def cmd_build(
+    targets: Optional[List[str]],
+    force: bool,
+    do_qa: bool,
+    render_only: bool = False,
+    refresh_sockets: bool = False,
+) -> Dict[str, Any]:
     t0 = time.time()
     cfg_path = SPECS_DIR / "pipeline_config.json"
     cfg = load_json(cfg_path)
@@ -479,6 +521,10 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool, render_onl
         rerendered = False
         if not selected and (cdir / "metadata.json").exists():
             meta = json.loads((cdir / "metadata.json").read_text(encoding="utf-8"))
+            if refresh_sockets and meta.get("frames") and any(f.get("stage") == "build_1" for f in meta["frames"]):
+                print(f"  [sockets] refreshing {fac}/{spec['id']}", flush=True)
+                meta["sockets"] = _run_blender_sockets_job(spec, cfg_path, fac_path, cdir)
+                (cdir / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
             cache_hits += 1
         elif not selected and existing_manifest is not None:
             hydrated = _hydrate_asset_from_existing_atlases(
@@ -486,6 +532,10 @@ def cmd_build(targets: Optional[List[str]], force: bool, do_qa: bool, render_onl
             )
             if hydrated is not None:
                 meta = hydrated
+                if refresh_sockets and spec.get("constructionStages", [1, 2, 3]):
+                    print(f"  [sockets] refreshing {fac}/{spec['id']}", flush=True)
+                    meta["sockets"] = _run_blender_sockets_job(spec, cfg_path, fac_path, cdir)
+                    (cdir / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
                 cache_hits += 1
                 print(f"  [hydrate] building {fac}/{spec['id']}", flush=True)
             else:
@@ -633,6 +683,7 @@ def main() -> None:
     p_bld.add_argument("--force", action="store_true", help="Ignore cache for selected targets")
     p_bld.add_argument("--qa", action="store_true", help="Run visual QA report after build")
     p_bld.add_argument("--render-only", action="store_true", help="Only render targeted assets into cache without packing")
+    p_bld.add_argument("--refresh-sockets", action="store_true", help="Refresh projected 3D sockets for cached/hydrated buildings without re-rendering pixels")
 
     p_qa = sub.add_parser("qa", help="Run strict automated QA gate and generate visual sheets")
     p_qa.add_argument("--strict", action="store_true")
@@ -641,7 +692,13 @@ def main() -> None:
     if args.cmd == "materials":
         build_materials(args.names or None)
     elif args.cmd == "build":
-        res = cmd_build(args.targets or None, force=args.force, do_qa=args.qa, render_only=args.render_only)
+        res = cmd_build(
+            args.targets or None,
+            force=args.force,
+            do_qa=args.qa,
+            render_only=args.render_only,
+            refresh_sockets=args.refresh_sockets,
+        )
         print(json.dumps({"summary": {k: v for k, v in res.items() if k != "qa"}}), flush=True)
     elif args.cmd == "qa":
         run_qa(strict=args.strict)
