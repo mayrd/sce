@@ -6,18 +6,18 @@
   "footprintTiles": 1,
   "archetype": "decor_small",
   "customMesh": null,
-  "constructionStages": [],
+  "constructionStages": [1, 2, 3],
   "params": {
-    "baseWidth": 0.68,
-    "baseDepth": 0.68,
-    "wallHeight": 0.56,
+    "baseWidth": 0.62,
+    "baseDepth": 0.62,
+    "wallHeight": 0.84,
     "roofHeight": 0.0,
     "roofOverhang": 0.0,
     "roofStyle": "flat_crenel",
     "scaleMul": 1.0
   },
   "props": [
-    "flower_urn"
+    "marble_bust"
   ],
   "mechanism": {
     "kind": "none"

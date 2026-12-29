@@ -26,7 +26,15 @@ import { SaveData, SaveExtras, SaveManager } from '../core/SaveManager';
 import { ViewCuller } from '../core/ViewCuller';
 import { ConstructionManager, type PauseConstructionResult } from './ConstructionManager';
 import { DifficultyLevel, EnemyAI, type ProjectileEvent } from './EnemyAI';
-import { BuildingType, buildingName, ResourceType, resourceName } from '../economy/types';
+import {
+  BuildingType,
+  RESOURCE_COUNT,
+  ResourceType,
+  buildingName,
+  decorationTierToBuildingType,
+  maxHp,
+  resourceName,
+} from '../economy/types';
 import { RoadNetwork, shouldUnitLeaveFootpath } from './RoadNetwork';
 import { EconomyDistribution } from './EconomyDistribution';
 import { GeologistSystem, isMountainTerrain } from './GeologistSystem';
@@ -1495,8 +1503,41 @@ export class GameLoop {
     }
     this.decorations = new DecorationManager();
     if (data.decorations) {
-      this.decorations.deserialize(data.decorations);
-      this.economy.decorationCombatBonus = this.decorations.getTotalCombatBonus(this.localPlayerId);
+      const legacyDecor = new DecorationManager();
+      legacyDecor.deserialize(data.decorations);
+      for (const d of legacyDecor.getDecorations()) {
+        const occupied = this.economy.buildings.some(
+          (b) => b.hp > 0 && Math.round(b.x) === Math.round(d.x) && Math.round(b.y) === Math.round(d.y),
+        );
+        if (occupied) continue;
+        const kind = decorationTierToBuildingType(d.tier);
+        const idx = this.economy.nextBuildingIndex++;
+        const hp = maxHp(kind);
+        this.economy.buildings.push({
+          index: idx,
+          kind,
+          x: d.x,
+          y: d.y,
+          hp,
+          maxHp: hp,
+          constructionProgress: 1.0,
+          isActive: true,
+          productionProgress: 0,
+          productionCounter: 0,
+          inputBuffer: new Array(RESOURCE_COUNT).fill(0),
+          outputBuffer: new Array(RESOURCE_COUNT).fill(0),
+          assignedSettlers: [],
+          maxSettlers: 0,
+          destructionTimer: null,
+          destructionProgress: null,
+          ownerId: d.ownerId,
+          garrisonUnitIds: [],
+          visualNation: d.nation,
+          constructionDeferredPayment: false,
+          constructionPaused: false,
+        });
+      }
+      this.economy.decorationCombatBonus = 0;
     }
     this.distribution = new EconomyDistribution();
     if (data.distribution) {

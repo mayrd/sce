@@ -16,7 +16,7 @@
 import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { GameLoop } from '../game/GameLoop';
 import { getBuildingVisualNation } from '../game/Economy';
-import { BuildingType, ResourceType } from '../economy/types';
+import { BuildingType, ResourceType, isDecorationBuilding } from '../economy/types';
 import { Terrain, UnitKind, UnitState } from '../game/types';
 import {
   FISHERMAN_WORK_TICKS,
@@ -1156,7 +1156,7 @@ export class IsoWorldRenderer {
       }
 
       // Grounded front player flag (input wares sit left, output wares sit right)
-      if (b.ownerId > 0) {
+      if (b.ownerId > 0 && !(isDecorationBuilding(b.kind) && !animState.isConstructing)) {
         const flagElev = hf.getElevationAt(flagTile.x, flagTile.y);
         const flagPos = tileToIso(flagTile.x, flagTile.y, flagElev);
         this.overlayGfx
@@ -1197,49 +1197,17 @@ export class IsoWorldRenderer {
       this.buildingAnimRenderer.prune(seenBuildings);
     }
 
-    // ── 4. Animated Decorations (Zierobjekte) ────────────────────────
-    const decorWt = this.wallElapsed;
+    // ── 4. Legacy Decorations (Zierobjekte) ──────────────────────────
     for (const dec of loop.decorations.getDecorations()) {
       if (dec.x < bounds.minX || dec.x > bounds.maxX || dec.y < bounds.minY || dec.y > bounds.maxY) continue;
       if (!loop.state.showFullMap && !map.isExplored(dec.x, dec.y)) continue;
       const elev = hf.getTileElevation(dec.x, dec.y);
       const pos = tileToIso(dec.x, dec.y, elev);
       const nat = spriteNationKey(dec.nation);
-      let texKey = `${nat}_decor_${dec.tier}`;
-      let windKind: FoliageWindKind | null = null;
-      if (dec.id % 3 === 1 && dec.tier === 'small') {
-        texKey = 'decor_flowers_0';
-        windKind = 'flowers';
-      } else if (dec.id % 3 === 2 && dec.tier === 'small') {
-        texKey = 'decor_lantern_0';
-        this.drawFlickerGlow(dec.x, dec.y, pos.x, pos.y - 20, 0.52, 0.36, dec.id * 1.9, 0xffd27a, 16.5);
-      } else if (dec.id % 2 === 0 && dec.tier === 'medium') {
-        texKey = 'decor_fountain_0';
-        for (let r = 0; r < 2; r++) {
-          const rp = (decorWt * 1.35 + r * 0.5 + dec.id * 0.17) % 1;
-          this.fxGfx
-            .ellipse(pos.x, pos.y - 8, 4 + rp * 9, 2 + rp * 4.5)
-            .stroke({ color: 0xd4f6ff, width: 1.1, alpha: 0.65 * (1 - rp) });
-        }
-        for (let d = 0; d < 4; d++) {
-          const dp = (decorWt * 2.2 + d * 0.25 + dec.id * 0.31) % 1;
-          const side = d % 2 === 0 ? -1 : 1;
-          const dx = side * dp * 7.5;
-          const dy = -16 - Math.sin(dp * Math.PI) * 8 + dp * 8;
-          this.fxGfx.circle(pos.x + dx, pos.y + dy, 1.35 - dp * 0.4).fill({
-            color: 0xc2f2ff,
-            alpha: (1 - dp) * 0.85,
-          });
-        }
-      }
+      const texKey = `${nat}_decor_${dec.tier}`;
       const dSp = this.worldPool.acquire(this.sprites.get(texKey));
-      dSp.anchor.set(0.5, 0.8);
+      dSp.anchor.set(0.5, 0.78);
       dSp.position.set(pos.x, pos.y);
-      if (windKind) {
-        const w = computeFoliageWindTransform(decorWt, dec.x, dec.y, windKind);
-        dSp.skew.set(w.skewX, 0);
-        dSp.scale.set(1, w.scaleYMul);
-      }
       dSp.zIndex = isoDepth(dec.x, dec.y, 16);
     }
 

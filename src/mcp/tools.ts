@@ -264,7 +264,7 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
   },
   {
     name: 'place_decoration',
-    description: 'Place a faction monument/decoration (small | medium | grand) at (x, y).',
+    description: 'Place a constructible faction monument/decoration site (small | medium | grand) at (x, y); built by settlers using Planks, Stone, and Gold.',
     inputSchema: {
       type: 'object',
       properties: {

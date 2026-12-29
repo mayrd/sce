@@ -1,7 +1,14 @@
-import { BuildingType, ResourceType, buildingName, resourceName } from '../economy/types';
+import type { PlayableNation } from '../app/AssetManifest';
+import {
+  BuildingType,
+  ResourceType,
+  buildingName,
+  buildingTypeToDecorationTier,
+  resourceName,
+} from '../economy/types';
 import type { BuildingHealthStatus } from '../game/BuildCapabilities';
 import type { GameAlert } from '../game/AlertInbox';
-import type { DecorationErrorCode } from '../game/Decorations';
+import { getDecorationSpec, type DecorationErrorCode } from '../game/Decorations';
 import type { DemolishErrorCode } from '../game/Economy';
 import type { SettlerProfessionKey, UnitActivityDescriptor } from '../game/UnitInspector';
 import { UnitKind, UnitState } from '../game/types';
@@ -150,6 +157,9 @@ const BUILDING_NAMES: Record<Exclude<Locale, 'en'>, Partial<Record<BuildingType,
     [BuildingType.Marketplace]: 'Marktplatz',
     [BuildingType.SulfurMine]: 'Schwefelmine',
     [BuildingType.Brewery]: 'Brauerei',
+    [BuildingType.DecorSmall]: 'Kleines Denkmal',
+    [BuildingType.DecorMedium]: 'Mittleres Denkmal',
+    [BuildingType.DecorGrand]: 'Großes Denkmal',
   },
   fr: {
     [BuildingType.Castle]: 'Château',
@@ -207,6 +217,9 @@ const BUILDING_NAMES: Record<Exclude<Locale, 'en'>, Partial<Record<BuildingType,
     [BuildingType.Marketplace]: 'Marché',
     [BuildingType.SulfurMine]: 'Mine de soufre',
     [BuildingType.Brewery]: 'Brasserie',
+    [BuildingType.DecorSmall]: 'Petit monument',
+    [BuildingType.DecorMedium]: 'Monument moyen',
+    [BuildingType.DecorGrand]: 'Grand monument',
   },
   es: {
     [BuildingType.Castle]: 'Castillo',
@@ -264,6 +277,9 @@ const BUILDING_NAMES: Record<Exclude<Locale, 'en'>, Partial<Record<BuildingType,
     [BuildingType.Marketplace]: 'Mercado',
     [BuildingType.SulfurMine]: 'Mina de azufre',
     [BuildingType.Brewery]: 'Cervecería',
+    [BuildingType.DecorSmall]: 'Monumento pequeño',
+    [BuildingType.DecorMedium]: 'Monumento mediano',
+    [BuildingType.DecorGrand]: 'Gran monumento',
   },
 };
 
@@ -272,7 +288,16 @@ export function tResourceName(res: ResourceType, locale: Locale = i18n.getLocale
   return RESOURCE_NAMES[locale][res] ?? resourceName(res);
 }
 
-export function tBuildingName(kind: BuildingType, locale: Locale = i18n.getLocale()): string {
+export function tBuildingName(
+  kind: BuildingType,
+  locale: Locale = i18n.getLocale(),
+  nation?: PlayableNation,
+): string {
+  const decorTier = buildingTypeToDecorationTier(kind);
+  if (decorTier) {
+    const spec = getDecorationSpec(nation ?? 'romans', decorTier);
+    return spec.names[locale] ?? spec.names.en;
+  }
   if (locale === 'en') return buildingName(kind);
   return BUILDING_NAMES[locale][kind] ?? buildingName(kind);
 }

@@ -125,6 +125,63 @@ describe('buildCost', () => {
       expect(hasPlanks).toBe(true);
     }
   });
+
+  test('decoration buildings cost Planks + Stone + Gold and map cleanly to tiers', () => {
+    const {
+      isDecorationBuilding,
+      decorationCombatBonusForBuilding,
+      decorationTierToBuildingType,
+      buildingTypeToDecorationTier,
+    } = require('../types');
+
+    expect(decorationTierToBuildingType('small')).toBe(BuildingType.DecorSmall);
+    expect(decorationTierToBuildingType('medium')).toBe(BuildingType.DecorMedium);
+    expect(decorationTierToBuildingType('grand')).toBe(BuildingType.DecorGrand);
+
+    expect(buildingTypeToDecorationTier(BuildingType.DecorSmall)).toBe('small');
+    expect(buildingTypeToDecorationTier(BuildingType.DecorMedium)).toBe('medium');
+    expect(buildingTypeToDecorationTier(BuildingType.DecorGrand)).toBe('grand');
+    expect(buildingTypeToDecorationTier(BuildingType.Woodcutter)).toBeNull();
+
+    for (const [kind, bonus, expectedCost] of [
+      [
+        BuildingType.DecorSmall,
+        1,
+        [
+          { resource: ResourceType.Planks, amount: 1 },
+          { resource: ResourceType.Stone, amount: 1 },
+          { resource: ResourceType.Gold, amount: 1 },
+        ],
+      ],
+      [
+        BuildingType.DecorMedium,
+        2,
+        [
+          { resource: ResourceType.Planks, amount: 2 },
+          { resource: ResourceType.Stone, amount: 3 },
+          { resource: ResourceType.Gold, amount: 2 },
+        ],
+      ],
+      [
+        BuildingType.DecorGrand,
+        3,
+        [
+          { resource: ResourceType.Planks, amount: 3 },
+          { resource: ResourceType.Stone, amount: 5 },
+          { resource: ResourceType.Gold, amount: 3 },
+        ],
+      ],
+    ] as const) {
+      expect(isDecorationBuilding(kind)).toBe(true);
+      expect(decorationCombatBonusForBuilding(kind)).toBe(bonus);
+      expect(buildCost(kind)).toEqual(expectedCost);
+      expect(requiresSettler(kind)).toBe(false);
+      expect(maxSettlers(kind)).toBe(0);
+      expect(buildingCategory(kind)).toBe(BuildingCategory.Economic);
+      expect(buildTime(kind)).toBeGreaterThanOrEqual(20);
+    }
+    expect(isDecorationBuilding(BuildingType.Woodcutter)).toBe(false);
+  });
 });
 
 describe('buildingInputs / buildingOutputs', () => {

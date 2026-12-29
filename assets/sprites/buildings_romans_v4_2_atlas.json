@@ -1,8 +1,104 @@
 {
   "frames": {
-    "romans_forester_build_2": {
+    "romans_fisherman_build_2": {
       "frame": {
         "x": 8,
+        "y": 8,
+        "w": 298,
+        "h": 178
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 14,
+        "y": 115,
+        "w": 298,
+        "h": 178
+      },
+      "sourceSize": {
+        "w": 318,
+        "h": 303
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.78
+      }
+    },
+    "romans_mill_blades_0": {
+      "frame": {
+        "x": 314,
+        "y": 8,
+        "w": 148,
+        "h": 178
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 64,
+        "y": 49,
+        "w": 148,
+        "h": 178
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 276
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "romans_mill_blades_4": {
+      "frame": {
+        "x": 470,
+        "y": 8,
+        "w": 148,
+        "h": 178
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 64,
+        "y": 49,
+        "w": 148,
+        "h": 178
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 276
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "romans_woodcutter_build_2": {
+      "frame": {
+        "x": 626,
+        "y": 8,
+        "w": 297,
+        "h": 177
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 15,
+        "y": 115,
+        "w": 297,
+        "h": 177
+      },
+      "sourceSize": {
+        "w": 318,
+        "h": 303
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.78
+      }
+    },
+    "romans_forester_build_2": {
+      "frame": {
+        "x": 931,
         "y": 8,
         "w": 297,
         "h": 176
@@ -26,7 +122,7 @@
     },
     "romans_mine_build_2": {
       "frame": {
-        "x": 313,
+        "x": 1236,
         "y": 8,
         "w": 281,
         "h": 160
@@ -48,10 +144,58 @@
         "y": 0.78
       }
     },
+    "romans_decor_small": {
+      "frame": {
+        "x": 1525,
+        "y": 8,
+        "w": 192,
+        "h": 159
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 9,
+        "y": 39,
+        "w": 192,
+        "h": 159
+      },
+      "sourceSize": {
+        "w": 204,
+        "h": 216
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.78
+      }
+    },
+    "romans_decor_small_build_3": {
+      "frame": {
+        "x": 1725,
+        "y": 8,
+        "w": 193,
+        "h": 159
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 8,
+        "y": 47,
+        "w": 193,
+        "h": 159
+      },
+      "sourceSize": {
+        "w": 204,
+        "h": 216
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.78
+      }
+    },
     "romans_farm_build_1": {
       "frame": {
-        "x": 602,
-        "y": 8,
+        "x": 8,
+        "y": 194,
         "w": 321,
         "h": 159
       },
@@ -74,8 +218,8 @@
     },
     "romans_mill_blades_1": {
       "frame": {
-        "x": 931,
-        "y": 8,
+        "x": 337,
+        "y": 194,
         "w": 138,
         "h": 159
       },
@@ -98,8 +242,8 @@
     },
     "romans_mill_blades_5": {
       "frame": {
-        "x": 1077,
-        "y": 8,
+        "x": 483,
+        "y": 194,
         "w": 138,
         "h": 159
       },
@@ -122,8 +266,8 @@
     },
     "romans_barracks_build_1": {
       "frame": {
-        "x": 1223,
-        "y": 8,
+        "x": 629,
+        "y": 194,
         "w": 315,
         "h": 156
       },
@@ -146,8 +290,8 @@
     },
     "romans_sawmill_build_1": {
       "frame": {
-        "x": 1546,
-        "y": 8,
+        "x": 952,
+        "y": 194,
         "w": 315,
         "h": 155
       },
@@ -170,8 +314,8 @@
     },
     "romans_storage_build_1": {
       "frame": {
-        "x": 8,
-        "y": 192,
+        "x": 1275,
+        "y": 194,
         "w": 311,
         "h": 153
       },
@@ -194,8 +338,8 @@
     },
     "romans_brewery_build_1": {
       "frame": {
-        "x": 327,
-        "y": 192,
+        "x": 1594,
+        "y": 194,
         "w": 307,
         "h": 152
       },
@@ -218,8 +362,8 @@
     },
     "romans_ranch_build_1": {
       "frame": {
-        "x": 642,
-        "y": 192,
+        "x": 8,
+        "y": 361,
         "w": 307,
         "h": 152
       },
@@ -242,8 +386,8 @@
     },
     "romans_smelter_build_1": {
       "frame": {
-        "x": 957,
-        "y": 192,
+        "x": 323,
+        "y": 361,
         "w": 307,
         "h": 152
       },
@@ -266,8 +410,8 @@
     },
     "romans_weaponsmith_build_1": {
       "frame": {
-        "x": 1272,
-        "y": 192,
+        "x": 638,
+        "y": 361,
         "w": 307,
         "h": 152
       },
@@ -290,8 +434,8 @@
     },
     "romans_winery_build_1": {
       "frame": {
-        "x": 1587,
-        "y": 192,
+        "x": 953,
+        "y": 361,
         "w": 307,
         "h": 152
       },
@@ -314,8 +458,8 @@
     },
     "romans_vineyard_build_1": {
       "frame": {
-        "x": 8,
-        "y": 353,
+        "x": 1268,
+        "y": 361,
         "w": 305,
         "h": 151
       },
@@ -338,8 +482,8 @@
     },
     "romans_bakery_build_1": {
       "frame": {
-        "x": 321,
-        "y": 353,
+        "x": 1581,
+        "y": 361,
         "w": 305,
         "h": 150
       },
@@ -362,8 +506,8 @@
     },
     "romans_butcher_build_1": {
       "frame": {
-        "x": 634,
-        "y": 353,
+        "x": 8,
+        "y": 521,
         "w": 303,
         "h": 150
       },
@@ -386,8 +530,8 @@
     },
     "romans_toolsmith_build_1": {
       "frame": {
-        "x": 945,
-        "y": 353,
+        "x": 319,
+        "y": 521,
         "w": 303,
         "h": 150
       },
@@ -410,8 +554,8 @@
     },
     "romans_residence_m_build_1": {
       "frame": {
-        "x": 1256,
-        "y": 353,
+        "x": 630,
+        "y": 521,
         "w": 302,
         "h": 149
       },
@@ -434,8 +578,8 @@
     },
     "romans_mill_build_1": {
       "frame": {
-        "x": 1566,
-        "y": 353,
+        "x": 940,
+        "y": 521,
         "w": 300,
         "h": 148
       },
@@ -458,8 +602,8 @@
     },
     "romans_stonecutter_build_1": {
       "frame": {
-        "x": 8,
-        "y": 512,
+        "x": 1248,
+        "y": 521,
         "w": 293,
         "h": 147
       },
@@ -482,8 +626,8 @@
     },
     "romans_healer_build_1": {
       "frame": {
-        "x": 309,
-        "y": 512,
+        "x": 1549,
+        "y": 521,
         "w": 289,
         "h": 144
       },
@@ -506,8 +650,8 @@
     },
     "romans_residence_s_build_1": {
       "frame": {
-        "x": 606,
-        "y": 512,
+        "x": 8,
+        "y": 679,
         "w": 289,
         "h": 144
       },
@@ -530,8 +674,8 @@
     },
     "romans_waterworks_build_1": {
       "frame": {
-        "x": 903,
-        "y": 512,
+        "x": 305,
+        "y": 679,
         "w": 289,
         "h": 144
       },
@@ -554,8 +698,8 @@
     },
     "romans_fisherman_build_1": {
       "frame": {
-        "x": 1200,
-        "y": 512,
+        "x": 602,
+        "y": 679,
         "w": 285,
         "h": 141
       },
@@ -576,10 +720,34 @@
         "y": 0.78
       }
     },
+    "romans_decor_grand_build_1": {
+      "frame": {
+        "x": 895,
+        "y": 679,
+        "w": 274,
+        "h": 140
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 17,
+        "y": 154,
+        "w": 274,
+        "h": 140
+      },
+      "sourceSize": {
+        "w": 300,
+        "h": 306
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.78
+      }
+    },
     "romans_tower_build_1": {
       "frame": {
-        "x": 1493,
-        "y": 512,
+        "x": 1177,
+        "y": 679,
         "w": 281,
         "h": 140
       },
@@ -602,8 +770,8 @@
     },
     "romans_woodcutter_build_1": {
       "frame": {
-        "x": 8,
-        "y": 667,
+        "x": 1466,
+        "y": 679,
         "w": 280,
         "h": 139
       },
@@ -626,8 +794,8 @@
     },
     "romans_forester_build_1": {
       "frame": {
-        "x": 296,
-        "y": 667,
+        "x": 1754,
+        "y": 679,
         "w": 277,
         "h": 138
       },
@@ -650,8 +818,8 @@
     },
     "romans_mine_build_1": {
       "frame": {
-        "x": 581,
-        "y": 667,
+        "x": 8,
+        "y": 831,
         "w": 250,
         "h": 133
       },
@@ -672,34 +840,82 @@
         "y": 0.78
       }
     },
-    "romans_decor_small": {
+    "romans_decor_small_build_2": {
       "frame": {
-        "x": 839,
-        "y": 667,
-        "w": 158,
-        "h": 126
+        "x": 266,
+        "y": 831,
+        "w": 192,
+        "h": 129
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 8,
-        "y": 49,
-        "w": 158,
-        "h": 126
+        "x": 9,
+        "y": 83,
+        "w": 192,
+        "h": 129
       },
       "sourceSize": {
-        "w": 168,
-        "h": 186
+        "w": 204,
+        "h": 216
       },
       "anchor": {
         "x": 0.5,
-        "y": 0.8
+        "y": 0.78
+      }
+    },
+    "romans_decor_medium_build_1": {
+      "frame": {
+        "x": 466,
+        "y": 831,
+        "w": 223,
+        "h": 118
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 10,
+        "y": 145,
+        "w": 223,
+        "h": 118
+      },
+      "sourceSize": {
+        "w": 240,
+        "h": 276
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.78
+      }
+    },
+    "romans_decor_small_build_1": {
+      "frame": {
+        "x": 697,
+        "y": 831,
+        "w": 192,
+        "h": 105
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 7,
+        "y": 106,
+        "w": 192,
+        "h": 105
+      },
+      "sourceSize": {
+        "w": 204,
+        "h": 216
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.78
       }
     },
     "romans_saw_0": {
       "frame": {
-        "x": 1005,
-        "y": 667,
+        "x": 897,
+        "y": 831,
         "w": 44,
         "h": 56
       },
@@ -722,8 +938,8 @@
     },
     "romans_saw_1": {
       "frame": {
-        "x": 1057,
-        "y": 667,
+        "x": 949,
+        "y": 831,
         "w": 44,
         "h": 56
       },
@@ -746,8 +962,8 @@
     },
     "romans_saw_2": {
       "frame": {
-        "x": 1109,
-        "y": 667,
+        "x": 1001,
+        "y": 831,
         "w": 44,
         "h": 56
       },
@@ -770,8 +986,8 @@
     },
     "romans_saw_3": {
       "frame": {
-        "x": 1161,
-        "y": 667,
+        "x": 1053,
+        "y": 831,
         "w": 44,
         "h": 56
       },
@@ -794,8 +1010,8 @@
     },
     "romans_minecart_0": {
       "frame": {
-        "x": 1213,
-        "y": 667,
+        "x": 1105,
+        "y": 831,
         "w": 60,
         "h": 54
       },
@@ -818,8 +1034,8 @@
     },
     "romans_minecart_1": {
       "frame": {
-        "x": 1281,
-        "y": 667,
+        "x": 1173,
+        "y": 831,
         "w": 60,
         "h": 54
       },
@@ -839,6 +1055,198 @@
         "x": 0.5,
         "y": 0.85
       }
+    },
+    "romans_mine_fire_1": {
+      "frame": {
+        "x": 1241,
+        "y": 831,
+        "w": 32,
+        "h": 44
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 47,
+        "y": 26,
+        "w": 32,
+        "h": 44
+      },
+      "sourceSize": {
+        "w": 126,
+        "h": 120
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "romans_mine_fire_0": {
+      "frame": {
+        "x": 1281,
+        "y": 831,
+        "w": 35,
+        "h": 42
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 29,
+        "w": 35,
+        "h": 42
+      },
+      "sourceSize": {
+        "w": 126,
+        "h": 120
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "romans_mine_fire_2": {
+      "frame": {
+        "x": 1324,
+        "y": 831,
+        "w": 36,
+        "h": 41
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 32,
+        "w": 36,
+        "h": 41
+      },
+      "sourceSize": {
+        "w": 126,
+        "h": 120
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "romans_mine_fire_3": {
+      "frame": {
+        "x": 1368,
+        "y": 831,
+        "w": 39,
+        "h": 41
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 44,
+        "y": 33,
+        "w": 39,
+        "h": 41
+      },
+      "sourceSize": {
+        "w": 126,
+        "h": 120
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "romans_bakery_fire_1": {
+      "frame": {
+        "x": 1415,
+        "y": 831,
+        "w": 20,
+        "h": 30
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 32,
+        "y": 20,
+        "w": 20,
+        "h": 30
+      },
+      "sourceSize": {
+        "w": 84,
+        "h": 84
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "romans_bakery_fire_0": {
+      "frame": {
+        "x": 1443,
+        "y": 831,
+        "w": 22,
+        "h": 28
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 31,
+        "y": 23,
+        "w": 22,
+        "h": 28
+      },
+      "sourceSize": {
+        "w": 84,
+        "h": 84
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "romans_bakery_fire_2": {
+      "frame": {
+        "x": 1473,
+        "y": 831,
+        "w": 23,
+        "h": 28
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 31,
+        "y": 24,
+        "w": 23,
+        "h": 28
+      },
+      "sourceSize": {
+        "w": 84,
+        "h": 84
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "romans_bakery_fire_3": {
+      "frame": {
+        "x": 1504,
+        "y": 831,
+        "w": 25,
+        "h": 28
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 29,
+        "y": 24,
+        "w": 25,
+        "h": 28
+      },
+      "sourceSize": {
+        "w": 84,
+        "h": 84
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
     }
   },
   "meta": {
@@ -847,8 +1255,8 @@
     "image": "buildings_romans_v4_2_atlas.webp",
     "format": "RGBA8888",
     "size": {
-      "w": 1904,
-      "h": 816
+      "w": 2040,
+      "h": 972
     },
     "scale": "3"
   }

@@ -77,6 +77,17 @@ const BUILDING_ALIASES: Record<string, BuildingType> = {
   well: BuildingType.Waterworks,
   fishing: BuildingType.Fisherman,
   fisher: BuildingType.Fisherman,
+  decorsmall: BuildingType.DecorSmall,
+  decormedium: BuildingType.DecorMedium,
+  decorgrand: BuildingType.DecorGrand,
+  smallmonument: BuildingType.DecorSmall,
+  mediummonument: BuildingType.DecorMedium,
+  grandmonument: BuildingType.DecorGrand,
+  marblebust: BuildingType.DecorSmall,
+  bust: BuildingType.DecorSmall,
+  romanobelisk: BuildingType.DecorMedium,
+  obelisk: BuildingType.DecorMedium,
+  triumphalarch: BuildingType.DecorGrand,
 };
 
 const BUILDING_MAP: Map<string, BuildingType> = (() => {

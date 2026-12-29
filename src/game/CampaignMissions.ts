@@ -12,7 +12,7 @@
 import { Map as GameMap } from './Map';
 import { GameLoop } from './GameLoop';
 import { BuildingData, Economy, STARTING_TOOLS } from './Economy';
-import { BuildingType, RESOURCE_COUNT, ResourceType, maxHp, maxSettlers } from '../economy/types';
+import { BuildingType, RESOURCE_COUNT, ResourceType, isDecorationBuilding, maxHp, maxSettlers } from '../economy/types';
 import { Terrain, UnitKind, UnitStance } from './types';
 import { EnemyAI, EnemyAIBehaviorOptions } from './EnemyAI';
 import { spawnHQSpecialists } from './HQSpecialists';
@@ -342,6 +342,7 @@ export function isBuildingUnlockedInCampaign(
   state: CampaignRuntimeState | null,
 ): boolean {
   if (!state) return true;
+  if (isDecorationBuilding(kind)) return areDecorationsUnlockedInCampaign(state);
   const mission = CAMPAIGN_MISSIONS[state.missionId];
   if (!mission || !mission.progressiveUnlocks) return true;
   return state.unlockedBuildings.includes(kind);
@@ -358,6 +359,14 @@ export function areDecorationsUnlockedInCampaign(state: CampaignRuntimeState | n
 export function getBuildingUnlockStage(kind: BuildingType, missionId: CampaignMissionId): number {
   const mission = CAMPAIGN_MISSIONS[missionId];
   if (!mission || !mission.progressiveUnlocks) return 1;
+  if (isDecorationBuilding(kind)) {
+    for (const stage of mission.stages) {
+      if (stage.unlocksDecorations) {
+        return stage.stageNumber;
+      }
+    }
+    return mission.stages.length;
+  }
   for (const stage of mission.stages) {
     if (stage.newlyUnlocked.includes(kind)) {
       return stage.stageNumber;

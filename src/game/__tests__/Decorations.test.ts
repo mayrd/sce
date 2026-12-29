@@ -9,9 +9,12 @@ import {
   DecorationManager,
   getDecorationsForNation,
 } from '../Decorations';
+import { executeGameCommand } from '../CommandExecutor';
+import { createRomanSkirmish, PLAYER_ID } from '../SkirmishSetup';
+import { evaluateVictoryCondition } from '../VictoryConditions';
 import { PlayableNation } from '../../app/AssetManifest';
 import { Terrain } from '../types';
-import { ResourceType } from '../../economy/types';
+import { BuildingType, ResourceType } from '../../economy/types';
 
 function makeOwnedGrassMap(size = 20): GameMap {
   const map = new GameMap(size, size);
@@ -72,5 +75,155 @@ describe('Faction Decorations (Zierobjekte)', () => {
     restored.deserialize(mgr.serialize());
     expect(restored.getDecorations()).toHaveLength(1);
     expect(restored.getTotalCombatBonus(1)).toBe(2);
+  });
+
+  it('builds decorations via tryPlaceBuilding, deferred carrier delivery (Planks/Stone/Gold), and builders', () => {
+    const loop = createRomanSkirmish({ width: 64, height: 64 });
+    const castle = loop.economy.buildings.find((b) => b.ownerId === PLAYER_ID && b.kind === BuildingType.Castle)!;
+    const planksBefore = loop.economy.getResource(ResourceType.Planks, PLAYER_ID);
+    const stoneBefore = loop.economy.getResource(ResourceType.Stone, PLAYER_ID);
+    const goldBefore = Math.max(loop.economy.getResource(ResourceType.Gold, PLAYER_ID), 2);
+    loop.economy.resources[ResourceType.Gold] = goldBefore;
+    castle.inputBuffer[ResourceType.Gold] = goldBefore;
+    loop.economy.tick(1.0);
+    const baseStrength = loop.economy.combatStrength;
+
+    // Pick a free grass tile near the Castle
+    let spot: { x: number; y: number } | null = null;
+    for (let dy = 3; dy <= 7 && !spot; dy++) {
+      for (let dx = -4; dx <= 4 && !spot; dx++) {
+        const tx = Math.floor(castle.x) + dx;
+        const ty = Math.floor(castle.y) + dy;
+        const tile = loop.map.get(tx, ty);
+        if (tile && tile.territory === PLAYER_ID && tile.terrain === Terrain.Grass && loop.map.isBuildable(tx, ty)) {
+          const probe = executeGameCommand(loop, PLAYER_ID, {
+            tick: 0,
+            type: 'place_decoration',
+            payload: { tier: 'small', x: tx, y: ty },
+          });
+          if (probe.ok) {
+            spot = { x: tx, y: ty };
+          }
+        }
+      }
+    }
+    expect(spot).not.toBeNull();
+
+    const decorBuilding = loop.economy.getBuildingAt(spot!.x, spot!.y)!;
+    expect(decorBuilding).toBeDefined();
+    expect(decorBuilding.kind).toBe(BuildingType.DecorSmall);
+    expect(decorBuilding.constructionProgress).toBe(0);
+    expect(decorBuilding.constructionDeferredPayment).toBe(true);
+    expect(loop.constructionManager.sites.has(decorBuilding.index)).toBe(true);
+
+    // Deferred payment: zero resources deducted up front
+    expect(loop.economy.getResource(ResourceType.Planks, PLAYER_ID)).toBe(planksBefore);
+    expect(loop.economy.getResource(ResourceType.Stone, PLAYER_ID)).toBe(stoneBefore);
+    expect(loop.economy.getResource(ResourceType.Gold, PLAYER_ID)).toBe(goldBefore);
+
+    // Incomplete decoration grants 0 combat bonus and 0 monument victory progress
+    loop.economy.tick(1.0);
+    expect(loop.economy.combatStrength).toBe(baseStrength);
+    expect(evaluateVictoryCondition('monument', loop, 'en').snapshot.progress).toBe('0/5');
+
+    // Run simulation until carriers deliver Planks + Stone + Gold and a builder finishes the monument
+    for (let i = 0; i < 600 && decorBuilding.constructionProgress < 1.0; i++) {
+      loop.update(0.4);
+    }
+    expect(decorBuilding.constructionProgress).toBe(1.0);
+    expect(loop.constructionManager.sites.has(decorBuilding.index)).toBe(false);
+    expect(loop.economy.getResource(ResourceType.Planks, PLAYER_ID)).toBe(planksBefore - 1);
+    expect(loop.economy.getResource(ResourceType.Stone, PLAYER_ID)).toBe(stoneBefore - 1);
+    expect(loop.economy.getResource(ResourceType.Gold, PLAYER_ID)).toBe(goldBefore - 1);
+
+    // Completed monument boosts combatStrength by +1 and counts toward Monument Victory
+    loop.economy.tick(1.0);
+    expect(loop.economy.combatStrength).toBe(baseStrength + 1);
+    expect(evaluateVictoryCondition('monument', loop, 'en').snapshot.progress).toBe('1/5');
+
+    // Demolishing removes combat bonus and refunds floor(cost * 0.5)
+    const demo = loop.economy.demolishBuilding(decorBuilding.index);
+    expect(demo.ok).toBe(true);
+    loop.economy.tick(1.0);
+    expect(loop.economy.combatStrength).toBe(baseStrength);
+  });
+
+  it('places medium and grand monuments via place_building and migrates legacy saved decorations', () => {
+    const loop = createRomanSkirmish({ width: 64, height: 64 });
+    const castle = loop.economy.buildings.find((b) => b.ownerId === PLAYER_ID && b.kind === BuildingType.Castle)!;
+    let placedGrand = false;
+    for (let dy = 3; dy <= 8 && !placedGrand; dy++) {
+      for (let dx = -5; dx <= 5 && !placedGrand; dx++) {
+        const tx = Math.floor(castle.x) + dx;
+        const ty = Math.floor(castle.y) + dy;
+        const res = executeGameCommand(loop, PLAYER_ID, {
+          tick: 0,
+          type: 'place_building',
+          payload: { kind: BuildingType.DecorGrand, x: tx, y: ty },
+        });
+        if (res.ok) {
+          placedGrand = true;
+          const b = loop.economy.getBuilding(Number(res.data!.buildingIndex))!;
+          expect(b.kind).toBe(BuildingType.DecorGrand);
+          expect(b.constructionProgress).toBe(0);
+          expect(loop.constructionManager.sites.get(b.index)?.requiredMaterials).toEqual([
+            { resource: ResourceType.Planks, amount: 3 },
+            { resource: ResourceType.Stone, amount: 5 },
+            { resource: ResourceType.Gold, amount: 3 },
+          ]);
+        }
+      }
+    }
+    expect(placedGrand).toBe(true);
+
+    // Verify legacy save migration converts DecorationManager items to completed BuildingData without double-counting
+    const { SaveManager } = require('../../core/SaveManager');
+    const prevLS = (globalThis as { localStorage?: Storage }).localStorage;
+    const store = new Map<string, string>();
+    (globalThis as { localStorage?: Storage }).localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+      clear: () => { store.clear(); },
+      key: (i: number) => Array.from(store.keys())[i] ?? null,
+      get length() { return store.size; },
+    } as Storage;
+    try {
+      const legacyLoop = createRomanSkirmish({ width: 64, height: 64 });
+      const lc = legacyLoop.economy.buildings.find((b) => b.ownerId === PLAYER_ID && b.kind === BuildingType.Castle)!;
+      legacyLoop.decorations.deserialize({
+        nextId: 2,
+        items: [
+          {
+            id: 1,
+            tier: 'medium',
+            nation: 'romans',
+            x: Math.floor(lc.x) + 5,
+            y: Math.floor(lc.y) + 5,
+            ownerId: PLAYER_ID,
+            combatBonus: 2,
+          },
+        ],
+      });
+      expect(legacyLoop.save(0, 'romans')).toBe(true);
+      const saveData = SaveManager.load(0)!;
+      const restored = createRomanSkirmish({ width: 64, height: 64 });
+      restored.applySaveData(saveData);
+      expect(restored.decorations.getDecorations()).toHaveLength(0);
+      const migrated = restored.economy.getBuildingAt(Math.floor(lc.x) + 5, Math.floor(lc.y) + 5)!;
+      expect(migrated).toBeDefined();
+      expect(migrated.kind).toBe(BuildingType.DecorMedium);
+      expect(migrated.constructionProgress).toBe(1.0);
+      expect(evaluateVictoryCondition('monument', restored, 'en').snapshot.progress).toBe('1/5');
+      restored.economy.tick(1.0);
+      expect(restored.economy.decorationCombatBonus).toBe(0);
+      expect(restored.economy.combatStrength).toBeGreaterThanOrEqual(2);
+    } finally {
+      if (prevLS === undefined) {
+        delete (globalThis as { localStorage?: Storage }).localStorage;
+      } else {
+        (globalThis as { localStorage?: Storage }).localStorage = prevLS;
+      }
+    }
   });
 });

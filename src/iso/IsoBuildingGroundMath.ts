@@ -222,6 +222,12 @@ export function computeBuildingGroundBlend(
     baseScale = 0.96;
   } else if (kind === BuildingType.GuardTower) {
     baseScale = 0.82;
+  } else if (kind === BuildingType.DecorSmall) {
+    baseScale = 0.62;
+  } else if (kind === BuildingType.DecorMedium) {
+    baseScale = 0.72;
+  } else if (kind === BuildingType.DecorGrand) {
+    baseScale = 0.86;
   } else {
     baseScale = 0.88;
   }

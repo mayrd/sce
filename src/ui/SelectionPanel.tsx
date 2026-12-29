@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import { GameStore, GameStoreState } from '../app/GameStore';
-import { BuildingType, ResourceType } from '../economy/types';
+import {
+  BuildingType,
+  ResourceType,
+  decorationCombatBonusForBuilding,
+  isDecorationBuilding,
+} from '../economy/types';
 import { hasOutdoorWorkArea } from '../game/BuildCapabilities';
 import { mineKindForMineral } from '../game/GeologistSystem';
 import { buildingHousingCapacity, isResidenceBuilding } from '../game/HousingSystem';
@@ -58,6 +63,8 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
   if (b) {
     const isOwn = b.ownerId === state.localPlayerId;
     const isComplete = b.constructionProgress >= 1.0;
+    const isDecor = isDecorationBuilding(b.kind);
+    const decorBonus = decorationCombatBonusForBuilding(b.kind);
     const hasWorkArea = isOwn && isComplete && hasOutdoorWorkArea(b.kind);
     const isBarracks = isOwn && isComplete && b.kind === BuildingType.Barracks;
     const isCastle = isOwn && isComplete && b.kind === BuildingType.Castle;
@@ -87,12 +94,16 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
               nation={b.visualNation ?? state.nation}
               size={26}
             />
-            <strong class="m-sheet-title">{tBuildingName(b.kind, locale)}</strong>
+            <strong class="m-sheet-title">
+              {tBuildingName(b.kind, locale, b.visualNation ?? state.nation)}
+            </strong>
             <span class="m-status-pill">
               {isComplete
-                ? isMilitaryHeader
-                  ? `🛡 ${b.garrisonCount}/${b.garrisonCap}`
-                  : prodStateLabel ?? tBuildingStatus(b.status, locale)
+                ? isDecor
+                  ? `+${decorBonus}% ⚔️`
+                  : isMilitaryHeader
+                    ? `🛡 ${b.garrisonCount}/${b.garrisonCap}`
+                    : prodStateLabel ?? tBuildingStatus(b.status, locale)
                 : b.isPaused
                   ? `⏸ ${t('m.sel.buildPausedPct', { pct: Math.round(b.constructionProgress * 100) })}`
                   : t('m.sel.buildingPct', { pct: Math.round(b.constructionProgress * 100) })}
@@ -771,20 +782,22 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
 
         {isOwn && (
           <div class="m-action-row">
-            <button
-              type="button"
-              class={`m-action-btn ${!isComplete && b.isPaused ? 'primary' : ''}`}
-              data-testid="btn-toggle-building-pause"
-              onClick={() => store.commands.toggleSelectedBuildingPause()}
-            >
-              {isComplete
-                ? b.isPaused
-                  ? `▶ ${t('m.sel.resume')}`
-                  : `⏸ ${t('m.sel.pause')}`
-                : b.isPaused
-                  ? `▶ ${t('m.sel.resumeBuild')}`
-                  : `⏸ ${t('m.sel.pauseBuild')}`}
-            </button>
+            {!(isComplete && isDecor) && (
+              <button
+                type="button"
+                class={`m-action-btn ${!isComplete && b.isPaused ? 'primary' : ''}`}
+                data-testid="btn-toggle-building-pause"
+                onClick={() => store.commands.toggleSelectedBuildingPause()}
+              >
+                {isComplete
+                  ? b.isPaused
+                    ? `▶ ${t('m.sel.resume')}`
+                    : `⏸ ${t('m.sel.pause')}`
+                  : b.isPaused
+                    ? `▶ ${t('m.sel.resumeBuild')}`
+                    : `⏸ ${t('m.sel.pauseBuild')}`}
+              </button>
+            )}
             {hasWorkArea && (
               <button
                 type="button"
