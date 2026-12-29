@@ -5,7 +5,7 @@
  * Fully migrated from engine/src/units.rs
  */
 
-import { Unit } from './Unit';
+import { Unit, isCombatImmuneSpecialist } from './Unit';
 import { Terrain, UnitKind, UnitState, UnitStance } from './types';
 import { Map as GameMap } from './Map';
 import { Pathfinder, Path } from './Pathfinder';
@@ -298,7 +298,15 @@ export class UnitManager {
   attackUnit(attackerId: number, targetId: number): boolean {
     const attacker = this.getUnit(attackerId);
     const target = this.getUnit(targetId);
-    if (!attacker || !target || !attacker.canFight() || !target.isAlive()) return false;
+    if (
+      !attacker ||
+      !target ||
+      !attacker.canFight() ||
+      !target.isAlive() ||
+      isCombatImmuneSpecialist(target.kind)
+    ) {
+      return false;
+    }
 
     attacker.attackTargetId = targetId;
     attacker.state = UnitState.Fighting;
@@ -550,8 +558,10 @@ export class UnitManager {
       // Handle combat
       if (unit.attackTargetId !== null) {
         const target = this.getUnit(unit.attackTargetId);
-        if (!target || !target.isAlive()) {
+        if (!target || !target.isAlive() || isCombatImmuneSpecialist(target.kind)) {
           unit.attackTargetId = null;
+          unit.projectileTargetX = null;
+          unit.projectileTargetY = null;
           unit.state = UnitState.Idle;
           continue;
         }
@@ -738,6 +748,7 @@ export class UnitManager {
           !cur ||
           !cur.isAlive() ||
           cur.isGarrisoned() ||
+          isCombatImmuneSpecialist(cur.kind) ||
           !isHostile(unit.ownerId, cur.ownerId) ||
           curDist > searchRadius
         ) {

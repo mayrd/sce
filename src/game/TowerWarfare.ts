@@ -19,7 +19,7 @@ import {
   computeDeterministicRoll,
   computeSoldierHitDamage,
 } from './SoldierRanks';
-import type { Unit } from './Unit';
+import { isCombatImmuneSpecialist, type Unit } from './Unit';
 import type { UnitManager } from './UnitManager';
 import { UnitKind, UnitStance, UnitState } from './types';
 import { getBuildingFootprintRadius } from './BuildCapabilities';
@@ -1828,7 +1828,14 @@ export function tickTowerArcherFire(
       let bestScore = -1;
 
       for (const other of alive) {
-        if (other.isGarrisoned() || !diplomacy.isHostile(b.ownerId, other.ownerId)) continue;
+        if (
+          other.isGarrisoned() ||
+          other.isInsideBuilding ||
+          isCombatImmuneSpecialist(other.kind) ||
+          !diplomacy.isHostile(b.ownerId, other.ownerId)
+        ) {
+          continue;
+        }
         const dist = Math.hypot(other.x - b.x, other.y - b.y);
         if (dist > range) continue;
         const assaultingBonus = other.assaultTargetBuildingIndex === b.index ? 2.0 : 0;
@@ -1864,6 +1871,8 @@ export function tickTowerArcherFire(
           : alive.find(
               (o) =>
                 !o.isGarrisoned() &&
+                !o.isInsideBuilding &&
+                !isCombatImmuneSpecialist(o.kind) &&
                 diplomacy.isHostile(b.ownerId, o.ownerId) &&
                 Math.hypot(o.x - b.x, o.y - b.y) <= range,
             ) ?? null;

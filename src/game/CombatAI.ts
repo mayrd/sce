@@ -5,6 +5,7 @@
  * Fully migrated from engine/src/combat.rs
  */
 
+import { isCombatImmuneSpecialist } from './Unit';
 import { UnitManager } from './UnitManager';
 import { UnitKind, UnitStance } from './types';
 
@@ -24,10 +25,13 @@ export class CombatAI {
       if (unit.assaultTargetBuildingIndex !== null && unit.attackTargetId === null) continue;
       if (unit.isReturningToGarrison && unit.attackTargetId === null) continue;
 
-      // Clear target immediately if diplomacy turned non-hostile (e.g. Ceasefire / Peace)
+      // Clear target immediately if diplomacy turned non-hostile (e.g. Ceasefire / Peace) or target is immune
       if (unit.attackTargetId !== null) {
         const curTarget = this.unitManager.getUnit(unit.attackTargetId);
-        if (curTarget && !this.isHostile(unit.ownerId, curTarget.ownerId)) {
+        if (
+          curTarget &&
+          (isCombatImmuneSpecialist(curTarget.kind) || !this.isHostile(unit.ownerId, curTarget.ownerId))
+        ) {
           unit.attackTargetId = null;
           unit.projectileTargetX = null;
           unit.projectileTargetY = null;

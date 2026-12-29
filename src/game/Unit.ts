@@ -24,6 +24,11 @@ export interface UnitStats {
   canFight: boolean;
 }
 
+/** Settlers II rule: Geologists and Scouts are peaceful specialists immune to enemy combat. */
+export function isCombatImmuneSpecialist(kind: UnitKind): boolean {
+  return kind === UnitKind.Geologist || kind === UnitKind.Scout;
+}
+
 const UNIT_STATS: Record<UnitKind, UnitStats> = {
   [UnitKind.Settler]: {
     maxHp: 100,
