@@ -190,6 +190,8 @@ def build_roman_building(
     m_thatch = mats.textured("thatch", uv_scale=1.10, bump_strength=0.75, use_uv=True, macro_var=0.08)
     m_iron = mats.textured("iron", uv_scale=1.60, metallic=0.82, bump_strength=0.35, use_uv=True)
     m_canvas = mats.textured("canvas", uv_scale=1.40, bump_strength=0.25, use_uv=True)
+    m_burlap = mats.textured("burlap", uv_scale=2.20, bump_strength=0.72, use_uv=True, weather_z=0.18, macro_var=0.10)
+    m_rope = mats.solid("rope_twine", (0.36, 0.23, 0.11), roughness=0.92, noise_var=0.10)
     m_yard_rural = mats.yard_organic("cobble", style="rural")
     m_yard_town = mats.yard_organic("cobble", style="town")
 
@@ -228,6 +230,7 @@ def build_roman_building(
     m_dict = {
         "roof": m_roof, "plaster": m_plaster, "stone": m_stone, "timber": m_timber,
         "planks": m_planks, "thatch": m_thatch, "iron": m_iron, "canvas": m_canvas,
+        "burlap": m_burlap, "rope": m_rope,
         "yard_rural": m_yard_rural, "yard_town": m_yard_town, "brick": m_brick,
         "dark": m_dark, "win": m_win, "fire": m_fire, "fol": m_fol,
         "fol_dark": m_fol_dark, "fol_light": m_fol_light, "cut_wood": m_cut_wood,
@@ -267,7 +270,7 @@ def build_roman_building(
     elif arch == "farm":
         _build_farm(col, w, d, wh, rh, ov, sockets, m_yard_rural, m_stone, m_plaster, m_roof, m_timber, m_planks, m_thatch, m_brick, m_iron, m_dark, m_win, m_fol_dark)
     elif arch == "mill":
-        _build_mill(col, w, d, wh, rh, p, sockets, m_yard_town, m_stone, m_plaster, m_roof, m_timber, m_planks, m_canvas, m_iron, m_dark, m_win, m_fol_dark)
+        _build_mill(col, w, d, wh, rh, p, sockets, m_yard_town, m_stone, m_plaster, m_roof, m_timber, m_planks, m_burlap, m_rope, m_iron, m_dark, m_win, m_fol_dark)
     elif arch == "bakery":
         _build_bakery(col, w, d, wh, rh, ov, sockets, m_yard_town, m_stone, m_plaster, m_roof, m_timber, m_planks, m_brick, m_canvas, m_iron, m_dark, m_win, m_fire, m_fol_dark)
     elif arch == "tower":
@@ -603,7 +606,7 @@ def _build_farm(col, w, d, wh, rh, ov, sockets, m_yard, m_stone, m_plaster, m_ro
     sockets["windows"].append({"world": (-0.38, 0.06 - d * 0.41, 0.14 + wh * 0.58), "scale": 0.42})
 
 
-def _build_mill(col, w, d, wh, rh, p, sockets, m_yard, m_stone, m_plaster, m_roof, m_timber, m_planks, m_canvas, m_iron, m_dark, m_win, m_fol_dark):
+def _build_mill(col, w, d, wh, rh, p, sockets, m_yard, m_stone, m_plaster, m_roof, m_timber, m_planks, m_burlap, m_rope, m_iron, m_dark, m_win, m_fol_dark):
     add_organic_yard(col, w + 0.48, d + 0.46, m_yard, m_stone, m_fol_dark, style="town", seed=7)
     rb = float(p.get("towerRadiusBottom", 0.42))
     rt = float(p.get("towerRadiusTop", 0.25))
@@ -630,7 +633,7 @@ def _build_mill(col, w, d, wh, rh, p, sockets, m_yard, m_stone, m_plaster, m_roo
     add_window(col, "Win_SE", (rb * 0.72, 0.0, 0.20 + wh * 0.62), "se", m_timber, m_win, m_planks, w=0.13, h=0.15)
     sockets["windows"].append({"world": (rb * 0.72, 0.0, 0.20 + wh * 0.62), "scale": 0.38})
 
-    add_flour_sacks(col, "Sacks", (0.44, -0.32, 0.036), m_canvas)
+    add_flour_sacks(col, "Sacks", (0.44, -0.32, 0.036), m_burlap, m_rope)
     add_barrel(col, "Barrel", (-0.42, 0.22, 0.036), m_planks, m_iron, 0.95)
 
 

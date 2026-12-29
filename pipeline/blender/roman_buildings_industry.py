@@ -335,7 +335,7 @@ def build_storage(col, w, d, wh, rh, ov, sockets: Dict[str, Any], m: Dict[str, A
     # Front loading deck cargo: crates, barrels, flour sacks & amphorae
     add_box(col, "Crate0", (0.18, 0.18, 0.16), (-0.42, -0.46, 0.22), m["planks"], bevel=0.008)
     add_box(col, "Crate1", (0.15, 0.15, 0.14), (-0.40, -0.46, 0.36), m["timber"], rot=(0.0, 0.0, math.radians(14.0)), bevel=0.007)
-    add_flour_sacks(col, "Sacks", (0.04, -0.48, 0.14), m["canvas"])
+    add_flour_sacks(col, "Sacks", (0.04, -0.48, 0.14), m["burlap"], m["rope"])
     add_barrel(col, "Barrel0", (0.42, -0.44, 0.14), m["planks"], m["iron"], 0.92)
     add_amphora_cluster(col, "Amps", (0.26, -0.52, 0.14), m["roof"], m["brick"])
 

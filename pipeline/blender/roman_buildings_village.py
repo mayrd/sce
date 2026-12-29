@@ -149,7 +149,7 @@ def build_brewery(col, w, d, wh, rh, ov, sockets: Dict[str, Any], m: Dict[str, A
 
     add_barrel(col, "Cask0", (0.34, -0.44, 0.036), m["planks"], m["iron"], 1.05)
     add_barrel(col, "Cask1", (0.16, -0.50, 0.036), m["planks"], m["iron"], 0.92)
-    add_flour_sacks(col, "Grain", (0.46, -0.26, 0.036), m["canvas"])
+    add_flour_sacks(col, "Grain", (0.46, -0.26, 0.036), m["burlap"], m["rope"])
     add_arched_door(col, "Door", (0.08, 0.06 - d * 0.41, 0.05), "sw", m["stone"], m["planks"], m["iron"], m["dark"], w=0.22, h=0.35)
     sockets["door"] = make_door_socket((0.08, 0.06 - d * 0.41, 0.05), "sw", 0.22, 0.35, "door")
     add_window(col, "Win_SE", (-0.04 + w * 0.42, 0.06, 0.13 + wh * 0.76), "se", m["timber"], m["win"], w=0.14, h=0.15)

@@ -11,6 +11,7 @@
     "thatch": "thatch_golden",
     "iron": "iron_forged",
     "canvas": "cloth_canvas_sail",
+    "burlap": "cloth_burlap_sack",
     "tunic": "cloth_player_tunic",
     "rock": "roman_rock_cliff"
   },

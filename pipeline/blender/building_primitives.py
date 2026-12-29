@@ -1217,11 +1217,148 @@ def add_hay_bale(col, name, loc, thatch_mat, scale=1.0):
     add_cyl(col, name, 0.11 * scale, 0.11 * scale, 0.22 * scale, (x, y, z + 0.11 * scale), thatch_mat, verts=12, rot=(math.pi * 0.5, 0.0, 0.2))
 
 
-def add_flour_sacks(col, name, loc, canvas_mat):
+def _add_burlap_sack(
+    col,
+    name: str,
+    loc: Tuple[float, float, float],
+    radius: float,
+    height: float,
+    sack_mat: bpy.types.Material,
+    tie_mat: Optional[bpy.types.Material] = None,
+    rot: Tuple[float, float, float] = (0.0, 0.0, 0.0),
+    seed: float = 0.0,
+    lying: bool = False,
+) -> None:
+    """Sculpted tied burlap/jute grain sack with flat base, cinched neck, ruffled top cuff, and twine band."""
+    from mathutils import Euler, Vector
+
+    segs = 14
+    t_steps = (
+        [0.0, 0.06, 0.16, 0.30, 0.46, 0.60, 0.69, 0.77, 0.84, 0.94, 1.0]
+        if not lying
+        else [0.0, 0.08, 0.22, 0.40, 0.56, 0.70, 0.80, 0.88, 0.96, 1.0]
+    )
+    bm = bmesh.new()
+    rings = []
+    z_offset = -height * 0.5 if lying else 0.0
+
+    for t in t_steps:
+        if not lying:
+            if t <= 0.001:
+                base_r = 0.82 * radius
+            elif t < 0.16:
+                u = t / 0.16
+                base_r = radius * (0.82 + 0.24 * math.sin(u * math.pi * 0.5))
+            elif t <= 0.68:
+                u = (t - 0.16) / 0.52
+                base_r = radius * (1.06 - 0.20 * (u ** 1.35))
+            elif t <= 0.80:
+                u = (t - 0.68) / 0.12
+                base_r = radius * (0.86 - 0.46 * math.sin(u * math.pi * 0.5)) if t <= 0.77 else radius * (0.40 + 0.08 * ((t - 0.77) / 0.03))
+            else:
+                u = (t - 0.80) / 0.20
+                base_r = radius * (0.48 + 0.18 * math.sin(min(1.0, u / 0.75) * math.pi * 0.5)) if t < 0.96 else radius * 0.56
+        else:
+            if t <= 0.001:
+                base_r = 0.34 * radius
+            elif t < 0.22:
+                u = t / 0.22
+                base_r = radius * (0.34 + 0.72 * math.sin(u * math.pi * 0.5))
+            elif t <= 0.70:
+                u = (t - 0.22) / 0.48
+                base_r = radius * (1.06 - 0.14 * u)
+            elif t <= 0.82:
+                u = (t - 0.70) / 0.12
+                base_r = radius * (0.92 - 0.52 * (u if t <= 0.80 else 1.0 - (t - 0.80) / 0.04))
+            else:
+                u = (t - 0.82) / 0.18
+                base_r = radius * (0.46 + 0.16 * math.sin(min(1.0, u / 0.72) * math.pi * 0.5)) if t < 0.97 else radius * 0.48
+
+        ring = []
+        z_local = t * height + z_offset
+        if not lying and t >= 0.999:
+            z_local = 0.93 * height + z_offset
+        for i in range(segs):
+            ang = (2.0 * math.pi * i) / segs
+            sq = 1.0 + 0.075 * math.cos(4.0 * ang) if t < 0.72 else 1.0
+            fold = 1.0
+            if 0.14 < t < 0.72:
+                fold = 1.0 + 0.05 * math.sin(5.0 * ang + seed) * math.sin(math.pi * (t - 0.14) / 0.58)
+            elif t > 0.82:
+                fold = 1.0 + 0.13 * math.cos(3.0 * ang + seed)
+            r = base_r * sq * fold
+            vx = math.cos(ang) * r * (1.16 if lying else 1.0)
+            vy = math.sin(ang) * r * (0.74 if lying else 1.0)
+            ring.append(bm.verts.new((vx, vy, z_local)))
+        rings.append(ring)
+
+    for j in range(len(rings) - 1):
+        r0, r1 = rings[j], rings[j + 1]
+        for i in range(segs):
+            ni = (i + 1) % segs
+            bm.faces.new((r0[i], r0[ni], r1[ni], r1[i]))
+
+    bot_c = bm.verts.new((0.0, 0.0, z_offset))
+    top_c = bm.verts.new((0.0, 0.0, (0.91 * height if not lying else 0.96 * height) + z_offset))
+    for i in range(segs):
+        ni = (i + 1) % segs
+        bm.faces.new((bot_c, rings[0][ni], rings[0][i]))
+        bm.faces.new((top_c, rings[-1][i], rings[-1][ni]))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+    _apply_box_uvs(bm, 2.2, 2.2)
+
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    for p in mesh.polygons:
+        p.use_smooth = True
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = loc
+    obj.rotation_euler = rot
+    link_obj(obj, col)
+    set_mat(obj, sack_mat)
+
+    neck_t = 0.80 if lying else 0.77
+    neck_local = Vector((0.0, 0.0, neck_t * height + z_offset))
+    rot_mat = Euler(rot, "XYZ").to_matrix()
+    neck_world = tuple(Vector(loc) + rot_mat @ neck_local)
+    collar_r = 0.45 * radius
+    if lying:
+        bm_c = bmesh.new()
+        bmesh.ops.create_cone(
+            bm_c, cap_ends=True, cap_tris=False, segments=12,
+            radius1=collar_r, radius2=collar_r, depth=0.022,
+        )
+        for v in bm_c.verts:
+            v.co.x *= 1.18
+            v.co.y *= 0.78
+        bm_c.normal_update()
+        cmesh = bpy.data.meshes.new(f"{name}_tie")
+        bm_c.to_mesh(cmesh)
+        bm_c.free()
+        for p in cmesh.polygons:
+            p.use_smooth = True
+        cobj = bpy.data.objects.new(f"{name}_tie", cmesh)
+        cobj.location = neck_world
+        cobj.rotation_euler = rot
+        link_obj(cobj, col)
+        set_mat(cobj, tie_mat or sack_mat)
+    else:
+        add_cyl(
+            col, f"{name}_tie",
+            collar_r * 1.05, collar_r * 1.05, 0.022,
+            neck_world, tie_mat or sack_mat, verts=12, rot=rot,
+        )
+
+
+def add_flour_sacks(col, name, loc, sack_mat, tie_mat=None):
     x, y, z = loc
-    coords = [(0.0, 0.0, 0.09), (0.14, -0.04, 0.085), (0.06, 0.11, 0.085), (0.06, 0.01, 0.22)]
-    for i, (dx, dy, dz) in enumerate(coords):
-        add_sphere(col, f"{name}_{i}", 0.095, (x + dx, y + dy, z + dz), canvas_mat, scale=(0.95, 0.85, 1.15))
+    _add_burlap_sack(col, f"{name}_0", (x - 0.02, y + 0.01, z), 0.090, 0.220, sack_mat, tie_mat, rot=(0.08, -0.06, 0.30), seed=0.4)
+    _add_burlap_sack(col, f"{name}_1", (x + 0.13, y - 0.04, z), 0.086, 0.200, sack_mat, tie_mat, rot=(-0.06, 0.09, 1.40), seed=1.7)
+    _add_burlap_sack(col, f"{name}_2", (x + 0.06, y + 0.11, z), 0.088, 0.215, sack_mat, tie_mat, rot=(0.07, 0.05, 2.50), seed=3.1)
+    _add_burlap_sack(col, f"{name}_3", (x + 0.05, y + 0.01, z + 0.205), 0.078, 0.210, sack_mat, tie_mat, rot=(1.42, 0.18, 0.55), seed=4.6, lying=True)
 
 
 def add_farm_cart(col, name, loc, plank_mat, timber_mat, thatch_mat):
