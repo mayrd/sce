@@ -7,6 +7,7 @@
  */
 
 import { CanvasSource, Texture } from 'pixi.js';
+import { DeferredLruCache } from './DeferredLruCache';
 import type { IsoSpriteBank } from './IsoSpriteBank';
 import {
   evaluateVertexShapeSdf,
@@ -21,7 +22,9 @@ const CENTER_Y = 36;
 const HALF_W = 64;
 const HALF_H = 32;
 const PIXEL_COUNT = FRAME_W * FLAT_H;
-const MAX_CACHE_ENTRIES = 512;
+const MAX_CACHE_ENTRIES = 1536;
+const EVICT_GRACE_FRAMES = 16;
+const DESTROY_DELAY_EPOCHS = 2;
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -31,7 +34,16 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 export class IsoRoundedTileCache {
   private initialized = false;
   private initFailed = false;
-  private cache = new Map<string, Texture>();
+  private cache = new DeferredLruCache<Texture>(
+    {
+      maxEntries: MAX_CACHE_ENTRIES,
+      evictGraceFrames: EVICT_GRACE_FRAMES,
+      destroyDelayEpochs: DESTROY_DELAY_EPOCHS,
+    },
+    (tex) => {
+      if (!tex.destroyed) tex.destroy(true);
+    },
+  );
 
   private waterBufs: Uint8ClampedArray[] = [];
   private deepBufs: Uint8ClampedArray[] = [];
@@ -153,15 +165,23 @@ export class IsoRoundedTileCache {
     return true;
   }
 
+  get size(): number {
+    return this.cache.size;
+  }
+
+  beginFrame(): void {
+    this.cache.beginFrame();
+  }
+
+  endFrame(): void {
+    this.cache.retireOverflow();
+  }
+
+  onPostRender(): void {
+    this.cache.markRenderedAndFlush();
+  }
+
   private storeTexture(key: string, imgData: ImageData): Texture {
-    if (this.cache.size >= MAX_CACHE_ENTRIES) {
-      const firstKey = this.cache.keys().next().value;
-      if (firstKey !== undefined) {
-        const old = this.cache.get(firstKey);
-        this.cache.delete(firstKey);
-        old?.destroy(true);
-      }
-    }
     const canvas = document.createElement('canvas');
     canvas.width = FRAME_W;
     canvas.height = FLAT_H;
@@ -175,15 +195,14 @@ export class IsoRoundedTileCache {
       scaleMode: 'linear',
     });
     const tex = new Texture({ source });
-    this.cache.set(key, tex);
-    return tex;
+    return this.cache.set(key, tex);
   }
 
   getWaterTile(sprites: IsoSpriteBank, spec: VertexShapeSpec, frame: number): Texture {
     const wf = ((frame % 6) + 6) % 6;
     const key = `w:${spec.key}:${wf}`;
     const existing = this.cache.get(key);
-    if (existing) return existing;
+    if (existing && !existing.destroyed && existing.source) return existing;
     if (!this.ensureInitialized(sprites) || !this.sandBuf) {
       return sprites.get(`water_${wf}`);
     }
@@ -261,7 +280,7 @@ export class IsoRoundedTileCache {
     const wf = ((frame % 6) + 6) % 6;
     const key = `d:${spec.key}:${wf}`;
     const existing = this.cache.get(key);
-    if (existing) return existing;
+    if (existing && !existing.destroyed && existing.source) return existing;
     if (!this.ensureInitialized(sprites)) {
       return sprites.get(`deep_water_${wf}`);
     }
@@ -297,7 +316,7 @@ export class IsoRoundedTileCache {
   getBiomeTile(sprites: IsoSpriteBank, prefix: RoundedBiomePrefix, spec: VertexShapeSpec): Texture {
     const key = `${prefix}:${spec.key}`;
     const existing = this.cache.get(key);
-    if (existing) return existing;
+    if (existing && !existing.destroyed && existing.source) return existing;
     if (!this.ensureInitialized(sprites)) {
       return sprites.get(`${prefix}_0`);
     }
@@ -332,10 +351,7 @@ export class IsoRoundedTileCache {
   }
 
   dispose(): void {
-    for (const tex of this.cache.values()) {
-      tex.destroy(true);
-    }
-    this.cache.clear();
+    this.cache.dispose();
     this.waterBufs = [];
     this.deepBufs = [];
     this.sandBuf = null;

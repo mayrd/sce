@@ -244,12 +244,15 @@ export class IsoSpriteBank {
   }
 
   get(key: string): Texture {
-    return this.textures.get(key) ?? Texture.EMPTY;
+    const tex = this.textures.get(key);
+    return tex && !tex.destroyed && tex.source ? tex : Texture.EMPTY;
   }
 
   /** Return preserved legacy painted texture (pre-v4 overlay) for Workbench Before/After views. */
   getLegacy(key: string): Texture {
-    return this.legacyTextures.get(key) ?? this.textures.get(key) ?? Texture.EMPTY;
+    const legacy = this.legacyTextures.get(key);
+    if (legacy && !legacy.destroyed && legacy.source) return legacy;
+    return this.get(key);
   }
 
   has(key: string): boolean {
@@ -550,7 +553,7 @@ export class IsoSpriteBank {
     const cached = this.iconSubTextures.get(cacheKey);
     if (cached) return cached;
     const baseTex = this.iconSheetTextures.get(nation);
-    if (!baseTex) return Texture.EMPTY;
+    if (!baseTex || baseTex.destroyed || !baseTex.source) return Texture.EMPTY;
     const idx = BUILDING_ICON_INDEX[iconId];
     if (!idx) return Texture.EMPTY;
     const tile = BUILDING_ICON_GRID.tileSize;
