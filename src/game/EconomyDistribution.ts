@@ -97,7 +97,7 @@ export class EconomyDistribution {
   constructor() {
     this.rules = DEFAULT_RULES.map((r) => ({ ...r }));
     for (const res of DEFAULT_TARGET_RESOURCES) {
-      this.targetQuantities.set(res, res === ResourceType.Tools ? 8 : 0); // Cap Tools at 8 by default; 0 = unlimited
+      this.targetQuantities.set(res, 0); // 0 = unlimited by default for all resources
     }
   }
 
@@ -116,7 +116,7 @@ export class EconomyDistribution {
     this.rules = DEFAULT_RULES.map((r) => ({ ...r }));
     this.targetQuantities.clear();
     for (const res of DEFAULT_TARGET_RESOURCES) {
-      this.targetQuantities.set(res, res === ResourceType.Tools ? 8 : 0);
+      this.targetQuantities.set(res, 0);
     }
     if (!data || typeof data !== 'object') return;
     if (Array.isArray(data.rules)) {
