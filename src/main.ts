@@ -8,6 +8,7 @@
 import { h, render } from 'preact';
 import { errorHandler } from './core/ErrorHandler';
 import { SaveManager } from './core/SaveManager';
+import { saveShowProductionBarsPreference } from './app/UiPreferences';
 import {
   MultiplayerClient,
   PlayerSlotId,
@@ -468,6 +469,12 @@ store.commands = {
     } else {
       store.showToast(i18n.t(res.enabled ? 'm.toast.wakeLockOn' : 'm.toast.wakeLockOff'));
     }
+  },
+  toggleShowProductionBars: () => {
+    const next = !store.state.showProductionBars;
+    saveShowProductionBarsPreference(next);
+    store.update({ showProductionBars: next });
+    session?.recordUiAction('toggle_production_bars', { enabled: next });
   },
 
   startPlaceBuilding: (kind) => session?.startPlaceBuilding(kind),

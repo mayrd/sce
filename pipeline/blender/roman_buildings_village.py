@@ -26,6 +26,7 @@ from building_primitives import (
     add_timber_frame,
     add_wattle_fence,
     add_window,
+    make_door_socket,
 )
 from roman_props import (
     add_amphora_cluster,
@@ -49,7 +50,7 @@ def build_fisherman(col, w, d, wh, rh, ov, sockets: Dict[str, Any], m: Dict[str,
     cpos = add_chimney(col, "Chimney", (0.18, 0.18, 0.13 + wh + rh * 0.20), 0.44, m["stone"], m["brick"])
     sockets["chimneys"].append({"world": cpos, "style": "light", "scale": 0.46})
     add_arched_door(col, "Door", (-0.08, 0.10 - d * 0.41, 0.05), "sw", m["stone"], m["planks"], m["iron"], m["dark"], w=0.20, h=0.33)
-    sockets["door"] = {"world": (-0.08, 0.10 - d * 0.41, 0.21), "side": "sw"}
+    sockets["door"] = make_door_socket((-0.08, 0.10 - d * 0.41, 0.05), "sw", 0.20, 0.33, "door")
     add_window(col, "Win_SE", (-0.08 + w * 0.44, 0.10, 0.13 + wh * 0.58), "se", m["timber"], m["win"], w=0.13, h=0.14)
     sockets["windows"].append({"world": (-0.08 + w * 0.44, 0.10, 0.13 + wh * 0.58), "scale": 0.42})
 
@@ -70,21 +71,21 @@ def build_butcher(col, w, d, wh, rh, ov, sockets: Dict[str, Any], m: Dict[str, A
     cpos = add_chimney(col, "Chimney", (-0.26, 0.14, 0.13 + wh + rh * 0.25), 0.50, m["stone"], m["brick"])
     sockets["chimneys"].append({"world": cpos, "style": "warm", "scale": 0.56})
 
-    # Striped terracotta-and-cream macellum market awning over butcher block
+    # Striped terracotta-and-cream macellum market awning shifted left so the doorway at x=+0.20 stays clear
     for i in range(5):
         mat_s = m["awning_red"] if i % 2 == 0 else m["canvas"]
-        add_box(col, f"AwningS_{i}", (0.12, 0.28, 0.024), (-0.30 + i * 0.12, -d * 0.48, 0.44), mat_s, rot=(math.radians(22.0), 0.0, 0.0), bevel=0.004)
-    add_box(col, "StallCounter", (0.58, 0.18, 0.18), (-0.06, -d * 0.48, 0.13), m["planks"], bevel=0.006)
+        add_box(col, f"AwningS_{i}", (0.105, 0.28, 0.024), (-0.36 + i * 0.105, -d * 0.48, 0.44), mat_s, rot=(math.radians(22.0), 0.0, 0.0), bevel=0.004)
+    add_box(col, "StallCounter", (0.48, 0.18, 0.18), (-0.15, -d * 0.48, 0.13), m["planks"], bevel=0.006)
     add_cyl(col, "ChopStump", 0.088, 0.082, 0.16, (0.38, -0.44, 0.11), m["timber"], verts=12)
     add_cyl(col, "ChopTop", 0.086, 0.086, 0.024, (0.38, -0.44, 0.195), m["cut_wood"], verts=12)
     add_barrel(col, "SaltBarrel", (-0.48, -0.34, 0.036), m["planks"], m["iron"], 0.90)
     add_barrel(col, "BrineBarrel", (-0.42, -0.50, 0.036), m["planks"], m["iron"], 0.78)
     # Hanging cured hams under awning
-    for hx in (-0.18, -0.06, 0.06):
+    for hx in (-0.25, -0.15, -0.05):
         add_sphere(col, f"Ham_{hx:.2f}", 0.042, (hx, -d * 0.48, 0.34), m["brick"], scale=(0.68, 0.62, 1.35), u=8, v=6)
 
     add_arched_door(col, "Door", (0.20, 0.06 - d * 0.41, 0.05), "sw", m["stone"], m["planks"], m["iron"], m["dark"], w=0.22, h=0.35)
-    sockets["door"] = {"world": (0.20, 0.06 - d * 0.41, 0.22), "side": "sw"}
+    sockets["door"] = make_door_socket((0.20, 0.06 - d * 0.41, 0.05), "sw", 0.22, 0.35, "door")
     add_window(col, "Win_SE", (-0.06 + w * 0.44, 0.06, 0.13 + wh * 0.62), "se", m["timber"], m["win"], w=0.14, h=0.15)
     sockets["windows"].append({"world": (-0.06 + w * 0.44, 0.06, 0.13 + wh * 0.62), "scale": 0.44})
 
@@ -103,7 +104,7 @@ def build_ranch(col, w, d, wh, rh, ov, sockets: Dict[str, Any], m: Dict[str, Any
     cpos = add_chimney(col, "Chimney", (bx + 0.16, by + 0.08, 0.11 + wh + rh * 0.22), 0.42, m["stone"], m["brick"])
     sockets["chimneys"].append({"world": cpos, "style": "light", "scale": 0.46})
     add_arched_door(col, "Door", (bx, by - bd * 0.5, 0.05), "sw", m["stone"], m["planks"], m["iron"], m["dark"], w=0.22, h=0.33)
-    sockets["door"] = {"world": (bx, by - bd * 0.5, 0.20), "side": "sw"}
+    sockets["door"] = make_door_socket((bx, by - bd * 0.5, 0.05), "sw", 0.22, 0.33, "door")
     add_window(col, "Win_SW", (bx - 0.24, by - bd * 0.5, 0.11 + wh * 0.60), "sw", m["timber"], m["win"], w=0.13, h=0.14)
     sockets["windows"].append({"world": (bx - 0.24, by - bd * 0.5, 0.11 + wh * 0.60), "scale": 0.42})
 
@@ -148,9 +149,9 @@ def build_brewery(col, w, d, wh, rh, ov, sockets: Dict[str, Any], m: Dict[str, A
 
     add_barrel(col, "Cask0", (0.34, -0.44, 0.036), m["planks"], m["iron"], 1.05)
     add_barrel(col, "Cask1", (0.16, -0.50, 0.036), m["planks"], m["iron"], 0.92)
-    add_flour_sacks(col, "Grain", (0.46, -0.26, 0.036), m["canvas"])
+    add_flour_sacks(col, "Grain", (0.46, -0.26, 0.036), m["burlap"], m["rope"])
     add_arched_door(col, "Door", (0.08, 0.06 - d * 0.41, 0.05), "sw", m["stone"], m["planks"], m["iron"], m["dark"], w=0.22, h=0.35)
-    sockets["door"] = {"world": (0.08, 0.06 - d * 0.41, 0.22), "side": "sw"}
+    sockets["door"] = make_door_socket((0.08, 0.06 - d * 0.41, 0.05), "sw", 0.22, 0.35, "door")
     add_window(col, "Win_SE", (-0.04 + w * 0.42, 0.06, 0.13 + wh * 0.76), "se", m["timber"], m["win"], w=0.14, h=0.15)
     sockets["windows"].append({"world": (-0.04 + w * 0.42, 0.06, 0.13 + wh * 0.76), "scale": 0.44})
 
@@ -166,7 +167,7 @@ def build_vineyard(col, w, d, wh, rh, ov, sockets: Dict[str, Any], m: Dict[str, 
     cpos = add_chimney(col, "Chimney", (-0.34, 0.28, 0.11 + wh + rh * 0.20), 0.42, m["stone"], m["brick"])
     sockets["chimneys"].append({"world": cpos, "style": "light", "scale": 0.46})
     add_arched_door(col, "Door", (-0.14, 0.22 - d * 0.26, 0.05), "sw", m["stone"], m["planks"], m["iron"], m["dark"], w=0.20, h=0.33)
-    sockets["door"] = {"world": (-0.14, 0.22 - d * 0.26, 0.21), "side": "sw"}
+    sockets["door"] = make_door_socket((-0.14, 0.22 - d * 0.26, 0.05), "sw", 0.20, 0.33, "door")
     add_window(col, "Win_SW", (-0.36, 0.22 - d * 0.26, 0.11 + wh * 0.58), "sw", m["timber"], m["win"], w=0.13, h=0.14)
     sockets["windows"].append({"world": (-0.36, 0.22 - d * 0.26, 0.11 + wh * 0.58), "scale": 0.42})
 
@@ -186,7 +187,7 @@ def build_winery(col, w, d, wh, rh, ov, sockets: Dict[str, Any], m: Dict[str, An
     cpos = add_chimney(col, "Chimney", (-0.32, 0.20, 0.13 + wh * 1.06 + rh * 0.22), 0.46, m["stone"], m["brick"])
     sockets["chimneys"].append({"world": cpos, "style": "warm", "scale": 0.52})
     add_arched_door(col, "Door", (-0.12, 0.12 - d * 0.36, 0.05), "sw", m["stone"], m["planks"], m["iron"], m["dark"], w=0.22, h=0.35)
-    sockets["door"] = {"world": (-0.12, 0.12 - d * 0.36, 0.22), "side": "sw"}
+    sockets["door"] = make_door_socket((-0.12, 0.12 - d * 0.36, 0.05), "sw", 0.22, 0.35, "door")
     add_window(col, "Win_SE", (-0.12 + w * 0.37, 0.12, 0.13 + wh * 0.78), "se", m["timber"], m["win"], w=0.14, h=0.16)
     sockets["windows"].append({"world": (-0.12 + w * 0.37, 0.12, 0.13 + wh * 0.78), "scale": 0.44})
 
@@ -217,7 +218,7 @@ def build_residence_m(col, w, d, wh, rh, ov, sockets: Dict[str, Any], m: Dict[st
     cpos = add_chimney(col, "Chimney", (0.24, 0.16, 0.13 + wh * 1.03 + rh * 0.22), 0.48, m["stone"], m["brick"])
     sockets["chimneys"].append({"world": cpos, "style": "light", "scale": 0.52})
     add_arched_door(col, "Door", (0.0, 0.04 - d * 0.41, 0.05), "sw", m["stone"], m["planks"], m["iron"], m["dark"], w=0.22, h=0.35)
-    sockets["door"] = {"world": (0.0, 0.04 - d * 0.41, 0.22), "side": "sw"}
+    sockets["door"] = make_door_socket((0.0, 0.04 - d * 0.41, 0.05), "sw", 0.22, 0.35, "door")
     w1 = (-0.22, 0.04 - d * 0.42, 0.13 + wh * 0.78)
     w2 = (w * 0.45, 0.04, 0.13 + wh * 0.78)
     add_window(col, "Win_SW", w1, "sw", m["timber"], m["win"], w=0.14, h=0.15)
@@ -248,6 +249,6 @@ def build_healer(col, w, d, wh, rh, ov, sockets: Dict[str, Any], m: Dict[str, An
     cpos = add_chimney(col, "Chimney", (0.20, 0.22, 0.13 + wh + rh * 0.24), 0.44, m["stone"], m["brick"])
     sockets["chimneys"].append({"world": cpos, "style": "light", "scale": 0.46})
     add_arched_door(col, "Door", (0.0, 0.10 - d * 0.39, 0.05), "sw", m["marble"], m["planks"], m["gold"], m["dark"], w=0.20, h=0.33)
-    sockets["door"] = {"world": (0.0, 0.10 - d * 0.39, 0.21), "side": "sw"}
+    sockets["door"] = make_door_socket((0.0, 0.10 - d * 0.39, 0.05), "sw", 0.20, 0.33, "door")
     add_window(col, "Win_SE", (w * 0.44, 0.10, 0.13 + wh * 0.60), "se", m["timber"], m["win"], w=0.13, h=0.14)
     sockets["windows"].append({"world": (w * 0.44, 0.10, 0.13 + wh * 0.60), "scale": 0.42})

@@ -215,6 +215,129 @@ describe('SCE MCP Protocol & Solo Gameplay Loop', () => {
     );
     expect(closed.closed).toBe(true);
   });
+
+  test('get_goods_distribution reports priorities/caps and list_buildings defaults to 150 with truncated flag', async () => {
+    const toolsRes = await server.handleSingle({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    const tools = (toolsRes?.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
+    expect(tools).toContain('get_goods_distribution');
+
+    const start = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'new_match', arguments: { nation: 'romans', mapSize: 96, seed: 7 } },
+      }))!,
+    );
+    const gameId = String(start.gameId);
+
+    // Default Tools cap is 8
+    const distBefore = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'get_goods_distribution', arguments: { gameId } },
+      }))!,
+    );
+    const targetsBefore = distBefore.targetQuantities as Array<{
+      resource: string;
+      target: number;
+      currentStock: number;
+      targetMet: boolean;
+    }>;
+    expect(targetsBefore.find((t) => t.resource === 'Tools')?.target).toBe(8);
+    expect((distBefore.priorities as Array<{ resource: string; building: string; priority: number }>).length).toBeGreaterThan(5);
+
+    // Mutate cap & priority via set_goods_priority and verify read-back
+    parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: {
+          name: 'set_goods_priority',
+          arguments: { gameId, resource: 'Coal', building: 'GoldSmelter', priority: 5 },
+        },
+      }))!,
+    );
+    parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 5,
+        method: 'tools/call',
+        params: {
+          name: 'set_goods_priority',
+          arguments: { gameId, resource: 'Tools', targetQuantity: 12 },
+        },
+      }))!,
+    );
+    const distAfter = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 6,
+        method: 'tools/call',
+        params: { name: 'get_goods_distribution', arguments: { gameId } },
+      }))!,
+    );
+    const afterTargets = distAfter.targetQuantities as Array<{ resource: string; target: number }>;
+    const afterPrios = distAfter.priorities as Array<{ resource: string; building: string; priority: number }>;
+    expect(afterTargets.find((t) => t.resource === 'Tools')?.target).toBe(12);
+    expect(afterPrios.find((p) => p.resource === 'Coal' && p.building === 'Gold Smelter')?.priority).toBe(5);
+
+    // Seed 72 owned buildings directly on the session loop to verify list_buildings default limit=150
+    const internal = server as unknown as {
+      manager: { getSession: (id: string) => { loop: { economy: { buildings: Array<Record<string, unknown>>; nextBuildingIndex: number } } } };
+    };
+    const econ = internal.manager.getSession(gameId).loop.economy;
+    const base = econ.buildings[0];
+    while (econ.buildings.filter((b) => b.ownerId === 1 && (b.hp as number) > 0).length < 72) {
+      econ.buildings.push({
+        ...base,
+        index: econ.nextBuildingIndex++,
+        kind: 1,
+        hp: 100,
+        maxHp: 100,
+        inputBuffer: [...(base.inputBuffer as number[])],
+        outputBuffer: [...(base.outputBuffer as number[])],
+        assignedSettlers: [],
+        garrisonUnitIds: [],
+      });
+    }
+
+    const listAll = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 7,
+        method: 'tools/call',
+        params: { name: 'list_buildings', arguments: { gameId, owner: 'self' } },
+      }))!,
+    );
+    expect(listAll.total).toBe(72);
+    expect(listAll.truncated).toBe(false);
+    expect((listAll.buildings as unknown[]).length).toBe(72);
+
+    const listCapped = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 8,
+        method: 'tools/call',
+        params: { name: 'list_buildings', arguments: { gameId, owner: 'self', limit: 5 } },
+      }))!,
+    );
+    expect(listCapped.total).toBe(72);
+    expect(listCapped.truncated).toBe(true);
+    expect((listCapped.buildings as unknown[]).length).toBe(5);
+
+    parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 9,
+        method: 'tools/call',
+        params: { name: 'end_match', arguments: { gameId } },
+      }))!,
+    );
+  });
 });
 
 describe('SCE MCP Streamable HTTP Server', () => {

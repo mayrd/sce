@@ -784,6 +784,7 @@ export class IsoGameSession {
       plantedSaplings: this.plantedSaplings,
       workBursts: this.workBursts,
       deathMists: this.deathMists,
+      showProductionBars: this.store.state.showProductionBars,
     });
 
     this.uiSyncTimer += dt;
@@ -2221,6 +2222,7 @@ export class IsoGameSession {
           index: b.index,
           kind: b.kind,
           ownerId: b.ownerId,
+          visualNation: spriteNationKey(getBuildingVisualNation(b, this.loop.seatNations)),
           isHostile: isHostileB,
           x: b.x,
           y: b.y,

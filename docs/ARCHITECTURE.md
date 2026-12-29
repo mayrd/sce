@@ -57,7 +57,7 @@ SCE is a portrait-first mobile & desktop PWA reimplementation of *The Settlers I
 - **Audio (`src/audio/`):** `SoundManager` (gain buses + protective limiter), `AudioCatalog` (round-robin variants + human pitch variation), `MedievalMusic` (8 `.ogg` soundtracks), `NatureAmbience` (4 stereo biome loops + 4 bird calls), `FoleySynth` (41 `.ogg` Foley cues + procedural fallback).
 
 ### Layer 6 — Headless MCP Server & Asset Workbench
-- **MCP Server (`src/mcp/`):** Zero-dependency JSON-RPC 2.0 server (`2025-03-26`) exposing **36 gameplay tools** and **2 resources** by default over Streamable HTTP or `--stdio` for solo headless matches and live Couch MP rooms. When `WORKBENCH_ENABLED=true`, [workbenchTools.ts](../src/mcp/workbenchTools.ts) adds **8 `workbench_*` tools** and **2 `sce://workbench/*` resources** (`44` tools / `4` resources total). See [MCP_SERVER.md](MCP_SERVER.md).
+- **MCP Server (`src/mcp/`):** Zero-dependency JSON-RPC 2.0 server (`2025-03-26`) exposing **37 gameplay tools** and **2 resources** by default over Streamable HTTP or `--stdio` for solo headless matches and live Couch MP rooms. When `WORKBENCH_ENABLED=true`, [workbenchTools.ts](../src/mcp/workbenchTools.ts) adds **8 `workbench_*` tools** and **2 `sce://workbench/*` resources** (`45` tools / `4` resources total). See [MCP_SERVER.md](MCP_SERVER.md).
 - **Asset Workbench (`src/workbench/` + `scripts/workbench_api.mjs` + `scripts/workbench-server.mjs`):** Browser inspection and spec-editing tool served at `/workbench` (and legacy `/?workbench=1`) during both `npm run dev` (Vite middleware) and Docker when `WORKBENCH_ENABLED=true` (`scripts/workbench-server.mjs` proxied at `/api/workbench/*`). See [ASSET_PIPELINE.md](ASSET_PIPELINE.md).
 
 ---
@@ -83,5 +83,5 @@ SCE is a portrait-first mobile & desktop PWA reimplementation of *The Settlers I
 
 - [TRIBES.md](TRIBES.md) — 6 playable tribes, 10 player colors, legacy `'mayans'` migration, and `trojans`/`dark` status
 - [ASSET_PIPELINE.md](ASSET_PIPELINE.md) — `@2x` painterly pipeline, Studio Pipeline v4 (`@3x` Cycles), `/workbench`, audio pipeline, and validator budgets
-- [MCP_SERVER.md](MCP_SERVER.md) — Streamable HTTP / stdio MCP server, environment variables, 36 gameplay + 8 Workbench tools, and 2 + 2 resources
+- [MCP_SERVER.md](MCP_SERVER.md) — Streamable HTTP / stdio MCP server, environment variables, 37 gameplay + 8 Workbench tools, and 2 + 2 resources
 - [../tests/README.md](../tests/README.md) — Jest, asset validation, pipeline QA, and Playwright E2E guide

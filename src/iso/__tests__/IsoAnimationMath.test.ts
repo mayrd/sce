@@ -7,6 +7,7 @@ import {
   GROUND_WARE_SCALE,
   GROUND_WARE_VISUAL_CENTER_DY,
   computeBuildingAnimationState,
+  computeBuildingWorldIndicators,
   computeFallingTreePose,
   computeFishingRigPose,
   computeSproutSaplingScale,
@@ -14,6 +15,7 @@ import {
   getGroundWareSlotOffset,
   resolveGroundWareRenderTile,
   resolveSettlerRole,
+  resolveRankedUnitRole,
   resolveUnitSpriteKey,
   stepUnitMotionTrack,
 } from '../IsoAnimationMath';
@@ -413,6 +415,75 @@ describe('IsoAnimationMath', () => {
     });
     expect(paused.isProducing).toBe(false);
     expect(paused.windowLit).toBe(false);
+  });
+
+  test('computeBuildingWorldIndicators drives Settlers 2 pause badge and toggleable production progress bar', () => {
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: true,
+        isConstructing: false,
+        isActive: false,
+        isProducing: false,
+        productionProgress: 0.4,
+        showProductionBars: true,
+      }),
+    ).toEqual({ showPauseBadge: true, showProgressBar: false, progress: 0 });
+
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: true,
+        isConstructing: false,
+        isActive: true,
+        isProducing: true,
+        productionProgress: 0.65,
+        showProductionBars: true,
+      }),
+    ).toEqual({ showPauseBadge: false, showProgressBar: true, progress: 0.65 });
+
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: true,
+        isConstructing: false,
+        isActive: true,
+        isProducing: true,
+        productionProgress: 0.65,
+        showProductionBars: false,
+      }),
+    ).toEqual({ showPauseBadge: false, showProgressBar: false, progress: 0 });
+
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: true,
+        isConstructing: false,
+        isActive: true,
+        isProducing: true,
+        productionProgress: 0.01,
+        showProductionBars: true,
+      }),
+    ).toEqual({ showPauseBadge: false, showProgressBar: false, progress: 0 });
+
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: false,
+        isConstructing: false,
+        isActive: false,
+        isProducing: true,
+        productionProgress: 0.5,
+        showProductionBars: true,
+      }),
+    ).toEqual({ showPauseBadge: false, showProgressBar: false, progress: 0 });
+
+    expect(
+      computeBuildingWorldIndicators({
+        isOwn: true,
+        isConstructing: true,
+        isActive: true,
+        constructionPaused: true,
+        isProducing: false,
+        productionProgress: 0.3,
+        showProductionBars: true,
+      }),
+    ).toEqual({ showPauseBadge: true, showProgressBar: false, progress: 0 });
   });
 
   test('resolveUnitSpriteKey equips assigned Settlers with active tool work, crouch, and 8-direction walk sprites', () => {
@@ -1274,5 +1345,88 @@ describe('IsoAnimationMath', () => {
     expect(getFlagInputWareSlotOffset(99)).toEqual(getFlagInputWareSlotOffset(7));
     expect(getFlagOutputWareSlotOffset(-1)).toEqual(getFlagOutputWareSlotOffset(0));
     expect(getFlagOutputWareSlotOffset(99)).toEqual(getFlagOutputWareSlotOffset(7));
+  });
+
+  test('resolveRankedUnitRole and resolveUnitSpriteKey map soldier ranks 0..4 to dedicated tier keys', () => {
+    expect(resolveRankedUnitRole('swordsman', 0)).toBe('swordsman');
+    expect(resolveRankedUnitRole('swordsman', 1)).toBe('swordsman_r1');
+    expect(resolveRankedUnitRole('swordsman', 4)).toBe('swordsman_r4');
+    expect(resolveRankedUnitRole('swordsman', 99)).toBe('swordsman_r4');
+    expect(resolveRankedUnitRole('archer', 2)).toBe('archer_r2');
+    expect(resolveRankedUnitRole('archer', -3)).toBe('archer');
+    expect(resolveRankedUnitRole('settler', 3)).toBe('settler');
+
+    expect(resolveUnitSpriteKey(UnitKind.Swordsman, UnitState.Idle, false, null, false, 0, 1, 0, null, null, 0)).toBe('swordsman_idle_front_1');
+    expect(resolveUnitSpriteKey(UnitKind.Swordsman, UnitState.Idle, false, null, false, 0, 1, 0, null, null, 3)).toBe('swordsman_r3_idle_front_1');
+    expect(resolveUnitSpriteKey(UnitKind.Swordsman, UnitState.Moving, false, null, false, 5, 0, 0, null, 'e', 4)).toBe('swordsman_r4_walk_e_5');
+    expect(resolveUnitSpriteKey(UnitKind.Bowman, UnitState.Fighting, false, null, false, 0, 0, 2, null, null, 2)).toBe('archer_r2_work_2');
+    expect(resolveUnitSpriteKey(UnitKind.Settler, UnitState.Idle, false, null, false, 0, 0, 0, null, null, 4)).toBe('settler_idle_front_0');
+  });
+
+  test('every faction ships complete 5-tier soldier rank atlases (144 + 480 frames, 1:1 tunic parity) and <=128 KB portraits', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { FACTION_SOLDIER_ATLASES, SOLDIER_PORTRAIT_SHEETS, SPRITE_BUILDING_NATIONS } = await import('../../app/AssetManifest');
+    const { WALK_DIRECTIONS_CANONICAL, WALK_FRAME_COUNT } = await import('../SettlerAnimationSpecs');
+
+    expect(Object.keys(FACTION_SOLDIER_ATLASES).sort()).toEqual([...SPRITE_BUILDING_NATIONS].sort());
+    expect(Object.keys(SOLDIER_PORTRAIT_SHEETS).sort()).toEqual([...SPRITE_BUILDING_NATIONS].sort());
+
+    const rankedRoles = [
+      'swordsman_r1', 'swordsman_r2', 'swordsman_r3', 'swordsman_r4',
+      'archer_r1', 'archer_r2', 'archer_r3', 'archer_r4',
+    ];
+    for (const faction of SPRITE_BUILDING_NATIONS) {
+      const readJson = (rel: string) =>
+        JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../../assets/sprites/${rel}`), 'utf8'));
+      const base = readJson(`soldiers_${faction}_atlas.json`);
+      const tunic = readJson(`soldiers_${faction}_tunic_atlas.json`);
+      const walk = readJson(`soldiers_${faction}_walk_atlas.json`);
+      const walkTunic = readJson(`soldiers_${faction}_walk_tunic_atlas.json`);
+
+      expect(Object.keys(base.frames).length).toBe(144);
+      expect(Object.keys(tunic.frames).length).toBe(144);
+      expect(Object.keys(walk.frames).length).toBe(480);
+      expect(Object.keys(walkTunic.frames).length).toBe(480);
+
+      for (const suffix of ['', '_tunic', '_walk', '_walk_tunic']) {
+        const wPath = path.resolve(__dirname, `../../../assets/sprites/soldiers_${faction}${suffix}_atlas.webp`);
+        expect(fs.statSync(wPath).size).toBeLessThanOrEqual(1536 * 1024);
+      }
+
+      for (const role of rankedRoles) {
+        for (const dir of WALK_DIRECTIONS_CANONICAL) {
+          for (let f = 0; f < WALK_FRAME_COUNT; f++) {
+            const k = `${faction}_${role}_walk_${dir}_${f}`;
+            expect(walk.frames[k]).toBeDefined();
+            expect(walkTunic.frames[`${k}_tunic`]).toBeDefined();
+          }
+        }
+        for (const dir of ['front', 'back']) {
+          for (let f = 0; f < 2; f++) {
+            const k = `${faction}_${role}_idle_${dir}_${f}`;
+            expect(base.frames[k]).toBeDefined();
+            expect(tunic.frames[`${k}_tunic`]).toBeDefined();
+          }
+          for (let f = 0; f < 4; f++) {
+            const k = `${faction}_${role}_crouch_${dir}_${f}`;
+            expect(base.frames[k]).toBeDefined();
+            expect(tunic.frames[`${k}_tunic`]).toBeDefined();
+          }
+        }
+        for (let f = 0; f < 6; f++) {
+          const k = `${faction}_${role}_work_${f}`;
+          expect(base.frames[k]).toBeDefined();
+          expect(tunic.frames[`${k}_tunic`]).toBeDefined();
+        }
+      }
+
+      const portraitWebp = path.resolve(__dirname, `../../../assets/ui/soldier_portraits_${faction}.webp`);
+      const portraitJson = path.resolve(__dirname, `../../../assets/ui/soldier_portraits_${faction}.json`);
+      expect(fs.existsSync(portraitWebp)).toBe(true);
+      expect(fs.statSync(portraitWebp).size).toBeLessThanOrEqual(128 * 1024);
+      const pMeta = JSON.parse(fs.readFileSync(portraitJson, 'utf8'));
+      expect(Object.keys(pMeta.frames).length).toBe(10);
+    }
   });
 });

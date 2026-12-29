@@ -1326,9 +1326,16 @@ export function tickTowerDuelsAndCapture(
           activeDefender.duelBuildingIndex = null;
           activeDefender.duelPartnerId = null;
           activeDefender.attackTargetId = null;
-          activeDefender.garrisonTargetBuildingIndex = b.index;
-          activeDefender.isReturningToGarrison = true;
-          unitManager.moveUnitTo(activeDefender.id, b.x, b.y, map);
+          if (Math.hypot(activeDefender.x - b.x, activeDefender.y - b.y) <= 2.95 && economy.garrisonUnit(b.index, activeDefender.id)) {
+            activeDefender.garrison(b.index);
+            activeDefender.x = b.x;
+            activeDefender.y = b.y;
+            territoryChanged = true;
+          } else {
+            activeDefender.garrisonTargetBuildingIndex = b.index;
+            activeDefender.isReturningToGarrison = true;
+            unitManager.moveUnitTo(activeDefender.id, b.x, b.y, map);
+          }
         }
       }
       continue;
@@ -1717,18 +1724,47 @@ export function tickTowerDuelsAndCapture(
           routeSoldierToReturnGarrison(w, economy, unitManager, map, b.index);
         }
       }
-      // Immediately redirect any remaining attackers still marching toward the captured tower
-      for (const u of alive) {
-        if (
-          u.ownerId === newOwner &&
-          u.isAlive() &&
-          !u.isGarrisoned() &&
-          u.assaultTargetBuildingIndex === b.index
-        ) {
+      // Reinforce newly captured tower from trailing wave attackers up to maxSwordsmen; route excess home
+      const trailingAttackers = alive
+        .filter(
+          (u) =>
+            u.ownerId === newOwner &&
+            u.isAlive() &&
+            !u.isGarrisoned() &&
+            u.assaultTargetBuildingIndex === b.index,
+        )
+        .sort(
+          (a, c) =>
+            Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y) || a.id - c.id,
+        );
+      let assignedReinforcements = 0;
+      for (const u of trailingAttackers) {
+        if (u.kind === UnitKind.Swordsman && entered + assignedReinforcements < limits.maxSwordsmen) {
+          u.assaultTargetBuildingIndex = null;
+          u.duelPartnerId = null;
+          u.duelBuildingIndex = null;
+          u.attackTargetId = null;
+          if (Math.hypot(u.x - b.x, u.y - b.y) <= DUEL_ENGAGE_DIST && economy.garrisonUnit(b.index, u.id)) {
+            u.garrison(b.index);
+            u.x = b.x;
+            u.y = b.y;
+            entered++;
+          } else if (unitManager.moveUnitTo(u.id, b.x, b.y, map)) {
+            u.homeBuildingIndex = b.index;
+            u.garrisonTargetBuildingIndex = b.index;
+            u.isReturningToGarrison = false;
+            assignedReinforcements++;
+          } else {
+            routeSoldierToReturnGarrison(u, economy, unitManager, map, b.index);
+          }
+        } else {
           routeSoldierToReturnGarrison(u, economy, unitManager, map, b.index);
         }
       }
-      b.desiredSwordsmen = Math.max(1, entered);
+      b.desiredSwordsmen = Math.min(
+        limits.maxSwordsmen,
+        Math.max(Math.min(2, limits.maxSwordsmen), entered + assignedReinforcements),
+      );
       b.desiredBowmen = 0;
       combatVisualEvents.push({
         type: 'tower_capture',
