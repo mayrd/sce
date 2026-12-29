@@ -24,6 +24,9 @@ export interface UnitStats {
   canFight: boolean;
 }
 
+/** Base tiles moved per simulation tick at relative speed 1.0 (150% of the original 0.10 pace). */
+export const BASE_UNIT_TILES_PER_TICK = 0.15;
+
 const UNIT_STATS: Record<UnitKind, UnitStats> = {
   [UnitKind.Settler]: {
     maxHp: 100,

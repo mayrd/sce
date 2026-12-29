@@ -20,7 +20,7 @@
  */
 
 import { Economy, BuildingData, MINE_FOODS, isFoodMine, getMineFavoriteFood } from './Economy';
-import { Unit } from './Unit';
+import { BASE_UNIT_TILES_PER_TICK, Unit } from './Unit';
 import { Map as GameMap } from './Map';
 import { Terrain, UnitState } from './types';
 import { BuildingType, ResourceType, buildingOutputs, productionInterval, requiresSettler } from '../economy/types';
@@ -106,7 +106,7 @@ export const FISHERMAN_WORK_TICKS = 22;
 const DOOR_ANIM_TICKS = 3;
 const DEPOSIT_PAUSE_TICKS = 4;
 const MINE_CART_PUSH_TICKS = 8;
-const LOCAL_WALK_STEP = 0.11;
+const LOCAL_WALK_STEP = 0.165;
 
 function resetMineCart(building: BuildingData): void {
   if (!isFoodMine(building.kind)) return;
@@ -2381,7 +2381,7 @@ export interface BuildingProductionInfo {
 
 function localWalkTicksEstimate(ax: number, ay: number, bx: number, by: number): number {
   const dist = Math.hypot(bx - ax, by - ay);
-  return dist <= 0.14 ? 1 : Math.max(1, Math.ceil(dist / LOCAL_WALK_STEP));
+  return dist <= LOCAL_WALK_STEP + 0.01 ? 1 : Math.max(1, Math.ceil(dist / LOCAL_WALK_STEP));
 }
 
 /**
@@ -2525,7 +2525,7 @@ export function computeBuildingProductionInfo(
             building.ownerId,
           );
 
-      const speedPerTick = Math.max(0.05, worker.getSpeed() * 0.1);
+      const speedPerTick = Math.max(0.05, worker.getSpeed() * BASE_UNIT_TILES_PER_TICK);
       const exitStep = localWalkTicksEstimate(doorThresholdX, doorThresholdY, doorFrontX, doorFrontY);
       const standX = site ? site.standX : building.x;
       const standY = site ? site.standY : building.y;
