@@ -7,8 +7,9 @@
  * comparisons and instant hot-reload.
  */
 
-import { Assets, Spritesheet, Texture } from 'pixi.js';
+import { Assets, Rectangle, Spritesheet, Texture } from 'pixi.js';
 import {
+  BUILDING_ICON_SHEETS,
   FACTION_BUILDING_ATLASES,
   FACTION_UNIT_ATLASES,
   SPRITE_ATLASES,
@@ -18,6 +19,11 @@ import {
 } from '../app/AssetManifest';
 import { BuildingType, ResourceType } from '../economy/types';
 import { Terrain, UnitKind, UnitState } from '../game/types';
+import {
+  BUILDING_ICON_GRID,
+  BUILDING_ICON_INDEX,
+  type BuildingIconId,
+} from '../ui/BuildingIconRegistry';
 import {
   buildingSpriteKey,
   buildingSpriteSuffix,
@@ -38,6 +44,8 @@ import {
 export class IsoSpriteBank {
   private textures = new Map<string, Texture>();
   private legacyTextures = new Map<string, Texture>();
+  private iconSheetTextures = new Map<SpriteBuildingNation, Texture>();
+  private iconSubTextures = new Map<string, Texture>();
   private loaded = false;
   private loadedFactions = new Set<SpriteBuildingNation>();
 
@@ -83,6 +91,10 @@ export class IsoSpriteBank {
             versionedAssetUrl(unitPack.walkTunicJson),
           );
         }
+        const iconSheetUrl = BUILDING_ICON_SHEETS[f];
+        const iconSheetPromise = iconSheetUrl
+          ? Assets.load<Texture>({ src: versionedAssetUrl(iconSheetUrl), loadParser: 'loadTextures' }).catch(() => null)
+          : Promise.resolve(null);
         const legacySheets = await Promise.all(
           legacyUrls.map((u) => Assets.load<Spritesheet>(u).catch(() => null)),
         );
@@ -94,6 +106,20 @@ export class IsoSpriteBank {
             this.textures.set(key, tex);
             this.legacyTextures.set(key, tex);
           }
+        }
+
+        const iconTex = await iconSheetPromise;
+        if (iconTex) {
+          const src = iconTex.source;
+          if (src) {
+            src.autoGenerateMipmaps = true;
+            if (src.style) {
+              src.style.scaleMode = 'linear';
+              src.style.mipmapFilter = 'linear';
+            }
+            src.updateMipmaps?.();
+          }
+          this.iconSheetTextures.set(f, iconTex);
         }
 
         // Overlay Studio Pipeline v4 @3x sharded atlases seamlessly
@@ -482,5 +508,23 @@ export class IsoSpriteBank {
   borderStoneTintTexture(nation: SpriteBuildingNation, variant: number): Texture | null {
     const key = factionBorderStoneTintKey(nation, variant);
     return this.has(key) ? this.get(key) : null;
+  }
+
+  /** Return cached 96x96 sub-texture for a faction building guild-sign icon (or Texture.EMPTY). */
+  buildingIconTexture(nation: SpriteBuildingNation, iconId: BuildingIconId): Texture {
+    const cacheKey = `${nation}:${iconId}`;
+    const cached = this.iconSubTextures.get(cacheKey);
+    if (cached) return cached;
+    const baseTex = this.iconSheetTextures.get(nation);
+    if (!baseTex) return Texture.EMPTY;
+    const idx = BUILDING_ICON_INDEX[iconId];
+    if (!idx) return Texture.EMPTY;
+    const tile = BUILDING_ICON_GRID.tileSize;
+    const sub = new Texture({
+      source: baseTex.source,
+      frame: new Rectangle(idx.col * tile, idx.row * tile, tile, tile),
+    });
+    this.iconSubTextures.set(cacheKey, sub);
+    return sub;
   }
 }

@@ -436,15 +436,15 @@
       "frame": {
         "x": 1696,
         "y": 726,
-        "w": 339,
+        "w": 340,
         "h": 271
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 16,
+        "x": 15,
         "y": 51,
-        "w": 339,
+        "w": 340,
         "h": 271
       },
       "sourceSize": {
@@ -652,15 +652,15 @@
       "frame": {
         "x": 976,
         "y": 1287,
-        "w": 340,
+        "w": 341,
         "h": 250
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 15,
+        "x": 14,
         "y": 76,
-        "w": 340,
+        "w": 341,
         "h": 250
       },
       "sourceSize": {
@@ -674,7 +674,7 @@
     },
     "romans_residence_m": {
       "frame": {
-        "x": 1324,
+        "x": 1325,
         "y": 1287,
         "w": 340,
         "h": 248
@@ -698,7 +698,7 @@
     },
     "romans_residence_m_build_3": {
       "frame": {
-        "x": 1672,
+        "x": 1673,
         "y": 1287,
         "w": 341,
         "h": 248

@@ -1501,3 +1501,67 @@ def add_craggy_rock(
     link_obj(obj, col)
     set_mat(obj, mat)
     return obj
+
+
+def add_guild_sign(
+    col: bpy.types.Collection,
+    name: str,
+    pos: Tuple[float, float, float],
+    side: str,
+    size: float,
+    sign_mat: bpy.types.Material,
+    frame_mat: Optional[bpy.types.Material] = None,
+    iron_mat: Optional[bpy.types.Material] = None,
+    hanging: bool = False,
+) -> Dict[str, Any]:
+    """Mount a crisp UV-mapped faction guild sign plaque flush on a SW (-y) or SE (+x) wall face."""
+    x, y, z = pos
+    half = size * 0.5
+    off = 0.028
+
+    # Subtle dark-oak backing plate tucked cleanly behind the plaque (front face at 0.015 vs plaque at 0.028)
+    if frame_mat is not None:
+        bw = size * 0.64
+        bh = size * 0.66
+        if side == "se":
+            add_box(col, f"{name}_back", (0.014, bw, bh), (x + 0.008, y, z), frame_mat, bevel=0.004)
+        else:
+            add_box(col, f"{name}_back", (bw, 0.014, bh), (x, y - 0.008, z), frame_mat, bevel=0.004)
+
+    if hanging and iron_mat is not None:
+        bar_z = z + half * 0.96
+        if side == "se":
+            add_box(col, f"{name}_bar", (0.055, size * 0.56, 0.018), (x + 0.02, y, bar_z), iron_mat, bevel=0.003)
+        else:
+            add_box(col, f"{name}_bar", (size * 0.56, 0.055, 0.018), (x, y - 0.02, bar_z), iron_mat, bevel=0.003)
+
+    bm = bmesh.new()
+    if side == "se":
+        # Facing +x (camera's right wall): left->right is -y -> +y
+        v0 = bm.verts.new((x + off, y - half, z - half))
+        v1 = bm.verts.new((x + off, y + half, z - half))
+        v2 = bm.verts.new((x + off, y + half, z + half))
+        v3 = bm.verts.new((x + off, y - half, z + half))
+    else:
+        # Facing -y (camera's left wall): left->right is -x -> +x
+        v0 = bm.verts.new((x - half, y - off, z - half))
+        v1 = bm.verts.new((x + half, y - off, z - half))
+        v2 = bm.verts.new((x + half, y - off, z + half))
+        v3 = bm.verts.new((x - half, y - off, z + half))
+
+    face = bm.faces.new((v0, v1, v2, v3))
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    uvs = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+    for loop, uv in zip(face.loops, uvs):
+        loop[uv_layer].uv = uv
+    bm.normal_update()
+
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    link_obj(obj, col)
+    set_mat(obj, sign_mat)
+
+    return {"world": (x + (off if side == "se" else 0.0), y - (off if side == "sw" else 0.0), z), "side": side, "size": size}
+

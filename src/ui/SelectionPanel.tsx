@@ -17,6 +17,7 @@ import {
   tUnitActivity,
 } from '../i18n/gameNames';
 import { CastleMilitaryPanel } from './CastleMilitaryPanel';
+import { BuildingIcon } from './BuildingIcon';
 import { ResourceIcon, SettlerIcon } from './ResourceIcon';
 import { RankBadge } from './MenuIcons';
 
@@ -79,7 +80,12 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
     return (
       <section class={`m-context-sheet ${storageInv ? 'is-storage' : ''} ${isTower ? 'is-tower' : ''}`} data-testid="selection-sheet">
         <div class="m-sheet-header">
-          <div>
+          <div class="m-sheet-title-wrap">
+            <BuildingIcon
+              kind={b.kind}
+              nation={b.visualNation ?? state.nation}
+              size={26}
+            />
             <strong class="m-sheet-title">{tBuildingName(b.kind, locale)}</strong>
             <span class="m-status-pill">
               {isComplete

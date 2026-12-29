@@ -54,11 +54,11 @@ def merge_building_sockets(building_meta_list: List[Dict[str, Any]]) -> int:
             nxt["millHub"] = merged_hub
         if proj.get("saw"):
             nxt["saw"] = proj["saw"]
-        for opt in ("steam", "waterSpouts", "well", "paddock", "mineRail"):
+        for opt in ("steam", "waterSpouts", "well", "paddock", "mineRail", "sign"):
             if proj.get(opt):
                 nxt[opt] = proj[opt]
-        # Preserve optional waterSpouts/paddock/bees/well if any legacy fields exist
-        for keep in ("steam", "waterSpouts", "well", "bees", "paddock", "mineRail"):
+        # Preserve optional waterSpouts/paddock/bees/well/sign if any legacy fields exist
+        for keep in ("steam", "waterSpouts", "well", "bees", "paddock", "mineRail", "sign"):
             if keep in cur and keep not in nxt:
                 nxt[keep] = cur[keep]
         specs[key] = nxt

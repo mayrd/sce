@@ -41,6 +41,16 @@ import { isoDepth, tileToIso } from './IsoProjection';
 import type { IsoSpriteBank } from './IsoSpriteBank';
 import { getTerrainHeightfield } from './IsoTerrainHeight';
 import { hasV4Building } from './V4AssetRegistry';
+import { BUILDING_ICON_GRID, resolveBuildingIconId } from '../ui/BuildingIconRegistry';
+
+const VARIANT_SIGN_BUILDINGS = new Set<BuildingType>([
+  BuildingType.CoalMine,
+  BuildingType.IronOreMine,
+  BuildingType.GoldMine,
+  BuildingType.SulfurMine,
+  BuildingType.IronSmelter,
+  BuildingType.GoldSmelter,
+]);
 
 export interface SpriteAcquirePool {
   acquire(tex: Texture): Sprite;
@@ -209,6 +219,22 @@ export class BuildingAnimRenderer {
         dSp.scale.set(style === 'arch' ? 0.52 : 0.48);
         dSp.alpha = (style === 'arch' ? 0.26 : 0.30) * doorP;
         dSp.zIndex = isoDepth(b.x, b.y, 23);
+      }
+    }
+
+    // ── Layer 2b+: Runtime Variant Guild Sign Overlay (Mines & Smelters) ────
+    if (spec.sign && VARIANT_SIGN_BUILDINGS.has(b.kind)) {
+      const iconId = resolveBuildingIconId(b.kind, seatNation);
+      const signTex = ctx.sprites.buildingIconTexture(seatNation, iconId);
+      if (signTex !== Texture.EMPTY) {
+        const sSp = ctx.worldPool.acquire(signTex);
+        resetPooledSprite(sSp);
+        sSp.position.set(pos.x + spec.sign.x, pos.y + spec.sign.y);
+        const sScale = spec.sign.sizePx / BUILDING_ICON_GRID.tileSize;
+        sSp.scale.set(sScale * 0.88, sScale);
+        sSp.skew.set(0, spec.sign.side === 'se' ? -0.46 : 0.46);
+        sSp.tint = spec.sign.side === 'se' ? 0xdad2c4 : 0xf4eee4;
+        sSp.zIndex = isoDepth(b.x, b.y, 22.4);
       }
     }
 

@@ -34,6 +34,7 @@ from building_primitives import (
     add_flour_sacks,
     add_flower_box,
     add_gable_roof,
+    add_guild_sign,
     add_hay_bale,
     add_hip_roof,
     add_ivy_vines,
@@ -160,6 +161,7 @@ def build_roman_building(
     spec: Dict[str, Any],
     mats,
     stage: str = "finished",
+    sign_icon_path: Path | None = None,
 ) -> Tuple[bpy.types.Collection, Dict[str, Any]]:
     """
     Build a Roman building at `stage` in {'finished', 'build_1', 'build_2', 'build_3'}.
@@ -305,7 +307,117 @@ def build_roman_building(
         else:
             raise ValueError(f"Unknown Roman building archetype: {arch}")
 
+    if stage == "finished" and sign_icon_path is not None and sign_icon_path.exists() and not arch.startswith("decor_"):
+        placement = _resolve_roman_sign_placement(scene, arch, w, d, wh, rh, p, spec, sockets)
+        if placement is not None:
+            s_pos, s_side, s_size = placement
+            m_sign = mats.guild_sign(sign_icon_path)
+            sockets["sign"] = add_guild_sign(
+                col,
+                "GuildSign",
+                s_pos,
+                s_side,
+                s_size,
+                m_sign,
+                frame_mat=m_timber,
+                iron_mat=m_iron,
+            )
+
     return col, sockets
+
+
+def _snap_sign_to_outer_wall(
+    scene: bpy.types.Scene,
+    pos: Tuple[float, float, float],
+    side: str,
+    max_shift: float = 0.65,
+) -> Tuple[float, float, float]:
+    """Ray-cast inward along the sign's wall normal so the plaque mounts flush on the outermost surface."""
+    from mathutils import Vector
+
+    x, y, z = pos
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    if side == "se":
+        orig = Vector((x + max_shift, y, z))
+        direc = Vector((-1.0, 0.0, 0.0))
+        hit, loc, _n, _i, obj, _m = scene.ray_cast(dg, orig, direc)
+        if hit and obj is not None and not obj.name.startswith(("Yard", "Shadow", "Grass")):
+            return (round(float(loc.x), 4), y, z)
+    else:
+        orig = Vector((x, y - max_shift, z))
+        direc = Vector((0.0, 1.0, 0.0))
+        hit, loc, _n, _i, obj, _m = scene.ray_cast(dg, orig, direc)
+        if hit and obj is not None and not obj.name.startswith(("Yard", "Shadow", "Grass")):
+            return (x, round(float(loc.y), 4), z)
+    return pos
+
+
+def _resolve_roman_sign_placement(
+    scene: bpy.types.Scene,
+    arch: str,
+    w: float,
+    d: float,
+    wh: float,
+    rh: float,
+    p: Dict[str, Any],
+    spec: Dict[str, Any],
+    sockets: Dict[str, Any],
+) -> Optional[Tuple[Tuple[float, float, float], str, float]]:
+    """Return (pos, side, size) snapped flush to the outer wall surface for a Roman v4 building."""
+    override = spec.get("signPlacement")
+    if isinstance(override, dict) and "pos" in override and "side" in override:
+        pos = override["pos"]
+        side = str(override["side"])
+        size = float(override.get("size", 0.34))
+        snapped = _snap_sign_to_outer_wall(scene, (float(pos[0]), float(pos[1]), float(pos[2])), side)
+        return (snapped, side, size)
+
+    # Calibrated target coordinates on unobstructed outer walls / gables (camera-ray verified 26/26)
+    table: Dict[str, Tuple[Tuple[float, float, float], str, float]] = {
+        "bakery": ((0.41, 0.06, 0.84), "se", 0.28),
+        "barracks": ((0.51, 0.12, 0.50), "se", 0.34),
+        "brewery": ((0.08, -0.31, 0.68), "sw", 0.28),
+        "butcher": ((0.41, 0.24, 0.56), "se", 0.28),
+        "castle": ((0.0, -1.00, 0.82), "sw", 0.38),
+        "farm": ((-0.22, -0.36, 0.73), "sw", 0.34),
+        "fisherman": ((0.38, 0.10, 0.72), "se", 0.33),
+        "forester": ((0.38, 0.12, 0.78), "se", 0.34),
+        "fortress": ((0.0, -0.33, 0.84), "sw", 0.37),
+        "healer": ((0.0, -0.45, 0.72), "sw", 0.34),
+        "mill": ((float(p.get("towerRadiusBottom", 0.42)) * 0.90, 0.0, 0.74), "se", 0.32),
+        "mine": ((0.0, -0.24, 0.56), "sw", 0.36),
+        "ranch": ((0.30, 0.18, 0.74), "se", 0.33),
+        "residence_m": ((0.0, -0.37, 0.73), "sw", 0.34),
+        "residence_s": ((0.38, 0.0, 0.76), "se", 0.33),
+        "sawmill": ((-0.26, -0.42, 0.88), "sw", 0.32),
+        "smelter": ((-0.12, -0.36, 0.68), "sw", 0.28),
+        "stonecutter": ((-0.18, -0.37, 0.52), "sw", 0.28),
+        "storage": ((0.0, -0.30, 0.56), "sw", 0.34),
+        "toolsmith": ((0.30, 0.0, 0.72), "se", 0.34),
+        "tower": ((0.0, -0.42, 1.44), "sw", 0.34),
+        "vineyard": ((0.30, 0.22, 0.72), "se", 0.33),
+        "waterworks": ((0.02, 0.08, 0.82), "sw", 0.31),
+        "weaponsmith": ((0.42, 0.08, 0.58), "se", 0.34),
+        "winery": ((-0.12, -0.20, 0.74), "sw", 0.34),
+        "woodcutter": ((0.38, 0.07, 0.78), "se", 0.34),
+    }
+    entry = table.get(arch)
+    if entry is None:
+        d_sock = sockets.get("door")
+        if d_sock:
+            wx, wy, wz = d_sock["world"]
+            side = d_sock["side"]
+            pos = (wx, wy, wz + float(d_sock.get("h", 0.34)) + 0.22)
+            return (_snap_sign_to_outer_wall(scene, pos, side), side, 0.34)
+        return None
+
+    pos, side, size = entry
+    # Skip ray-snap on protruding ornaments / conical / arch facades already placed flush
+    if arch in ("castle", "fortress", "healer", "mine", "mill", "waterworks", "stonecutter", "tower"):
+        return (pos, side, size)
+    snapped = _snap_sign_to_outer_wall(scene, pos, side, max_shift=0.45)
+    return (snapped, side, size)
 
 
 def _build_construction_stage(col, w, d, wh, rh, stage, m_yard, m_stone, m_plaster, m_timber, m_planks, m_roof, m_earth, m_fol_dark):
