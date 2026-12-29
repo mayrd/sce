@@ -321,6 +321,10 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(390);
       expect(box!.height).toBeGreaterThanOrEqual(44);
+      const iconBox = await page.getByTestId(testId).locator('.m-build-card-icon').boundingBox();
+      expect(iconBox, `Missing icon boundingBox for ${testId}`).not.toBeNull();
+      expect(iconBox!.width).toBeGreaterThanOrEqual(40);
+      expect(iconBox!.height).toBeGreaterThanOrEqual(40);
     }
 
     // Verify live built & under-construction badges per building type
