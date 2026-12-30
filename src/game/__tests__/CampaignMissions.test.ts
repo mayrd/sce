@@ -103,6 +103,7 @@ describe('Settlers II Campaign — Chapter I (The Beginning)', () => {
     expect(isBuildingUnlockedInCampaign(BuildingType.Sawmill, loop.campaignState)).toBe(true);
     expect(isBuildingUnlockedInCampaign(BuildingType.Stonecutter, loop.campaignState)).toBe(false);
     expect(isBuildingUnlockedInCampaign(BuildingType.GuardTower, loop.campaignState)).toBe(false);
+    expect(isBuildingUnlockedInCampaign(BuildingType.Weaponsmith, loop.campaignState)).toBe(false);
     expect(isBuildingUnlockedInCampaign(BuildingType.Barracks, loop.campaignState)).toBe(false);
     expect(areDecorationsUnlockedInCampaign(loop.campaignState)).toBe(false);
 
@@ -110,7 +111,7 @@ describe('Settlers II Campaign — Chapter I (The Beginning)', () => {
     expect(getBuildingUnlockStage(BuildingType.Stonecutter, 'c1_beginning')).toBe(2);
     expect(getBuildingUnlockStage(BuildingType.GuardTower, 'c1_beginning')).toBe(3);
     expect(getBuildingUnlockStage(BuildingType.Bakery, 'c1_beginning')).toBe(4);
-    expect(getBuildingUnlockStage(BuildingType.Barracks, 'c1_beginning')).toBe(5);
+    expect(getBuildingUnlockStage(BuildingType.Weaponsmith, 'c1_beginning')).toBe(5);
 
     // Complete Woodcutter + Sawmill -> advances to Stage 2
     const wc = addCompleteBuilding(loop, BuildingType.Woodcutter, 14, 21, 1);
@@ -152,7 +153,7 @@ describe('Settlers II Campaign — Chapter I (The Beginning)', () => {
     expect(p4.snapshot.stageIndex).toBe(3);
     expect(isBuildingUnlockedInCampaign(BuildingType.Farm, loop.campaignState)).toBe(true);
     expect(isBuildingUnlockedInCampaign(BuildingType.CoalMine, loop.campaignState)).toBe(true);
-    expect(isBuildingUnlockedInCampaign(BuildingType.Barracks, loop.campaignState)).toBe(false);
+    expect(isBuildingUnlockedInCampaign(BuildingType.Weaponsmith, loop.campaignState)).toBe(false);
 
     // Complete Food + Mine -> Stage 5 unlocks remaining buildings & Decorations
     addCompleteBuilding(loop, BuildingType.Fisherman, 13, 18, 1);
@@ -161,7 +162,7 @@ describe('Settlers II Campaign — Chapter I (The Beginning)', () => {
     expect(p5.stageAdvanced).toBe(true);
     expect(p5.snapshot.stageIndex).toBe(4);
     expect(p5.unlockedDecorNow).toBe(true);
-    expect(isBuildingUnlockedInCampaign(BuildingType.Barracks, loop.campaignState)).toBe(true);
+    expect(isBuildingUnlockedInCampaign(BuildingType.Barracks, loop.campaignState)).toBe(false);
     expect(isBuildingUnlockedInCampaign(BuildingType.Weaponsmith, loop.campaignState)).toBe(true);
     expect(isBuildingUnlockedInCampaign(BuildingType.Fortress, loop.campaignState)).toBe(true);
     expect(areDecorationsUnlockedInCampaign(loop.campaignState)).toBe(true);
@@ -201,7 +202,8 @@ describe('Settlers II Campaign — Chapter II (Neighbor at the Gate)', () => {
     const gate = loop.portalGate!;
 
     expect(loop.map.width).toBe(120);
-    expect(isBuildingUnlockedInCampaign(BuildingType.Barracks, loop.campaignState)).toBe(true);
+    expect(isBuildingUnlockedInCampaign(BuildingType.Barracks, loop.campaignState)).toBe(false);
+    expect(isBuildingUnlockedInCampaign(BuildingType.Weaponsmith, loop.campaignState)).toBe(true);
     expect(isBuildingUnlockedInCampaign(BuildingType.Fortress, loop.campaignState)).toBe(true);
     expect(areDecorationsUnlockedInCampaign(loop.campaignState)).toBe(true);
 

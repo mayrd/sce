@@ -186,7 +186,6 @@ const C1_STAGES: CampaignStageDefinition[] = [
       BuildingType.Toolsmith,
       BuildingType.Weaponsmith,
       BuildingType.MediumResidence,
-      BuildingType.Barracks,
       BuildingType.Fortress,
       BuildingType.Vineyard,
       BuildingType.Winery,
@@ -341,6 +340,7 @@ export function isBuildingUnlockedInCampaign(
   kind: BuildingType,
   state: CampaignRuntimeState | null,
 ): boolean {
+  if (kind === BuildingType.Barracks) return false;
   if (!state) return true;
   if (isDecorationBuilding(kind)) return areDecorationsUnlockedInCampaign(state);
   const mission = CAMPAIGN_MISSIONS[state.missionId];
@@ -738,12 +738,12 @@ function buildObjectivesForState(loop: GameLoop, state: CampaignRuntimeState): C
   }
 
   // Chapter II: non-gating guided checklist + Portal Gate victory goal
-  const barracks = countCompleted(loop, localId, (b) => b.kind === BuildingType.Barracks);
+  const weaponsmith = countCompleted(loop, localId, (b) => b.kind === BuildingType.Weaponsmith);
   const soldiers = loop.unitManager
     .getAliveUnits()
     .filter((u) => u.ownerId === localId && u.canFight()).length;
   return [
-    { id: 'barracks', labelKey: 'm.campaign.obj.barracks', current: Math.min(1, barracks), target: 1, done: barracks >= 1 },
+    { id: 'weaponsmith', labelKey: 'm.campaign.obj.weaponsmith', current: Math.min(1, weaponsmith), target: 1, done: weaponsmith >= 1 },
     { id: 'soldiers', labelKey: 'm.campaign.obj.soldiers', current: Math.min(6, soldiers), target: 6, done: soldiers >= 6 },
     { id: 'gate', labelKey: 'm.campaign.obj.claimGate', current: gateCaptured ? 1 : 0, target: 1, done: gateCaptured },
   ];

@@ -9,10 +9,7 @@ import { BuildingType, ResourceType, RESOURCE_COUNT, ALL_RESOURCES, STORAGE_RESO
 import { BlockedLandmark, hasBuildingCorridorClearance } from './BuildCapabilities';
 import { Map as GameMap } from './Map';
 import { LogisticsManager } from './Logistics';
-import {
-  BARRACKS_WEAPON_CAPACITY,
-  registerBarracksWeaponDemands,
-} from './BarracksRecruitment';
+import { BARRACKS_WEAPON_CAPACITY } from './BarracksRecruitment';
 
 export type DemolishErrorCode = 'not_found' | 'last_castle';
 
@@ -802,6 +799,7 @@ export class Economy {
       ResourceType.Wine,
       ResourceType.Mead,
       ResourceType.Tequila,
+      ResourceType.Weapons,
     ]);
     const castlesWithRoom: Array<{ castle: BuildingData; freeCap: number }> = [];
 
@@ -846,7 +844,7 @@ export class Economy {
       }
     }
 
-    // Physically dispatch Gold & faction drinks stored in StorageYards/Storehouses toward Castles with room
+    // Physically dispatch Gold, faction drinks & Weapons stored in StorageYards/Storehouses toward Castles with room
     if (castlesWithRoom.length === 0) return;
     const resolver = this.itemOwnerResolver;
     for (const { castle } of castlesWithRoom) {
@@ -1287,9 +1285,8 @@ export class Economy {
         )
         .length * Economy.STORAGE_PER_YARD;
 
-    // Register StorageYard positions and Barracks/StorageYard demands for priority routing
+    // Register StorageYard positions and warehouse demands for priority routing
     this.registerStorageYards();
-    registerBarracksWeaponDemands(this, priorityResolver);
     this.registerStorageYardDemands();
 
     // Recalculate combat strength each tick

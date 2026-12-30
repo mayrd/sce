@@ -587,7 +587,8 @@ export function findBuildSpots(
 ): Record<string, unknown> {
   const maxSpots = Math.max(1, Math.min(25, limit));
   const unlocked =
-    playerId !== loop.localPlayerId || isBuildingUnlockedInCampaign(kind, loop.campaignState);
+    kind !== BuildingType.Barracks &&
+    (playerId !== loop.localPlayerId || isBuildingUnlockedInCampaign(kind, loop.campaignState));
   const cost = buildCost(kind).map((c) => ({
     resource: resourceName(c.resource),
     amount: c.amount,

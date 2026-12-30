@@ -225,8 +225,8 @@ export class EnemyAI {
     }
 
     // 4. Reinforce soldiers directly inside the AI Castle HQ (never loose on the meadow)
-    const hasBarracks = enemyBuildings.some((b) => b.kind === BuildingType.Barracks);
-    const reinforceEvery = hasBarracks ? tuning.barracksReinforceInterval : tuning.reinforceInterval;
+    const hasWeaponsmith = enemyBuildings.some((b) => b.kind === BuildingType.Weaponsmith);
+    const reinforceEvery = hasWeaponsmith ? tuning.barracksReinforceInterval : tuning.reinforceInterval;
     if (this.tickCount % reinforceEvery === 0 && enemyFighters.length < maxGarrison) {
       const castle = enemyBuildings.find((b) => b.kind === BuildingType.Castle);
       if (castle) {

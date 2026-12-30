@@ -363,7 +363,7 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
   {
     name: 'recruit_unit',
     description:
-      'Recruit a swordsman/archer at a completed Barracks, or convert a free settler into a geologist or missing HQ scout at the Castle.',
+      'Recruit a swordsman/archer directly in your completed Castle (requires 1 Weapon stored in the Castle warehouse + 1 free Settler), or convert a free settler into a geologist or missing HQ scout at the Castle.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -371,7 +371,7 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
         role: { type: 'string', enum: ['swordsman', 'archer', 'geologist', 'scout'] },
         buildingIndex: {
           type: 'number',
-          description: 'Barracks index (for military) or Castle index (for geologist/scout).',
+          description: 'Completed Castle building index.',
         },
       },
       required: ['role', 'buildingIndex'],

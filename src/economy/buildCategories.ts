@@ -103,7 +103,6 @@ export const BUILD_MENU_ITEMS: Record<Exclude<BuildSubTab, 'decor'>, ReadonlyArr
   military: [
     { kind: BuildingType.GuardTower, icon: '🗼' },
     { kind: BuildingType.Fortress, icon: '🏰' },
-    { kind: BuildingType.Barracks, icon: '🛡️' },
   ],
 };
 

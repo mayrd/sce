@@ -1,15 +1,21 @@
 /**
- * SCE — Physical Barracks Weapon Supply & Settler Recruitment Flow
+ * SCE — Physical Castle Weapon Supply & Settler Recruitment Flow
  *
  * Pure simulation module (zero PixiJS/DOM imports):
- * - Completed Barracks demand physical Weapons up to BARRACKS_WEAPON_CAPACITY (8)
- * - Recruiting a Swordsman or Bowman requires at least 1 unreserved Weapon stored on site
- * - A free Settler physically walks to the Barracks, consumes 1 on-site Weapon, trains
- *   briefly inside the Barracks (BARRACKS_TRAINING_TICKS), graduates as a soldier at the
- *   doorway, and marches automatically into the owner's Castle HQ.
+ * - Weapons are stored in the Castle warehouse (priority-hauled from StorageYards by Economy.ts)
+ * - Recruiting a Swordsman or Bowman requires at least 1 unreserved Weapon stored in the Castle,
+ *   a free Settler, and free space in the Castle garrison (40/40)
+ * - A free Settler physically walks along own territory to the Castle doorway, consumes 1 Weapon
+ *   from the Castle warehouse, trains briefly inside the Castle (BARRACKS_TRAINING_TICKS), and
+ *   graduates directly into the Castle garrison (falling back to the doorway only if full).
  */
 
-import { BuildingType, ResourceType } from '../economy/types';
+import {
+  BuildingType,
+  ResourceType,
+  garrisonCapacity,
+} from '../economy/types';
+import { getBuildingFootprintRadius } from './BuildCapabilities';
 import type { BuildingData, Economy } from './Economy';
 import type { Map as GameMap } from './Map';
 import { Pathfinder } from './Pathfinder';
@@ -21,9 +27,10 @@ import { resolveDoorwayDropTile } from './WorkerActivity';
 export const BARRACKS_WEAPON_CAPACITY = 8;
 export const BARRACKS_WEAPON_DEMAND_PRIORITY = 4;
 export const BARRACKS_TRAINING_TICKS = 15;
-const BARRACKS_ARRIVAL_DIST = 2.95;
+const CASTLE_DOOR_ARRIVAL_DIST = 1.25;
+const CASTLE_CENTER_ARRIVAL_DIST = 2.95;
 
-export interface BarracksStatusSnapshot {
+export interface CastleRecruitStatusSnapshot {
   weaponsStored: number;
   weaponsCapacity: number;
   weaponsEnRoute: number;
@@ -31,14 +38,22 @@ export interface BarracksStatusSnapshot {
   enRouteRecruits: number;
   trainingRecruits: number;
   trainingProgress: number;
+  garrisonCount: number;
+  garrisonCap: number;
+  hasGarrisonSpace: boolean;
+  hasFreeSettler: boolean;
   canRecruit: boolean;
 }
 
-export interface BarracksRecruitOrderResult {
+export type BarracksStatusSnapshot = CastleRecruitStatusSnapshot;
+
+export interface CastleRecruitOrderResult {
   ok: boolean;
   unitId?: number;
-  reason?: 'invalid_barracks' | 'no_weapons' | 'no_settler' | 'unreachable';
+  reason?: 'invalid_castle' | 'castle_full' | 'no_weapons' | 'no_settler' | 'unreachable';
 }
+
+export type BarracksRecruitOrderResult = CastleRecruitOrderResult;
 
 export interface BarracksGraduationEvent {
   unitId: number;
@@ -61,7 +76,40 @@ function isFreeSettlerForRecruit(u: Unit, ownerId: number): boolean {
   );
 }
 
-/** Clear all Barracks recruitment state from a unit and make it visible outside again. */
+function isValidCastle(castle: BuildingData | undefined, ownerId: number): castle is BuildingData {
+  return Boolean(
+    castle &&
+      castle.ownerId === ownerId &&
+      castle.kind === BuildingType.Castle &&
+      castle.constructionProgress >= 1.0 &&
+      castle.hp > 0 &&
+      castle.destructionTimer === null,
+  );
+}
+
+function getCastleDoor(map: GameMap, castle: BuildingData): { x: number; y: number } {
+  return resolveDoorwayDropTile(
+    map,
+    castle.x,
+    castle.y,
+    false,
+    getBuildingFootprintRadius(castle.kind),
+  );
+}
+
+function isAtCastleDoor(
+  x: number,
+  y: number,
+  castle: BuildingData,
+  door: { x: number; y: number },
+): boolean {
+  return (
+    Math.hypot(x - door.x, y - door.y) <= CASTLE_DOOR_ARRIVAL_DIST ||
+    Math.hypot(x - castle.x, y - castle.y) <= CASTLE_CENTER_ARRIVAL_DIST
+  );
+}
+
+/** Clear all Castle recruitment state from a unit and make it visible outside again. */
 export function clearBarracksRecruit(unit: Unit): void {
   unit.recruitBarracksIndex = null;
   unit.recruitTargetKind = null;
@@ -70,50 +118,16 @@ export function clearBarracksRecruit(unit: Unit): void {
   unit.isInsideBuilding = false;
 }
 
-/**
- * Register logistics demands for Weapons on every completed active Barracks up to
- * BARRACKS_WEAPON_CAPACITY (8), dispatching crates from Castle / StorageYards.
- */
-export function registerBarracksWeaponDemands(
-  economy: Economy,
-  priorityResolver?: (resource: ResourceType, building: BuildingType) => number,
-): void {
-  if (!Array.isArray(economy?.buildings)) return;
-  for (const b of economy.buildings) {
-    if (b.kind !== BuildingType.Barracks) continue;
-    if (b.hp <= 0 || b.constructionProgress < 1.0 || b.destructionTimer !== null || !b.isActive) {
-      continue;
-    }
-    if (!economy.isBuildingConnectedToCastle(b)) {
-      continue;
-    }
-    const room = economy.getRemainingInputRoom(b, ResourceType.Weapons);
-    if (room <= 0) continue;
-    const basePrio = priorityResolver
-      ? priorityResolver(ResourceType.Weapons, b.kind)
-      : BARRACKS_WEAPON_DEMAND_PRIORITY;
-    const prio = Math.max(BARRACKS_WEAPON_DEMAND_PRIORITY, basePrio);
-    economy.logistics.registerDemand(
-      b.index,
-      ResourceType.Weapons,
-      room,
-      b.x,
-      b.y,
-      false,
-      0,
-      prio,
-    );
-    economy.dispatchStockpileForDemand(ResourceType.Weapons, b.ownerId, b.x, b.y);
-  }
-}
-
-/** Compute live weapon stock, en-route deliveries, active recruits, and recruitment eligibility. */
-export function getBarracksStatus(
-  barracks: BuildingData,
+/** Compute live Castle weapon stock, en-route deliveries, active recruits, garrison room, and eligibility. */
+export function getCastleRecruitStatus(
+  castle: BuildingData,
   economy: Economy,
   unitManager: UnitManager,
-): BarracksStatusSnapshot {
-  const weaponsStored = barracks.inputBuffer[ResourceType.Weapons as number] ?? 0;
+): CastleRecruitStatusSnapshot {
+  const weaponsStored = economy.getWarehouseStored(castle, ResourceType.Weapons);
+  const weaponsCapacity = economy.getStorageBuildingCapacity(castle.kind);
+  const garrisonCount = castle.garrisonUnitIds?.length ?? 0;
+  const garrisonCap = garrisonCapacity(castle.kind);
   const alive = unitManager.getAliveUnits();
 
   let weaponsEnRoute = 0;
@@ -127,7 +141,7 @@ export function getBarracksStatus(
   for (const it of items) itemTypeById.set(it.id, it.type);
 
   for (const u of alive) {
-    if (u.ownerId === barracks.ownerId && u.logisticsTargetBuildingIndex === barracks.index) {
+    if (u.ownerId === castle.ownerId && u.logisticsTargetBuildingIndex === castle.index) {
       if (u.carrying?.resource === ResourceType.Weapons) {
         weaponsEnRoute++;
       } else if (
@@ -138,7 +152,7 @@ export function getBarracksStatus(
       }
     }
 
-    if (u.recruitBarracksIndex === barracks.index) {
+    if (u.recruitBarracksIndex === castle.index) {
       if (u.recruitPhase === 'walking') {
         enRouteRecruits++;
       } else if (u.recruitPhase === 'training') {
@@ -149,72 +163,77 @@ export function getBarracksStatus(
       }
     }
 
-    if (!hasFreeSettler && isFreeSettlerForRecruit(u, barracks.ownerId)) {
+    if (!hasFreeSettler && isFreeSettlerForRecruit(u, castle.ownerId)) {
       hasFreeSettler = true;
     }
   }
 
   const availableWeapons = Math.max(0, weaponsStored - enRouteRecruits);
+  const hasGarrisonSpace = garrisonCount + enRouteRecruits + trainingRecruits < garrisonCap;
   const trainingProgress =
     minTimer !== null
       ? Math.max(0, Math.min(1, 1 - minTimer / BARRACKS_TRAINING_TICKS))
       : 0;
   const canRecruit =
-    barracks.constructionProgress >= 1.0 &&
-    barracks.hp > 0 &&
-    barracks.destructionTimer === null &&
+    castle.kind === BuildingType.Castle &&
+    castle.constructionProgress >= 1.0 &&
+    castle.hp > 0 &&
+    castle.destructionTimer === null &&
     availableWeapons >= 1 &&
-    hasFreeSettler;
+    hasFreeSettler &&
+    hasGarrisonSpace;
 
   return {
     weaponsStored,
-    weaponsCapacity: BARRACKS_WEAPON_CAPACITY,
+    weaponsCapacity,
     weaponsEnRoute,
     availableWeapons,
     enRouteRecruits,
     trainingRecruits,
     trainingProgress,
+    garrisonCount,
+    garrisonCap,
+    hasGarrisonSpace,
+    hasFreeSettler,
     canRecruit,
   };
 }
 
+export const getBarracksStatus = getCastleRecruitStatus;
+
 /**
- * Order the closest reachable free Settler to walk to the Barracks for military training.
- * Requires at least 1 unreserved Weapon already stored inside the Barracks inputBuffer.
+ * Order the closest reachable free Settler to walk to the Castle doorway for military training.
+ * Requires at least 1 unreserved Weapon already stored inside the Castle warehouse and free garrison space.
  */
-export function orderBarracksRecruit(
+export function orderCastleRecruit(
   economy: Economy,
   unitManager: UnitManager,
   map: GameMap,
-  barracksIndex: number,
+  castleIndex: number,
   ownerId: number,
   targetKind: UnitKind.Swordsman | UnitKind.Bowman,
-): BarracksRecruitOrderResult {
-  const barracks = economy.getBuilding(barracksIndex);
-  if (
-    !barracks ||
-    barracks.ownerId !== ownerId ||
-    barracks.kind !== BuildingType.Barracks ||
-    barracks.constructionProgress < 1.0 ||
-    barracks.hp <= 0 ||
-    barracks.destructionTimer !== null ||
-    !economy.isBuildingConnectedToCastle(barracks)
-  ) {
-    return { ok: false, reason: 'invalid_barracks' };
+): CastleRecruitOrderResult {
+  const castle = economy.getBuilding(castleIndex);
+  if (!isValidCastle(castle, ownerId)) {
+    return { ok: false, reason: 'invalid_castle' };
   }
 
-  const status = getBarracksStatus(barracks, economy, unitManager);
+  const status = getCastleRecruitStatus(castle, economy, unitManager);
+  if (!status.hasGarrisonSpace) {
+    return { ok: false, reason: 'castle_full' };
+  }
   if (status.availableWeapons < 1) {
     return { ok: false, reason: 'no_weapons' };
   }
 
+  const door = getCastleDoor(map, castle);
   const candidates = unitManager
     .getAliveUnits()
     .filter((u) => isFreeSettlerForRecruit(u, ownerId))
     .sort(
       (a, b) =>
-        Math.hypot(a.x - barracks.x, a.y - barracks.y) -
-        Math.hypot(b.x - barracks.x, b.y - barracks.y),
+        Math.hypot(a.x - door.x, a.y - door.y) -
+        Math.hypot(b.x - door.x, b.y - door.y),
     );
 
   if (candidates.length === 0) {
@@ -222,9 +241,8 @@ export function orderBarracksRecruit(
   }
 
   for (const settler of candidates) {
-    const dist = Math.hypot(settler.x - barracks.x, settler.y - barracks.y);
-    if (dist <= BARRACKS_ARRIVAL_DIST) {
-      settler.recruitBarracksIndex = barracks.index;
+    if (isAtCastleDoor(settler.x, settler.y, castle, door)) {
+      settler.recruitBarracksIndex = castle.index;
       settler.recruitTargetKind = targetKind;
       settler.recruitPhase = 'walking';
       settler.recruitTimer = 0;
@@ -232,16 +250,20 @@ export function orderBarracksRecruit(
       settler.state = UnitState.Idle;
       return { ok: true, unitId: settler.id };
     }
-    const path = Pathfinder.findPathForUnit(
-      map,
-      { x: Math.floor(settler.x), y: Math.floor(settler.y) },
-      { x: barracks.x, y: barracks.y },
-      settler.kind,
-      false,
-      settler.ownerId > 0 ? settler.ownerId : undefined,
-    );
+    const start = { x: Math.floor(settler.x), y: Math.floor(settler.y) };
+    const territoryOwner = settler.ownerId > 0 ? settler.ownerId : undefined;
+    const path =
+      Pathfinder.findPathForUnit(map, start, door, settler.kind, false, territoryOwner) ??
+      Pathfinder.findPathForUnit(
+        map,
+        start,
+        { x: castle.x, y: castle.y },
+        settler.kind,
+        false,
+        territoryOwner,
+      );
     if (path) {
-      settler.recruitBarracksIndex = barracks.index;
+      settler.recruitBarracksIndex = castle.index;
       settler.recruitTargetKind = targetKind;
       settler.recruitPhase = 'walking';
       settler.recruitTimer = 0;
@@ -254,36 +276,25 @@ export function orderBarracksRecruit(
   return { ok: false, reason: 'unreachable' };
 }
 
+export const orderBarracksRecruit = orderCastleRecruit;
+
 /**
- * Advance all walking and training Barracks recruits:
- * - On arrival, consume 1 on-site Weapon and begin BARRACKS_TRAINING_TICKS training inside
- * - On graduation, convert Settler -> Swordsman/Bowman at doorway and march to Castle HQ
+ * Advance all walking and training Castle recruits:
+ * - On arrival at Castle doorway, consume 1 Weapon from Castle warehouse and train for BARRACKS_TRAINING_TICKS
+ * - On graduation, convert Settler -> Swordsman/Bowman directly into the Castle garrison
+ *   (falling back to the Castle doorway only if the garrison filled up mid-training).
  */
-export function tickBarracksRecruitment(
+export function tickCastleRecruitment(
   economy: Economy,
   unitManager: UnitManager,
   map: GameMap,
 ): BarracksGraduationEvent[] {
   const events: BarracksGraduationEvent[] = [];
 
-  for (const b of economy.buildings) {
-    if (b.kind === BuildingType.Barracks && b.constructionProgress >= 1.0) {
-      b.activelyProducing = false;
-    }
-  }
-
   for (const u of unitManager.getAliveUnits()) {
     if (u.recruitBarracksIndex === null) continue;
-    const barracks = economy.getBuilding(u.recruitBarracksIndex);
-    if (
-      !barracks ||
-      barracks.kind !== BuildingType.Barracks ||
-      barracks.hp <= 0 ||
-      barracks.destructionTimer !== null ||
-      barracks.ownerId !== u.ownerId ||
-      barracks.constructionProgress < 1.0 ||
-      !economy.isBuildingConnectedToCastle(barracks)
-    ) {
+    const castle = economy.getBuilding(u.recruitBarracksIndex);
+    if (!isValidCastle(castle, u.ownerId)) {
       clearBarracksRecruit(u);
       u.state = UnitState.Idle;
       u.path = null;
@@ -291,35 +302,35 @@ export function tickBarracksRecruitment(
     }
 
     if (u.recruitPhase === 'walking') {
-      const dist = Math.hypot(u.x - barracks.x, u.y - barracks.y);
-      if (dist <= BARRACKS_ARRIVAL_DIST) {
-        const wDisc = ResourceType.Weapons as number;
-        if ((barracks.inputBuffer[wDisc] ?? 0) < 1) {
+      const door = getCastleDoor(map, castle);
+      if (isAtCastleDoor(u.x, u.y, castle, door)) {
+        if (!economy.consumeFromWarehouse(castle, ResourceType.Weapons, 1)) {
           clearBarracksRecruit(u);
           u.state = UnitState.Idle;
           u.path = null;
           continue;
         }
-        barracks.inputBuffer[wDisc] = Math.max(0, (barracks.inputBuffer[wDisc] ?? 0) - 1);
-        economy.removeResource(ResourceType.Weapons, 1, barracks.ownerId, false);
 
         u.recruitPhase = 'training';
         u.recruitTimer = BARRACKS_TRAINING_TICKS;
         u.isInsideBuilding = true;
-        u.x = barracks.x;
-        u.y = barracks.y;
+        u.x = castle.x;
+        u.y = castle.y;
         u.path = null;
         u.state = UnitState.Idle;
-        barracks.activelyProducing = true;
       } else if (!u.path || u.path.isEmpty()) {
-        const path = Pathfinder.findPathForUnit(
-          map,
-          { x: Math.floor(u.x), y: Math.floor(u.y) },
-          { x: barracks.x, y: barracks.y },
-          u.kind,
-          false,
-          u.ownerId > 0 ? u.ownerId : undefined,
-        );
+        const start = { x: Math.floor(u.x), y: Math.floor(u.y) };
+        const territoryOwner = u.ownerId > 0 ? u.ownerId : undefined;
+        const path =
+          Pathfinder.findPathForUnit(map, start, door, u.kind, false, territoryOwner) ??
+          Pathfinder.findPathForUnit(
+            map,
+            start,
+            { x: castle.x, y: castle.y },
+            u.kind,
+            false,
+            territoryOwner,
+          );
         if (path) {
           u.moveAlong(Pathfinder.trimStart(path, u.x, u.y, map));
           u.state = UnitState.Moving;
@@ -330,38 +341,28 @@ export function tickBarracksRecruitment(
       }
     } else if (u.recruitPhase === 'training') {
       u.isInsideBuilding = true;
-      barracks.activelyProducing = true;
       u.recruitTimer--;
       if (u.recruitTimer <= 0) {
         const role: UnitKind.Swordsman | UnitKind.Bowman =
           u.recruitTargetKind === UnitKind.Bowman ? UnitKind.Bowman : UnitKind.Swordsman;
         u.kind = role;
         u.hp = u.getMaxHp();
-
-        const drop = resolveDoorwayDropTile(map, barracks.x, barracks.y);
-        u.x = drop.x;
-        u.y = drop.y;
         clearBarracksRecruit(u);
 
-        const castle = economy.buildings.find(
-          (b) =>
-            b.ownerId === u.ownerId &&
-            b.kind === BuildingType.Castle &&
-            b.constructionProgress >= 1.0 &&
-            b.hp > 0 &&
-            b.destructionTimer === null,
-        );
-        if (castle) {
-          u.stance = UnitStance.Defensive;
-          u.homeBuildingIndex = castle.index;
-          u.garrisonTargetBuildingIndex = castle.index;
-          u.isReturningToGarrison = true;
-          unitManager.moveUnitTo(u.id, castle.x, castle.y, map);
+        u.stance = UnitStance.Defensive;
+        u.homeBuildingIndex = castle.index;
+        u.garrisonTargetBuildingIndex = null;
+        u.isReturningToGarrison = false;
+        u.path = null;
+
+        if (economy.garrisonUnit(castle.index, u.id)) {
+          u.garrison(castle.index);
+          u.x = castle.x;
+          u.y = castle.y;
         } else {
-          u.stance = UnitStance.Aggressive;
-          if (barracks.workCenterX !== undefined && barracks.workCenterY !== undefined) {
-            unitManager.moveUnitTo(u.id, barracks.workCenterX, barracks.workCenterY, map);
-          }
+          const door = getCastleDoor(map, castle);
+          u.x = door.x;
+          u.y = door.y;
         }
 
         events.push({
@@ -377,3 +378,5 @@ export function tickBarracksRecruitment(
 
   return events;
 }
+
+export const tickBarracksRecruitment = tickCastleRecruitment;

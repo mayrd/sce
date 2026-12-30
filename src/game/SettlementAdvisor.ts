@@ -20,7 +20,7 @@ export interface AdvisorContext {
   tools: number;
   weapons: number;
   stalledCount: number;
-  hasBarracks: boolean;
+  hasWeaponsmith: boolean;
 }
 
 export interface AdvisorResult {
@@ -45,7 +45,7 @@ export function evaluateSettlementAdvisor(ctx: AdvisorContext): AdvisorResult {
   if (ctx.stalledCount > 0) {
     return { id: 'stalled_buildings', severity: 'warn' };
   }
-  if (ctx.hasBarracks && ctx.weapons <= 0) {
+  if (ctx.hasWeaponsmith && ctx.weapons <= 0) {
     return { id: 'no_weapons', severity: 'warn' };
   }
   return { id: 'healthy', severity: 'ok' };

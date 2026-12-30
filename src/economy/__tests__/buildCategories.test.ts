@@ -18,7 +18,7 @@ describe('Building menu categories catalog', () => {
     ]);
   });
 
-  test('covers all 24 base buildable structures without duplicates across categories', () => {
+  test('covers all 23 base buildable structures without duplicates across categories', () => {
     const allKinds: BuildingType[] = [];
     for (const tab of BUILD_SUBTAB_ORDER) {
       if (tab === 'decor') continue;
@@ -26,8 +26,9 @@ describe('Building menu categories catalog', () => {
         allKinds.push(item.kind);
       }
     }
-    expect(allKinds.length).toBe(24);
-    expect(new Set(allKinds).size).toBe(24);
+    expect(allKinds.length).toBe(23);
+    expect(new Set(allKinds).size).toBe(23);
+    expect(allKinds).not.toContain(BuildingType.Barracks);
   });
 
   test('separates food buildings from smelters and smiths', () => {
@@ -86,28 +87,25 @@ describe('Building menu categories catalog', () => {
     expect(militaryKinds).toEqual([
       BuildingType.GuardTower,
       BuildingType.Fortress,
-      BuildingType.Barracks,
     ]);
+    expect(militaryKinds).not.toContain(BuildingType.Barracks);
     expect(militaryKinds).not.toContain(BuildingType.Healer);
 
     expect(getBuildMenuItems('military', 'romans').map((b) => b.kind)).toEqual([
       BuildingType.GuardTower,
       BuildingType.Fortress,
-      BuildingType.Barracks,
       BuildingType.Vineyard,
       BuildingType.Winery,
     ]);
     expect(getBuildMenuItems('military', 'vikings').map((b) => b.kind)).toEqual([
       BuildingType.GuardTower,
       BuildingType.Fortress,
-      BuildingType.Barracks,
       BuildingType.Apiary,
       BuildingType.MeadMaker,
     ]);
     expect(getBuildMenuItems('military', 'incas').map((b) => b.kind)).toEqual([
       BuildingType.GuardTower,
       BuildingType.Fortress,
-      BuildingType.Barracks,
       BuildingType.AgaveFarm,
       BuildingType.Distillery,
     ]);

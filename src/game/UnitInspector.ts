@@ -266,11 +266,12 @@ export function resolveUnitActivity(unit: Unit, economy: Economy): UnitActivityD
     }
   }
 
-  // 1b. Settler walking to or training inside a Barracks
+  // 1b. Settler walking to or training inside the Castle
   if (unit.recruitBarracksIndex !== null) {
     return {
       code: unit.recruitPhase === 'training' ? 'working_in_building' : 'going_to_building',
-      buildingKind: BuildingType.Barracks,
+      buildingKind:
+        economy.getBuilding(unit.recruitBarracksIndex)?.kind ?? BuildingType.Castle,
     };
   }
 
