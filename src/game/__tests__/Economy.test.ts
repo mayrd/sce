@@ -12,7 +12,7 @@ import { UnitManager } from '../UnitManager';
 import { WorkerAI } from '../WorkerAI';
 import { Map as GameMap } from '../Map';
 import { Terrain, UnitKind } from '../types';
-import { ALL_RESOURCES, BuildingType, ResourceType } from '../../economy/types';
+import { ALL_RESOURCES, STORAGE_RESOURCES, BuildingType, ResourceType } from '../../economy/types';
 
 /** Build a deterministic, fully-grass (buildable) map owned by player 1. */
 function makeBuildableMap(w: number, h: number, ownerId: number = 1): GameMap {
@@ -419,7 +419,8 @@ describe('Economy — StorageYard capacity', () => {
     yard.inputBuffer[ResourceType.Stone] = 3;
 
     const inv = economy.getStorageInventory(yard.index);
-    expect(inv).toHaveLength(24);
+    expect(inv).toHaveLength(STORAGE_RESOURCES.length);
+    expect(inv.some(i => i.resource === ResourceType.Sulfur)).toBe(false);
     expect(inv.find(i => i.resource === ResourceType.Wood)).toEqual({
       resource: ResourceType.Wood,
       stored: 7,
@@ -427,11 +428,14 @@ describe('Economy — StorageYard capacity', () => {
     });
     expect(inv.find(i => i.resource === ResourceType.Stone)?.stored).toBe(3);
 
-    // Tick registers demands for all 24 allowed resources
+    // Tick registers demands for all active warehouse resources (omitting unused Sulfur)
     economy.tick(1.0);
     expect(
       economy.logistics.getDemands().some(d => d.buildingIndex === yard.index && d.type === ResourceType.Wood),
     ).toBe(true);
+    expect(
+      economy.logistics.getDemands().some(d => d.buildingIndex === yard.index && d.type === ResourceType.Sulfur),
+    ).toBe(false);
 
     // Blocking Wood removes pending demand immediately and prevents re-registration on tick
     expect(economy.toggleStorageResourceAllowed(yard.index, ResourceType.Wood)).toBe(false);
@@ -453,7 +457,7 @@ describe('Economy — StorageYard capacity', () => {
 
     economy.setAllStorageResourcesAllowed(yard.index, true);
     economy.tick(1.0);
-    expect(economy.logistics.getDemands().filter(d => d.buildingIndex === yard.index)).toHaveLength(24);
+    expect(economy.logistics.getDemands().filter(d => d.buildingIndex === yard.index)).toHaveLength(STORAGE_RESOURCES.length);
 
     // Save/load preserves storageAllowed settings
     economy.setStorageResourceAllowed(yard.index, ResourceType.Coal, false);
@@ -705,9 +709,10 @@ describe('Economy — deferred-material construction (Settlers IV)', () => {
     expect(yard.constructionProgress).toBe(1.0);
     expect(yard.isActive).toBe(true);
 
-    // Build materials were consumed — freshly built StorageYard must show 0 stored for all 24 goods
+    // Build materials were consumed — freshly built StorageYard must show 0 stored for all active goods
     const freshInv = economy.getStorageInventory(yard.index);
-    expect(freshInv).toHaveLength(24);
+    expect(freshInv).toHaveLength(STORAGE_RESOURCES.length);
+    expect(freshInv.some(e => e.resource === ResourceType.Sulfur)).toBe(false);
     expect(freshInv.every(e => e.stored === 0 && e.allowed)).toBe(true);
 
     // Subsequent deliveries appear accurately and decrement when dispatched
@@ -755,9 +760,10 @@ describe('Economy — deferred-material construction (Settlers IV)', () => {
     expect(yard.constructionProgress).toBe(1.0);
     expect(economy.storageCapacity).toBe(Economy.BASE_STORAGE + Economy.STORAGE_PER_YARD);
 
-    // Inventory exposes all 24 goods; allow/block filters and persistence work
+    // Inventory exposes all active warehouse goods (omitting unused Sulfur); allow/block filters and persistence work
     const inv = economy.getStorageInventory(castle1.index);
-    expect(inv).toHaveLength(24);
+    expect(inv).toHaveLength(STORAGE_RESOURCES.length);
+    expect(inv.some(e => e.resource === ResourceType.Sulfur)).toBe(false);
     expect(inv.every(e => e.stored === 0 && e.allowed)).toBe(true);
 
     expect(economy.toggleStorageResourceAllowed(castle1.index, ResourceType.Coal)).toBe(false);
@@ -769,11 +775,11 @@ describe('Economy — deferred-material construction (Settlers IV)', () => {
     expect(economy.logistics.getDemands().filter(d => d.buildingIndex === castle1.index)).toHaveLength(0);
 
     economy.setAllStorageResourcesAllowed(castle1.index, true);
-    economy.setStorageResourceAllowed(castle1.index, ResourceType.Sulfur, false);
+    economy.setStorageResourceAllowed(castle1.index, ResourceType.IronOre, false);
     const saved = economy.toJSON();
     const restored = new Economy();
     restored.restoreFromJSON(saved);
-    expect(restored.isStorageResourceAllowed(castle1.index, ResourceType.Sulfur)).toBe(false);
+    expect(restored.isStorageResourceAllowed(castle1.index, ResourceType.IronOre)).toBe(false);
     expect(restored.isStorageResourceAllowed(castle1.index, ResourceType.Wood)).toBe(true);
   });
 

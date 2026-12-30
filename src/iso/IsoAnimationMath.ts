@@ -1126,7 +1126,7 @@ export function computeBuildingIndicatorAnchors(
   const badgeY = baseY + Math.min(-26, roofRidgeY * 0.62);
   return {
     badgeY,
-    labelY: badgeY + 18,
+    labelY: badgeY + 15,
     progressBarY: baseY + Math.min(-44, roofRidgeY - 5),
   };
 }
@@ -1203,6 +1203,138 @@ export function resolveVeinSignSpriteKey(
   if (resource === ResourceType.IronOre) return 'sign_iron';
   if (resource === ResourceType.Sulfur) return 'sign_sulfur';
   return 'sign_coal';
+}
+
+/** Resolve the nature_atlas crop sprite key for dynamic wheat and grapevine growth stages (0..3). */
+export function resolveCropSpriteKey(kind: 'wheat' | 'vine', stage: 0 | 1 | 2 | 3): string {
+  const clamped = Math.max(0, Math.min(3, Math.floor(stage)));
+  return kind === 'vine' ? `vine_${clamped}` : `wheat_${clamped}`;
+}
+
+export const ROOF_ARCHER_SCALE = UNIT_WORLD_SCALE * 0.72;
+
+export interface GuardTowerRoofSlot {
+  x: number;
+  y: number;
+  defaultFacingFlip: boolean;
+}
+
+/** Pixel-calibrated battlement/gallery foot anchors relative to GuardTower sprite anchor (0.5, 0.78). */
+export const GUARD_TOWER_ROOF_SLOTS: Record<
+  SpriteBuildingNation,
+  readonly [GuardTowerRoofSlot, GuardTowerRoofSlot]
+> = {
+  romans: [
+    { x: -10, y: -59, defaultFacingFlip: true },
+    { x: 10, y: -59, defaultFacingFlip: false },
+  ],
+  vikings: [
+    { x: -8, y: -48, defaultFacingFlip: true },
+    { x: 8, y: -48, defaultFacingFlip: false },
+  ],
+  incas: [
+    { x: -9, y: -73, defaultFacingFlip: true },
+    { x: 9, y: -73, defaultFacingFlip: false },
+  ],
+  egyptians: [
+    { x: -11, y: -69, defaultFacingFlip: true },
+    { x: 11, y: -69, defaultFacingFlip: false },
+  ],
+  ottomans: [
+    { x: -7, y: -46, defaultFacingFlip: true },
+    { x: 7, y: -46, defaultFacingFlip: false },
+  ],
+  greeks: [
+    { x: -11, y: -65, defaultFacingFlip: true },
+    { x: 11, y: -65, defaultFacingFlip: false },
+  ],
+};
+
+export function getGuardTowerRoofArcherSlot(
+  nation: SpriteBuildingNation,
+  slot: number,
+): GuardTowerRoofSlot {
+  const pair = GUARD_TOWER_ROOF_SLOTS[nation] ?? GUARD_TOWER_ROOF_SLOTS.romans;
+  const idx = ((Math.floor(slot) % 2) + 2) % 2;
+  return pair[idx];
+}
+
+export interface GuardTowerRoofArcherPose {
+  x: number;
+  y: number;
+  facingFlip: boolean;
+  backFacing: boolean;
+  isFiring: boolean;
+  workFrame: number;
+  v4WorkFrame: number;
+  idleFrame: number;
+  isReleaseApex: boolean;
+  bobY: number;
+  arrowOriginX: number;
+  arrowOriginY: number;
+}
+
+export function computeGuardTowerRoofArcherPose(params: {
+  nation: SpriteBuildingNation;
+  slot: number;
+  towerX: number;
+  towerY: number;
+  targetX: number | null;
+  targetY: number | null;
+  towerFireAnimTicks: number;
+  maxFireAnimTicks?: number;
+  tickAlpha: number;
+  wallElapsed: number;
+  unitId: number;
+  buildingIndex: number;
+}): GuardTowerRoofArcherPose {
+  const slotPos = getGuardTowerRoofArcherSlot(params.nation, params.slot);
+  let facingFlip = slotPos.defaultFacingFlip;
+  let backFacing = false;
+
+  if (params.targetX !== null && params.targetY !== null) {
+    const dx = params.targetX - params.towerX;
+    const dy = params.targetY - params.towerY;
+    const isoDx = dx - dy;
+    const isoDy = dx + dy;
+    if (Math.abs(isoDx) > 0.1) {
+      facingFlip = isoDx < 0;
+    }
+    backFacing = isoDy < -0.35;
+  }
+
+  const maxTicks = Math.max(1, params.maxFireAnimTicks ?? 6);
+  const isFiring = params.towerFireAnimTicks > 0;
+  let workFrame = 0;
+  let v4WorkFrame = 0;
+  let isReleaseApex = false;
+  if (isFiring) {
+    const rawProgress = (maxTicks - params.towerFireAnimTicks + params.tickAlpha) / maxTicks;
+    const progress = Math.max(0, Math.min(0.999, rawProgress));
+    workFrame = Math.min(3, Math.floor(progress * 4));
+    v4WorkFrame = Math.min(7, Math.floor(progress * 8));
+    isReleaseApex = v4WorkFrame === 5 || workFrame === 2;
+  }
+
+  const idleFrame = Math.floor(params.wallElapsed * 1.4 + params.unitId * 0.7) & 1;
+  const bobY = isFiring
+    ? -0.4 * Math.sin((v4WorkFrame / 7) * Math.PI)
+    : Math.sin(params.wallElapsed * 2.1 + params.buildingIndex * 1.3 + params.slot * 2.2) * 0.45;
+
+  return {
+    x: slotPos.x,
+    y: slotPos.y,
+    facingFlip,
+    backFacing,
+    isFiring,
+    workFrame,
+    v4WorkFrame,
+    idleFrame,
+    isReleaseApex,
+    bobY,
+    arrowOriginX: slotPos.x + (facingFlip ? -5 : 5),
+    arrowOriginY: slotPos.y - 11,
+  };
 }
 
 /** Map base unit role + soldier rank (0..4) to dedicated ranked role key for swordsman/archer. */
