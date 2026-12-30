@@ -66,7 +66,7 @@ export interface LatestPingInfo {
 }
 
 export type { BuildSubTab };
-export type BottomTab = 'none' | 'build' | 'settlers' | 'economy' | 'army' | 'map';
+export type BottomTab = 'none' | 'build' | 'settlers' | 'economy' | 'army' | 'map' | 'campaign';
 export type MapSizeOption = 128 | 160 | 208;
 export const DEFAULT_MAP_SIZE: MapSizeOption = 160;
 export const MAP_SIZE_OPTIONS: readonly MapSizeOption[] = [128, 160, 208];
@@ -293,6 +293,7 @@ export interface GameStoreState {
 
   // Campaign state (Settlers II-inspired chapters)
   campaign: CampaignHudSnapshot | null;
+  campaignUnreadCount: number;
   completedCampaigns: CampaignMissionId[];
 
   // Mobile device controls (Fullscreen & Screen Wake Lock)
@@ -507,6 +508,7 @@ export class GameStore {
       reconnectOffer: null,
       allyIds: [],
       campaign: null,
+      campaignUnreadCount: 0,
       completedCampaigns: loadCompletedCampaignIds(),
       fullscreenSupported: false,
       isFullscreen: false,

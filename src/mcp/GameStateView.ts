@@ -414,7 +414,10 @@ export function buildGameSummary(
       ...(progress
         ? {
             stageAdvanced: progress.stageAdvanced,
+            stageCount: progress.snapshot.stageCount,
             stageTitleKey: progress.snapshot.stageTitleKey,
+            directionKey: progress.snapshot.directionKey,
+            gateDistanceTiles: progress.snapshot.gateDistanceTiles,
           }
         : {}),
     };

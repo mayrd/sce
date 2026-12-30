@@ -9,7 +9,7 @@ import { SelectionPanel } from './SelectionPanel';
 import { ArmyDrawer, EconomyDrawer, MapDrawer, SettlersDrawer } from './MobileDrawers';
 import { PauseModal } from './PauseModal';
 import { OutcomeModal } from './OutcomeModal';
-import { CampaignHud } from './CampaignHud';
+import { CampaignDrawer } from './CampaignDrawer';
 import { CastleIcon } from './MenuIcons';
 import { i18n, useTranslation } from '../i18n/i18n';
 import { tGameAlert } from '../i18n/gameNames';
@@ -140,14 +140,11 @@ export function App({ store }: { store: GameStore }) {
         </button>
       </div>
 
-      {/* Collapsible Settlers II Campaign Goal Banner */}
-      {state.campaign && !isPlacing && <CampaignHud state={state} store={store} />}
-
       {/* Floating Alert Jump Pill */}
       {topAlert && topAlertText && (!isPlacing || isTowerOutcomeAlert) && (
         <button
           type="button"
-          class={`m-alert-pill ${state.campaign ? 'below-campaign' : ''} ${isTowerOutcomeAlert ? 'is-tower-alert' : ''} ${isTowerCapturedAlert ? 'is-tower-captured' : ''} ${isTowerLostAlert ? 'is-tower-lost' : ''}`}
+          class={`m-alert-pill ${isTowerOutcomeAlert ? 'is-tower-alert' : ''} ${isTowerCapturedAlert ? 'is-tower-captured' : ''} ${isTowerLostAlert ? 'is-tower-lost' : ''}`}
           data-testid="alert-pill"
           data-alert-code={topAlert.code ?? ''}
           title={topAlertText.detail}
@@ -245,6 +242,7 @@ export function App({ store }: { store: GameStore }) {
         {!isPlacing && state.activeTab === 'economy' && <EconomyDrawer state={state} store={store} />}
         {!isPlacing && state.activeTab === 'army' && <ArmyDrawer state={state} store={store} />}
         {!isPlacing && state.activeTab === 'map' && <MapDrawer state={state} store={store} />}
+        {!isPlacing && state.activeTab === 'campaign' && <CampaignDrawer state={state} store={store} />}
         {!isPlacing && state.activeTab === 'none' && <SelectionPanel state={state} store={store} />}
 
         <BottomDock state={state} store={store} />

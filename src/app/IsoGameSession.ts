@@ -2567,6 +2567,14 @@ export class IsoGameSession {
     }
 
     const campaignProg = evaluateCampaignProgress(this.loop);
+    let nextCampaignUnread = this.store.state.campaignUnreadCount;
+    if (!campaignProg) {
+      nextCampaignUnread = 0;
+    } else if (this.store.state.activeTab === 'campaign') {
+      nextCampaignUnread = 0;
+    } else if (campaignProg.stageAdvanced) {
+      nextCampaignUnread = this.store.state.campaignUnreadCount + 1;
+    }
     if (campaignProg?.stageAdvanced) {
       this.sound.play('complete', 0.78);
       const names = campaignProg.newlyUnlocked.map((k) => tBuildingName(k));
@@ -2576,6 +2584,13 @@ export class IsoGameSession {
       if (names.length > 0) {
         this.store.showToast(
           i18n.t('m.campaign.unlockedToast', { items: names.join(', ') }),
+          3800,
+        );
+      } else {
+        this.store.showToast(
+          i18n.t('m.campaign.newDispatchToast', {
+            title: i18n.t(campaignProg.snapshot.stageTitleKey as Parameters<typeof i18n.t>[0]),
+          }),
           3800,
         );
       }
@@ -2720,6 +2735,10 @@ export class IsoGameSession {
           ? buildMatchStandings(this.loop, seatRoster, this.humanIds, outcome)
           : null,
       campaign: campaignProg?.snapshot ?? null,
+      campaignUnreadCount: nextCampaignUnread,
+      ...(!campaignProg && this.store.state.activeTab === 'campaign'
+        ? { activeTab: 'none' as const }
+        : {}),
       completedCampaigns,
     });
   }
