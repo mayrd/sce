@@ -163,8 +163,10 @@ export class Economy {
   static readonly STORAGE_PER_YARD = 20;
   /** Settlers IV rule: max output items piled in front of a production building before it pauses. */
   static readonly BUILDING_OUTPUT_LIMIT = 8;
-  /** Max Wood logs buffered in a completed Sawmill's input storage (8 logs = 8 Plank cycles). */
-  static readonly SAWMILL_WOOD_INPUT_CAP = 8;
+  /** Settlers IV rule: max input items buffered per input slot of a production building. */
+  static readonly BUILDING_INPUT_LIMIT = 8;
+  /** Max Wood logs buffered in a completed Sawmill's input storage (alias of BUILDING_INPUT_LIMIT). */
+  static readonly SAWMILL_WOOD_INPUT_CAP = Economy.BUILDING_INPUT_LIMIT;
 
   constructor(logistics?: LogisticsManager) {
     // Default starting resources (overridden by nation.json via applyStartingResources)
@@ -962,19 +964,19 @@ export class Economy {
       return resource === ResourceType.Wood ? Economy.SAWMILL_WOOD_INPUT_CAP : 0;
     }
     if (building.kind === BuildingType.LargeTemple) {
-      return resource === ResourceType.Offering ? 4 : 0;
+      return resource === ResourceType.Offering ? Economy.BUILDING_INPUT_LIMIT : 0;
     }
     if (building.kind === BuildingType.SmallTemple) {
       const inp = this.getBuildingInputsForOwner(building.kind, building.ownerId).find(
         (i) => i.resource === resource,
       );
-      return inp ? 2 : 0;
+      return inp ? Economy.BUILDING_INPUT_LIMIT : 0;
     }
     if (isFoodMine(building.kind)) {
-      return MINE_FOODS.includes(resource) ? 2 : 0;
+      return MINE_FOODS.includes(resource) ? Economy.BUILDING_INPUT_LIMIT : 0;
     }
     const inp = this.getBuildingInputsForOwner(building.kind, building.ownerId).find((i) => i.resource === resource);
-    return inp ? Math.max(inp.amount, 2) : 0;
+    return inp ? Math.max(inp.amount, Economy.BUILDING_INPUT_LIMIT) : 0;
   }
 
   /** Remaining capacity available in `building.inputBuffer` for `resource` (respecting shared caps). */
@@ -987,10 +989,6 @@ export class Economy {
       if (building.storageAllowed?.[resource] === false) return 0;
       const cap = this.getStorageBuildingCapacity(building.kind);
       return Math.max(0, cap - (building.inputBuffer[resource as number] ?? 0));
-    }
-    if (isFoodMine(building.kind)) {
-      if (!MINE_FOODS.includes(resource)) return 0;
-      return Math.max(0, 2 - (building.inputBuffer[resource as number] ?? 0));
     }
     const cap = this.getBuildingInputCap(building, resource);
     return Math.max(0, cap - (building.inputBuffer[resource as number] ?? 0));
@@ -1214,7 +1212,7 @@ export class Economy {
             canProduce = false;
           }
         }
-        // Keep each accepted mine food slot topped up to 2 (favorite prioritized)
+        // Keep each accepted mine food slot topped up to BUILDING_INPUT_LIMIT (8, favorite prioritized)
         for (const food of MINE_FOODS) {
           const room = this.getRemainingInputRoom(building, food);
           if (room <= 0) continue;

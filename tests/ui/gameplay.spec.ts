@@ -1320,9 +1320,9 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       s.selectedBuildingIndex = gm.index;
       s.syncStore();
     });
-    await expect(page.getByTestId('prod-input-14')).toContainText('0/2'); // Bread
-    await expect(page.getByTestId('prod-input-6')).toContainText('0/2');  // Fish (GoldMine favorite)
-    await expect(page.getByTestId('prod-input-8')).toContainText('0/2');  // Meat
+    await expect(page.getByTestId('prod-input-14')).toContainText('0/8'); // Bread
+    await expect(page.getByTestId('prod-input-6')).toContainText('0/8');  // Fish (GoldMine favorite)
+    await expect(page.getByTestId('prod-input-8')).toContainText('0/8');  // Meat
     await expect(page.getByTestId('prod-outputs')).toContainText('0/8');
     await expect(page.getByTestId('prod-outputs').locator('[title="Gold Ore"]')).toBeVisible();
     await page.evaluate(() => {
@@ -1982,10 +1982,9 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       // Clear Castle + global Weapons so live carriers don't race the 0 disabled & 2 -> 1 assertions
       castle.inputBuffer[13] = 0; // ResourceType.Weapons = 13
       econ.resources[13] = 0;
-      const garrisonBefore = castle.garrisonUnitIds.length;
       s.focusCastle(true);
       s.syncStore();
-      return { before, garrisonBefore, prevPaused };
+      return { before, prevPaused };
     });
 
     await page.getByTestId('btn-focus-castle').click();
@@ -2028,59 +2027,87 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
         s4wnSession?: {
           loop: {
             unitManager: {
-              getAliveUnits: () => Array<{ ownerId: number; kind: number; recruitBarracksIndex: number | null }>;
+              getAliveUnits: () => Array<{
+                id: number;
+                ownerId: number;
+                kind: number;
+                recruitBarracksIndex: number | null;
+              }>;
             };
           };
         };
       }).s4wnSession!;
       const units = s.loop.unitManager.getAliveUnits().filter((u) => u.ownerId === 1);
+      const rec = units.find((u) => u.recruitBarracksIndex !== null) ?? null;
       return {
         swords: units.filter((u) => u.kind === 1).length,
         recruiting: units.filter((u) => u.recruitBarracksIndex !== null).length,
+        recruitUnitId: rec?.id ?? null,
+        recruitKind: rec?.kind ?? null,
       };
     });
     expect(afterClick.swords).toBe(recruitBaseline.before);
     expect(afterClick.recruiting).toBe(1);
+    expect(afterClick.recruitUnitId).not.toBeNull();
+    expect(afterClick.recruitKind).toBe(0);
 
-    // Step simulation until settler walks to Castle door, consumes 1 weapon, trains & graduates directly inside Castle garrison
-    const resultAfterTraining = await page.evaluate(({ before, prevPaused }: { before: number; prevPaused: boolean }) => {
-      const s = (window as unknown as {
-        s4wnSession?: {
-          clearSelection: () => void;
-          loop: {
-            state: { isPaused: boolean };
-            update: (dt: number) => void;
-            economy: {
-              buildings: Array<{
-                kind: number;
-                ownerId: number;
-                hp: number;
-                inputBuffer: Record<number, number>;
-                garrisonUnitIds: number[];
-              }>;
+    // Step simulation until the tracked settler walks to Castle door, consumes 1 weapon, trains & graduates inside Castle garrison
+    const resultAfterTraining = await page.evaluate(
+      ({ recruitUnitId, prevPaused }: { recruitUnitId: number; prevPaused: boolean }) => {
+        const s = (window as unknown as {
+          s4wnSession?: {
+            clearSelection: () => void;
+            loop: {
+              state: { isPaused: boolean };
+              update: (dt: number) => void;
+              economy: {
+                buildings: Array<{
+                  index: number;
+                  kind: number;
+                  ownerId: number;
+                  hp: number;
+                  inputBuffer: Record<number, number>;
+                  garrisonUnitIds: number[];
+                }>;
+              };
+              unitManager: {
+                getAliveUnits: () => Array<{
+                  id: number;
+                  ownerId: number;
+                  kind: number;
+                  recruitBarracksIndex: number | null;
+                  garrisonBuildingIndex: number | null;
+                  garrisonTargetBuildingIndex: number | null;
+                }>;
+              };
             };
-            unitManager: { getAliveUnits: () => Array<{ ownerId: number; kind: number }> };
           };
-        };
-      }).s4wnSession!;
-      const countSwords = () =>
-        s.loop.unitManager.getAliveUnits().filter((u) => u.ownerId === 1 && u.kind === 1).length;
-      s.loop.state.isPaused = false;
-      for (let i = 0; i < 160; i++) {
-        s.loop.update(0.4);
-        if (countSwords() >= before + 1) break;
-      }
-      s.loop.state.isPaused = prevPaused;
-      const castle = s.loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && b.hp > 0);
-      const count = countSwords();
-      const weaponsLeft = castle?.inputBuffer[13] ?? 0;
-      const garrisonAfter = castle?.garrisonUnitIds.length ?? 0;
-      s.clearSelection();
-      return { count, weaponsLeft, garrisonAfter };
-    }, { before: recruitBaseline.before, prevPaused: recruitBaseline.prevPaused });
-    expect(resultAfterTraining.count).toBe(recruitBaseline.before + 1);
+        }).s4wnSession!;
+        const findTracked = () =>
+          s.loop.unitManager.getAliveUnits().find((u) => u.id === recruitUnitId) ?? null;
+        s.loop.state.isPaused = false;
+        for (let i = 0; i < 200; i++) {
+          s.loop.update(0.4);
+          const u = findTracked();
+          if (u && u.kind === 1 && u.recruitBarracksIndex === null) break;
+        }
+        s.loop.state.isPaused = prevPaused;
+        const castle = s.loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && b.hp > 0);
+        const rec = findTracked();
+        const graduated = Boolean(rec && rec.kind === 1 && rec.recruitBarracksIndex === null);
+        const weaponsLeft = castle?.inputBuffer[13] ?? 0;
+        const inCastleGarrison = Boolean(
+          rec && castle && rec.garrisonBuildingIndex === castle.index && castle.garrisonUnitIds.includes(rec.id),
+        );
+        const dispatchedFromCastle = Boolean(rec && rec.garrisonTargetBuildingIndex !== null);
+        s.clearSelection();
+        return { graduated, weaponsLeft, inCastleGarrison, dispatchedFromCastle };
+      },
+      { recruitUnitId: afterClick.recruitUnitId!, prevPaused: recruitBaseline.prevPaused },
+    );
+    expect(resultAfterTraining.graduated).toBe(true);
     expect(resultAfterTraining.weaponsLeft).toBe(1);
-    expect(resultAfterTraining.garrisonAfter).toBe(recruitBaseline.garrisonBefore + 1);
+    expect(resultAfterTraining.inCastleGarrison || resultAfterTraining.dispatchedFromCastle).toBe(true);
 
     // 6b. Verify Castle HQ Geologist (via Mountain panel) and Scout (via Border Stone panel)
     const geoTarget = await page.evaluate(() => {

@@ -118,7 +118,7 @@ describe('Strict Building Input & Output Caps', () => {
     expect(mine.outputBuffer[ResourceType.GoldOre]).toBe(0);
   });
 
-  test('workshop inputBuffer never exceeds 2/2 on concurrent carrier delivery or worker pause refund', () => {
+  test('workshop inputBuffer never exceeds 8/8 on concurrent carrier delivery or worker pause refund', () => {
     const map = makeGrassMap();
     const economy = new Economy();
     const um = new UnitManager();
@@ -127,9 +127,9 @@ describe('Strict Building Input & Output Caps', () => {
     const butcher = economy.tryPlaceBuilding(BuildingType.Butcher, 10, 10, map, 1)!;
     butcher.constructionProgress = 1.0;
     butcher.isActive = true;
-    butcher.inputBuffer[ResourceType.Livestock] = 2;
+    butcher.inputBuffer[ResourceType.Livestock] = Economy.BUILDING_INPUT_LIMIT;
 
-    // Two carriers arriving simultaneously with Livestock while Butcher is already 2/2
+    // Two carriers arriving simultaneously with Livestock while Butcher is already 8/8
     for (let i = 0; i < 2; i++) {
       const c = um.spawnUnit(UnitKind.Settler, butcher.x, butcher.y + 1);
       c.ownerId = 1;
@@ -139,11 +139,11 @@ describe('Strict Building Input & Output Caps', () => {
     }
 
     ai.logisticsTick();
-    expect(butcher.inputBuffer[ResourceType.Livestock]).toBe(2);
+    expect(butcher.inputBuffer[ResourceType.Livestock]).toBe(Economy.BUILDING_INPUT_LIMIT);
     // Both overflow Livestock must be dropped safely unreserved on the ground (zero loss)
     expect(economy.logistics.getItems().filter((i) => i.type === ResourceType.Livestock)).toHaveLength(2);
 
-    // Worker pause refund while inputBuffer is already 2/2 must NOT push it to 3/2
+    // Worker pause refund while inputBuffer is already 8/8 must NOT push it to 9/8
     const worker = um.spawnUnit(UnitKind.Settler, butcher.x, butcher.y + 1);
     worker.ownerId = 1;
     worker.assignedBuilding = butcher.index;
@@ -153,7 +153,7 @@ describe('Strict Building Input & Output Caps', () => {
     butcher.isActive = false; // pause
 
     tickWorkerActivity(worker, butcher, economy, map, [], 1, 'romans');
-    expect(butcher.inputBuffer[ResourceType.Livestock]).toBe(2);
+    expect(butcher.inputBuffer[ResourceType.Livestock]).toBe(Economy.BUILDING_INPUT_LIMIT);
     expect(economy.logistics.getItems().filter((i) => i.type === ResourceType.Livestock)).toHaveLength(3);
   });
 
@@ -256,7 +256,7 @@ describe('Strict Building Input & Output Caps', () => {
     expect(economy.logistics.getItems().filter((i) => i.type === ResourceType.Wood)).toHaveLength(3);
   });
 
-  test('all 5 mine types accept and demand Bread/Fish/Meat up to 2 per food, prioritizing favorite', () => {
+  test('all 5 mine types accept and demand Bread/Fish/Meat up to 8 per food, prioritizing favorite', () => {
     const allMineTypes: BuildingType[] = [
       BuildingType.CoalMine,
       BuildingType.IronOreMine,
@@ -276,9 +276,9 @@ describe('Strict Building Input & Output Caps', () => {
       mine.isActive = true;
 
       const fav = getMineFavoriteFood(kind);
-      economy.resources[ResourceType.Bread] = 5;
-      economy.resources[ResourceType.Fish] = 5;
-      economy.resources[ResourceType.Meat] = 5;
+      economy.resources[ResourceType.Bread] = 10;
+      economy.resources[ResourceType.Fish] = 10;
+      economy.resources[ResourceType.Meat] = 10;
 
       // Verify Economy.tick registers demands for all 3 foods with favorite strictly higher priority
       economy.tick(1.0);
@@ -286,25 +286,25 @@ describe('Strict Building Input & Output Caps', () => {
       expect(demands).toHaveLength(MINE_FOODS.length);
       const favDemand = demands.find((d) => d.type === fav)!;
       expect(favDemand).toBeDefined();
-      expect(favDemand.amount).toBe(2);
+      expect(favDemand.amount).toBe(Economy.BUILDING_INPUT_LIMIT);
       for (const food of MINE_FOODS) {
         const d = demands.find((x) => x.type === food)!;
         expect(d).toBeDefined();
-        expect(d.amount).toBe(2);
+        expect(d.amount).toBe(Economy.BUILDING_INPUT_LIMIT);
         if (food !== fav) {
           expect(d.priority ?? 0).toBeLessThan(favDemand.priority ?? 0);
         }
       }
 
-      // Place 3 crates of every food near the mine (more than the 2-per-food cap)
+      // Place 10 crates of every food near the mine (more than the 8-per-food cap)
       for (const food of MINE_FOODS) {
-        for (let k = 0; k < 3; k++) {
-          economy.logistics.spawnItem(food, 11 + k, 13);
+        for (let k = 0; k < 10; k++) {
+          economy.logistics.spawnItem(food, 11 + (k % 3), 13);
         }
       }
 
-      // Spawn 9 idle carriers — each food must still obey stored + inFlight <= 2
-      for (let i = 0; i < 9; i++) {
+      // Spawn 30 idle carriers — each food must still obey stored + inFlight <= 8
+      for (let i = 0; i < 30; i++) {
         const c = um.spawnUnit(UnitKind.Settler, 11 + (i % 3), 14);
         c.ownerId = 1;
         c.state = UnitState.Idle;
@@ -315,7 +315,7 @@ describe('Strict Building Input & Output Caps', () => {
         ai.logisticsTick();
         for (const food of MINE_FOODS) {
           const stored = mine.inputBuffer[food] ?? 0;
-          expect(stored).toBeLessThanOrEqual(2);
+          expect(stored).toBeLessThanOrEqual(Economy.BUILDING_INPUT_LIMIT);
           const enRoute = um.units.filter((u) => {
             if (u.logisticsTargetBuildingIndex !== mine.index) return false;
             if (u.carrying) return u.carrying.resource === food;
@@ -325,7 +325,7 @@ describe('Strict Building Input & Output Caps', () => {
             }
             return false;
           }).length;
-          expect(stored + enRoute).toBeLessThanOrEqual(2);
+          expect(stored + enRoute).toBeLessThanOrEqual(Economy.BUILDING_INPUT_LIMIT);
         }
       }
     }
@@ -354,14 +354,14 @@ describe('Strict Building Input & Output Caps', () => {
       const outRes = economy.getBuildingOutputs(kind)[0];
       const interval = productionInterval(kind);
 
-      // Even with 0/2 stored, ALL 3 mine foods must be listed, favorite first
+      // Even with 0/8 stored, ALL 3 mine foods must be listed, favorite first
       const emptyInfo = computeBuildingProductionInfo(mine, economy, map, [], 'no_inputs', 0.4)!;
       expect(emptyInfo.inputs).toHaveLength(MINE_FOODS.length);
       expect(emptyInfo.inputs[0].resource).toBe(fav);
       expect(emptyInfo.inputs[0].isFavorite).toBe(true);
       for (const slot of emptyInfo.inputs) {
         expect(slot.stored).toBe(0);
-        expect(slot.capacity).toBe(2);
+        expect(slot.capacity).toBe(Economy.BUILDING_INPUT_LIMIT);
         expect(slot.requiredPerCycle).toBe(1);
         if (slot.resource !== fav) {
           expect(slot.isFavorite).toBe(false);
@@ -450,5 +450,67 @@ describe('Strict Building Input & Output Caps', () => {
     ai.logisticsTick();
     expect(site.inputBuffer[ResourceType.Stone]).toBe(1);
     expect(economy.logistics.getItems().filter((i) => i.type === ResourceType.Stone)).toHaveLength(1);
+  });
+
+  test('all production buildings use BUILDING_INPUT_LIMIT (8) while warehouses, sites, and towers keep dedicated caps', () => {
+    const productionChecks: Array<[BuildingType, ResourceType]> = [
+      [BuildingType.Sawmill, ResourceType.Wood],
+      [BuildingType.Mill, ResourceType.Grain],
+      [BuildingType.Bakery, ResourceType.Flour],
+      [BuildingType.Bakery, ResourceType.Water],
+      [BuildingType.Butcher, ResourceType.Livestock],
+      [BuildingType.IronSmelter, ResourceType.IronOre],
+      [BuildingType.IronSmelter, ResourceType.Coal],
+      [BuildingType.Toolsmith, ResourceType.IronIngots],
+      [BuildingType.Toolsmith, ResourceType.Coal],
+      [BuildingType.Weaponsmith, ResourceType.IronIngots],
+      [BuildingType.Weaponsmith, ResourceType.Coal],
+      [BuildingType.Winery, ResourceType.Grapes],
+      [BuildingType.SmallTemple, ResourceType.Wine],
+      [BuildingType.SmallTemple, ResourceType.Livestock],
+      [BuildingType.SmallTemple, ResourceType.Gold],
+      [BuildingType.LargeTemple, ResourceType.Offering],
+      [BuildingType.CoalMine, ResourceType.Bread],
+    ];
+
+    expect(Economy.BUILDING_INPUT_LIMIT).toBe(8);
+    expect(Economy.SAWMILL_WOOD_INPUT_CAP).toBe(8);
+
+    for (const [kind, resource] of productionChecks) {
+      const m = kind === BuildingType.CoalMine ? makeMountainMap() : makeGrassMap();
+      const eco = new Economy();
+      eco.nationResolver = () => 'romans';
+      eco.addResource(ResourceType.Planks, 50, 1);
+      eco.addResource(ResourceType.Stone, 50, 1);
+      const b = eco.tryPlaceBuilding(kind, 12, 12, m, 1)!;
+      expect(b).not.toBeNull();
+      b.constructionProgress = 1.0;
+      b.isActive = true;
+      expect(eco.getBuildingInputCap(b, resource)).toBe(8);
+    }
+
+    // Dedicated caps remain untouched
+    const map = makeGrassMap();
+    const economy = new Economy();
+    economy.addResource(ResourceType.Planks, 100, 1);
+    economy.addResource(ResourceType.Stone, 100, 1);
+
+    const castle = economy.tryPlaceBuilding(BuildingType.Castle, 4, 10, map, 1)!;
+    castle.constructionProgress = 1.0;
+    expect(economy.getBuildingInputCap(castle, ResourceType.Wood)).toBe(Economy.CASTLE_STORAGE_CAPACITY);
+
+    const yard = economy.tryPlaceBuilding(BuildingType.StorageYard, 10, 10, map, 1)!;
+    yard.constructionProgress = 1.0;
+    expect(economy.getBuildingInputCap(yard, ResourceType.Wood)).toBe(Economy.STORAGE_PER_YARD);
+
+    const tower = economy.tryPlaceBuilding(BuildingType.GuardTower, 16, 10, map, 1)!;
+    tower.constructionProgress = 1.0;
+    expect(economy.getBuildingInputCap(tower, ResourceType.Wine)).toBe(3);
+
+    const site = economy.tryPlaceBuilding(BuildingType.Bakery, 12, 16, map, 1)!;
+    expect(site.constructionProgress).toBe(0);
+    expect(economy.getBuildingInputCap(site, ResourceType.Planks)).toBe(
+      economy.getBuildingCost(BuildingType.Bakery).find((c) => c.resource === ResourceType.Planks)!.amount,
+    );
   });
 });
