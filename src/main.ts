@@ -15,7 +15,7 @@ import {
   shouldAutoResumeOnBoot,
 } from './core/SessionRecovery';
 import {
-  saveShowBuildingNamesPreference,
+  saveBuildingNamesModePreference,
   saveShowProductionBarsPreference,
 } from './app/UiPreferences';
 import {
@@ -503,11 +503,10 @@ store.commands = {
     store.update({ showProductionBars: next });
     session?.recordUiAction('toggle_production_bars', { enabled: next });
   },
-  toggleShowBuildingNames: () => {
-    const next = !store.state.showBuildingNames;
-    saveShowBuildingNamesPreference(next);
-    store.update({ showBuildingNames: next });
-    session?.recordUiAction('toggle_building_names', { enabled: next });
+  setBuildingNamesMode: (mode) => {
+    saveBuildingNamesModePreference(mode);
+    store.update({ buildingNamesMode: mode });
+    session?.recordUiAction('set_building_names_mode', { mode });
   },
 
   startPlaceBuilding: (kind) => session?.startPlaceBuilding(kind),
