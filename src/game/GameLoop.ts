@@ -485,9 +485,17 @@ export class GameLoop {
       this.roadNetwork.decayUnused(0.004);
     }
 
-    // Advance living tree growth & stump decay before Worker AI chooses targets
+    // Advance living tree growth, stump decay & crop/vine growth before Worker AI chooses targets
     if (this.map.worldResources) {
       this.map.worldResources.tick(this.map);
+      if (Array.isArray(this.economy?.buildings)) {
+        this.map.worldResources.syncCropFields(
+          this.map,
+          this.economy.buildings,
+          (b) => resolveBuildingFlagTile(this.map, b as BuildingData),
+          this.state.ticks,
+        );
+      }
     }
 
     // Worker AI & Barracks physical recruitment

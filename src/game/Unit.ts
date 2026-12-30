@@ -24,6 +24,9 @@ export interface UnitStats {
   canFight: boolean;
 }
 
+/** Base tiles moved per simulation tick at relative speed 1.0 (150% of the original 0.10 pace). */
+export const BASE_UNIT_TILES_PER_TICK = 0.15;
+
 const UNIT_STATS: Record<UnitKind, UnitStats> = {
   [UnitKind.Settler]: {
     maxHp: 100,
@@ -186,6 +189,8 @@ export class Unit {
   /** Current projectile/target tile for Bowman arrow arcs */
   projectileTargetX: number | null = null;
   projectileTargetY: number | null = null;
+  /** Remaining ticks of rooftop bow-release animation for garrisoned tower Bowmen. */
+  towerFireAnimTicks: number = 0;
   /** If garrisoned, the building index this unit is defending */
   garrisonBuildingIndex: number | null = null;
   /** Building index this soldier is currently marching to occupy via auto-garrison. */
@@ -418,6 +423,9 @@ export class Unit {
     this.path = null;
     this.attackTargetId = null;
     this.attackBuildingIndex = null;
+    this.projectileTargetX = null;
+    this.projectileTargetY = null;
+    this.towerFireAnimTicks = 0;
     this.patrolRoute = null;
     this.attackMoveTarget = null;
     this.state = UnitState.Idle;
@@ -426,6 +434,9 @@ export class Unit {
   /** Leave garrison */
   ungarrison(): void {
     this.garrisonBuildingIndex = null;
+    this.projectileTargetX = null;
+    this.projectileTargetY = null;
+    this.towerFireAnimTicks = 0;
   }
 
   /** Whether this unit is currently garrisoned inside a building */
@@ -469,6 +480,7 @@ export class Unit {
     this.hp = Math.max(0, this.hp - amount);
     if (this.hp === 0 && this.dyingTimer === null) {
       this.dyingTimer = 1.0; // 1 second death animation
+      this.towerFireAnimTicks = 0;
       return true; // Just died
     }
     return false;

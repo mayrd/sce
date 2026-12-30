@@ -2,6 +2,7 @@
  * TypeScript tests for UnitManager module
  */
 
+import { BASE_UNIT_TILES_PER_TICK } from '../Unit';
 import { UnitManager } from '../UnitManager';
 import { Map as GameMap } from '../Map';
 import { Terrain, UnitKind, UnitStance, UnitState } from '../types';
@@ -195,13 +196,32 @@ describe('UnitManager — tick simulation', () => {
     const u = um.spawnUnit(UnitKind.Settler, 0, 0);
     um.moveUnitTo(u.id, 1, 0, map);
 
-    // Settler speed 1.0 * 0.1 = 0.1 per tick; needs ~10 ticks to cross 1 tile
+    // Settler speed 1.0 * 0.15 = 0.15 per tick; needs ~7 ticks to cross 1 tile
     // (plus one extra "consume start tile" tick, plus float-error margin).
     for (let i = 0; i < 25; i++) um.tick(map);
 
     expect(u.x).toBeCloseTo(1, 0);
     expect(u.path).toBeNull();
     expect(u.state).toBe(UnitState.Idle);
+  });
+
+  test('settler advances at 150% base pace (0.15 tiles/tick) and scales with road multiplier', () => {
+    expect(BASE_UNIT_TILES_PER_TICK).toBe(0.15);
+
+    const um = new UnitManager();
+    const map = makeOpenMap(25, 4);
+    const grassSettler = um.spawnUnit(UnitKind.Settler, 0, 0);
+    const roadSettler = um.spawnUnit(UnitKind.Settler, 0, 2);
+    um.moveUnitTo(grassSettler.id, 20, 0, map);
+    um.moveUnitTo(roadSettler.id, 20, 2, map);
+
+    // 10 ticks on open grass -> 1.5 tiles; with 1.25x road multiplier -> 1.875 tiles
+    for (let i = 0; i < 10; i++) {
+      um.tick(map, (_x, y) => (y >= 1 ? 1.25 : 1.0));
+    }
+
+    expect(grassSettler.x).toBeCloseTo(1.5, 5);
+    expect(roadSettler.x).toBeCloseTo(1.875, 5);
   });
 
   test('dying unit counts down and is reflected in getRecentDeathCount exactly once', () => {

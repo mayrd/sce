@@ -5,7 +5,7 @@
  * Fully migrated from engine/src/units.rs
  */
 
-import { Unit } from './Unit';
+import { BASE_UNIT_TILES_PER_TICK, Unit } from './Unit';
 import { Terrain, UnitKind, UnitState, UnitStance } from './types';
 import { Map as GameMap } from './Map';
 import { Pathfinder, Path, isTerritoryBoundUnit } from './Pathfinder';
@@ -459,7 +459,7 @@ export class UnitManager {
         // Handle movement (boosted +25% on Stone Roads, +10% on worn footpaths; garrisoned units hold post)
         // Carry leftover step budget smoothly across corners so settlers glide without tile-boundary micro-stutters.
         const roadMult = speedMultiplierAt ? speedMultiplierAt(unit.x, unit.y) : 1.0;
-        let remaining = unit.getSpeed() * 0.1 * roadMult;
+        let remaining = unit.getSpeed() * BASE_UNIT_TILES_PER_TICK * roadMult;
         let tiles = unit.path.getTiles();
         let consumed = false;
 

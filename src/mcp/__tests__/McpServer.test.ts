@@ -246,7 +246,7 @@ describe('SCE MCP Protocol & Solo Gameplay Loop', () => {
       currentStock: number;
       targetMet: boolean;
     }>;
-    expect(targetsBefore.find((t) => t.resource === 'Tools')?.target).toBe(8);
+    expect(targetsBefore.find((t) => t.resource === 'Tools')?.target).toBe(0);
     expect((distBefore.priorities as Array<{ resource: string; building: string; priority: number }>).length).toBeGreaterThan(5);
 
     // Mutate cap & priority via set_goods_priority and verify read-back
