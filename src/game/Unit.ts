@@ -27,6 +27,11 @@ export interface UnitStats {
 /** Base tiles moved per simulation tick at relative speed 1.0 (150% of the original 0.10 pace). */
 export const BASE_UNIT_TILES_PER_TICK = 0.15;
 
+/** Settlers II rule: Geologists and Scouts are peaceful specialists immune to enemy combat. */
+export function isCombatImmuneSpecialist(kind: UnitKind): boolean {
+  return kind === UnitKind.Geologist || kind === UnitKind.Scout;
+}
+
 const UNIT_STATS: Record<UnitKind, UnitStats> = {
   [UnitKind.Settler]: {
     maxHp: 100,
