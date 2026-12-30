@@ -82,38 +82,10 @@ describe('SkirmishSetup & Core Fixes', () => {
     expect(map.getHeightAt(4.5, 4.5)).toBeCloseTo(1 * GameMap.ELEVATION_SCALE);
   });
 
-  test('recruitPlayerUnit requires a completed Barracks for soldiers, spends weapon and spawns owned soldier', () => {
+  test('recruitPlayerUnit recruits soldiers directly at a completed Castle, spends weapon and spawns owned soldier', () => {
     const loop = createRomanSkirmish();
     const weaponsBefore = loop.economy.resources[ResourceType.Weapons];
-
-    // Without a Barracks, soldier recruitment must fail (never fall back to Castle)
-    const noBarracks = recruitPlayerUnit(loop, UnitKind.Swordsman);
-    expect(noBarracks.ok).toBe(false);
-    expect(noBarracks.reason).toMatch(/Barracks/i);
-    expect(loop.economy.resources[ResourceType.Weapons]).toBe(weaponsBefore);
-
-    // Build a completed Barracks -> recruiting a soldier succeeds
     const castle = loop.economy.buildings.find((b) => b.ownerId === PLAYER_ID && b.kind === BuildingType.Castle)!;
-    loop.economy.buildings.push({
-      index: loop.economy.nextBuildingIndex++,
-      kind: BuildingType.Barracks,
-      x: castle.x + 4,
-      y: castle.y,
-      hp: 240,
-      maxHp: 240,
-      constructionProgress: 1.0,
-      isActive: true,
-      productionProgress: 0,
-      productionCounter: 0,
-      inputBuffer: new Array(29).fill(0),
-      outputBuffer: new Array(29).fill(0),
-      assignedSettlers: [],
-      maxSettlers: 0,
-      destructionTimer: null,
-      destructionProgress: null,
-      ownerId: PLAYER_ID,
-      garrisonUnitIds: [],
-    });
 
     const res = recruitPlayerUnit(loop, UnitKind.Swordsman);
     expect(res.ok).toBe(true);

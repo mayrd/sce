@@ -169,7 +169,6 @@ export function pickNextAIBuilding(
   if (count(BuildingType.Woodcutter) < 1) return BuildingType.Woodcutter;
   if (count(BuildingType.Sawmill) < 1) return BuildingType.Sawmill;
   if (count(BuildingType.GuardTower) < 1) return BuildingType.GuardTower;
-  if (count(BuildingType.Barracks) < 1) return BuildingType.Barracks;
   if (count(BuildingType.SmallResidence) < 1) return BuildingType.SmallResidence;
   if (count(BuildingType.Farm) < 1) return BuildingType.Farm;
   if (hasNearbyMountain && count(BuildingType.IronOreMine) < 1) return BuildingType.IronOreMine;

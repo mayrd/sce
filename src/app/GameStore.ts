@@ -13,7 +13,7 @@ import { BuildingType, RESOURCE_COUNT, ResourceType } from '../economy/types';
 import { GameAlert } from '../game/AlertInbox';
 import type { BuildingHealthStatus } from '../game/BuildCapabilities';
 import type { BuildingProductionInfo } from '../game/WorkerActivity';
-import type { BarracksStatusSnapshot } from '../game/BarracksRecruitment';
+import type { CastleRecruitStatusSnapshot } from '../game/BarracksRecruitment';
 import type { HousingProductionInfo } from '../game/HousingSystem';
 import { DecorationTier } from '../game/Decorations';
 import { DifficultyLevel } from '../game/EnemyAI';
@@ -134,7 +134,7 @@ export interface SelectedBuildingSnapshot {
   storageInventory: StorageInventoryEntry[] | null;
   storageCapacity: number;
   storageCapacityBonus: number;
-  barracksStatus: BarracksStatusSnapshot | null;
+  castleRecruitStatus: CastleRecruitStatusSnapshot | null;
   housingProduction: HousingProductionInfo | null;
 }
 
@@ -190,7 +190,6 @@ export interface ArmySummary {
   housingUsed: number;
   housingCap: number;
   combatStrength: number;
-  barracksCount: number;
 }
 
 export interface GameStoreState {
@@ -280,7 +279,6 @@ export interface GameCommands {
   // Camera & speed
   setZoom: (z: number) => void;
   focusCastle: () => void;
-  focusBarracks: () => void;
   focusTower: () => void;
   focusTile: (x: number, y: number) => void;
   togglePause: () => void;
@@ -430,7 +428,6 @@ export class GameStore {
         housingUsed: 0,
         housingCap: 28,
         combatStrength: 100,
-        barracksCount: 0,
       },
       alerts: [],
       bannerAlert: null,

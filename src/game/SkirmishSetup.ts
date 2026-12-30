@@ -317,9 +317,7 @@ function paintCircle(
 }
 
 /**
- * Recruit a unit for Player 1.
- * Military units (Swordsman, Bowman, SquadLeader) strictly require a completed Barracks;
- * specialists (Geologist, Thief, Gardener) can spawn at Castle or Barracks.
+ * Recruit a unit for Player 1 directly at a completed Castle HQ.
  */
 export function recruitPlayerUnit(
   loop: GameLoop,
@@ -327,17 +325,11 @@ export function recruitPlayerUnit(
 ): { ok: boolean; reason?: string; unitId?: number } {
   const eco = loop.economy;
   const completeOwned = eco.getCompleteBuildings().filter(b => b.ownerId === PLAYER_ID);
-  const isSoldier =
-    kind === UnitKind.Swordsman || kind === UnitKind.Bowman || kind === UnitKind.SquadLeader;
-  const barracks = completeOwned.find(b => b.kind === BuildingType.Barracks);
   const castle = completeOwned.find(b => b.kind === BuildingType.Castle);
-  if (isSoldier && !barracks) {
-    return { ok: false, reason: 'Requires a completed Barracks to recruit soldiers' };
+  if (!castle) {
+    return { ok: false, reason: 'Requires a completed Castle to recruit soldiers' };
   }
-  const spawnBuilding = isSoldier ? barracks : (castle ?? barracks);
-  if (!spawnBuilding) {
-    return { ok: false, reason: 'No completed Castle or Barracks available' };
-  }
+  const spawnBuilding = castle;
 
   // Settlers IV rule: soldiers & specialists convert 1 Free Settler instead of spawning from thin air
   const needsSettlerConversion =
@@ -417,13 +409,6 @@ export function recruitPlayerUnit(
     unit.garrisonTargetBuildingIndex = castle.index;
     unit.stance = UnitStance.Defensive;
     loop.unitManager.moveUnitTo(unit.id, castle.x, castle.y, loop.map);
-  } else if (
-    unit.canFight() &&
-    spawnBuilding.kind === BuildingType.Barracks &&
-    spawnBuilding.workCenterX !== undefined &&
-    spawnBuilding.workCenterY !== undefined
-  ) {
-    loop.unitManager.moveUnitTo(unit.id, spawnBuilding.workCenterX, spawnBuilding.workCenterY, loop.map);
   }
   return { ok: true, unitId: unit.id };
 }

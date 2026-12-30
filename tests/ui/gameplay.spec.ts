@@ -421,7 +421,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('build-subtab-military').click();
     await expect(page.getByTestId('build-btn-18')).toBeVisible(); // GuardTower
     await expect(page.getByTestId('build-btn-19')).toBeVisible(); // Fortress
-    await expect(page.getByTestId('build-btn-16')).toBeVisible(); // Barracks
+    await expect(page.getByTestId('build-btn-16')).toHaveCount(0); // Barracks removed
     await expect(page.getByTestId('build-btn-72')).toHaveCount(0); // Healer replaced by medicine chain
     await expect(page.getByTestId('build-btn-27')).toBeVisible(); // Apiary (Vikings)
     await expect(page.getByTestId('build-btn-28')).toBeVisible(); // MeadMaker (Vikings)
@@ -572,6 +572,10 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('btn-castle-tab-military').click();
     await expect(page.getByTestId('btn-castle-tab-military')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('storage-inventory-card')).toHaveCount(0);
+    await expect(page.getByTestId('castle-recruit-card')).toBeVisible();
+    await expect(page.getByTestId('castle-recruit-weapons')).toBeVisible();
+    await expect(page.getByTestId('btn-train-swordsman')).toBeVisible();
+    await expect(page.getByTestId('btn-train-archer')).toBeVisible();
     await expect(page.getByTestId('castle-promotion-card')).toBeVisible();
     await expect(page.getByTestId('castle-military-swordsman')).toBeVisible();
     await expect(page.getByTestId('castle-military-bowman')).toBeVisible();
@@ -1700,18 +1704,19 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
 
     await page.getByTestId('dock-army').click();
     await expect(page.getByTestId('army-drawer')).toBeVisible();
-    await expect(page.getByTestId('army-need-barracks')).toBeVisible();
+    await expect(page.getByTestId('army-need-barracks')).toHaveCount(0);
+    await expect(page.getByTestId('btn-focus-barracks')).toHaveCount(0);
     await expect(page.getByTestId('army-drawer')).not.toContainText('Train Sword');
     await expect(page.getByTestId('army-drawer')).not.toContainText('Train Archer');
 
-    // Verify direct menu/non-Barracks recruitment is rejected, then place a Barracks & recruit from it
-    const swordsBeforeBarracks = await page.evaluate(() => {
+    // Verify invalid building index recruitment is rejected, clear Castle Weapons to test 0 -> 2 -> 1 flow
+    const recruitBaseline = await page.evaluate(() => {
       const s = (window as unknown as {
         s4wnSession?: {
+          focusCastle: (instant?: boolean) => void;
           recruitUnit: (role: 'swordsman' | 'archer' | 'geologist', buildingIndex?: number) => void;
           syncStore: () => void;
           loop: {
-            map: { get: (x: number, y: number) => { territory: number } | undefined };
             economy: {
               resources: Record<number, number>;
               buildings: Array<{
@@ -1719,17 +1724,9 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
                 kind: number;
                 ownerId: number;
                 hp: number;
-                x: number;
-                y: number;
-                constructionProgress: number;
-                isActive: boolean;
+                inputBuffer: Record<number, number>;
+                garrisonUnitIds: number[];
               }>;
-              addResource: (res: number, amt: number, ownerId?: number) => void;
-              tryPlaceBuilding: (kind: number, x: number, y: number, map: unknown, ownerId: number) => {
-                index: number;
-                constructionProgress: number;
-                isActive: boolean;
-              } | null;
             };
             unitManager: {
               getAliveUnits: () => Array<{ ownerId: number; kind: number }>;
@@ -1738,85 +1735,55 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
         };
       }).s4wnSession!;
       const econ = s.loop.economy;
-      econ.addResource(13, 2, 1); // ResourceType.Weapons = 13
+      const castle = econ.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && b.hp > 0);
+      if (!castle) throw new Error('Castle missing for recruitment E2E check');
       const countSwords = () =>
         s.loop.unitManager.getAliveUnits().filter((u) => u.ownerId === 1 && u.kind === 1).length;
       const before = countSwords();
-      // Recruiting without a Barracks must fail silently without creating a soldier
+      // Invalid buildingIndex must fail without creating a soldier
       s.recruitUnit('swordsman', -1);
-      const afterMenuAttempt = countSwords();
-      if (afterMenuAttempt !== before) {
-        throw new Error(`Expected no soldier without Barracks, got ${before} -> ${afterMenuAttempt}`);
+      const afterInvalidAttempt = countSwords();
+      if (afterInvalidAttempt !== before) {
+        throw new Error(`Expected no soldier with invalid index, got ${before} -> ${afterInvalidAttempt}`);
       }
-      // Clear global Weapons so live carriers don't race the 0/8 disabled & 2/8 -> 1/8 assertions
+      // Clear Castle + global Weapons so live carriers don't race the 0 disabled & 2 -> 1 assertions
+      castle.inputBuffer[13] = 0; // ResourceType.Weapons = 13
       econ.resources[13] = 0;
-      // Build a completed Barracks so ArmyDrawer lets player jump to it & recruit inside Barracks
-      econ.addResource(11, 20, 1);
-      econ.addResource(4, 20, 1);
-      const castle = econ.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && b.hp > 0);
-      const cx = castle ? castle.x : 18;
-      const cy = castle ? castle.y : 18;
-      let bar: { index: number; constructionProgress: number; isActive: boolean } | null = null;
-      outer: for (let r = 3; r <= 16; r++) {
-        for (let dy = -r; dy <= r; dy++) {
-          for (let dx = -r; dx <= r; dx++) {
-            const tx = Math.round(cx + dx);
-            const ty = Math.round(cy + dy);
-            if (s.loop.map.get(tx, ty)?.territory !== 1) continue;
-            const placed = econ.tryPlaceBuilding(16, tx, ty, s.loop.map, 1);
-            if (placed) {
-              bar = placed;
-              break outer;
-            }
-          }
-        }
-      }
-      if (!bar) throw new Error('Failed to place Barracks for E2E recruitment check');
-      bar.constructionProgress = 1.0;
-      bar.isActive = true;
+      const garrisonBefore = castle.garrisonUnitIds.length;
+      s.focusCastle(true);
       s.syncStore();
-      return before;
+      return { before, garrisonBefore };
     });
-    await expect(page.getByTestId('btn-focus-barracks')).toBeVisible();
-    await page.getByTestId('btn-focus-barracks').click();
+
+    await page.getByTestId('btn-focus-castle').click();
+    await page.mouse.click(195, 422);
     await expect(page.getByTestId('selection-sheet')).toBeVisible();
-    await expect(page.getByTestId('barracks-weapons-chip')).toContainText('0/8');
+    await page.getByTestId('btn-castle-tab-military').click();
+    await expect(page.getByTestId('castle-recruit-card')).toBeVisible();
+    await expect(page.getByTestId('castle-recruit-weapons')).toContainText('0');
     await expect(page.getByTestId('btn-train-swordsman')).toBeDisabled();
     await expect(page.getByTestId('btn-train-archer')).toBeDisabled();
-    const barracksSheet = await page.evaluate(() => {
-      const sheet = document.querySelector('[data-testid="selection-sheet"]') as HTMLElement | null;
-      const topbar = document.querySelector('.m-topbar') as HTMLElement | null;
-      if (!sheet || !topbar) throw new Error('Missing Barracks sheet or topbar');
-      const sr = sheet.getBoundingClientRect();
-      const tr = topbar.getBoundingClientRect();
-      return {
-        scrollHeight: sheet.scrollHeight,
-        clientHeight: sheet.clientHeight,
-        top: sr.top,
-        topbarBottom: tr.bottom,
-      };
-    });
-    expect(barracksSheet.scrollHeight).toBeLessThanOrEqual(barracksSheet.clientHeight + 2);
-    expect(barracksSheet.top).toBeGreaterThanOrEqual(barracksSheet.topbarBottom);
 
-    // Deliver 2 physical Weapons into Barracks inputBuffer -> buttons enable
+    // Deliver 2 physical Weapons into Castle warehouse -> buttons enable
     await page.evaluate(() => {
       const s = (window as unknown as {
         s4wnSession?: {
           syncStore: () => void;
           loop: {
             economy: {
+              resources: Record<number, number>;
               buildings: Array<{ kind: number; ownerId: number; hp: number; inputBuffer: Record<number, number> }>;
             };
           };
         };
       }).s4wnSession!;
-      const bar = s.loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === 16 && b.hp > 0);
-      if (!bar) throw new Error('Barracks missing');
-      bar.inputBuffer[13] = 2; // ResourceType.Weapons = 13
+      const castle = s.loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && b.hp > 0);
+      if (!castle) throw new Error('Castle missing');
+      castle.inputBuffer[13] = 2; // ResourceType.Weapons = 13
+      s.loop.economy.resources[13] = 2;
       s.syncStore();
     });
-    await expect(page.getByTestId('barracks-weapons-chip')).toContainText('2/8');
+    await expect(page.getByTestId('castle-recruit-weapons')).toContainText('2');
     await expect(page.getByTestId('btn-train-swordsman')).toBeEnabled();
     await expect(page.getByTestId('btn-train-archer')).toBeEnabled();
 
@@ -1839,10 +1806,10 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
         recruiting: units.filter((u) => u.recruitBarracksIndex !== null).length,
       };
     });
-    expect(afterClick.swords).toBe(swordsBeforeBarracks);
+    expect(afterClick.swords).toBe(recruitBaseline.before);
     expect(afterClick.recruiting).toBe(1);
 
-    // Step simulation until settler walks in, consumes 1 weapon, and finishes training
+    // Step simulation until settler walks to Castle door, consumes 1 weapon, trains & graduates directly inside Castle garrison
     const resultAfterTraining = await page.evaluate((before: number) => {
       const s = (window as unknown as {
         s4wnSession?: {
@@ -1850,7 +1817,13 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
           loop: {
             update: (dt: number) => void;
             economy: {
-              buildings: Array<{ kind: number; ownerId: number; hp: number; inputBuffer: Record<number, number> }>;
+              buildings: Array<{
+                kind: number;
+                ownerId: number;
+                hp: number;
+                inputBuffer: Record<number, number>;
+                garrisonUnitIds: number[];
+              }>;
             };
             unitManager: { getAliveUnits: () => Array<{ ownerId: number; kind: number }> };
           };
@@ -1862,14 +1835,16 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
         s.loop.update(0.4);
         if (countSwords() >= before + 1) break;
       }
-      const bar = s.loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === 16 && b.hp > 0);
+      const castle = s.loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && b.hp > 0);
       const count = countSwords();
-      const weaponsLeft = bar?.inputBuffer[13] ?? 0;
+      const weaponsLeft = castle?.inputBuffer[13] ?? 0;
+      const garrisonAfter = castle?.garrisonUnitIds.length ?? 0;
       s.clearSelection();
-      return { count, weaponsLeft };
-    }, swordsBeforeBarracks);
-    expect(resultAfterTraining.count).toBe(swordsBeforeBarracks + 1);
+      return { count, weaponsLeft, garrisonAfter };
+    }, recruitBaseline.before);
+    expect(resultAfterTraining.count).toBe(recruitBaseline.before + 1);
     expect(resultAfterTraining.weaponsLeft).toBe(1);
+    expect(resultAfterTraining.garrisonAfter).toBe(recruitBaseline.garrisonBefore + 1);
 
     // 6b. Verify Castle HQ Geologist (via Mountain panel) and Scout (via Border Stone panel)
     const geoTarget = await page.evaluate(() => {
@@ -2367,7 +2342,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('dock-build').click();
     await page.getByTestId('build-subtab-military').click();
     await expect(page.getByTestId('build-btn-18')).toHaveAttribute('data-locked', 'false');
-    await expect(page.getByTestId('build-btn-16')).toHaveAttribute('data-locked', 'false');
+    await expect(page.getByTestId('build-btn-19')).toHaveAttribute('data-locked', 'false');
+    await expect(page.getByTestId('build-btn-16')).toHaveCount(0);
 
     expect(failedResponses, `Failed HTTP responses:\n${failedResponses.join('\n')}`).toEqual([]);
     expect(pageErrors, `Uncaught page errors:\n${pageErrors.join('\n')}`).toEqual([]);

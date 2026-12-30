@@ -26,7 +26,7 @@ import { executeAllyResourceGift } from './CouchCoopActions';
 import type { SeatPlayerId } from './CouchMatchSetup';
 import type { DecorationTier } from './Decorations';
 import type { GameLoop } from './GameLoop';
-import { orderBarracksRecruit } from './BarracksRecruitment';
+import { orderCastleRecruit } from './BarracksRecruitment';
 import {
   dispatchGeologistToMountain,
   dispatchScoutToBorderStone,
@@ -78,28 +78,29 @@ function executeRecruitCommand(
 
   if (isMilitary) {
     const target = loop.economy.getBuilding(buildingIndex);
-    const validBarracks =
+    const validCastle =
       target &&
       target.ownerId === ownerId &&
-      target.kind === BuildingType.Barracks &&
+      target.kind === BuildingType.Castle &&
       target.constructionProgress >= 1.0 &&
-      target.hp > 0
+      target.hp > 0 &&
+      target.destructionTimer === null
         ? target
         : null;
-    if (!validBarracks) {
+    if (!validCastle) {
       return {
         ok: false,
-        resultCode: 'rejected:invalid_barracks',
-        reason: 'invalid_barracks',
+        resultCode: 'rejected:invalid_castle',
+        reason: 'invalid_castle',
       };
     }
 
     const targetKind = role === 'archer' ? UnitKind.Bowman : UnitKind.Swordsman;
-    const res = orderBarracksRecruit(
+    const res = orderCastleRecruit(
       loop.economy,
       loop.unitManager,
       loop.map,
-      validBarracks.index,
+      validCastle.index,
       ownerId,
       targetKind,
     );
@@ -113,7 +114,7 @@ function executeRecruitCommand(
     return {
       ok: true,
       resultCode: 'ok',
-      data: { role, buildingIndex: validBarracks.index },
+      data: { role, buildingIndex: validCastle.index },
     };
   }
 
@@ -157,6 +158,13 @@ export function executeGameCommand(
       const kind = p.kind as BuildingType;
       const x = Number(p.x);
       const y = Number(p.y);
+      if (kind === BuildingType.Barracks) {
+        return {
+          ok: false,
+          resultCode: 'rejected:removed_building',
+          reason: 'Barracks removed; recruit soldiers directly in the Castle.',
+        };
+      }
       if (
         ownerId === loop.localPlayerId &&
         !isBuildingUnlockedInCampaign(kind, loop.campaignState)

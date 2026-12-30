@@ -201,6 +201,17 @@ describe('Widelands-inspired gameplay systems', () => {
 
     it('picks next building dynamically based on missing settlement roles', () => {
       expect(pickNextAIBuilding([{ kind: BuildingType.Castle, hp: 500 }], true)).toBe(BuildingType.Woodcutter);
+      const next = pickNextAIBuilding(
+        [
+          { kind: BuildingType.Castle, hp: 500 },
+          { kind: BuildingType.Woodcutter, hp: 100 },
+          { kind: BuildingType.Sawmill, hp: 100 },
+          { kind: BuildingType.GuardTower, hp: 150 },
+        ],
+        true,
+      );
+      expect(next).toBe(BuildingType.SmallResidence);
+      expect(next).not.toBe(BuildingType.Barracks);
       expect(
         pickNextAIBuilding(
           [
@@ -208,7 +219,6 @@ describe('Widelands-inspired gameplay systems', () => {
             { kind: BuildingType.Woodcutter, hp: 100 },
             { kind: BuildingType.Sawmill, hp: 100 },
             { kind: BuildingType.GuardTower, hp: 150 },
-            { kind: BuildingType.Barracks, hp: 200 },
             { kind: BuildingType.SmallResidence, hp: 100 },
             { kind: BuildingType.Farm, hp: 100 },
           ],

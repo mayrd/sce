@@ -143,7 +143,7 @@ import {
 } from '../game/TowerWarfare';
 import { getMedicineResourceForNation, getTowerMedicineStatus } from '../game/TowerMedicine';
 import {
-  getBarracksStatus,
+  getCastleRecruitStatus,
 } from '../game/BarracksRecruitment';
 
 export type SaveLoadSource = 'none' | 'latest' | 'autosave' | 'slot0';
@@ -1089,12 +1089,14 @@ export class IsoGameSession {
           this.sound.play('error', 0.55);
           const key =
             outcome.reason === 'no_weapons'
-              ? 'm.toast.needBarracksWeapon'
-              : outcome.reason === 'invalid_barracks'
-                ? 'm.drawer.needBarracks'
-                : role === 'swordsman' || role === 'archer'
-                  ? 'm.toast.needSettlerResidences'
-                  : 'm.toast.needSettler';
+              ? 'm.toast.needCastleWeapon'
+              : outcome.reason === 'castle_full'
+                ? 'm.toast.castleFull'
+                : outcome.reason === 'invalid_castle'
+                  ? 'm.toast.needCastle'
+                  : role === 'swordsman' || role === 'archer'
+                    ? 'm.toast.needSettlerResidences'
+                    : 'm.toast.needSettler';
           if (outcome.reason !== 'no_castle') {
             this.store.showToast(i18n.t(key));
           }
@@ -1677,33 +1679,6 @@ export class IsoGameSession {
     }
   }
 
-  focusBarracks(): void {
-    const localId = this.loop.localPlayerId;
-    const barracksList = this.loop.economy.buildings.filter(
-      (b) =>
-        b.ownerId === localId &&
-        b.kind === BuildingType.Barracks &&
-        b.constructionProgress >= 1.0 &&
-        b.hp > 0,
-    );
-    if (barracksList.length === 0) {
-      this.sound.play('error', 0.55);
-      this.store.showToast(i18n.t('m.drawer.needBarracks'));
-      return;
-    }
-    const curIdx = barracksList.findIndex((b) => b.index === this.selectedBuildingIndex);
-    const next = barracksList[(curIdx + 1) % barracksList.length];
-    this.selectedUnitIds.clear();
-    this.selectedBuildingIndex = next.index;
-    this.selectedVeinCoord = null;
-    this.selectedMountainCoord = null;
-    this.selectedBorderStoneCoord = null;
-    this.focusTile(next.x, next.y);
-    this.store.update({ activeTab: 'none' });
-    this.sound.play('select', 0.45);
-    this.syncStore();
-  }
-
   focusTower(): void {
     const localId = this.loop.localPlayerId;
     const towers = this.loop.economy.buildings.filter(
@@ -1742,6 +1717,7 @@ export class IsoGameSession {
   }
 
   startPlaceBuilding(kind: BuildingType): void {
+    if (kind === BuildingType.Barracks) return;
     if (!isBuildingUnlockedInCampaign(kind, this.loop.campaignState)) {
       const stage = getBuildingUnlockStage(kind, this.loop.campaignState!.missionId);
       this.sound.play('error', 0.55);
@@ -2350,9 +2326,9 @@ export class IsoGameSession {
           assaultPlan: rawPlan
             ? { sourceTowerCount: rawPlan.sourceTowerCount, maxAttackers: rawPlan.maxAttackers }
             : null,
-          barracksStatus:
-            b.ownerId === localId && b.kind === BuildingType.Barracks && b.constructionProgress >= 1.0
-              ? getBarracksStatus(b, this.loop.economy, this.loop.unitManager)
+          castleRecruitStatus:
+            b.ownerId === localId && b.kind === BuildingType.Castle && b.constructionProgress >= 1.0
+              ? getCastleRecruitStatus(b, this.loop.economy, this.loop.unitManager)
               : null,
           workArea:
             hasOutdoorWorkArea(b.kind) && b.workCenterX !== undefined && b.workCenterY !== undefined
@@ -2606,13 +2582,6 @@ export class IsoGameSession {
           housingUsed: alive.length,
           housingCap: this.loop.getHousingCap(localId),
           combatStrength: Math.round(100 + this.loop.economy.combatStrength),
-          barracksCount: this.loop.economy.buildings.filter(
-            (b) =>
-              b.ownerId === localId &&
-              b.kind === BuildingType.Barracks &&
-              b.constructionProgress >= 1.0 &&
-              b.hp > 0,
-          ).length,
         };
       })(),
       alerts: this.loop.alertInbox.getAlerts().slice(0, 6),

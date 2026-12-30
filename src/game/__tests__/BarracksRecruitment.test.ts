@@ -1,15 +1,14 @@
-import { BuildingType, ResourceType } from '../../economy/types';
+import { BuildingType, ResourceType, garrisonCapacity } from '../../economy/types';
 import {
   BARRACKS_TRAINING_TICKS,
-  BARRACKS_WEAPON_CAPACITY,
-  getBarracksStatus,
-  orderBarracksRecruit,
-  registerBarracksWeaponDemands,
-  tickBarracksRecruitment,
+  getCastleRecruitStatus,
+  orderCastleRecruit,
+  tickCastleRecruitment,
 } from '../BarracksRecruitment';
+import { executeGameCommand } from '../CommandExecutor';
 import { Economy } from '../Economy';
+import { GameLoop } from '../GameLoop';
 import { Map as GameMap } from '../Map';
-import { tickTowerStaffing } from '../TowerWarfare';
 import { UnitManager } from '../UnitManager';
 import { WorkerAI } from '../WorkerAI';
 import { Terrain, UnitKind, UnitState } from '../types';
@@ -28,138 +27,131 @@ function makeGrassMap(w = 24, h = 24): GameMap {
   return map;
 }
 
-describe('Barracks Weapon Supply & Physical Settler Recruitment', () => {
-  test('completed Barracks demands Weapons up to 8/8 and carriers never exceed 8/8', () => {
-    const map = makeGrassMap();
-    const economy = new Economy();
-    const um = new UnitManager();
-    const workerAI = new WorkerAI(economy, um, map);
-
-    const castle = economy.tryPlaceBuilding(BuildingType.Castle, 6, 12, map, 1)!;
-    castle.constructionProgress = 1.0;
-    castle.isActive = true;
-
-    const barracks = economy.tryPlaceBuilding(BuildingType.Barracks, 14, 12, map, 1)!;
-    barracks.constructionProgress = 1.0;
-    barracks.isActive = true;
-
-    economy.addResource(ResourceType.Weapons, 12, 1);
-
-    // Spawn 6 carriers near Castle
-    for (let i = 0; i < 6; i++) {
-      const u = um.spawnUnit(UnitKind.Settler, 7 + (i % 3), 11 + Math.floor(i / 3));
-      u.ownerId = 1;
-    }
-
-    for (let t = 0; t < 350; t++) {
-      registerBarracksWeaponDemands(economy);
-      economy.tick(1.0);
-      workerAI.tick();
-      workerAI.logisticsTick();
-      um.tick(map);
-
-      const status = getBarracksStatus(barracks, economy, um);
-      expect(status.weaponsStored).toBeLessThanOrEqual(BARRACKS_WEAPON_CAPACITY);
-      expect(status.weaponsStored + status.weaponsEnRoute).toBeLessThanOrEqual(
-        BARRACKS_WEAPON_CAPACITY,
-      );
-    }
-
-    const finalStatus = getBarracksStatus(barracks, economy, um);
-    expect(finalStatus.weaponsStored).toBe(BARRACKS_WEAPON_CAPACITY);
-    expect(economy.getBuildingInputCap(barracks, ResourceType.Weapons)).toBe(8);
-  });
-
-  test('rejects recruitment when global stock has Weapons but Barracks has 0/8 on site', () => {
-    const map = makeGrassMap();
-    const economy = new Economy();
-    const um = new UnitManager();
-
-    const barracks = economy.tryPlaceBuilding(BuildingType.Barracks, 12, 12, map, 1)!;
-    barracks.constructionProgress = 1.0;
-    barracks.isActive = true;
-
-    // Global stock has 4 weapons, but Barracks inputBuffer has 0
-    economy.addResource(ResourceType.Weapons, 4, 1);
-    const settler = um.spawnUnit(UnitKind.Settler, 15, 12);
-    settler.ownerId = 1;
-
-    const status = getBarracksStatus(barracks, economy, um);
-    expect(status.weaponsStored).toBe(0);
-    expect(status.availableWeapons).toBe(0);
-    expect(status.canRecruit).toBe(false);
-
-    const res = orderBarracksRecruit(economy, um, map, barracks.index, 1, UnitKind.Swordsman);
-    expect(res).toEqual({ ok: false, reason: 'no_weapons' });
-    expect(settler.recruitBarracksIndex).toBeNull();
-    expect(settler.kind).toBe(UnitKind.Settler);
-  });
-
-  test('full loop: 2 settlers walk, reserve weapons, train inside, graduate & garrison in Castle', () => {
+describe('Castle Weapon Supply & Physical Settler Recruitment', () => {
+  test('Castle registers priority Weapons demand and pulls stored Weapons from a StorageYard', () => {
     const map = makeGrassMap(28, 28);
     const economy = new Economy();
     const um = new UnitManager();
     const workerAI = new WorkerAI(economy, um, map);
 
-    const castle = economy.tryPlaceBuilding(BuildingType.Castle, 6, 12, map, 1)!;
+    const castle = economy.tryPlaceBuilding(BuildingType.Castle, 8, 12, map, 1)!;
     castle.constructionProgress = 1.0;
     castle.isActive = true;
 
-    const barracks = economy.tryPlaceBuilding(BuildingType.Barracks, 14, 12, map, 1)!;
-    barracks.constructionProgress = 1.0;
-    barracks.isActive = true;
+    const yard = economy.tryPlaceBuilding(BuildingType.StorageYard, 16, 12, map, 1)!;
+    yard.constructionProgress = 1.0;
+    yard.isActive = true;
 
-    // Put 2 physical weapons inside the Barracks & mirror in global stock
+    economy.addResource(ResourceType.Weapons, 3, 1);
+    yard.inputBuffer[ResourceType.Weapons] = 3;
+
+    // Spawn carriers beside StorageYard so they haul dispatched Weapons into Castle
+    for (let i = 0; i < 4; i++) {
+      const u = um.spawnUnit(UnitKind.Settler, 15 + (i % 2), 14 + Math.floor(i / 2));
+      u.ownerId = 1;
+    }
+
+    economy.registerStorageYardDemands();
+    const castleWeaponDemand = economy.logistics
+      .getDemands()
+      .find((d) => d.buildingIndex === castle.index && d.type === ResourceType.Weapons);
+    expect(castleWeaponDemand).toBeDefined();
+    expect(castleWeaponDemand?.priority).toBe(4);
+
+    for (let t = 0; t < 240; t++) {
+      economy.tick(1.0);
+      workerAI.tick();
+      workerAI.logisticsTick();
+      um.tick(map);
+      if (economy.getWarehouseStored(castle, ResourceType.Weapons) >= 1) break;
+    }
+
+    expect(economy.getWarehouseStored(castle, ResourceType.Weapons)).toBeGreaterThanOrEqual(1);
+  });
+
+  test('rejects recruitment when Castle has 0 Weapons even if global stock holds Weapons', () => {
+    const map = makeGrassMap();
+    const economy = new Economy();
+    const um = new UnitManager();
+
+    const castle = economy.tryPlaceBuilding(BuildingType.Castle, 12, 12, map, 1)!;
+    castle.constructionProgress = 1.0;
+    castle.isActive = true;
+
+    // Global stock has 4 weapons (e.g. stored in a remote StorageYard), Castle has 0
+    economy.addResource(ResourceType.Weapons, 4, 1);
+    const settler = um.spawnUnit(UnitKind.Settler, 13, 15);
+    settler.ownerId = 1;
+
+    const status = getCastleRecruitStatus(castle, economy, um);
+    expect(status.weaponsStored).toBe(0);
+    expect(status.availableWeapons).toBe(0);
+    expect(status.canRecruit).toBe(false);
+
+    const res = orderCastleRecruit(economy, um, map, castle.index, 1, UnitKind.Swordsman);
+    expect(res).toEqual({ ok: false, reason: 'no_weapons' });
+    expect(settler.recruitBarracksIndex).toBeNull();
+    expect(settler.kind).toBe(UnitKind.Settler);
+  });
+
+  test('full loop: settlers walk to Castle door, consume Castle weapon, train inside & graduate directly into Castle garrison', () => {
+    const map = makeGrassMap(28, 28);
+    const economy = new Economy();
+    const um = new UnitManager();
+    const workerAI = new WorkerAI(economy, um, map);
+
+    const castle = economy.tryPlaceBuilding(BuildingType.Castle, 10, 12, map, 1)!;
+    castle.constructionProgress = 1.0;
+    castle.isActive = true;
+
     economy.addResource(ResourceType.Weapons, 2, 1);
-    barracks.inputBuffer[ResourceType.Weapons] = 2;
+    castle.inputBuffer[ResourceType.Weapons] = 2;
 
     // Add a Woodcutter needing a worker to ensure WorkerAI doesn't steal en-route recruits
-    const woodcutter = economy.tryPlaceBuilding(BuildingType.Woodcutter, 10, 18, map, 1)!;
+    const woodcutter = economy.tryPlaceBuilding(BuildingType.Woodcutter, 16, 18, map, 1)!;
     woodcutter.constructionProgress = 1.0;
     woodcutter.isActive = true;
 
-    // Spawn 2 settlers away from the Barracks so they physically walk
     const s1 = um.spawnUnit(UnitKind.Settler, 20, 11);
     s1.ownerId = 1;
     const s2 = um.spawnUnit(UnitKind.Settler, 20, 13);
     s2.ownerId = 1;
 
-    // Order Swordsman and Bowman
-    const r1 = orderBarracksRecruit(economy, um, map, barracks.index, 1, UnitKind.Swordsman);
-    const r2 = orderBarracksRecruit(economy, um, map, barracks.index, 1, UnitKind.Bowman);
+    const r1 = orderCastleRecruit(economy, um, map, castle.index, 1, UnitKind.Swordsman);
+    const r2 = orderCastleRecruit(economy, um, map, castle.index, 1, UnitKind.Bowman);
     expect(r1.ok).toBe(true);
     expect(r2.ok).toBe(true);
     expect(r1.unitId).not.toBe(r2.unitId);
 
-    // Weapons are reserved immediately so a 3rd click fails even with a 3rd idle settler
+    // Weapons are reserved immediately so a 3rd recruit fails
     const s3 = um.spawnUnit(UnitKind.Settler, 21, 12);
     s3.ownerId = 1;
-    const r3 = orderBarracksRecruit(economy, um, map, barracks.index, 1, UnitKind.Swordsman);
-    expect(r3).toEqual({ ok: false, reason: 'no_weapons' });
+    expect(orderCastleRecruit(economy, um, map, castle.index, 1, UnitKind.Swordsman)).toEqual({
+      ok: false,
+      reason: 'no_weapons',
+    });
 
-    const midStatus = getBarracksStatus(barracks, economy, um);
+    const midStatus = getCastleRecruitStatus(castle, economy, um);
     expect(midStatus.weaponsStored).toBe(2);
     expect(midStatus.enRouteRecruits).toBe(2);
     expect(midStatus.availableWeapons).toBe(0);
     expect(midStatus.canRecruit).toBe(false);
 
-    // Settlers remain Settlers (not instant teleport) while walking
-    expect(s1.kind).toBe(UnitKind.Settler);
-    expect(s2.kind).toBe(UnitKind.Settler);
-    expect(s1.recruitPhase).toBe('walking');
-    expect(s2.recruitPhase).toBe('walking');
-
-    // Run simulation — WorkerAI must not reassign s1/s2 to Woodcutter or hauling
     let sawTrainingInside = false;
     let maxTrainingTicks = 0;
-    const graduated: Array<UnitKind> = [];
+    const graduated: UnitKind[] = [];
 
     for (let t = 0; t < 260; t++) {
       workerAI.tick();
       um.tick(map);
-      const events = tickBarracksRecruitment(economy, um, map);
-      for (const e of events) graduated.push(e.kind);
-      tickTowerStaffing(economy, um, map, t, undefined, t);
+      const events = tickCastleRecruitment(economy, um, map);
+      for (const e of events) {
+        graduated.push(e.kind);
+        // Must graduate directly into the Castle garrison (no walk-out-and-back-in)
+        const u = um.getUnit(e.unitId)!;
+        expect(u.isGarrisoned()).toBe(true);
+        expect(u.garrisonBuildingIndex).toBe(castle.index);
+      }
 
       for (const r of [s1, s2]) {
         if (r.recruitPhase === 'training') {
@@ -169,57 +161,94 @@ describe('Barracks Weapon Supply & Physical Settler Recruitment', () => {
           maxTrainingTicks = Math.max(maxTrainingTicks, r.recruitTimer);
         }
       }
-      if (graduated.length === 2 && s1.isGarrisoned() && s2.isGarrisoned()) {
-        break;
-      }
+      if (graduated.length === 2) break;
     }
 
     expect(sawTrainingInside).toBe(true);
     expect(maxTrainingTicks).toBeGreaterThanOrEqual(BARRACKS_TRAINING_TICKS - 1);
     expect(graduated.sort()).toEqual([UnitKind.Swordsman, UnitKind.Bowman].sort());
-    expect(barracks.inputBuffer[ResourceType.Weapons] ?? 0).toBe(0);
+    expect(economy.getWarehouseStored(castle, ResourceType.Weapons)).toBe(0);
     expect(economy.resources[ResourceType.Weapons]).toBe(0);
-
-    // Both graduated soldiers marched into the Castle and garrisoned inside
-    expect(s1.isGarrisoned()).toBe(true);
-    expect(s2.isGarrisoned()).toBe(true);
-    expect(s1.garrisonBuildingIndex).toBe(castle.index);
-    expect(s2.garrisonBuildingIndex).toBe(castle.index);
+    expect(castle.garrisonUnitIds).toContain(s1.id);
+    expect(castle.garrisonUnitIds).toContain(s2.id);
   });
 
-  test('destroying Barracks mid-walk or mid-training cleanly releases Settler', () => {
+  test('rejects targeting a Barracks or a full Castle garrison (40/40)', () => {
     const map = makeGrassMap();
     const economy = new Economy();
     const um = new UnitManager();
 
-    const barracks = economy.tryPlaceBuilding(BuildingType.Barracks, 12, 12, map, 1)!;
+    const castle = economy.tryPlaceBuilding(BuildingType.Castle, 8, 12, map, 1)!;
+    castle.constructionProgress = 1.0;
+    castle.isActive = true;
+    const barracks = economy.tryPlaceBuilding(BuildingType.Barracks, 16, 12, map, 1)!;
     barracks.constructionProgress = 1.0;
     barracks.isActive = true;
-    economy.addResource(ResourceType.Weapons, 2, 1);
+    economy.addResource(ResourceType.Weapons, 4, 1);
+    castle.inputBuffer[ResourceType.Weapons] = 2;
     barracks.inputBuffer[ResourceType.Weapons] = 2;
 
-    const walker = um.spawnUnit(UnitKind.Settler, 19, 12);
+    const s = um.spawnUnit(UnitKind.Settler, 9, 15);
+    s.ownerId = 1;
+
+    expect(orderCastleRecruit(economy, um, map, barracks.index, 1, UnitKind.Swordsman)).toEqual({
+      ok: false,
+      reason: 'invalid_castle',
+    });
+
+    const cap = garrisonCapacity(BuildingType.Castle);
+    for (let i = 0; i < cap; i++) {
+      const g = um.spawnUnit(UnitKind.Swordsman, castle.x, castle.y);
+      g.ownerId = 1;
+      economy.garrisonUnit(castle.index, g.id);
+      g.garrison(castle.index);
+    }
+    const status = getCastleRecruitStatus(castle, economy, um);
+    expect(status.hasGarrisonSpace).toBe(false);
+    expect(status.canRecruit).toBe(false);
+    expect(orderCastleRecruit(economy, um, map, castle.index, 1, UnitKind.Swordsman)).toEqual({
+      ok: false,
+      reason: 'castle_full',
+    });
+  });
+
+  test('CommandExecutor rejects placing Barracks and releases legacy/destroyed Castle recruits cleanly', () => {
+    const map = makeGrassMap();
+    const loop = new GameLoop(map);
+    loop.economy = new Economy();
+    loop.unitManager = new UnitManager();
+    loop.economy.addResource(ResourceType.Planks, 20, 1);
+    loop.economy.addResource(ResourceType.Stone, 20, 1);
+
+    const placeRes = executeGameCommand(loop, 1, {
+      tick: 0,
+      type: 'place_building',
+      payload: { kind: BuildingType.Barracks, x: 12, y: 12 },
+    });
+    expect(placeRes.ok).toBe(false);
+    expect(placeRes.resultCode).toBe('rejected:removed_building');
+
+    const castle = loop.economy.tryPlaceBuilding(BuildingType.Castle, 10, 12, map, 1)!;
+    castle.constructionProgress = 1.0;
+    castle.isActive = true;
+    loop.economy.addResource(ResourceType.Weapons, 2, 1);
+    castle.inputBuffer[ResourceType.Weapons] = 2;
+
+    const walker = loop.unitManager.spawnUnit(UnitKind.Settler, 19, 12);
     walker.ownerId = 1;
-    const trainee = um.spawnUnit(UnitKind.Settler, 12, 12);
+    const trainee = loop.unitManager.spawnUnit(UnitKind.Settler, 11, 14);
     trainee.ownerId = 1;
 
-    expect(orderBarracksRecruit(economy, um, map, barracks.index, 1, UnitKind.Swordsman).ok).toBe(
-      true,
-    );
-    expect(orderBarracksRecruit(economy, um, map, barracks.index, 1, UnitKind.Bowman).ok).toBe(
-      true,
-    );
+    expect(orderCastleRecruit(loop.economy, loop.unitManager, map, castle.index, 1, UnitKind.Swordsman).ok).toBe(true);
+    expect(orderCastleRecruit(loop.economy, loop.unitManager, map, castle.index, 1, UnitKind.Bowman).ok).toBe(true);
 
-    // Advance 1 tick so close settler enters training inside
-    tickBarracksRecruitment(economy, um, map);
+    tickCastleRecruitment(loop.economy, loop.unitManager, map);
     expect(trainee.recruitPhase).toBe('training');
     expect(trainee.isInsideBuilding).toBe(true);
     expect(walker.recruitPhase).toBe('walking');
 
-    // Destroy Barracks
-    barracks.hp = 0;
-    tickBarracksRecruitment(economy, um, map);
-
+    castle.hp = 0;
+    tickCastleRecruitment(loop.economy, loop.unitManager, map);
     for (const u of [walker, trainee]) {
       expect(u.recruitBarracksIndex).toBeNull();
       expect(u.recruitTargetKind).toBeNull();

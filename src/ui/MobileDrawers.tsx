@@ -254,25 +254,10 @@ export function ArmyDrawer({ state, store }: { state: GameStoreState; store: Gam
         >
           🗼 {t('m.army.focusTowers')} ({army.towerCount})
         </button>
-        {army.barracksCount > 0 && (
-          <button
-            type="button"
-            class="m-action-btn"
-            data-testid="btn-focus-barracks"
-            onClick={() => store.commands.focusBarracks()}
-          >
-            🛡️ {tBuildingName(BuildingType.Barracks, locale)} ({army.barracksCount})
-          </button>
-        )}
       </div>
       <div class="m-muted" style={{ marginTop: '6px' }}>
         {t('m.army.doctrineHint')}
       </div>
-      {army.barracksCount === 0 && (
-        <div class="m-muted" data-testid="army-need-barracks" style={{ marginTop: '4px' }}>
-          🛡️ {t('m.drawer.needBarracks')}
-        </div>
-      )}
     </section>
   );
 }

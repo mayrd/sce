@@ -66,7 +66,6 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
     const isDecor = isDecorationBuilding(b.kind);
     const decorBonus = decorationCombatBonusForBuilding(b.kind);
     const hasWorkArea = isOwn && isComplete && hasOutdoorWorkArea(b.kind);
-    const isBarracks = isOwn && isComplete && b.kind === BuildingType.Barracks;
     const isCastle = isOwn && isComplete && b.kind === BuildingType.Castle;
     const isTower = isOwn && isComplete && isTowerBuilding(b.kind);
     const isMilitaryHeader = isMilitaryGarrisonBuilding(b.kind);
@@ -740,46 +739,6 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
           );
         })()}
 
-        {isBarracks && b.barracksStatus && (
-          <div class="m-prod-card m-war-card" data-testid="barracks-weapons-card">
-            <div class="m-prod-top">
-              <span class="m-prod-lbl">{t('m.sel.inputStorage')}:</span>
-              <span class="m-prod-chip" data-testid="barracks-weapons-chip">
-                <ResourceIcon resource={ResourceType.Weapons} size={13} />
-                <b>
-                  {b.barracksStatus.weaponsStored}/{b.barracksStatus.weaponsCapacity}
-                </b>
-                {b.barracksStatus.weaponsEnRoute > 0 && (
-                  <small class="m-enroute-pill">+{b.barracksStatus.weaponsEnRoute}</small>
-                )}
-              </span>
-            </div>
-            {b.barracksStatus.trainingRecruits > 0 && (
-              <>
-                <div class="m-prod-track">
-                  <div
-                    class="m-prod-fill is-producing"
-                    style={{ width: `${Math.round(b.barracksStatus.trainingProgress * 100)}%` }}
-                  />
-                </div>
-                <div class="m-vein-hint" data-testid="barracks-training-hint">
-                  {t('m.barracks.training', { count: b.barracksStatus.trainingRecruits })}
-                </div>
-              </>
-            )}
-            {b.barracksStatus.enRouteRecruits > 0 && (
-              <div class="m-vein-hint" data-testid="barracks-enroute-hint">
-                {t('m.barracks.enRoute', { count: b.barracksStatus.enRouteRecruits })}
-              </div>
-            )}
-            {b.barracksStatus.availableWeapons < 1 && (
-              <div class="m-vein-hint" data-testid="barracks-noweapons-hint">
-                {t('m.barracks.needWeaponsOnSite')}
-              </div>
-            )}
-          </div>
-        )}
-
         {isOwn && (
           <div class="m-action-row">
             {!(isComplete && isDecor) && (
@@ -806,28 +765,6 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                 onClick={() => store.commands.startSetWorkArea()}
               >
                 🚩 {t('m.sel.workFlag')}
-              </button>
-            )}
-            {isBarracks && (
-              <button
-                type="button"
-                class="m-action-btn primary"
-                data-testid="btn-train-swordsman"
-                disabled={!b.barracksStatus?.canRecruit}
-                onClick={() => store.commands.recruitFromSelected('swordsman')}
-              >
-                ⚔️ {t('m.sel.trainSword')}
-              </button>
-            )}
-            {isBarracks && (
-              <button
-                type="button"
-                class="m-action-btn primary"
-                data-testid="btn-train-archer"
-                disabled={!b.barracksStatus?.canRecruit}
-                onClick={() => store.commands.recruitFromSelected('archer')}
-              >
-                🏹 {t('m.sel.trainBow')}
               </button>
             )}
             {canGarrison && b.garrisonCount < b.garrisonCap && (

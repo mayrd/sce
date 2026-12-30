@@ -216,6 +216,71 @@ describe('SCE MCP Protocol & Solo Gameplay Loop', () => {
     expect(closed.closed).toBe(true);
   });
 
+  test('rejects Barracks placement/build spots and recruits swordsman directly in the Castle', async () => {
+    const start = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 10,
+        method: 'tools/call',
+        params: { name: 'new_match', arguments: { nation: 'romans', mapSize: 128, seed: 42 } },
+      }))!,
+    );
+    const gameId = String(start.gameId);
+
+    const spots = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 11,
+        method: 'tools/call',
+        params: { name: 'find_build_spots', arguments: { gameId, kind: 'Barracks' } },
+      }))!,
+    );
+    expect(spots.unlocked).toBe(false);
+    expect(spots.validSpotCount).toBe(0);
+
+    const placed = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 12,
+        method: 'tools/call',
+        params: { name: 'place_building', arguments: { gameId, kind: 'Barracks', x: 15, y: 15 } },
+      }))!,
+    );
+    expect(placed.ok).toBe(false);
+    expect(placed.resultCode).toBe('rejected:removed_building');
+
+    const overview = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 13,
+        method: 'tools/call',
+        params: { name: 'get_map_overview', arguments: { gameId } },
+      }))!,
+    );
+    const castleIdx = (overview.landmarks as { ownCastle: { index: number } }).ownCastle.index;
+
+    const recruited = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 14,
+        method: 'tools/call',
+        params: {
+          name: 'recruit_unit',
+          arguments: { gameId, role: 'swordsman', buildingIndex: castleIdx },
+        },
+      }))!,
+    );
+    expect(recruited.ok).toBe(true);
+    expect((recruited.data as { buildingIndex: number }).buildingIndex).toBe(castleIdx);
+
+    await server.handleSingle({
+      jsonrpc: '2.0',
+      id: 15,
+      method: 'tools/call',
+      params: { name: 'end_match', arguments: { gameId } },
+    });
+  });
+
   test('get_goods_distribution reports priorities/caps and list_buildings defaults to 150 with truncated flag', async () => {
     const toolsRes = await server.handleSingle({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
     const tools = (toolsRes?.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
