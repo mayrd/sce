@@ -51,11 +51,11 @@ function addCompleteBuilding(
   return b;
 }
 
-describe('Settlers II Campaign — Chapter I (The Beginning)', () => {
-  test('starts peacefully with 0 enemies, neutral gate, guaranteed mountain veins, and no premature victory', () => {
+describe('Settlers II Campaign — Chapter I (The Shipwrecked)', () => {
+  test('starts peacefully with 0 enemies, 128x128 island, neutral SE gate, guaranteed veins, and no premature victory', () => {
     const loop = createCampaignMatch('c1_beginning');
 
-    expect(loop.map.width).toBe(88);
+    expect(loop.map.width).toBe(128);
     expect(loop.disableEnemyAI).toBe(true);
     expect(loop.aiControllers).toHaveLength(0);
 
@@ -72,16 +72,27 @@ describe('Settlers II Campaign — Chapter I (The Beginning)', () => {
     }
 
     expect(loop.portalGate).not.toBeNull();
-    expect(loop.portalGate!.x).toBe(66);
-    expect(loop.portalGate!.y).toBe(66);
+    expect(loop.portalGate!.x).toBe(102);
+    expect(loop.portalGate!.y).toBe(100);
     expect(loop.portalGate!.ownerId).toBe(0);
     expect(loop.portalGate!.captured).toBe(false);
 
-    // Guaranteed mineral deposits on central ridge
+    // Guaranteed mineral deposits on central ridge (40,32) and eastern massif (74,38)
     const veins = loop.geologist.getAllVeins();
-    expect(veins.some((v) => v.x === 33 && v.y === 26 && v.resource === ResourceType.Coal)).toBe(true);
-    expect(veins.some((v) => v.x === 35 && v.y === 26 && v.resource === ResourceType.IronOre)).toBe(true);
-    expect(veins.some((v) => v.x === 34 && v.y === 28 && v.resource === ResourceType.GoldOre)).toBe(true);
+    expect(veins.some((v) => v.x === 38 && v.y === 32 && v.resource === ResourceType.Coal)).toBe(true);
+    expect(veins.some((v) => v.x === 41 && v.y === 32 && v.resource === ResourceType.IronOre)).toBe(true);
+    expect(veins.some((v) => v.x === 40 && v.y === 34 && v.resource === ResourceType.GoldOre)).toBe(true);
+    expect(veins.some((v) => v.x === 72 && v.y === 38 && v.resource === ResourceType.Coal)).toBe(true);
+    expect(veins.some((v) => v.x === 74 && v.y === 37 && v.resource === ResourceType.IronOre)).toBe(true);
+    expect(veins.some((v) => v.x === 75 && v.y === 39 && v.resource === ResourceType.GoldOre)).toBe(true);
+
+    // Initial chronicle metadata & gate distance
+    const init = evaluateCampaignProgress(loop)!;
+    expect(init.snapshot.stageCount).toBe(7);
+    expect(init.snapshot.storyKey).toBe('m.campaign.c1.s1.story');
+    expect(init.snapshot.directionKey).toBe('m.campaign.c1.s1.dir');
+    expect(init.snapshot.chronicleEntries).toHaveLength(1);
+    expect(init.snapshot.gateDistanceTiles).toBeGreaterThan(100);
 
     // Must NOT win immediately even though there are 0 enemies
     expect(evaluateCampaignOutcome(loop, 1)).toBe('playing');
@@ -93,7 +104,7 @@ describe('Settlers II Campaign — Chapter I (The Beginning)', () => {
     expect(evaluateCampaignOutcome(loop, 1)).toBe('playing');
   });
 
-  test('unlocks buildings monotonically across all 5 learning stages', () => {
+  test('unlocks buildings monotonically across all 7 narrative stages covering full production cycles', () => {
     const loop = createCampaignMatch('c1_beginning');
 
     // Stage 1: only Woodcutter, Forester, Sawmill
@@ -111,11 +122,15 @@ describe('Settlers II Campaign — Chapter I (The Beginning)', () => {
     expect(getBuildingUnlockStage(BuildingType.Stonecutter, 'c1_beginning')).toBe(2);
     expect(getBuildingUnlockStage(BuildingType.GuardTower, 'c1_beginning')).toBe(3);
     expect(getBuildingUnlockStage(BuildingType.Bakery, 'c1_beginning')).toBe(4);
+    expect(getBuildingUnlockStage(BuildingType.Toolsmith, 'c1_beginning')).toBe(5);
     expect(getBuildingUnlockStage(BuildingType.Weaponsmith, 'c1_beginning')).toBe(5);
+    expect(getBuildingUnlockStage(BuildingType.Fortress, 'c1_beginning')).toBe(6);
+    expect(getBuildingUnlockStage(BuildingType.SmallTemple, 'c1_beginning')).toBe(6);
+    expect(getBuildingUnlockStage(BuildingType.DecorSmall, 'c1_beginning')).toBe(6);
 
-    // Complete Woodcutter + Sawmill -> advances to Stage 2
-    const wc = addCompleteBuilding(loop, BuildingType.Woodcutter, 14, 21, 1);
-    addCompleteBuilding(loop, BuildingType.Sawmill, 21, 21, 1);
+    // Stage 1 -> Stage 2 (Woodcutter + Sawmill)
+    const wc = addCompleteBuilding(loop, BuildingType.Woodcutter, 15, 22, 1);
+    addCompleteBuilding(loop, BuildingType.Sawmill, 22, 22, 1);
     const p2 = evaluateCampaignProgress(loop)!;
     expect(p2.stageAdvanced).toBe(true);
     expect(p2.snapshot.stageIndex).toBe(1);
@@ -130,9 +145,9 @@ describe('Settlers II Campaign — Chapter I (The Beginning)', () => {
     expect(p2After.snapshot.stageIndex).toBe(1);
     expect(isBuildingUnlockedInCampaign(BuildingType.Stonecutter, loop.campaignState)).toBe(true);
 
-    // Complete Stonecutter + SmallResidence -> Stage 3 unlocks GuardTower
-    addCompleteBuilding(loop, BuildingType.Stonecutter, 23, 15, 1);
-    addCompleteBuilding(loop, BuildingType.SmallResidence, 16, 23, 1);
+    // Stage 2 -> Stage 3 (Stonecutter + Residence)
+    addCompleteBuilding(loop, BuildingType.Stonecutter, 26, 16, 1);
+    addCompleteBuilding(loop, BuildingType.SmallResidence, 18, 25, 1);
     const p3 = evaluateCampaignProgress(loop)!;
     expect(p3.stageAdvanced).toBe(true);
     expect(p3.snapshot.stageIndex).toBe(2);
@@ -140,10 +155,10 @@ describe('Settlers II Campaign — Chapter I (The Beginning)', () => {
     expect(isBuildingUnlockedInCampaign(BuildingType.Farm, loop.campaignState)).toBe(false);
 
     // Ungarrisoned GuardTower must NOT complete Stage 3
-    const gt = addCompleteBuilding(loop, BuildingType.GuardTower, 25, 22, 1);
+    const gt = addCompleteBuilding(loop, BuildingType.GuardTower, 30, 27, 1);
     expect(evaluateCampaignProgress(loop)!.snapshot.stageIndex).toBe(2);
 
-    // Garrison the GuardTower -> Stage 4 unlocks Food & Mines
+    // Stage 3 -> Stage 4 (garrisoned GuardTower)
     const guard = loop.unitManager.spawnUnit(UnitKind.Swordsman, gt.x, gt.y);
     guard.ownerId = 1;
     loop.economy.garrisonUnit(gt.index, guard.id);
@@ -151,21 +166,57 @@ describe('Settlers II Campaign — Chapter I (The Beginning)', () => {
     const p4 = evaluateCampaignProgress(loop)!;
     expect(p4.stageAdvanced).toBe(true);
     expect(p4.snapshot.stageIndex).toBe(3);
+    expect(p4.snapshot.gateDistanceTiles).toBeLessThan(p2.snapshot.gateDistanceTiles);
     expect(isBuildingUnlockedInCampaign(BuildingType.Farm, loop.campaignState)).toBe(true);
     expect(isBuildingUnlockedInCampaign(BuildingType.CoalMine, loop.campaignState)).toBe(true);
-    expect(isBuildingUnlockedInCampaign(BuildingType.Weaponsmith, loop.campaignState)).toBe(false);
+    expect(isBuildingUnlockedInCampaign(BuildingType.IronSmelter, loop.campaignState)).toBe(false);
 
-    // Complete Food + Mine -> Stage 5 unlocks remaining buildings & Decorations
-    addCompleteBuilding(loop, BuildingType.Fisherman, 13, 18, 1);
-    addCompleteBuilding(loop, BuildingType.CoalMine, 33, 26, 1);
+    // 1 food building + 1 mine is not enough (needs 2 food buildings)
+    addCompleteBuilding(loop, BuildingType.Fisherman, 13, 20, 1);
+    addCompleteBuilding(loop, BuildingType.CoalMine, 38, 32, 1);
+    expect(evaluateCampaignProgress(loop)!.snapshot.stageIndex).toBe(3);
+
+    // Stage 4 -> Stage 5 (2nd food building)
+    addCompleteBuilding(loop, BuildingType.Farm, 28, 32, 1);
     const p5 = evaluateCampaignProgress(loop)!;
     expect(p5.stageAdvanced).toBe(true);
     expect(p5.snapshot.stageIndex).toBe(4);
-    expect(p5.unlockedDecorNow).toBe(true);
-    expect(isBuildingUnlockedInCampaign(BuildingType.Barracks, loop.campaignState)).toBe(false);
+    expect(isBuildingUnlockedInCampaign(BuildingType.IronSmelter, loop.campaignState)).toBe(true);
+    expect(isBuildingUnlockedInCampaign(BuildingType.Toolsmith, loop.campaignState)).toBe(true);
     expect(isBuildingUnlockedInCampaign(BuildingType.Weaponsmith, loop.campaignState)).toBe(true);
+    expect(isBuildingUnlockedInCampaign(BuildingType.Fortress, loop.campaignState)).toBe(false);
+    expect(areDecorationsUnlockedInCampaign(loop.campaignState)).toBe(false);
+
+    // Stage 5 -> Stage 6 (IronSmelter + Toolsmith + Weaponsmith)
+    addCompleteBuilding(loop, BuildingType.IronSmelter, 35, 34, 1);
+    addCompleteBuilding(loop, BuildingType.Toolsmith, 34, 37, 1);
+    expect(evaluateCampaignProgress(loop)!.snapshot.stageIndex).toBe(4);
+    addCompleteBuilding(loop, BuildingType.Weaponsmith, 36, 39, 1);
+    const p6 = evaluateCampaignProgress(loop)!;
+    expect(p6.stageAdvanced).toBe(true);
+    expect(p6.snapshot.stageIndex).toBe(5);
+    expect(p6.unlockedDecorNow).toBe(true);
+    expect(isBuildingUnlockedInCampaign(BuildingType.Barracks, loop.campaignState)).toBe(false);
     expect(isBuildingUnlockedInCampaign(BuildingType.Fortress, loop.campaignState)).toBe(true);
+    expect(isBuildingUnlockedInCampaign(BuildingType.SmallTemple, loop.campaignState)).toBe(true);
+    expect(isBuildingUnlockedInCampaign(BuildingType.LargeTemple, loop.campaignState)).toBe(true);
     expect(areDecorationsUnlockedInCampaign(loop.campaignState)).toBe(true);
+
+    // Stage 6 -> Stage 7 (reach 7+ soldiers + build 1 Decoration monument)
+    // Player starts with 5 in Castle + 1 spawned for gt above = 6; add 1 more + 1 DecorSmall
+    const recruit = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 20);
+    recruit.ownerId = 1;
+    expect(evaluateCampaignProgress(loop)!.snapshot.stageIndex).toBe(5);
+    addCompleteBuilding(loop, BuildingType.DecorSmall, 24, 24, 1);
+    const p7 = evaluateCampaignProgress(loop)!;
+    expect(p7.stageAdvanced).toBe(true);
+    expect(p7.snapshot.stageIndex).toBe(6);
+    expect(p7.snapshot.chronicleEntries).toHaveLength(7);
+    expect(p7.snapshot.chronicleEntries.slice(0, 6).every((e) => e.completed)).toBe(true);
+    expect(p7.snapshot.chronicleEntries[6].completed).toBe(false);
+    expect(p7.snapshot.objectives).toEqual([
+      { id: 'gate', labelKey: 'm.campaign.obj.claimGate', current: 0, target: 1, done: false },
+    ]);
   });
 
   test('blocks building placement directly on the Ancient Portal Gate and wins when claimed', () => {
@@ -188,10 +239,11 @@ describe('Settlers II Campaign — Chapter I (The Beginning)', () => {
     expect(loop.economy.tryPlaceBuilding(BuildingType.SmallResidence, gate.x, gate.y, loop.map, 1)).toBeNull();
     expect(loop.economy.tryPlaceBuilding(BuildingType.Woodcutter, gate.x + 1, gate.y, loop.map, 1)).toBeNull();
 
-    // Advance simulation tick -> portalGate.captured becomes true -> victory!
+    // Advance simulation tick -> portalGate.captured becomes true -> victory & distance 0!
     loop.update(GameLoop.BASE_TICK_INTERVAL);
     expect(gate.ownerId).toBe(1);
     expect(gate.captured).toBe(true);
+    expect(evaluateCampaignProgress(loop)!.snapshot.gateDistanceTiles).toBe(0);
     expect(evaluateCampaignOutcome(loop, 1)).toBe('victory');
   });
 });
@@ -292,8 +344,8 @@ describe('Campaign Save/Load & Progress Persistence', () => {
 
   test('round-trips Chapter I stage progress and disableEnemyAI through SaveManager', () => {
     const loop = createCampaignMatch('c1_beginning');
-    addCompleteBuilding(loop, BuildingType.Woodcutter, 14, 21, 1);
-    addCompleteBuilding(loop, BuildingType.Sawmill, 21, 21, 1);
+    addCompleteBuilding(loop, BuildingType.Woodcutter, 15, 22, 1);
+    addCompleteBuilding(loop, BuildingType.Sawmill, 22, 22, 1);
     evaluateCampaignProgress(loop);
     expect(loop.campaignState!.stageIndex).toBe(1);
 
@@ -304,14 +356,41 @@ describe('Campaign Save/Load & Progress Persistence', () => {
     expect(loaded.campaignState!.missionId).toBe('c1_beginning');
     expect(loaded.campaignState!.stageIndex).toBe(1);
     expect(loaded.disableEnemyAI).toBe(true);
-    expect(loaded.portalGate).toEqual({ x: 66, y: 66, ownerId: 0, captured: false });
+    expect(loaded.portalGate).toEqual({ x: 102, y: 100, ownerId: 0, captured: false });
     expect(isBuildingUnlockedInCampaign(BuildingType.Stonecutter, loaded.campaignState)).toBe(true);
     expect(isBuildingUnlockedInCampaign(BuildingType.GuardTower, loaded.campaignState)).toBe(false);
-    expect(loaded.economy.blockedLandmark).toEqual({ x: 66, y: 66, radius: 2.3 });
+    expect(loaded.economy.blockedLandmark).toEqual({ x: 102, y: 100, radius: 2.3 });
+
+    // Round-trip higher stage (Stage 5)
+    addCompleteBuilding(loaded, BuildingType.Stonecutter, 26, 16, 1);
+    addCompleteBuilding(loaded, BuildingType.SmallResidence, 18, 25, 1);
+    const gt = addCompleteBuilding(loaded, BuildingType.GuardTower, 30, 27, 1);
+    const guard = loaded.unitManager.spawnUnit(UnitKind.Swordsman, gt.x, gt.y);
+    guard.ownerId = 1;
+    loaded.economy.garrisonUnit(gt.index, guard.id);
+    guard.garrison(gt.index);
+    addCompleteBuilding(loaded, BuildingType.Fisherman, 13, 20, 1);
+    addCompleteBuilding(loaded, BuildingType.Farm, 28, 32, 1);
+    addCompleteBuilding(loaded, BuildingType.CoalMine, 38, 32, 1);
+    evaluateCampaignProgress(loaded);
+    expect(loaded.campaignState!.stageIndex).toBe(4);
+    expect(loaded.save(1, 'romans')).toBe(true);
+
+    const loaded5 = createCampaignMatch('c1_beginning');
+    expect(loaded5.load(1)).toBe(true);
+    expect(loaded5.campaignState!.stageIndex).toBe(4);
+    expect(isBuildingUnlockedInCampaign(BuildingType.Weaponsmith, loaded5.campaignState)).toBe(true);
+    expect(isBuildingUnlockedInCampaign(BuildingType.Fortress, loaded5.campaignState)).toBe(false);
   });
 
-  test('round-trips Chapter II passive AI behavior through SaveManager', () => {
+  test('round-trips Chapter II passive AI behavior and chronicle metadata through SaveManager', () => {
     const loop = createCampaignMatch('c2_neighbor_gate');
+    const prog = evaluateCampaignProgress(loop)!;
+    expect(prog.snapshot.storyKey).toBe('m.campaign.c2.s1.story');
+    expect(prog.snapshot.directionKey).toBe('m.campaign.c2.s1.dir');
+    expect(prog.snapshot.chronicleEntries).toHaveLength(1);
+    expect(prog.snapshot.gateDistanceTiles).toBeGreaterThan(0);
+
     expect(loop.save(0, 'romans')).toBe(true);
 
     const loaded = createCampaignMatch('c1_beginning');

@@ -140,7 +140,7 @@ async function bootSession(
     const mapSize: MapSizeOption = loadedW <= 140 ? 128 : loadedW >= 184 ? 208 : 160;
     store.update({
       screen: 'playing',
-      activeTab: 'none',
+      activeTab: campaignMissionId ? 'campaign' : 'none',
       pauseMenuOpen: false,
       outcome: 'playing',
       selectedBuilding: null,
@@ -152,6 +152,7 @@ async function bootSession(
       seatColors: { ...next.loop.seatColors },
       mapSize,
       campaign: null,
+      campaignUnreadCount: 0,
     });
     await next.start();
     if (myNonce !== bootNonce) {
@@ -192,6 +193,7 @@ async function bootSession(
         selectedUnits: null,
         hasSave: SaveManager.hasAnySave(),
         campaign: null,
+        campaignUnreadCount: 0,
       });
       store.showToast(i18n.t('m.toast.loadFailed'), 3400);
     }
@@ -454,6 +456,7 @@ store.commands = {
       latestPing: null,
       hasSave: SaveManager.hasAnySave(),
       campaign: null,
+      campaignUnreadCount: 0,
       completedCampaigns: loadCompletedCampaignIds(),
     });
   },

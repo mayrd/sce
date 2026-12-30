@@ -3,8 +3,9 @@
  *
  * Pure simulation module (zero PixiJS / DOM imports).
  *
- * Chapter I  ("The Beginning"):       Peaceful learning mission (0 enemies) with 5 monotonic
- *                                     building unlock stages; won by claiming the Ancient Gate.
+ * Chapter I  ("The Shipwrecked"):     Peaceful learning mission (0 enemies) on a 128×128 island
+ *                                     with 7 monotonic narrative stages covering all production
+ *                                     cycles; won by claiming the Ancient Gate in the southeast.
  * Chapter II ("Neighbor at the Gate"): All buildings unlocked; Ancient Gate rests inside a
  *                                     simple, non-attacking Viking AI's territory.
  */
@@ -37,9 +38,22 @@ export interface CampaignObjectiveItem {
 export interface CampaignStageDefinition {
   stageNumber: number;
   titleKey: string;
+  storyKey: string;
   hintKey: string;
+  directionKey: string;
   newlyUnlocked: BuildingType[];
   unlocksDecorations?: boolean;
+}
+
+export interface CampaignChronicleEntry {
+  stageNumber: number;
+  titleKey: string;
+  storyKey: string;
+  hintKey: string;
+  directionKey: string;
+  completed: boolean;
+  newlyUnlocked: BuildingType[];
+  unlocksDecorations: boolean;
 }
 
 export interface CampaignMissionDefinition {
@@ -76,10 +90,15 @@ export interface CampaignHudSnapshot {
   missionId: CampaignMissionId;
   missionOrder: number;
   titleKey: string;
+  speakerKey: string;
   stageIndex: number;
   stageCount: number;
   stageTitleKey: string;
+  storyKey: string;
   hintKey: string;
+  directionKey: string;
+  gateDistanceTiles: number;
+  chronicleEntries: CampaignChronicleEntry[];
   objectives: CampaignObjectiveItem[];
   unlockedBuildings: BuildingType[] | null;
   decorationsUnlocked: boolean;
@@ -133,7 +152,9 @@ const C1_STAGES: CampaignStageDefinition[] = [
   {
     stageNumber: 1,
     titleKey: 'm.campaign.c1.s1.title',
+    storyKey: 'm.campaign.c1.s1.story',
     hintKey: 'm.campaign.c1.s1.hint',
+    directionKey: 'm.campaign.c1.s1.dir',
     newlyUnlocked: [
       BuildingType.Woodcutter,
       BuildingType.Forester,
@@ -143,7 +164,9 @@ const C1_STAGES: CampaignStageDefinition[] = [
   {
     stageNumber: 2,
     titleKey: 'm.campaign.c1.s2.title',
+    storyKey: 'm.campaign.c1.s2.story',
     hintKey: 'm.campaign.c1.s2.hint',
+    directionKey: 'm.campaign.c1.s2.dir',
     newlyUnlocked: [
       BuildingType.Stonecutter,
       BuildingType.SmallResidence,
@@ -153,13 +176,17 @@ const C1_STAGES: CampaignStageDefinition[] = [
   {
     stageNumber: 3,
     titleKey: 'm.campaign.c1.s3.title',
+    storyKey: 'm.campaign.c1.s3.story',
     hintKey: 'm.campaign.c1.s3.hint',
+    directionKey: 'm.campaign.c1.s3.dir',
     newlyUnlocked: [BuildingType.GuardTower],
   },
   {
     stageNumber: 4,
     titleKey: 'm.campaign.c1.s4.title',
+    storyKey: 'm.campaign.c1.s4.story',
     hintKey: 'm.campaign.c1.s4.hint',
+    directionKey: 'm.campaign.c1.s4.dir',
     newlyUnlocked: [
       BuildingType.Fisherman,
       BuildingType.Waterworks,
@@ -179,12 +206,23 @@ const C1_STAGES: CampaignStageDefinition[] = [
   {
     stageNumber: 5,
     titleKey: 'm.campaign.c1.s5.title',
+    storyKey: 'm.campaign.c1.s5.story',
     hintKey: 'm.campaign.c1.s5.hint',
+    directionKey: 'm.campaign.c1.s5.dir',
     newlyUnlocked: [
       BuildingType.IronSmelter,
       BuildingType.GoldSmelter,
       BuildingType.Toolsmith,
       BuildingType.Weaponsmith,
+    ],
+  },
+  {
+    stageNumber: 6,
+    titleKey: 'm.campaign.c1.s6.title',
+    storyKey: 'm.campaign.c1.s6.story',
+    hintKey: 'm.campaign.c1.s6.hint',
+    directionKey: 'm.campaign.c1.s6.dir',
+    newlyUnlocked: [
       BuildingType.MediumResidence,
       BuildingType.Fortress,
       BuildingType.Vineyard,
@@ -198,6 +236,14 @@ const C1_STAGES: CampaignStageDefinition[] = [
     ],
     unlocksDecorations: true,
   },
+  {
+    stageNumber: 7,
+    titleKey: 'm.campaign.c1.s7.title',
+    storyKey: 'm.campaign.c1.s7.story',
+    hintKey: 'm.campaign.c1.s7.hint',
+    directionKey: 'm.campaign.c1.s7.dir',
+    newlyUnlocked: [],
+  },
 ];
 
 export const CAMPAIGN_MISSIONS: Record<CampaignMissionId, CampaignMissionDefinition> = {
@@ -207,11 +253,11 @@ export const CAMPAIGN_MISSIONS: Record<CampaignMissionId, CampaignMissionDefinit
     titleKey: 'm.campaign.c1.title',
     subtitleKey: 'm.campaign.c1.subtitle',
     descKey: 'm.campaign.c1.desc',
-    mapSize: 88,
+    mapSize: 128,
     hasEnemy: false,
     progressiveUnlocks: true,
-    gateX: 66,
-    gateY: 66,
+    gateX: 102,
+    gateY: 100,
     stages: C1_STAGES,
     nextMissionId: 'c2_neighbor_gate',
   },
@@ -230,7 +276,9 @@ export const CAMPAIGN_MISSIONS: Record<CampaignMissionId, CampaignMissionDefinit
       {
         stageNumber: 1,
         titleKey: 'm.campaign.c2.s1.title',
+        storyKey: 'm.campaign.c2.s1.story',
         hintKey: 'm.campaign.c2.s1.hint',
+        directionKey: 'm.campaign.c2.s1.dir',
         newlyUnlocked: [],
         unlocksDecorations: true,
       },
@@ -399,27 +447,34 @@ function buildChapter1Map(): GameMap {
     }
   }
 
-  // Starting meadow, forests, stone outcrop & fishing bay around Castle (18, 18)
-  paintDisc(map, 18, 18, 8, Terrain.Grass, 0);
-  paintDisc(map, 12, 24, 4.5, Terrain.Forest, 0);
-  paintDisc(map, 13, 12, 3.5, Terrain.Forest, 0);
-  paintDisc(map, 25, 12, 3, Terrain.Mountain, 3);
-  paintDisc(map, 10, 18, 3, Terrain.Water, -1);
-  seedStoneCluster(map, 23, 15);
+  // NW landing meadow around Castle (20, 20), pine groves, fishing bay & stone outcrop
+  paintDisc(map, 20, 20, 9, Terrain.Grass, 0);
+  paintDisc(map, 10, 20, 3.2, Terrain.Water, -1);
+  paintDisc(map, 13, 28, 5, Terrain.Forest, 0);
+  paintDisc(map, 14, 12, 4, Terrain.Forest, 0);
+  paintDisc(map, 28, 12, 3.5, Terrain.Forest, 0);
+  seedStoneCluster(map, 26, 16);
 
-  // Central ore mountain ridge — eastern side lies just past starting Castle radius 15
-  paintDisc(map, 34, 26, 5, Terrain.Mountain, 4);
+  // Central ore ridge — southeast of Castle, reachable by first Guard Tower
+  paintDisc(map, 40, 32, 5.5, Terrain.Mountain, 4);
 
-  // Expanded mid-valley landmarks, pond & forest groves toward Gate (66, 66)
-  paintDisc(map, 54, 34, 4.5, Terrain.Mountain, 4);
-  paintDisc(map, 40, 52, 3.5, Terrain.Water, -1);
-  paintDisc(map, 30, 44, 4.5, Terrain.Forest, 0);
-  paintDisc(map, 48, 52, 4, Terrain.Forest, 0);
-  paintDisc(map, 58, 44, 3.5, Terrain.Forest, 0);
-  seedStoneCluster(map, 46, 42);
+  // Fertile mid-island valley with lake, forest groves & stone outcrops
+  paintDisc(map, 48, 62, 4, Terrain.Water, -1);
+  paintDisc(map, 36, 54, 4.5, Terrain.Forest, 0);
+  paintDisc(map, 64, 58, 4.5, Terrain.Forest, 0);
+  paintDisc(map, 56, 80, 4.5, Terrain.Forest, 0);
+  paintDisc(map, 78, 52, 4.5, Terrain.Forest, 0);
+  seedStoneCluster(map, 54, 48);
+  seedStoneCluster(map, 74, 72);
 
-  // Clear plateau around Ancient Portal Gate (66, 66)
-  paintDisc(map, 66, 66, 5, Terrain.Grass, 0);
+  // Second eastern ore massif & southern mountain spur
+  paintDisc(map, 74, 38, 5.5, Terrain.Mountain, 4);
+  paintDisc(map, 66, 92, 4.5, Terrain.Mountain, 4);
+
+  // Clear plateau around Ancient Portal Gate in the southeast (102, 100)
+  paintDisc(map, 102, 100, 7, Terrain.Grass, 0);
+  paintDisc(map, 112, 94, 4, Terrain.Forest, 0);
+  paintDisc(map, 94, 112, 4, Terrain.Forest, 0);
 
   return map;
 }
@@ -513,8 +568,8 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   stock1[ResourceType.Weapons] = 4;
   stock1[ResourceType.Gold] = 4;
 
-  const p1X = isCh1 ? 18 : 20;
-  const p1Y = isCh1 ? 18 : 20;
+  const p1X = 20;
+  const p1Y = 20;
   const p1Castle = addBuilding(eco, BuildingType.Castle, p1X, p1Y, 1);
   eco.seedCastleStartingStock(p1Castle, 1);
   // S2×S4 hybrid warfare: all starting soldiers are stationed inside the Castle HQ (0 loose)
@@ -525,11 +580,21 @@ export function createCampaignMatch(missionId: CampaignMissionId): GameLoop {
   garrisonSoldier(loop, p1Castle, UnitKind.Bowman, 1, UnitStance.Defensive);
 
   if (isCh1) {
-    // Guaranteed mineral veins on the central ridge (34, 26)
-    loop.geologist.ensureVein(32, 26, ResourceType.Coal, 3);
-    loop.geologist.ensureVein(33, 26, ResourceType.Coal, 2);
-    loop.geologist.ensureVein(35, 26, ResourceType.IronOre, 2);
-    loop.geologist.ensureVein(34, 28, ResourceType.GoldOre, 2);
+    // Guaranteed mineral veins on the central ridge (40, 32)
+    loop.geologist.ensureVein(38, 32, ResourceType.Coal, 3);
+    loop.geologist.ensureVein(39, 32, ResourceType.Coal, 2);
+    loop.geologist.ensureVein(41, 32, ResourceType.IronOre, 3);
+    loop.geologist.ensureVein(42, 33, ResourceType.IronOre, 2);
+    loop.geologist.ensureVein(40, 34, ResourceType.GoldOre, 2);
+
+    // Second eastern ore massif (74, 38)
+    loop.geologist.ensureVein(72, 38, ResourceType.Coal, 3);
+    loop.geologist.ensureVein(74, 37, ResourceType.IronOre, 3);
+    loop.geologist.ensureVein(75, 39, ResourceType.GoldOre, 3);
+
+    // Southern mountain spur (66, 92)
+    loop.geologist.ensureVein(65, 92, ResourceType.Coal, 2);
+    loop.geologist.ensureVein(67, 92, ResourceType.GoldOre, 2);
 
     const crew: Array<[UnitKind, number, number]> = [
       [UnitKind.Settler, 2, 1], [UnitKind.Settler, 3, 1], [UnitKind.Settler, 2, 2],
@@ -649,6 +714,37 @@ function countCompleted(loop: GameLoop, ownerId: number, pred: (b: BuildingData)
   return count;
 }
 
+function countCompletedDecorations(loop: GameLoop, ownerId: number): number {
+  const built = countCompleted(loop, ownerId, (b) => isDecorationBuilding(b.kind));
+  const legacy = loop.decorations.getDecorations().filter((d) => d.ownerId === ownerId).length;
+  return built + legacy;
+}
+
+function countAliveSoldiers(loop: GameLoop, ownerId: number): number {
+  return loop.unitManager
+    .getAliveUnits()
+    .filter((u) => u.ownerId === ownerId && u.canFight()).length;
+}
+
+function computeGateDistanceTiles(loop: GameLoop, ownerId: number, gate: PortalGate): number {
+  if (gate.captured) return 0;
+  let best = Infinity;
+  for (const b of loop.economy.buildings) {
+    if (
+      b.ownerId === ownerId &&
+      b.hp > 0 &&
+      b.constructionProgress >= 1.0 &&
+      (b.kind === BuildingType.Castle ||
+        b.kind === BuildingType.GuardTower ||
+        b.kind === BuildingType.Fortress)
+    ) {
+      const dist = Math.hypot(b.x - gate.x, b.y - gate.y);
+      if (dist < best) best = dist;
+    }
+  }
+  return Number.isFinite(best) ? Math.round(best) : 0;
+}
+
 function stageCompleted(loop: GameLoop, stageIndex: number): boolean {
   const localId = loop.localPlayerId;
   if (stageIndex === 0) {
@@ -679,7 +775,18 @@ function stageCompleted(loop: GameLoop, stageIndex: number): boolean {
   if (stageIndex === 3) {
     const food = countCompleted(loop, localId, (b) => FOOD_BUILDINGS.has(b.kind));
     const mine = countCompleted(loop, localId, (b) => MINE_BUILDINGS.has(b.kind));
-    return food >= 1 && mine >= 1;
+    return food >= 2 && mine >= 1;
+  }
+  if (stageIndex === 4) {
+    const smelter = countCompleted(loop, localId, (b) => b.kind === BuildingType.IronSmelter);
+    const toolsmith = countCompleted(loop, localId, (b) => b.kind === BuildingType.Toolsmith);
+    const weaponsmith = countCompleted(loop, localId, (b) => b.kind === BuildingType.Weaponsmith);
+    return smelter >= 1 && toolsmith >= 1 && weaponsmith >= 1;
+  }
+  if (stageIndex === 5) {
+    const soldiers = countAliveSoldiers(loop, localId);
+    const decor = countCompletedDecorations(loop, localId);
+    return soldiers >= 7 && decor >= 1;
   }
   return false;
 }
@@ -728,8 +835,26 @@ function buildObjectivesForState(loop: GameLoop, state: CampaignRuntimeState): C
         const food = countCompleted(loop, localId, (b) => FOOD_BUILDINGS.has(b.kind));
         const mine = countCompleted(loop, localId, (b) => MINE_BUILDINGS.has(b.kind));
         return [
-          { id: 'food', labelKey: 'm.campaign.obj.food', current: Math.min(1, food), target: 1, done: food >= 1 },
+          { id: 'food', labelKey: 'm.campaign.obj.food', current: Math.min(2, food), target: 2, done: food >= 2 },
           { id: 'mine', labelKey: 'm.campaign.obj.mine', current: Math.min(1, mine), target: 1, done: mine >= 1 },
+        ];
+      }
+      case 4: {
+        const smelter = countCompleted(loop, localId, (b) => b.kind === BuildingType.IronSmelter);
+        const toolsmith = countCompleted(loop, localId, (b) => b.kind === BuildingType.Toolsmith);
+        const weaponsmith = countCompleted(loop, localId, (b) => b.kind === BuildingType.Weaponsmith);
+        return [
+          { id: 'ironSmelter', labelKey: 'm.campaign.obj.ironSmelter', current: Math.min(1, smelter), target: 1, done: smelter >= 1 },
+          { id: 'toolsmith', labelKey: 'm.campaign.obj.toolsmith', current: Math.min(1, toolsmith), target: 1, done: toolsmith >= 1 },
+          { id: 'weaponsmith', labelKey: 'm.campaign.obj.weaponsmith', current: Math.min(1, weaponsmith), target: 1, done: weaponsmith >= 1 },
+        ];
+      }
+      case 5: {
+        const soldiers = countAliveSoldiers(loop, localId);
+        const decor = countCompletedDecorations(loop, localId);
+        return [
+          { id: 'soldiers', labelKey: 'm.campaign.obj.soldiers', current: Math.min(7, soldiers), target: 7, done: soldiers >= 7 },
+          { id: 'decor', labelKey: 'm.campaign.obj.decor', current: Math.min(1, decor), target: 1, done: decor >= 1 },
         ];
       }
       default:
@@ -741,9 +866,7 @@ function buildObjectivesForState(loop: GameLoop, state: CampaignRuntimeState): C
 
   // Chapter II: non-gating guided checklist + Portal Gate victory goal
   const weaponsmith = countCompleted(loop, localId, (b) => b.kind === BuildingType.Weaponsmith);
-  const soldiers = loop.unitManager
-    .getAliveUnits()
-    .filter((u) => u.ownerId === localId && u.canFight()).length;
+  const soldiers = countAliveSoldiers(loop, localId);
   return [
     { id: 'weaponsmith', labelKey: 'm.campaign.obj.weaponsmith', current: Math.min(1, weaponsmith), target: 1, done: weaponsmith >= 1 },
     { id: 'soldiers', labelKey: 'm.campaign.obj.soldiers', current: Math.min(6, soldiers), target: 6, done: soldiers >= 6 },
@@ -783,16 +906,35 @@ export function evaluateCampaignProgress(loop: GameLoop): CampaignProgressUpdate
     }
   }
 
-  const stage = mission.stages[Math.min(state.stageIndex, mission.stages.length - 1)];
+  const clampedIdx = Math.min(state.stageIndex, mission.stages.length - 1);
+  const stage = mission.stages[clampedIdx];
   const unlockedList = mission.progressiveUnlocks ? [...state.unlockedBuildings] : null;
+  const chronicleEntries: CampaignChronicleEntry[] = mission.stages
+    .slice(0, clampedIdx + 1)
+    .map((s, idx) => ({
+      stageNumber: s.stageNumber,
+      titleKey: s.titleKey,
+      storyKey: s.storyKey,
+      hintKey: s.hintKey,
+      directionKey: s.directionKey,
+      completed: idx < clampedIdx || gate.captured,
+      newlyUnlocked: [...s.newlyUnlocked],
+      unlocksDecorations: Boolean(s.unlocksDecorations),
+    }));
+
   const snapshot: CampaignHudSnapshot = {
     missionId: mission.id,
     missionOrder: mission.order,
     titleKey: mission.titleKey,
+    speakerKey: 'm.campaign.speaker.octavius',
     stageIndex: state.stageIndex,
     stageCount: mission.stages.length,
     stageTitleKey: stage.titleKey,
+    storyKey: stage.storyKey,
     hintKey: stage.hintKey,
+    directionKey: stage.directionKey,
+    gateDistanceTiles: computeGateDistanceTiles(loop, loop.localPlayerId, gate),
+    chronicleEntries,
     objectives: buildObjectivesForState(loop, state),
     unlockedBuildings: unlockedList,
     decorationsUnlocked: state.decorationsUnlocked,

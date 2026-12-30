@@ -264,6 +264,16 @@ export function CompassMapIcon({ size = 20 }: IconProps) {
   );
 }
 
+export function ChronicleScrollIcon({ size = 20 }: IconProps) {
+  return (
+    <svg class="m-svg-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M6.5 4.5 H18.5 C19.6 4.5 20.5 5.4 20.5 6.5 C20.5 7.6 19.6 8.5 18.5 8.5 H6.5 C5.4 8.5 4.5 7.6 4.5 6.5 C4.5 5.4 5.4 4.5 6.5 4.5 Z" fill="currentColor" fill-opacity="0.2" />
+      <path d="M6.5 8.5 V17.5 C6.5 18.6 5.6 19.5 4.5 19.5 H16.5 C17.6 19.5 18.5 18.6 18.5 17.5 V8.5" fill="currentColor" fill-opacity="0.14" />
+      <path d="M9.5 11.8 H15.5 M9.5 15 H13.8" />
+    </svg>
+  );
+}
+
 /** 5-tier heraldic soldier rank badge (Stufe 1..5: Iron -> Bronze -> Silver -> Gold -> Royal Crown). */
 export function RankBadge({ rank, size = 18 }: { rank: number; size?: number }) {
   const r = Math.max(0, Math.min(4, Math.floor(rank)));
