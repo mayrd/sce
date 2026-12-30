@@ -826,6 +826,11 @@ function collectFieldWorkCandidates(
   const cardinalDirs: Array<[number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const diagDirs: Array<[number, number]> = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
 
+  const reqTerr =
+    ownerId > 0 && Pathfinder.hasTerritoryForOwner(map, ownerId, { x: originX, y: originY })
+      ? ownerId
+      : undefined;
+
   for (let y = minY; y <= maxY; y++) {
     for (let x = minX; x <= maxX; x++) {
       const dist = Math.hypot(x - originX, y - originY);
@@ -834,7 +839,7 @@ function collectFieldWorkCandidates(
       if (!tile) continue;
 
       if (cropKind !== null) {
-        if (!Pathfinder.isPassable(map, x, y)) continue;
+        if (!Pathfinder.isPassableFor(map, x, y, null, false, reqTerr)) continue;
         const plot = map.worldResources.getCropAt(x, y);
         if (
           !plot ||
@@ -860,7 +865,7 @@ function collectFieldWorkCandidates(
           dist: candidateDist,
         });
       } else if (isWoodcutter) {
-        if (!Pathfinder.isPassable(map, x, y)) continue;
+        if (!Pathfinder.isPassableFor(map, x, y, null, false, reqTerr)) continue;
         const tree = map.worldResources.getTreeAt(map, x, y);
         if (!tree || tree.stage !== 'mature') continue;
         const { standX, standY } = computeTreeChopStandPos(
@@ -881,7 +886,7 @@ function collectFieldWorkCandidates(
           dist,
         });
       } else if (isForester) {
-        if (!Pathfinder.isPassable(map, x, y)) continue;
+        if (!Pathfinder.isPassableFor(map, x, y, null, false, reqTerr)) continue;
         if (!map.worldResources.canPlantSapling(map, x, y, ownerId)) continue;
         let hasAdjacentTree = false;
         for (const [dx, dy] of cardinalDirs) {
@@ -904,7 +909,7 @@ function collectFieldWorkCandidates(
       } else if (isStonecutter) {
         const stone = map.worldResources.getStoneAt(map, x, y);
         if (!stone || stone.remaining <= 0) continue;
-        if (Pathfinder.isPassable(map, x, y)) {
+        if (Pathfinder.isPassableFor(map, x, y, null, false, reqTerr)) {
           const { standX, standY } = computeStoneChopStandPos(x, y, originX, originY);
           candidates.push({
             standX,
@@ -922,7 +927,7 @@ function collectFieldWorkCandidates(
           for (const [dx, dy] of cardinalDirs) {
             const nx = x + dx;
             const ny = y + dy;
-            if (!Pathfinder.isPassable(map, nx, ny)) continue;
+            if (!Pathfinder.isPassableFor(map, nx, ny, null, false, reqTerr)) continue;
             const nd = Math.hypot(nx - originX, ny - originY);
             if (!bestNeighbor || nd < bestNeighbor.nDist) {
               bestNeighbor = { nx, ny, nDist: nd };
@@ -932,7 +937,7 @@ function collectFieldWorkCandidates(
             for (const [dx, dy] of diagDirs) {
               const nx = x + dx;
               const ny = y + dy;
-              if (!Pathfinder.isPassable(map, nx, ny)) continue;
+              if (!Pathfinder.isPassableFor(map, nx, ny, null, false, reqTerr)) continue;
               const nd = Math.hypot(nx - originX, ny - originY);
               if (!bestNeighbor || nd < bestNeighbor.nDist) {
                 bestNeighbor = { nx, ny, nDist: nd };
@@ -956,7 +961,7 @@ function collectFieldWorkCandidates(
           }
         }
       } else if (targetTerrain === Terrain.Water || targetTerrain === Terrain.Mountain) {
-        if (!Pathfinder.isPassable(map, x, y)) continue;
+        if (!Pathfinder.isPassableFor(map, x, y, null, false, reqTerr)) continue;
         for (const [dx, dy] of cardinalDirs) {
           if (map.get(x + dx, y + dy)?.terrain === targetTerrain) {
             candidates.push({
@@ -974,7 +979,7 @@ function collectFieldWorkCandidates(
           }
         }
       } else if (targetTerrain === Terrain.Forest) {
-        if (tile.terrain === Terrain.Forest && Pathfinder.isPassable(map, x, y)) {
+        if (tile.terrain === Terrain.Forest && Pathfinder.isPassableFor(map, x, y, null, false, reqTerr)) {
           const tree = map.worldResources.getTreeAt(map, x, y);
           if (tree && tree.stage === 'mature') {
             const { standX, standY } = computeTreeChopStandPos(
@@ -997,7 +1002,7 @@ function collectFieldWorkCandidates(
           }
         }
       } else {
-        if (tile.terrain === targetTerrain && Pathfinder.isPassable(map, x, y)) {
+        if (tile.terrain === targetTerrain && Pathfinder.isPassableFor(map, x, y, null, false, reqTerr)) {
           candidates.push({
             standX: x,
             standY: y,
@@ -1062,9 +1067,16 @@ function findNearestFieldWorkSite(
 
   let firstReachable: FieldWorkCandidate | null = null;
   const maxChecks = Math.min(18, candidates.length);
+  const territoryOwner = ownerId > 0 ? ownerId : undefined;
   for (let i = 0; i < maxChecks; i++) {
     const c = candidates[i];
-    const path = Pathfinder.findPath(map, { x: startX, y: startY }, { x: c.pathTileX, y: c.pathTileY });
+    const path = Pathfinder.findPath(
+      map,
+      { x: startX, y: startY },
+      { x: c.pathTileX, y: c.pathTileY },
+      false,
+      territoryOwner,
+    );
     if (!path) continue;
     if (!firstReachable) {
       firstReachable = c;
@@ -1091,6 +1103,7 @@ export function resolveDoorwayDropTile(
   buildingY: number,
   allowMountain = false,
   footprintRadius = 0,
+  territoryOwnerId?: number,
 ): { x: number; y: number } {
   const bx = Math.floor(buildingX);
   const by = Math.floor(buildingY);
@@ -1120,56 +1133,63 @@ export function resolveDoorwayDropTile(
   const outsideFootprint = (dx: number, dy: number): boolean =>
     Math.max(Math.abs(dx), Math.abs(dy)) > footprintRadius;
 
-  for (const [dx, dy] of frontOffsets) {
-    if (!outsideFootprint(dx, dy)) continue;
-    const nx = bx + dx;
-    const ny = by + dy;
-    if (Pathfinder.isPassable(map, nx, ny)) {
-      return { x: nx, y: ny };
-    }
-  }
-  if (allowMountain) {
-    for (const [dx, dy] of frontOffsets) {
+  const findInOffsets = (
+    offsets: Array<[number, number]>,
+    includeMountain: boolean,
+    reqTerr?: number,
+  ): { x: number; y: number } | null => {
+    for (const [dx, dy] of offsets) {
       if (!outsideFootprint(dx, dy)) continue;
       const nx = bx + dx;
       const ny = by + dy;
-      if (Pathfinder.isPassableFor(map, nx, ny, null, true)) {
+      if (Pathfinder.isPassableFor(map, nx, ny, null, includeMountain, reqTerr)) {
         return { x: nx, y: ny };
       }
     }
+    return null;
+  };
+
+  const reqTerr =
+    territoryOwnerId !== undefined && territoryOwnerId > 0
+      ? territoryOwnerId
+      : (map.get(bx, by)?.territory ?? 0);
+
+  if (reqTerr > 0) {
+    const owned =
+      findInOffsets(frontOffsets, false, reqTerr) ??
+      (allowMountain ? findInOffsets(frontOffsets, true, reqTerr) : null) ??
+      findInOffsets(fallbackOffsets, false, reqTerr) ??
+      (allowMountain ? findInOffsets(fallbackOffsets, true, reqTerr) : null);
+    if (owned) return owned;
   }
-  for (const [dx, dy] of fallbackOffsets) {
-    if (!outsideFootprint(dx, dy)) continue;
-    const nx = bx + dx;
-    const ny = by + dy;
-    if (Pathfinder.isPassable(map, nx, ny)) {
-      return { x: nx, y: ny };
-    }
-  }
-  if (allowMountain) {
-    for (const [dx, dy] of fallbackOffsets) {
-      if (!outsideFootprint(dx, dy)) continue;
-      const nx = bx + dx;
-      const ny = by + dy;
-      if (Pathfinder.isPassableFor(map, nx, ny, null, true)) {
-        return { x: nx, y: ny };
-      }
-    }
-  }
-  return { x: bx, y: by };
+
+  return (
+    findInOffsets(frontOffsets, false) ??
+    (allowMountain ? findInOffsets(frontOffsets, true) : null) ??
+    findInOffsets(fallbackOffsets, false) ??
+    (allowMountain ? findInOffsets(fallbackOffsets, true) : null) ??
+    { x: bx, y: by }
+  );
 }
 
 /** Resolve the canonical front player-flag tile where both input and output wares are placed for a building. */
 export function resolveBuildingFlagTile(
   map: GameMap,
-  building: Pick<BuildingData, 'kind' | 'x' | 'y'>,
+  building: Pick<BuildingData, 'kind' | 'x' | 'y'> & { ownerId?: number },
 ): { x: number; y: number } {
   const allowMountain =
     isFoodMine(building.kind) ||
     isMineBuilding(building.kind) ||
     Pathfinder.isMountainTile(map, building.x, building.y);
   const footprintRadius = getBuildingFootprintRadius(building.kind);
-  return resolveDoorwayDropTile(map, building.x, building.y, allowMountain, footprintRadius);
+  return resolveDoorwayDropTile(
+    map,
+    building.x,
+    building.y,
+    allowMountain,
+    footprintRadius,
+    building.ownerId,
+  );
 }
 
 function stepTowardLocal(unit: Unit, targetX: number, targetY: number, step = LOCAL_WALK_STEP): boolean {
@@ -1202,10 +1222,11 @@ function walkAroundOrStepLocal(
     if (unit.path && !unit.path.isEmpty() && unit.state === UnitState.Moving) {
       return false;
     }
-    const startNode = findPassableStartNear(map, unit.x, unit.y, Math.round(unit.x), Math.round(unit.y), allowMountain);
-    const destNode = findPassableStartNear(map, targetX, targetY, building.x, building.y, allowMountain);
+    const territoryOwner = building.ownerId > 0 ? building.ownerId : undefined;
+    const startNode = findPassableStartNear(map, unit.x, unit.y, Math.round(unit.x), Math.round(unit.y), allowMountain, territoryOwner);
+    const destNode = findPassableStartNear(map, targetX, targetY, building.x, building.y, allowMountain, territoryOwner);
     if (startNode.x !== destNode.x || startNode.y !== destNode.y) {
-      const path = Pathfinder.findPath(map, startNode, destNode, allowMountain);
+      const path = Pathfinder.findPath(map, startNode, destNode, allowMountain, territoryOwner);
       if (path) {
         const trimmed = Pathfinder.trimStart(path, unit.x, unit.y, map);
         if (trimmed.len() > 0) {
@@ -1232,10 +1253,17 @@ function findPassableStartNear(
   buildingX: number,
   buildingY: number,
   allowMountain = false,
+  territoryOwnerId?: number,
 ): { x: number; y: number } {
+  const reqTerr =
+    territoryOwnerId !== undefined &&
+    territoryOwnerId > 0 &&
+    Pathfinder.hasTerritoryForOwner(map, territoryOwnerId, { x: buildingX, y: buildingY }, { x: fx, y: fy })
+      ? territoryOwnerId
+      : undefined;
   const rx = Math.round(fx);
   const ry = Math.round(fy);
-  if (Pathfinder.isPassableFor(map, rx, ry, null, allowMountain)) {
+  if (Pathfinder.isPassableFor(map, rx, ry, null, allowMountain, reqTerr)) {
     return { x: rx, y: ry };
   }
   let best: { x: number; y: number } | null = null;
@@ -1249,7 +1277,7 @@ function findPassableStartNear(
           if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
           const cx = rx + dx;
           const cy = ry + dy;
-          if (!Pathfinder.isPassableFor(map, cx, cy, null, includeMountain)) continue;
+          if (!Pathfinder.isPassableFor(map, cx, cy, null, includeMountain, reqTerr)) continue;
           const d = Math.hypot(cx - fx, cy - fy);
           if (
             d < bestDist - 1e-6 ||
@@ -1270,7 +1298,7 @@ function findPassableStartNear(
   };
   return (
     scanRing(allowMountain) ??
-    resolveDoorwayDropTile(map, buildingX, buildingY, allowMountain)
+    resolveDoorwayDropTile(map, buildingX, buildingY, allowMountain, 0, territoryOwnerId)
   );
 }
 
@@ -1435,6 +1463,7 @@ export function tickWorkerActivity(
   building.productionCounter = 0;
 
   const allowMountain = isFoodMine(building.kind) || Pathfinder.isMountainTile(map, building.x, building.y);
+  const territoryOwner = building.ownerId > 0 ? building.ownerId : undefined;
   const layout = getBuildingWorkLayout(building.kind, nation);
   const slotIdx = Math.max(0, building.assignedSettlers.indexOf(unit.id));
   const slotOffX = slotIdx * 0.14;
@@ -1500,7 +1529,7 @@ export function tickWorkerActivity(
       building.activelyProducing = false;
       resetMineCart(building);
     }
-    const goalNode = findPassableStartNear(map, doorFrontX, doorFrontY, building.x, building.y, allowMountain);
+    const goalNode = findPassableStartNear(map, doorFrontX, doorFrontY, building.x, building.y, allowMountain, territoryOwner);
     const dist = Math.hypot(unit.x - doorFrontX, unit.y - doorFrontY);
     const arrivedAtGoal =
       Math.hypot(unit.x - goalNode.x, unit.y - goalNode.y) <= 0.65 &&
@@ -1516,7 +1545,7 @@ export function tickWorkerActivity(
       unit.workTimer = DOOR_ANIM_TICKS;
     } else if (!unit.path || unit.path.len() === 0 || unit.state !== UnitState.Moving) {
       const canClimb = allowMountain || Pathfinder.isMountainTile(map, unit.x, unit.y);
-      const startNode = findPassableStartNear(map, unit.x, unit.y, Math.round(unit.x), Math.round(unit.y), canClimb);
+      const startNode = findPassableStartNear(map, unit.x, unit.y, Math.round(unit.x), Math.round(unit.y), canClimb, territoryOwner);
       if (startNode.x === goalNode.x && startNode.y === goalNode.y) {
         unit.path = null;
         unit.carrying = null;
@@ -1524,7 +1553,7 @@ export function tickWorkerActivity(
         unit.workPhase = 'walking_to_door';
         unit.workTimer = DOOR_ANIM_TICKS;
       } else {
-        const path = Pathfinder.findPath(map, startNode, goalNode, canClimb);
+        const path = Pathfinder.findPath(map, startNode, goalNode, canClimb, territoryOwner);
         const trimmed = path ? Pathfinder.trimStart(path, unit.x, unit.y, map) : null;
         if (trimmed && trimmed.len() > 0) {
           unit.moveAlong(trimmed);
@@ -1566,7 +1595,7 @@ export function tickWorkerActivity(
         unit.workTimer--;
         return true;
       }
-      const startTile = findPassableStartNear(map, doorFrontX, doorFrontY, building.x, building.y);
+      const startTile = findPassableStartNear(map, doorFrontX, doorFrontY, building.x, building.y, false, territoryOwner);
       const site = findNearestFieldWorkSite(
         map,
         building.workCenterX ?? building.x,
@@ -1671,13 +1700,13 @@ export function tickWorkerActivity(
       unit.workTool = job.tool;
       const sx = unit.workStandX ?? building.x;
       const sy = unit.workStandY ?? building.y;
-      const startTile = findPassableStartNear(map, doorFrontX, doorFrontY, building.x, building.y);
+      const startTile = findPassableStartNear(map, doorFrontX, doorFrontY, building.x, building.y, false, territoryOwner);
       const goalTile = { x: Math.round(sx), y: Math.round(sy) };
       unit.workPhase = 'walking_to_site';
       if (startTile.x === goalTile.x && startTile.y === goalTile.y) {
         unit.path = null;
       } else {
-        const path = Pathfinder.findPath(map, startTile, goalTile);
+        const path = Pathfinder.findPath(map, startTile, goalTile, false, territoryOwner);
         if (path) {
           const trimmed = Pathfinder.trimStart(path, unit.x, unit.y, map);
           if (trimmed.len() > 0) {
@@ -1994,13 +2023,13 @@ export function tickWorkerActivity(
     }
 
     if (!unit.path || unit.path.len() === 0 || unit.state !== UnitState.Moving) {
-      const startNode = findPassableStartNear(map, unit.x, unit.y, Math.round(unit.x), Math.round(unit.y));
+      const startNode = findPassableStartNear(map, unit.x, unit.y, Math.round(unit.x), Math.round(unit.y), false, territoryOwner);
       const goalNode = { x: Math.round(sx), y: Math.round(sy) };
       if (startNode.x === goalNode.x && startNode.y === goalNode.y) {
         stepToSiteAndStartWork();
         return true;
       }
-      const path = Pathfinder.findPath(map, startNode, goalNode);
+      const path = Pathfinder.findPath(map, startNode, goalNode, false, territoryOwner);
       if (path) {
         const trimmed = Pathfinder.trimStart(path, unit.x, unit.y, map);
         if (trimmed.len() > 0) {
@@ -2116,12 +2145,14 @@ export function tickWorkerActivity(
 
       const goalNode = unit.carrying
         ? dropTile
-        : findPassableStartNear(map, doorFrontX, doorFrontY, building.x, building.y);
-      const startBack = findPassableStartNear(map, unit.x, unit.y, Math.round(unit.x), Math.round(unit.y));
+        : findPassableStartNear(map, doorFrontX, doorFrontY, building.x, building.y, false, territoryOwner);
+      const startBack = findPassableStartNear(map, unit.x, unit.y, Math.round(unit.x), Math.round(unit.y), false, territoryOwner);
       const path = Pathfinder.findPath(
         map,
         startBack,
         goalNode,
+        false,
+        territoryOwner,
       );
       if (path) {
         unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, map));
@@ -2228,7 +2259,7 @@ export function tickWorkerActivity(
 
     const goalNode = unit.carrying
       ? dropTile
-      : findPassableStartNear(map, doorFrontX, doorFrontY, building.x, building.y);
+      : findPassableStartNear(map, doorFrontX, doorFrontY, building.x, building.y, false, territoryOwner);
 
     const handleArrival = (): void => {
       unit.path = null;
@@ -2275,12 +2306,12 @@ export function tickWorkerActivity(
     }
 
     if (!unit.path || unit.path.len() === 0 || unit.state !== UnitState.Moving) {
-      const startNode = findPassableStartNear(map, unit.x, unit.y, Math.round(unit.x), Math.round(unit.y));
+      const startNode = findPassableStartNear(map, unit.x, unit.y, Math.round(unit.x), Math.round(unit.y), false, territoryOwner);
       if (startNode.x === goalNode.x && startNode.y === goalNode.y) {
         handleArrival();
         return true;
       }
-      const path = Pathfinder.findPath(map, startNode, goalNode);
+      const path = Pathfinder.findPath(map, startNode, goalNode, false, territoryOwner);
       const trimmed = path ? Pathfinder.trimStart(path, unit.x, unit.y, map) : null;
       if (trimmed && trimmed.len() > 0) {
         unit.moveAlong(trimmed);
@@ -2566,7 +2597,15 @@ export function computeBuildingProductionInfo(
         : null;
       const effectiveWorkTicksInfo = cropTimingsInfo ? cropTimingsInfo.workTicks : job.workTicks;
       const effectiveRestTicksInfo = cropTimingsInfo ? cropTimingsInfo.restTicks : layout.restTicks;
-      const startTile = findPassableStartNear(map, doorFrontX, doorFrontY, building.x, building.y);
+      const startTile = findPassableStartNear(
+        map,
+        doorFrontX,
+        doorFrontY,
+        building.x,
+        building.y,
+        false,
+        building.ownerId > 0 ? building.ownerId : undefined,
+      );
       const hasAssignedStand =
         worker.workStandX !== null &&
         worker.workStandY !== null &&
