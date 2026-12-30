@@ -275,4 +275,38 @@ describe('Offering & Courage Temple Chain', () => {
     expect(loaded.getCourage(2)).toBe(60);
     expect(loaded.getOfferingsConverted(2)).toBe(6);
   });
+
+  test('monuments and Offerings combine into getCourage, share combat bonuses, and pause LargeTemple at 100', () => {
+    const map = new GameMap(40, 40);
+    const eco = new Economy();
+    placeCompletedBuilding(eco, map, BuildingType.DecorSmall, 8, 8, 1);
+    placeCompletedBuilding(eco, map, BuildingType.DecorMedium, 14, 8, 1);
+    placeCompletedBuilding(eco, map, BuildingType.DecorGrand, 20, 8, 1);
+    expect(eco.getDecorationCourage(1)).toBe(30);
+    expect(eco.getCourage(1)).toBe(30);
+
+    // Same combat bonuses as Offering-derived Courage
+    const a = new Unit(1, UnitKind.Swordsman, 10, 10);
+    a.ownerId = 1;
+    const b = new Unit(2, UnitKind.Swordsman, 10.5, 10);
+    b.ownerId = 2;
+    const fromDecor = computeSoldierHitDamage(a, b, 4242, 1.0, eco.getCourage(1), 0);
+    const fromOffering = computeSoldierHitDamage(a, b, 4242, 1.0, 30, 0);
+    expect(fromDecor).toEqual(fromOffering);
+
+    // LargeTemple pauses without wasting Offering when monuments + Offerings hit MAX_COURAGE_SCORE (100)
+    const temple = placeCompletedBuilding(eco, map, BuildingType.LargeTemple, 14, 16, 1);
+    temple.assignedSettlers = [77];
+    eco.grantCourageFromOffering(1, 7); // 70 base + 30 decor = 100
+    expect(eco.getCourage(1)).toBe(MAX_COURAGE_SCORE);
+    eco.addResource(ResourceType.Offering, 1, 1);
+    temple.inputBuffer[ResourceType.Offering] = 1;
+
+    for (let i = 0; i < 160; i++) {
+      eco.tick(1.0);
+    }
+    expect(temple.targetPaused).toBe(true);
+    expect(temple.inputBuffer[ResourceType.Offering]).toBe(1);
+    expect(eco.getCourage(1)).toBe(MAX_COURAGE_SCORE);
+  });
 });

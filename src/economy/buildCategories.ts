@@ -119,15 +119,17 @@ export function getTempleBuildingsForNation(nation?: PlayableNation): ReadonlyAr
 
 /** Resolve build menu items for a subtab with faction-specific livestock ranch, medicine & temple buildings. */
 export function getBuildMenuItems(
-  tab: Exclude<BuildSubTab, 'decor'>,
+  tab: BuildSubTab,
   nation?: PlayableNation,
 ): ReadonlyArray<BuildingMenuItem> {
+  if (tab === 'decor') {
+    return getTempleBuildingsForNation(nation);
+  }
   const items = BUILD_MENU_ITEMS[tab];
   if (tab === 'military') {
     return [
       ...items,
       ...getMedicineBuildingsForNation(nation),
-      ...getTempleBuildingsForNation(nation),
     ];
   }
   if (tab !== 'food' || !nation) return items;

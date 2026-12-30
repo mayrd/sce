@@ -429,7 +429,10 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('build-btn-86')).toHaveCount(0); // Roman LargeTemple only
 
     await page.getByTestId('build-subtab-decor').click();
+    await expect(page.getByTestId('build-btn-85')).toHaveCount(0); // Roman SmallTemple only
+    await expect(page.getByTestId('build-btn-86')).toHaveCount(0); // Roman LargeTemple only
     await expect(page.getByTestId('decor-count-small')).toHaveText('0');
+    await expect(page.getByTestId('decor-courage-small')).toContainText('+5');
     await expect(page.getByTestId('build-btn-90')).toBeVisible(); // BuildingType.DecorSmall = 90
     await expect(page.getByTestId('build-btn-road')).toHaveCount(0);
     await page.getByTestId('build-btn-90').click();
@@ -2361,7 +2364,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('build-subtab-smiths')).toContainText('Schmiede');
     await expect(page.getByTestId('build-subtab-settlement')).toContainText('Stadt');
     await expect(page.getByTestId('build-subtab-military')).toContainText('Militär');
-    await expect(page.getByTestId('build-subtab-decor')).toContainText('Deko');
+    await expect(page.getByTestId('build-subtab-decor')).toContainText('Mut');
     await expect(page.getByTestId('build-btn-12')).toContainText('Holzfällerhütte');
     await expect(page.getByTestId('build-btn-71')).toContainText('Försterhütte');
     await expect(page.getByTestId('build-btn-1')).toContainText('Sägewerk');
@@ -2369,8 +2372,13 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('build-subtab-military').click();
     await expect(page.getByTestId('build-btn-80')).toContainText('Weinbauer');
     await expect(page.getByTestId('build-btn-89')).toContainText('Winzer');
+    await expect(page.getByTestId('build-btn-85')).toHaveCount(0);
+    await expect(page.getByTestId('build-btn-86')).toHaveCount(0);
+    await page.getByTestId('build-subtab-decor').click();
     await expect(page.getByTestId('build-btn-85')).toContainText('Opferschrein');
     await expect(page.getByTestId('build-btn-86')).toContainText('Pantheon');
+    await expect(page.getByTestId('build-btn-90')).toBeVisible();
+    await expect(page.getByTestId('decor-courage-small')).toContainText('+5');
 
     // Emit a structured settlement alert and verify German alert pill & MapDrawer translation
     await page.evaluate(() => {
