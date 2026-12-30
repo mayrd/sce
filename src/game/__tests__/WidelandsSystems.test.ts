@@ -113,15 +113,15 @@ describe('Widelands-inspired gameplay systems', () => {
   });
 
   describe('EconomyDistribution Target Quantities & Economy auto-pause', () => {
-    it('defaults Tools target quantity to 8 and allows overriding to 0 (unlimited)', () => {
+    it('defaults Tools target quantity to 0 (unlimited) like all other resources and allows setting explicit caps', () => {
       const dist = new EconomyDistribution();
+      expect(dist.getTargetQuantity(ResourceType.Tools)).toBe(0);
+      expect(dist.isTargetMet(ResourceType.Tools, 50)).toBe(false);
+
+      dist.setTargetQuantity(ResourceType.Tools, 8);
       expect(dist.getTargetQuantity(ResourceType.Tools)).toBe(8);
       expect(dist.isTargetMet(ResourceType.Tools, 7)).toBe(false);
       expect(dist.isTargetMet(ResourceType.Tools, 8)).toBe(true);
-
-      dist.setTargetQuantity(ResourceType.Tools, 0);
-      expect(dist.getTargetQuantity(ResourceType.Tools)).toBe(0);
-      expect(dist.isTargetMet(ResourceType.Tools, 50)).toBe(false);
     });
 
     it('auto-pauses Player 1 production when output meets TargetQuantity and resumes below target', () => {
