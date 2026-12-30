@@ -8,7 +8,7 @@
           "name": "buildings_romans_v4_0_atlas",
           "json": "/sprites/buildings_romans_v4_0_atlas.json",
           "image": "/sprites/buildings_romans_v4_0_atlas.webp",
-          "bytes": 870690,
+          "bytes": 870850,
           "quality": 88,
           "width": 2044,
           "height": 2048,
@@ -28,7 +28,7 @@
           "name": "buildings_romans_v4_2_atlas",
           "json": "/sprites/buildings_romans_v4_2_atlas.json",
           "image": "/sprites/buildings_romans_v4_2_atlas.webp",
-          "bytes": 437552,
+          "bytes": 438044,
           "quality": 88,
           "width": 2040,
           "height": 972,
@@ -1101,7 +1101,7 @@
         "build_3"
       ],
       "sockets": {
-        "roofRidgeY": -72.8,
+        "roofRidgeY": -71.3,
         "fires": [
           {
             "x": -2.62,
@@ -1124,8 +1124,8 @@
           }
         ],
         "banner": {
-          "x": 0.0,
-          "y": -85.66,
+          "x": 9.44,
+          "y": -86.96,
           "scale": 0.92
         },
         "door": {
