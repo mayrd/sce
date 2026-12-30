@@ -11,27 +11,47 @@ import type { BuildingType } from '../economy/types';
 import { tBuildingName } from '../i18n/gameNames';
 import type { Locale } from '../i18n/types';
 
-export const BUILDING_LABEL_STYLE = {
-  fontPx: 16,
-  resolution: 3,
-  padX: 8,
-  canvasH: 26,
-  hasBackgroundBox: false,
+export type BuildingLabelSize = 'small' | 'large';
+
+export const BUILDING_LABEL_STYLES = {
+  small: {
+    fontPx: 16,
+    resolution: 3,
+    padX: 8,
+    canvasH: 26,
+    lineWidth: 3.6,
+    shadowBlur: 3,
+    shadowOffsetY: 1.5,
+    hasBackgroundBox: false,
+  },
+  large: {
+    fontPx: 27,
+    resolution: 3,
+    padX: 12,
+    canvasH: 40,
+    lineWidth: 5.2,
+    shadowBlur: 4,
+    shadowOffsetY: 2.0,
+    hasBackgroundBox: false,
+  },
 } as const;
 
-const FONT_SPEC = `700 ${BUILDING_LABEL_STYLE.fontPx}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+export const BUILDING_LABEL_STYLE = BUILDING_LABEL_STYLES.small;
 
 export class IsoBuildingLabelCache {
   private cache = new Map<string, Texture>();
 
-  getLabel(kind: BuildingType, locale: Locale): Texture {
-    const key = `${locale}:${kind}`;
+  getLabel(kind: BuildingType, locale: Locale, size: BuildingLabelSize = 'small'): Texture {
+    const key = `${locale}:${size}:${kind}`;
     const existing = this.cache.get(key);
     if (existing && !existing.destroyed && existing.source) return existing;
 
     if (typeof document === 'undefined') {
       return Texture.EMPTY;
     }
+
+    const style = BUILDING_LABEL_STYLES[size];
+    const fontSpec = `700 ${style.fontPx}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
 
     const text = tBuildingName(kind, locale);
     const canvas = document.createElement('canvas');
@@ -40,10 +60,10 @@ export class IsoBuildingLabelCache {
       return Texture.EMPTY;
     }
 
-    measureCtx.font = FONT_SPEC;
+    measureCtx.font = fontSpec;
     const textW = Math.ceil(measureCtx.measureText(text).width);
-    const canvasW = textW + BUILDING_LABEL_STYLE.padX * 2;
-    const canvasH = BUILDING_LABEL_STYLE.canvasH;
+    const canvasW = textW + style.padX * 2;
+    const canvasH = style.canvasH;
 
     canvas.width = canvasW;
     canvas.height = canvasH;
@@ -54,15 +74,15 @@ export class IsoBuildingLabelCache {
     }
 
     // Crisp boxless warm-ivory text with dark outline & subtle drop shadow
-    ctx.font = FONT_SPEC;
+    ctx.font = fontSpec;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 3.6;
+    ctx.lineWidth = style.lineWidth;
     ctx.strokeStyle = 'rgba(12, 8, 4, 0.92)';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
-    ctx.shadowBlur = 3;
-    ctx.shadowOffsetY = 1.5;
+    ctx.shadowBlur = style.shadowBlur;
+    ctx.shadowOffsetY = style.shadowOffsetY;
 
     const tx = canvasW * 0.5;
     const ty = canvasH * 0.5;
@@ -76,7 +96,7 @@ export class IsoBuildingLabelCache {
 
     const source = new CanvasSource({
       resource: canvas,
-      resolution: BUILDING_LABEL_STYLE.resolution,
+      resolution: style.resolution,
       scaleMode: 'linear',
     });
     const tex = new Texture({ source });

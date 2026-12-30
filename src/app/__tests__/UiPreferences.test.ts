@@ -1,8 +1,10 @@
 import {
   SHOW_BUILDING_NAMES_STORAGE_KEY,
   SHOW_PRODUCTION_BARS_STORAGE_KEY,
+  loadBuildingNamesModePreference,
   loadShowBuildingNamesPreference,
   loadShowProductionBarsPreference,
+  saveBuildingNamesModePreference,
   saveShowBuildingNamesPreference,
   saveShowProductionBarsPreference,
 } from '../UiPreferences';
@@ -58,20 +60,73 @@ describe('UiPreferences (showProductionBars)', () => {
   });
 });
 
-describe('UiPreferences (showBuildingNames)', () => {
+describe('UiPreferences (buildingNamesMode)', () => {
+  it('defaults to "small" when storage is empty or unavailable', () => {
+    expect(loadBuildingNamesModePreference(null)).toBe('small');
+    expect(loadBuildingNamesModePreference(makeMockStorage())).toBe('small');
+  });
+
+  it('persists "off", "small", and "large" cleanly', () => {
+    const storage = makeMockStorage();
+    saveBuildingNamesModePreference('off', storage);
+    expect(storage.data.get(SHOW_BUILDING_NAMES_STORAGE_KEY)).toBe('off');
+    expect(loadBuildingNamesModePreference(storage)).toBe('off');
+
+    saveBuildingNamesModePreference('large', storage);
+    expect(storage.data.get(SHOW_BUILDING_NAMES_STORAGE_KEY)).toBe('large');
+    expect(loadBuildingNamesModePreference(storage)).toBe('large');
+
+    saveBuildingNamesModePreference('small', storage);
+    expect(storage.data.get(SHOW_BUILDING_NAMES_STORAGE_KEY)).toBe('small');
+    expect(loadBuildingNamesModePreference(storage)).toBe('small');
+  });
+
+  it('migrates legacy boolean values and handles unknown values / throwing storage gracefully', () => {
+    expect(
+      loadBuildingNamesModePreference(makeMockStorage({ [SHOW_BUILDING_NAMES_STORAGE_KEY]: '0' })),
+    ).toBe('off');
+    expect(
+      loadBuildingNamesModePreference(makeMockStorage({ [SHOW_BUILDING_NAMES_STORAGE_KEY]: 'false' })),
+    ).toBe('off');
+    expect(
+      loadBuildingNamesModePreference(makeMockStorage({ [SHOW_BUILDING_NAMES_STORAGE_KEY]: '1' })),
+    ).toBe('small');
+    expect(
+      loadBuildingNamesModePreference(makeMockStorage({ [SHOW_BUILDING_NAMES_STORAGE_KEY]: 'true' })),
+    ).toBe('small');
+    expect(
+      loadBuildingNamesModePreference(makeMockStorage({ [SHOW_BUILDING_NAMES_STORAGE_KEY]: 'unexpected' })),
+    ).toBe('small');
+
+    const throwingGet = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    const throwingSet = {
+      setItem: () => {
+        throw new Error('quota');
+      },
+    };
+    expect(loadBuildingNamesModePreference(throwingGet)).toBe('small');
+    expect(() => saveBuildingNamesModePreference('large', throwingSet)).not.toThrow();
+  });
+});
+
+describe('UiPreferences (showBuildingNames legacy wrappers)', () => {
   it('defaults to true when storage is empty or unavailable', () => {
     expect(loadShowBuildingNamesPreference(null)).toBe(true);
     expect(loadShowBuildingNamesPreference(makeMockStorage())).toBe(true);
   });
 
-  it('persists false as "0" and true as "1"', () => {
+  it('maps false to "off" and true to "small"', () => {
     const storage = makeMockStorage();
     saveShowBuildingNamesPreference(false, storage);
-    expect(storage.data.get(SHOW_BUILDING_NAMES_STORAGE_KEY)).toBe('0');
+    expect(storage.data.get(SHOW_BUILDING_NAMES_STORAGE_KEY)).toBe('off');
     expect(loadShowBuildingNamesPreference(storage)).toBe(false);
 
     saveShowBuildingNamesPreference(true, storage);
-    expect(storage.data.get(SHOW_BUILDING_NAMES_STORAGE_KEY)).toBe('1');
+    expect(storage.data.get(SHOW_BUILDING_NAMES_STORAGE_KEY)).toBe('small');
     expect(loadShowBuildingNamesPreference(storage)).toBe(true);
   });
 

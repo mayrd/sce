@@ -1,4 +1,5 @@
 import { GameStore, GameStoreState } from '../app/GameStore';
+import type { BuildingNamesMode } from '../app/UiPreferences';
 import { useTranslation } from '../i18n/i18n';
 import { Locale } from '../i18n/types';
 import {
@@ -18,6 +19,15 @@ const LOCALES: Array<{ id: Locale; label: string }> = [
   { id: 'de', label: 'DE' },
   { id: 'fr', label: 'FR' },
   { id: 'es', label: 'ES' },
+];
+
+const BUILDING_NAME_MODES: Array<{
+  id: BuildingNamesMode;
+  labelKey: 'm.pause.sizeOff' | 'm.pause.sizeSmall' | 'm.pause.sizeLarge';
+}> = [
+  { id: 'off', labelKey: 'm.pause.sizeOff' },
+  { id: 'small', labelKey: 'm.pause.sizeSmall' },
+  { id: 'large', labelKey: 'm.pause.sizeLarge' },
 ];
 
 export function PauseModal({ state, store }: { state: GameStoreState; store: GameStore }) {
@@ -73,15 +83,25 @@ export function PauseModal({ state, store }: { state: GameStoreState; store: Gam
 
         <div class="m-modal-row">
           <span class="m-modal-row-label">{t('m.pause.buildingNames')}</span>
-          <button
-            type="button"
-            class={`m-secondary-btn m-compact-btn ${state.showBuildingNames ? 'active' : ''}`}
-            data-testid="pause-btn-building-names"
-            aria-pressed={state.showBuildingNames}
-            onClick={() => store.commands.toggleShowBuildingNames()}
+          <div
+            class="m-lang-row"
+            role="group"
+            aria-label={t('m.pause.buildingNames')}
+            data-testid="pause-building-names-group"
           >
-            {state.showBuildingNames ? t('m.pause.toggleOn') : t('m.pause.toggleOff')}
-          </button>
+            {BUILDING_NAME_MODES.map((opt) => (
+              <button
+                type="button"
+                key={opt.id}
+                class={`m-lang-btn ${state.buildingNamesMode === opt.id ? 'active' : ''}`}
+                data-testid={`pause-btn-building-names-${opt.id}`}
+                aria-pressed={state.buildingNamesMode === opt.id}
+                onClick={() => store.commands.setBuildingNamesMode(opt.id)}
+              >
+                {t(opt.labelKey)}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div class="m-audio-panel">
