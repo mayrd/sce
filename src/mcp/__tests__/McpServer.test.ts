@@ -285,6 +285,7 @@ describe('SCE MCP Protocol & Solo Gameplay Loop', () => {
     const toolsRes = await server.handleSingle({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
     const tools = (toolsRes?.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
     expect(tools).toContain('get_goods_distribution');
+    expect(tools).toContain('set_military_doctrine');
 
     const start = parseToolJson(
       (await server.handleSingle({
@@ -349,6 +350,31 @@ describe('SCE MCP Protocol & Solo Gameplay Loop', () => {
     const afterPrios = distAfter.priorities as Array<{ resource: string; building: string; priority: number }>;
     expect(afterTargets.find((t) => t.resource === 'Tools')?.target).toBe(12);
     expect(afterPrios.find((p) => p.resource === 'Coal' && p.building === 'Gold Smelter')?.priority).toBe(5);
+
+    const docRes = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 61,
+        method: 'tools/call',
+        params: {
+          name: 'set_military_doctrine',
+          arguments: { gameId, staffingOrder: 'weakest', defaultTowerFill: 'balanced' },
+        },
+      }))!,
+    );
+    expect(docRes.ok).toBe(true);
+    const stateAfterDoc = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 62,
+        method: 'tools/call',
+        params: { name: 'get_game_summary', arguments: { gameId } },
+      }))!,
+    );
+    expect(stateAfterDoc.militaryDoctrine).toEqual({
+      staffingOrder: 'weakest',
+      defaultTowerFill: 'balanced',
+    });
 
     // Seed 72 owned buildings directly on the session loop to verify list_buildings default limit=150
     const internal = server as unknown as {

@@ -461,6 +461,7 @@ store.commands = {
   setZoom: (z) => session?.setZoom(z),
   focusCastle: () => session?.focusCastle(),
   focusTower: () => session?.focusTower(),
+  focusBuilding: (buildingIndex) => session?.focusBuilding(buildingIndex),
   focusTile: (x, y) => session?.focusTile(x, y),
   togglePause: () => {
     if (!session) return;
@@ -519,9 +520,13 @@ store.commands = {
   garrisonSelectedTower: () => session?.garrisonSelectedTower(),
   ungarrisonSelectedTower: () => session?.ungarrisonSelectedTower(),
   setTowerGarrisonTarget: (sw, bw) => session?.setTowerGarrisonTarget(sw, bw),
+  setTowerGarrisonTargetFor: (bIdx, sw, bw) => session?.setTowerGarrisonTargetFor(bIdx, sw, bw),
   sendTowerSoldierToCastle: (unitId) => session?.sendTowerSoldierToCastle(unitId),
   callCastleSoldierToTower: (unitId) => session?.callCastleSoldierToTower(unitId),
   promoteCastleSoldier: (kind, fromRank) => session?.promoteCastleSoldier(kind, fromRank),
+  setMilitaryDoctrine: (patch) => session?.setMilitaryDoctrine(patch),
+  applyAllTowersFill: (preset) => session?.applyAllTowersFill(preset),
+  recallWoundedToCastle: (bIdx) => session?.recallWoundedToCastle(bIdx),
   demolishSelectedBuilding: () => session?.demolishSelectedBuilding(),
   attackSelectedBuilding: (count) => session?.attackSelectedBuilding(count),
   clearSelection: () => session?.clearSelection(),
@@ -537,6 +542,21 @@ store.commands = {
   setDistributionPriority: (resource, building, weight) => {
     session?.loop.distribution.setPriority(resource, building, weight);
     session?.recordUiAction('set_distribution_priority', { resource, building, weight });
+    session?.syncStore();
+  },
+  setDistributionTarget: (resource, target) => {
+    session?.loop.distribution.setTargetQuantity(resource, target);
+    session?.recordUiAction('set_distribution_target', { resource, target });
+    session?.syncStore();
+  },
+  resetDistributionPriorities: () => {
+    session?.loop.distribution.resetPriorities();
+    session?.recordUiAction('reset_distribution_priorities', {});
+    session?.syncStore();
+  },
+  resetDistributionTargets: () => {
+    session?.loop.distribution.resetTargetQuantities();
+    session?.recordUiAction('reset_distribution_targets', {});
     session?.syncStore();
   },
   getDistributionSnapshot: () => {

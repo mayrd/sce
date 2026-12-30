@@ -1,17 +1,14 @@
-import { useState } from 'preact/hooks';
 import { GameStore, GameStoreState } from '../app/GameStore';
 import { getPlayerColor } from '../app/AssetManifest';
-import { BuildingType, ResourceType } from '../economy/types';
-import { getGoodsDistributionPairs } from '../game/EconomyDistribution';
-import { getMedicineResourceForNation } from '../game/TowerMedicine';
-import { GIFT_BUNDLES, PING_INTENT_META } from '../game/CouchCoopActions';
+import { BuildingType } from '../economy/types';
+import { PING_INTENT_META } from '../game/CouchCoopActions';
 import type { PingIntent } from '../core/MultiplayerNetcode';
 import { UnitKind } from '../game/types';
-import { ResourceIcon } from './ResourceIcon';
-import { RankBadge } from './MenuIcons';
 import { Minimap } from './Minimap';
+import { EconomyDrawerPanel } from './EconomyDrawerPanel';
+import { ArmyDrawerPanel } from './ArmyDrawerPanel';
 import { useTranslation } from '../i18n/i18n';
-import { tBuildingName, tGameAlert, tResourceName, tSoldierRank, tUnitName } from '../i18n/gameNames';
+import { tBuildingName, tGameAlert, tUnitName } from '../i18n/gameNames';
 import type { TranslationKey } from '../i18n/translations';
 
 const QUICK_CHAT_KEYS: TranslationKey[] = [
@@ -111,170 +108,11 @@ export function SettlersDrawer({ state, store }: { state: GameStoreState; store:
 }
 
 export function EconomyDrawer({ state, store }: { state: GameStoreState; store: GameStore }) {
-  const { locale, t } = useTranslation();
-  const [targetAlly, setTargetAlly] = useState<number>(state.allyIds[0] ?? 0);
-  const effectiveAlly = state.allyIds.includes(targetAlly) ? targetAlly : (state.allyIds[0] ?? 0);
-  const pairs = getGoodsDistributionPairs(state.nation);
-  const current = store.commands.getDistributionSnapshot();
-  const getWeight = (r: ResourceType, b: BuildingType) =>
-    current.find((x) => x.resource === r && x.building === b)?.weight ?? 3;
-
-  return (
-    <section class="m-drawer" data-testid="economy-drawer">
-      {state.allyIds.length > 0 && effectiveAlly > 0 && (
-        <div class="m-gift-section" data-testid="ally-gift-section">
-          <div class="m-gift-head">
-            <span>{t('m.couch.giftTitle')}</span>
-            <div class="m-gift-allies">
-              {state.allyIds.map((aid) => (
-                <button
-                  type="button"
-                  key={aid}
-                  class={`m-chip-btn ${effectiveAlly === aid ? 'active' : ''}`}
-                  data-testid={`gift-ally-${aid}`}
-                  onClick={() => setTargetAlly(aid)}
-                >
-                  <span class="m-dot" style={{ background: getPlayerColor(aid, state.seatColors).hex }} />
-                  {t('m.couch.giftTo', { player: aid })}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div class="m-gift-grid">
-            {GIFT_BUNDLES.map((b) => {
-              const stock = state.resources[b.resource] ?? 0;
-              return (
-                <button
-                  type="button"
-                  key={b.resource}
-                  class="m-gift-btn"
-                  disabled={stock < b.amount}
-                  data-testid={`btn-gift-${b.resource}`}
-                  onClick={() => store.commands.giftResourceToAlly(effectiveAlly, b.resource, b.amount)}
-                >
-                  <ResourceIcon resource={b.resource} size={15} />
-                  <span>{b.shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      <div class="m-drawer-title">{t('m.drawer.goodsPriority')}</div>
-      <div class="m-dist-list">
-        {pairs.map((p) => {
-          const w = getWeight(p.resource, p.building);
-          return (
-            <div class="m-dist-row" key={`${p.resource}-${p.building}`}>
-              <span class="m-dist-label">
-                <ResourceIcon resource={p.resource} size={15} />{' '}
-                {tResourceName(p.resource, locale)} → {tBuildingName(p.building, locale, state.nation)}
-              </span>
-              <div class="m-seg-group">
-                {[1, 3, 5].map((val) => (
-                  <button
-                    type="button"
-                    key={val}
-                    class={`m-seg-btn ${w === val ? 'active' : ''}`}
-                    onClick={() => store.commands.setDistributionPriority(p.resource, p.building, val)}
-                  >
-                    {val === 1
-                      ? t('m.drawer.prioLow')
-                      : val === 3
-                        ? t('m.drawer.prioMed')
-                        : t('m.drawer.prioHigh')}
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div class="m-muted" style={{ marginTop: '6px' }}>
-        {tResourceName(ResourceType.Weapons, locale)}: <b>{state.resources[ResourceType.Weapons] ?? 0}</b>{' '}
-        · {tResourceName(ResourceType.Tools, locale)}: <b>{state.resources[ResourceType.Tools] ?? 0}</b>{' '}
-        · {tResourceName(ResourceType.Bread, locale)}: <b>{state.resources[ResourceType.Bread] ?? 0}</b>{' '}
-        · {tResourceName(ResourceType.Meat, locale)}: <b>{state.resources[ResourceType.Meat] ?? 0}</b>{' '}
-        · {tResourceName(getMedicineResourceForNation(state.nation), locale)}:{' '}
-        <b>{state.resources[getMedicineResourceForNation(state.nation)] ?? 0}</b>
-      </div>
-    </section>
-  );
+  return <EconomyDrawerPanel state={state} store={store} />;
 }
 
 export function ArmyDrawer({ state, store }: { state: GameStoreState; store: GameStore }) {
-  const { locale, t } = useTranslation();
-  const { army } = state;
-  const couragePct = Math.round((army.courage / Math.max(1, army.courageMax)) * 100);
-  return (
-    <section class="m-drawer" data-testid="army-drawer">
-      <div class="m-drawer-row">
-        <strong>
-          ⚔️ {t('m.dock.army')} ({army.totalSoldiers})
-        </strong>
-        <span class="m-status-pill m-army-rank-pill">
-          <RankBadge rank={army.highestRank} size={15} />
-          {tSoldierRank(army.highestRank, locale)} · {t('m.drawer.combatStrength', { pct: army.combatStrength })}
-        </span>
-      </div>
-      <div class="m-army-summary-grid">
-        <div class="m-army-stat">
-          <span>🏰 {t('m.army.inCastle')}</span>
-          <b>{army.inCastle}</b>
-        </div>
-        <div class="m-army-stat">
-          <span>🗼 {t('m.army.inTowers', { count: army.towerCount })}</span>
-          <b>{army.inTowers}</b>
-        </div>
-        <div class="m-army-stat">
-          <span>⚔️ {t('m.drawer.selectSwords')}</span>
-          <b>{army.swordsmen}</b>
-        </div>
-        <div class="m-army-stat">
-          <span>🏹 {t('m.drawer.selectArchers')}</span>
-          <b>{army.archers}</b>
-        </div>
-      </div>
-      <div class="m-army-courage-card" data-testid="army-courage-card">
-        <div class="m-army-courage-head">
-          <span>🔥 {t('m.army.courage')}</span>
-          <b data-testid="army-courage-score">
-            {army.courage}/{army.courageMax}
-          </b>
-          <span class="m-army-courage-bonuses" data-testid="army-courage-bonuses">
-            ⚔️ +{army.courageAttackPct}% · 🛡️ +{army.courageDefensePct}%
-          </span>
-        </div>
-        <div class="m-army-courage-track">
-          <div class="m-army-courage-fill" style={{ width: `${Math.min(100, Math.max(0, couragePct))}%` }} />
-        </div>
-      </div>
-      <div class="m-action-grid-2">
-        <button
-          type="button"
-          class="m-action-btn primary"
-          data-testid="btn-focus-castle"
-          onClick={() => store.commands.focusCastle()}
-        >
-          🏰 {tBuildingName(BuildingType.Castle, locale)} ({army.inCastle})
-        </button>
-        <button
-          type="button"
-          class="m-action-btn"
-          data-testid="btn-focus-tower"
-          disabled={army.towerCount === 0}
-          onClick={() => store.commands.focusTower()}
-        >
-          🗼 {t('m.army.focusTowers')} ({army.towerCount})
-        </button>
-      </div>
-      <div class="m-muted" style={{ marginTop: '6px' }}>
-        {t('m.army.doctrineHint')}
-      </div>
-    </section>
-  );
+  return <ArmyDrawerPanel state={state} store={store} />;
 }
 
 export function MapDrawer({ state, store }: { state: GameStoreState; store: GameStore }) {

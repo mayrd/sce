@@ -502,6 +502,7 @@ describe('SaveManager', () => {
       const loop = new GameLoop(map);
       loop.distribution.setPriority(EconResource.Coal, BuildingType.GoldSmelter, 4);
       loop.distribution.setTargetQuantity(EconResource.Tools, 12);
+      loop.setMilitaryDoctrine(1, { staffingOrder: 'weakest', defaultTowerFill: 'balanced' });
 
       const soldier = loop.unitManager.spawnUnit(UnitKind.Swordsman, 6, 6);
       soldier.ownerId = 1;
@@ -545,6 +546,10 @@ describe('SaveManager', () => {
 
       expect(restored.distribution.getPriority(EconResource.Coal, BuildingType.GoldSmelter)).toBe(4);
       expect(restored.distribution.getTargetQuantity(EconResource.Tools)).toBe(12);
+      expect(restored.getMilitaryDoctrine(1)).toEqual({
+        staffingOrder: 'weakest',
+        defaultTowerFill: 'balanced',
+      });
 
       const rSoldier = restored.unitManager.units.find((u) => u.id === soldier.id)!;
       expect(rSoldier.garrisonTargetBuildingIndex).toBe(4);

@@ -47,9 +47,12 @@ import { Terrain, UnitKind, UnitState } from './types';
 import { getBuildingFootprintRadius } from './BuildCapabilities';
 import { findBuildingPerimeterTiles, getBuildingSiegeRange, SiegeHitEvent, tickBuildingSiege } from './BuildingSiege';
 import {
+  DEFAULT_MILITARY_DOCTRINE,
+  type MilitaryDoctrineConfig,
   hasDefendingSwordsmen,
   isMilitaryGarrisonBuilding,
   isTowerBuilding,
+  sanitizeMilitaryDoctrine,
   tickTowerArcherFire,
   tickTowerDuelsAndCapture,
   tickTowerStaffing,
@@ -127,11 +130,25 @@ export class GameLoop {
   constructionManager: ConstructionManager;
   roadNetwork: RoadNetwork;
   distribution: EconomyDistribution;
+  militaryDoctrines: Record<number, MilitaryDoctrineConfig> = {};
   geologist: GeologistSystem;
   alertInbox: AlertInbox;
   decorations: DecorationManager = new DecorationManager();
   diplomacy: DiplomacyManager = new DiplomacyManager();
   matchStats: MatchStatsTracker = new MatchStatsTracker();
+
+  getMilitaryDoctrine(ownerId: number): MilitaryDoctrineConfig {
+    return sanitizeMilitaryDoctrine(this.militaryDoctrines[ownerId], DEFAULT_MILITARY_DOCTRINE);
+  }
+
+  setMilitaryDoctrine(
+    ownerId: number,
+    patch: Partial<MilitaryDoctrineConfig>,
+  ): MilitaryDoctrineConfig {
+    const next = sanitizeMilitaryDoctrine(patch, this.getMilitaryDoctrine(ownerId));
+    this.militaryDoctrines[ownerId] = next;
+    return next;
+  }
 
   private prevBuildingHp = new Map<number, number>();
   private completedBuildingIds = new Set<number>();
@@ -404,7 +421,12 @@ export class GameLoop {
       (r) => this.distribution.isTargetMet(r, this.economy.getResource(r)),
     );
     // Queue high-priority medicine barrel deliveries ONLY for towers/fortresses with wounded stationed soldiers
-    registerTowerMedicineDemands(this.economy, this.unitManager, this.seatNations);
+    registerTowerMedicineDemands(
+      this.economy,
+      this.unitManager,
+      this.seatNations,
+      (r, b) => this.distribution.getPriority(r, b),
+    );
 
     // Keep building footprints (and optional Ancient Portal Gate) blocked so settlers walk around them
     this.syncBuildingBlockers();
@@ -1131,6 +1153,7 @@ export class GameLoop {
             this.state.ticks,
             this.autoGarrisonPausedUntil,
             this.state.ticks,
+            this.militaryDoctrines,
           )
         : false;
 
@@ -1362,6 +1385,9 @@ export class GameLoop {
       campaign: serializeCampaignState(this),
       constructionSites: this.constructionManager.serialize(),
       distribution: this.distribution.serialize(),
+      militaryDoctrines: Object.fromEntries(
+        Object.entries(this.militaryDoctrines).map(([k, v]) => [Number(k), sanitizeMilitaryDoctrine(v)]),
+      ),
       ...(extras ?? {}),
     };
   }
@@ -1567,6 +1593,15 @@ export class GameLoop {
     this.distribution = new EconomyDistribution();
     if (data.distribution) {
       this.distribution.deserialize(data.distribution);
+    }
+    this.militaryDoctrines = {};
+    if (data.militaryDoctrines && typeof data.militaryDoctrines === 'object') {
+      for (const [k, v] of Object.entries(data.militaryDoctrines)) {
+        const pid = Number(k);
+        if (Number.isInteger(pid) && pid >= 1 && pid <= 4 && v && typeof v === 'object') {
+          this.militaryDoctrines[pid] = sanitizeMilitaryDoctrine(v);
+        }
+      }
     }
     this.matchStatsSeeded = false;
     this.autoGarrisonPausedUntil.clear();

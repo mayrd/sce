@@ -100,10 +100,116 @@ export interface TowerSoldierItem {
   enRoute: boolean;
 }
 
+export type TowerStaffingOrder = 'strongest' | 'weakest';
+export type TowerFillPreset = 'minimal' | 'balanced' | 'full';
+
+export interface MilitaryDoctrineConfig {
+  staffingOrder: TowerStaffingOrder;
+  defaultTowerFill: TowerFillPreset;
+}
+
+export const DEFAULT_MILITARY_DOCTRINE: Readonly<MilitaryDoctrineConfig> = {
+  staffingOrder: 'strongest',
+  defaultTowerFill: 'minimal',
+};
+
+export function sanitizeMilitaryDoctrine(
+  patch?: Partial<MilitaryDoctrineConfig> | null,
+  base: MilitaryDoctrineConfig = DEFAULT_MILITARY_DOCTRINE,
+): MilitaryDoctrineConfig {
+  const staffingOrder: TowerStaffingOrder =
+    patch?.staffingOrder === 'weakest'
+      ? 'weakest'
+      : patch?.staffingOrder === 'strongest'
+        ? 'strongest'
+        : base.staffingOrder;
+  const defaultTowerFill: TowerFillPreset =
+    patch?.defaultTowerFill === 'full' || patch?.defaultTowerFill === 'balanced' || patch?.defaultTowerFill === 'minimal'
+      ? patch.defaultTowerFill
+      : base.defaultTowerFill;
+  return { staffingOrder, defaultTowerFill };
+}
+
+/** Resolve desired Swordsman/Bowman counts for a tower/fortress preset. */
+export function getDesiredForTowerPreset(
+  kind: BuildingType,
+  preset: TowerFillPreset,
+): { swordsmen: number; bowmen: number } {
+  const limits = garrisonRoleLimits(kind);
+  if (preset === 'full') {
+    return { swordsmen: limits.maxSwordsmen, bowmen: limits.maxBowmen };
+  }
+  if (preset === 'balanced') {
+    return {
+      swordsmen: Math.max(Math.min(1, limits.maxSwordsmen), Math.ceil(limits.maxSwordsmen * 0.65)),
+      bowmen: Math.max(0, Math.ceil(limits.maxBowmen * 0.5)),
+    };
+  }
+  return {
+    swordsmen: Math.min(1, limits.maxSwordsmen),
+    bowmen: limits.maxSwordsmen > 0 ? 0 : Math.min(1, limits.maxBowmen),
+  };
+}
+
+export interface TowerSoldierRankGroup {
+  kind: 'swordsman' | 'bowman';
+  rank: number;
+  stationedCount: number;
+  enRouteCount: number;
+  totalCount: number;
+  woundedCount: number;
+  minHp: number;
+  maxHp: number;
+  attack: number;
+  nextUnitId: number;
+  unitIds: number[];
+}
+
 export interface TowerSoldierTransferLists {
   towerSoldiers: TowerSoldierItem[];
   castleReserveSoldiers: TowerSoldierItem[];
+  towerRankGroups: TowerSoldierRankGroup[];
+  castleReserveRankGroups: TowerSoldierRankGroup[];
   hasCastleSpace: boolean;
+}
+
+export interface ArmyRankBreakdownRow {
+  rank: number;
+  swordsmen: number;
+  archers: number;
+  inCastle: number;
+  inTowers: number;
+  wounded: number;
+  total: number;
+}
+
+export interface ArmyTowerSummary {
+  index: number;
+  kind: BuildingType;
+  x: number;
+  y: number;
+  constructionProgress: number;
+  garrisonSwordsmen: number;
+  garrisonBowmen: number;
+  maxSwordsmen: number;
+  maxBowmen: number;
+  desiredSwordsmen: number;
+  desiredBowmen: number;
+  enRouteSwordsmen: number;
+  enRouteBowmen: number;
+  woundedCount: number;
+  isUnderstaffed: boolean;
+  isFull: boolean;
+}
+
+export interface ArmyOverviewSnapshot {
+  towerCap: number;
+  enRouteSoldiers: number;
+  woundedTotal: number;
+  woundedInTowers: number;
+  recallableWoundedCount: number;
+  rankRows: ArmyRankBreakdownRow[];
+  towers: ArmyTowerSummary[];
 }
 
 export interface TowerSoldierTransferResult {
@@ -176,8 +282,8 @@ export function getBuildingGarrisonBreakdown(
     if (aura > maxAura) maxAura = aura;
   }
 
-  swordsmen.sort((a, b) => b.rank - a.rank);
-  bowmen.sort((a, b) => b.rank - a.rank);
+  swordsmen.sort((a, b) => b.rank - a.rank || b.hp - a.hp || a.id - b.id);
+  bowmen.sort((a, b) => b.rank - a.rank || b.hp - a.hp || a.id - b.id);
 
   let enRouteSwordsmen = 0;
   let enRouteBowmen = 0;
@@ -293,7 +399,16 @@ export function getTowerSoldierTransferLists(
     castleReserveSoldiers.sort(compareTowerSoldiers);
   }
 
-  return { towerSoldiers, castleReserveSoldiers, hasCastleSpace };
+  const towerRankGroups = buildTowerSoldierRankGroups(towerSoldiers, 'tower', towerBr.total);
+  const castleReserveRankGroups = buildTowerSoldierRankGroups(castleReserveSoldiers, 'castle', 0);
+
+  return {
+    towerSoldiers,
+    castleReserveSoldiers,
+    towerRankGroups,
+    castleReserveRankGroups,
+    hasCastleSpace,
+  };
 }
 
 /** Send one exact soldier stationed in (or marching to) a GuardTower/Fortress back to the Castle HQ. */
@@ -922,6 +1037,13 @@ function dispatchSoldierBetweenBuildings(
   walkSoldierToBuildingDoor(soldier, target, unitManager, map);
 }
 
+function pickSoldierByDoctrine(pool: Unit[], order: TowerStaffingOrder): Unit | null {
+  if (pool.length === 0) return null;
+  const healthy = pool.filter((u) => u.hp >= u.getMaxHp());
+  const candidates = healthy.length > 0 ? healthy : pool;
+  return order === 'weakest' ? candidates[candidates.length - 1] : candidates[0];
+}
+
 function dispatchFromNearestReserve(
   kind: UnitKind.Swordsman | UnitKind.Bowman,
   target: BuildingData,
@@ -930,6 +1052,7 @@ function dispatchFromNearestReserve(
   map: GameMap,
   alive: Unit[],
   pausedIndices: ReadonlySet<number>,
+  staffingOrder: TowerStaffingOrder = 'strongest',
 ): boolean {
   const candidates: Array<{ source: BuildingData; soldier: Unit; dist: number }> = [];
   for (const src of economy.buildings) {
@@ -945,10 +1068,11 @@ function dispatchFromNearestReserve(
     if (src.kind === BuildingType.Castle) {
       const br = getBuildingGarrisonBreakdown(src, unitManager);
       const pool = kind === UnitKind.Swordsman ? br.swordsmen : br.bowmen;
-      if (pool[0]) {
+      const soldier = pickSoldierByDoctrine(pool, staffingOrder);
+      if (soldier) {
         candidates.push({
           source: src,
-          soldier: pool[0], // highest rank first
+          soldier,
           dist: Math.hypot(src.x - target.x, src.y - target.y),
         });
       }
@@ -971,10 +1095,11 @@ function dispatchFromNearestReserve(
         : br.bowmen.length > effectiveDesiredBowmen;
     if (!hasSurplus) continue;
     const pool = kind === UnitKind.Swordsman ? br.swordsmen : br.bowmen;
-    if (pool[0]) {
+    const soldier = pickSoldierByDoctrine(pool, staffingOrder);
+    if (soldier) {
       candidates.push({
         source: src,
-        soldier: pool[0], // highest rank first
+        soldier,
         dist: Math.hypot(src.x - target.x, src.y - target.y),
       });
     }
@@ -995,6 +1120,7 @@ export function tickTowerStaffing(
   _tick: number,
   autoGarrisonPausedUntil?: ReadonlyMap<number, number>,
   currentTick = 0,
+  ownerDoctrines?: Readonly<Record<number, MilitaryDoctrineConfig>>,
 ): boolean {
   let territoryChanged = false;
   const alive = unitManager.getAliveUnits();
@@ -1008,9 +1134,11 @@ export function tickTowerStaffing(
   // 1. Fulfill desired Swordsmen/Bowmen targets on every completed GuardTower/Fortress
   for (const b of economy.buildings) {
     if (b.hp <= 0 || b.constructionProgress < 1.0 || !isTowerBuilding(b.kind)) continue;
+    const doctrine = sanitizeMilitaryDoctrine(ownerDoctrines?.[b.ownerId]);
     if (b.desiredSwordsmen === undefined && b.desiredBowmen === undefined) {
-      b.desiredSwordsmen = 1;
-      b.desiredBowmen = 0;
+      const def = getDesiredForTowerPreset(b.kind, doctrine.defaultTowerFill);
+      b.desiredSwordsmen = def.swordsmen;
+      b.desiredBowmen = def.bowmen;
     }
     if (pausedIndices.has(b.index)) continue;
     const hasActiveDuelist = alive.some(
@@ -1072,6 +1200,7 @@ export function tickTowerStaffing(
         map,
         alive,
         pausedIndices,
+        doctrine.staffingOrder,
       );
       if (!dispatched) {
         dispatched = dispatchLooseFallback(UnitKind.Swordsman);
@@ -1085,6 +1214,7 @@ export function tickTowerStaffing(
           map,
           alive,
           pausedIndices,
+          doctrine.staffingOrder,
         );
         if (!bwFromReserve) {
           dispatchLooseFallback('any');
@@ -1102,6 +1232,7 @@ export function tickTowerStaffing(
         map,
         alive,
         pausedIndices,
+        doctrine.staffingOrder,
       );
       if (!dispatched) {
         dispatchLooseFallback(UnitKind.Bowman);
@@ -1121,7 +1252,10 @@ export function tickTowerStaffing(
       );
       const dest = forwardTarget ?? castle;
       if (dest) {
-        const excess = br.swordsmen[br.swordsmen.length - 1]; // lowest rank transfers/returns
+        const excess =
+          doctrine.staffingOrder === 'weakest'
+            ? br.swordsmen[0]
+            : br.swordsmen[br.swordsmen.length - 1];
         dispatchSoldierBetweenBuildings(
           b,
           excess,
@@ -1152,7 +1286,10 @@ export function tickTowerStaffing(
       );
       const dest = forwardTarget ?? castle;
       if (dest) {
-        const excess = br.bowmen[br.bowmen.length - 1];
+        const excess =
+          doctrine.staffingOrder === 'weakest'
+            ? br.bowmen[0]
+            : br.bowmen[br.bowmen.length - 1];
         dispatchSoldierBetweenBuildings(
           b,
           excess,
@@ -2064,3 +2201,301 @@ export function tickTowerArcherFire(
     }
   }
 }
+
+/** Group individual tower or Castle reserve soldiers by role and rank so 20+ soldiers stay compact. */
+export function buildTowerSoldierRankGroups(
+  soldiers: TowerSoldierItem[],
+  mode: 'tower' | 'castle',
+  stationedTotal: number,
+): TowerSoldierRankGroup[] {
+  const buckets = new Map<string, TowerSoldierItem[]>();
+  for (const s of soldiers) {
+    const key = `${s.kind}:${s.rank}`;
+    const list = buckets.get(key);
+    if (list) list.push(s);
+    else buckets.set(key, [s]);
+  }
+
+  const groups: TowerSoldierRankGroup[] = [];
+  for (const list of buckets.values()) {
+    const first = list[0];
+    const stationed = list.filter((s) => !s.enRoute);
+    const enRoute = list.filter((s) => s.enRoute);
+    const woundedCount = list.filter((s) => s.hp < s.maxHp).length;
+    const minHp = Math.min(...list.map((s) => s.hp));
+    const maxHp = Math.max(...list.map((s) => s.maxHp));
+    const attack = Math.max(...list.map((s) => s.attack));
+
+    let nextUnitId = first.id;
+    if (mode === 'tower') {
+      if (stationedTotal <= MIN_MILITARY_GARRISON && enRoute.length > 0) {
+        nextUnitId = enRoute[0].id;
+      } else if (stationed.length > 0) {
+        const sorted = [...stationed].sort(
+          (a, b) => a.hp / Math.max(1, a.maxHp) - b.hp / Math.max(1, b.maxHp) || a.hp - b.hp || a.id - b.id,
+        );
+        nextUnitId = sorted[0].id;
+      } else if (enRoute.length > 0) {
+        nextUnitId = enRoute[0].id;
+      }
+    } else {
+      const sorted = [...list].sort(
+        (a, b) => b.hp / Math.max(1, b.maxHp) - a.hp / Math.max(1, a.maxHp) || b.hp - a.hp || a.id - b.id,
+      );
+      nextUnitId = sorted[0].id;
+    }
+
+    groups.push({
+      kind: first.kind,
+      rank: first.rank,
+      stationedCount: stationed.length,
+      enRouteCount: enRoute.length,
+      totalCount: list.length,
+      woundedCount,
+      minHp,
+      maxHp,
+      attack,
+      nextUnitId,
+      unitIds: list.map((s) => s.id),
+    });
+  }
+
+  groups.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'swordsman' ? -1 : 1;
+    return b.rank - a.rank;
+  });
+  return groups;
+}
+
+/** Apply a fill preset ('minimal', 'balanced', 'full') to every alive GuardTower/Fortress owned by `ownerId`. */
+export function applyAllTowersFillPreset(
+  economy: Economy,
+  unitManager: UnitManager,
+  map: GameMap,
+  ownerId: number,
+  preset: TowerFillPreset,
+): { updatedCount: number } {
+  let updatedCount = 0;
+  for (const b of economy.buildings) {
+    if (b.ownerId !== ownerId || b.hp <= 0 || b.destructionTimer !== null || !isTowerBuilding(b.kind)) {
+      continue;
+    }
+    const target = getDesiredForTowerPreset(b.kind, preset);
+    if (setTowerGarrisonTarget(economy, unitManager, map, b.index, ownerId, target.swordsmen, target.bowmen)) {
+      updatedCount++;
+    }
+  }
+  return { updatedCount };
+}
+
+/** Recall wounded soldiers from towers back to the Castle HQ while keeping at least 1 defender per tower. */
+export function recallWoundedSoldiersToCastle(
+  economy: Economy,
+  unitManager: UnitManager,
+  map: GameMap,
+  ownerId: number,
+  specificBuildingIndex?: number,
+): { recalledCount: number; territoryChanged: boolean } {
+  const castle = findOwnerCastle(economy, ownerId);
+  if (!castle) {
+    return { recalledCount: 0, territoryChanged: false };
+  }
+  const castleBr = getBuildingGarrisonBreakdown(castle, unitManager);
+  let castleTotalSpace = Math.max(0, castleBr.limits.total - castleBr.total);
+  let castleSwSpace = Math.max(0, castleBr.limits.maxSwordsmen - castleBr.swordsmen.length);
+  let castleBwSpace = Math.max(0, castleBr.limits.maxBowmen - castleBr.bowmen.length);
+  let healthySwCount = castleBr.swordsmen.filter((u) => u.hp >= u.getMaxHp()).length;
+  let healthyBwCount = castleBr.bowmen.filter((u) => u.hp >= u.getMaxHp()).length;
+
+  let recalledCount = 0;
+  let territoryChanged = false;
+
+  for (const b of economy.buildings) {
+    if (specificBuildingIndex !== undefined && b.index !== specificBuildingIndex) continue;
+    if (
+      b.ownerId !== ownerId ||
+      b.hp <= 0 ||
+      b.destructionTimer !== null ||
+      b.constructionProgress < 1.0 ||
+      !isTowerBuilding(b.kind)
+    ) {
+      continue;
+    }
+    if (castleTotalSpace <= 0) break;
+
+    const br = getBuildingGarrisonBreakdown(b, unitManager);
+    let stationedTotal = br.total;
+    if (stationedTotal <= MIN_MILITARY_GARRISON) continue;
+
+    const wounded = [...br.swordsmen, ...br.bowmen]
+      .filter((u) => u.hp < u.getMaxHp())
+      .sort(
+        (a, c) =>
+          a.hp / Math.max(1, a.getMaxHp()) - c.hp / Math.max(1, c.getMaxHp()) ||
+          a.hp - c.hp ||
+          a.id - c.id,
+      );
+
+    for (const u of wounded) {
+      if (stationedTotal <= MIN_MILITARY_GARRISON || castleTotalSpace <= 0) break;
+      const isSword = u.kind === UnitKind.Swordsman;
+      if (isSword && castleSwSpace <= 0) continue;
+      if (!isSword && castleBwSpace <= 0) continue;
+
+      const prevDesSw = b.desiredSwordsmen ?? br.desiredSwordsmen;
+      const prevDesBw = b.desiredBowmen ?? br.desiredBowmen;
+      const hasHealthyReplacement = isSword ? healthySwCount > 0 : healthyBwCount > 0;
+
+      const res = sendTowerSoldierToCastle(economy, unitManager, map, b.index, ownerId, u.id);
+      if (!res.ok) continue;
+
+      recalledCount++;
+      stationedTotal--;
+      castleTotalSpace--;
+      if (isSword) castleSwSpace--;
+      else castleBwSpace--;
+      if (res.territoryChanged) territoryChanged = true;
+
+      if (hasHealthyReplacement) {
+        if (isSword) healthySwCount--;
+        else healthyBwCount--;
+        b.desiredSwordsmen = prevDesSw;
+        b.desiredBowmen = prevDesBw;
+      }
+    }
+  }
+
+  return { recalledCount, territoryChanged };
+}
+
+/** Build a complete pure army breakdown by rank and tower summary for the Military drawer. */
+export function buildArmyOverviewSnapshot(
+  economy: Economy,
+  unitManager: UnitManager,
+  localPlayerId: number,
+  _seatNation?: string,
+): ArmyOverviewSnapshot {
+  const castle = findOwnerCastle(economy, localPlayerId);
+  const castleSet = new Set(
+    economy.buildings
+      .filter((b) => b.ownerId === localPlayerId && b.kind === BuildingType.Castle && b.hp > 0)
+      .map((b) => b.index),
+  );
+  const ownedTowers = economy.buildings.filter(
+    (b) => b.ownerId === localPlayerId && b.hp > 0 && b.destructionTimer === null && isTowerBuilding(b.kind),
+  );
+  const completedTowerSet = new Set(
+    ownedTowers.filter((b) => b.constructionProgress >= 1.0).map((b) => b.index),
+  );
+
+  const rankRows: ArmyRankBreakdownRow[] = Array.from({ length: 5 }, (_, rank) => ({
+    rank,
+    swordsmen: 0,
+    archers: 0,
+    inCastle: 0,
+    inTowers: 0,
+    wounded: 0,
+    total: 0,
+  }));
+
+  let enRouteSoldiers = 0;
+  let woundedTotal = 0;
+  let woundedInTowers = 0;
+
+  for (const u of unitManager.getAliveUnits()) {
+    if (u.ownerId !== localPlayerId) continue;
+    if (
+      u.kind !== UnitKind.Swordsman &&
+      u.kind !== UnitKind.Bowman &&
+      u.kind !== UnitKind.SquadLeader
+    ) {
+      continue;
+    }
+    const rIdx = Math.max(0, Math.min(4, u.rank));
+    const row = rankRows[rIdx];
+    row.total++;
+    if (u.kind === UnitKind.Bowman) row.archers++;
+    else row.swordsmen++;
+
+    const isWounded = u.hp < u.getMaxHp();
+    if (isWounded) {
+      woundedTotal++;
+      row.wounded++;
+    }
+    if (u.isGarrisoned() && u.garrisonBuildingIndex !== null) {
+      if (castleSet.has(u.garrisonBuildingIndex)) {
+        row.inCastle++;
+      } else if (completedTowerSet.has(u.garrisonBuildingIndex)) {
+        row.inTowers++;
+        if (isWounded) woundedInTowers++;
+      }
+    } else if (u.garrisonTargetBuildingIndex !== null) {
+      enRouteSoldiers++;
+    }
+  }
+
+  let towerCap = 0;
+  let rawRecallable = 0;
+  const towers: ArmyTowerSummary[] = ownedTowers.map((b) => {
+    const br = getBuildingGarrisonBreakdown(b, unitManager);
+    const isComplete = b.constructionProgress >= 1.0;
+    if (isComplete) {
+      towerCap += br.limits.total;
+    }
+    const woundedCount = [...br.swordsmen, ...br.bowmen].filter((u) => u.hp < u.getMaxHp()).length;
+    if (isComplete && woundedCount > 0 && br.total > MIN_MILITARY_GARRISON) {
+      rawRecallable += Math.min(woundedCount, br.total - MIN_MILITARY_GARRISON);
+    }
+    const committedSw = br.swordsmen.length + br.enRouteSwordsmen;
+    const committedBw = br.bowmen.length + br.enRouteBowmen;
+    const isUnderstaffed =
+      isComplete && (committedSw < br.desiredSwordsmen || committedBw < br.desiredBowmen);
+    const isFull =
+      br.total >= br.limits.total ||
+      (br.desiredSwordsmen >= br.limits.maxSwordsmen && br.desiredBowmen >= br.limits.maxBowmen);
+
+    return {
+      index: b.index,
+      kind: b.kind,
+      x: b.x,
+      y: b.y,
+      constructionProgress: b.constructionProgress,
+      garrisonSwordsmen: br.swordsmen.length,
+      garrisonBowmen: br.bowmen.length,
+      maxSwordsmen: br.limits.maxSwordsmen,
+      maxBowmen: br.limits.maxBowmen,
+      desiredSwordsmen: br.desiredSwordsmen,
+      desiredBowmen: br.desiredBowmen,
+      enRouteSwordsmen: br.enRouteSwordsmen,
+      enRouteBowmen: br.enRouteBowmen,
+      woundedCount,
+      isUnderstaffed,
+      isFull,
+    };
+  });
+
+  towers.sort((a, b) => {
+    const aNeeds = a.isUnderstaffed || a.woundedCount > 0 ? 0 : 1;
+    const bNeeds = b.isUnderstaffed || b.woundedCount > 0 ? 0 : 1;
+    if (aNeeds !== bNeeds) return aNeeds - bNeeds;
+    const aDone = a.constructionProgress >= 1.0 ? 0 : 1;
+    const bDone = b.constructionProgress >= 1.0 ? 0 : 1;
+    if (aDone !== bDone) return aDone - bDone;
+    return a.index - b.index;
+  });
+
+  const castleFree = castle
+    ? Math.max(0, getBuildingGarrisonBreakdown(castle, unitManager).limits.total - getBuildingGarrisonBreakdown(castle, unitManager).total)
+    : 0;
+
+  return {
+    towerCap,
+    enRouteSoldiers,
+    woundedTotal,
+    woundedInTowers,
+    recallableWoundedCount: Math.min(rawRecallable, castleFree),
+    rankRows,
+    towers,
+  };
+}
+

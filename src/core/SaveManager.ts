@@ -19,6 +19,7 @@ import { SerializedDiplomacyState } from '../game/Diplomacy';
 import type { SerializedCampaignState } from '../game/CampaignMissions';
 import type { SerializedConstructionSite } from '../game/ConstructionManager';
 import type { SerializedDistributionState } from '../game/EconomyDistribution';
+import type { MilitaryDoctrineConfig } from '../game/TowerWarfare';
 import type { SavedCameraState } from './SessionRecovery';
 
 const STORAGE_KEY = 's4wn_save';
@@ -53,6 +54,7 @@ export interface SaveExtras {
   campaign?: SerializedCampaignState;
   constructionSites?: SerializedConstructionSite[];
   distribution?: SerializedDistributionState;
+  militaryDoctrines?: Record<number, MilitaryDoctrineConfig>;
   camera?: SavedCameraState;
   wasPaused?: boolean;
 }

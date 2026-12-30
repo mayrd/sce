@@ -394,6 +394,7 @@ export function buildGameSummary(
       defenseBonusPct: getCourageDefenseBonusPct(courageScore),
       offeringsConverted: loop.economy.getOfferingsConverted(playerId),
     },
+    militaryDoctrine: loop.getMilitaryDoctrine(playerId),
     buildings: {
       total: loop.economy.buildings.filter((b) => b.ownerId === playerId && b.hp > 0).length,
       counts: countsByType,

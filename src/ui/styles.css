@@ -3681,4 +3681,338 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+/* ── Overhauled Goods Transport Drawer ──────────────────────────────── */
+.m-economy-drawer,
+.m-army-drawer {
+  max-height: min(64vh, calc(100vh - 150px - var(--safe-top) - var(--safe-bottom)));
+  max-height: min(64dvh, calc(100dvh - 150px - var(--safe-top) - var(--safe-bottom)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 
+.m-dist-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.m-dist-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.m-dist-group {
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(16, 13, 10, 0.56);
+  border: 1px solid rgba(218, 174, 88, 0.2);
+}
+
+.m-dist-group-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--gold-strong);
+  margin-bottom: 4px;
+}
+
+.m-dist-bldg-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-dist-fav-star {
+  color: #ffd54f;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.m-dist-prio-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.m-dist-prio-btn {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  border: 1px solid rgba(218, 174, 88, 0.24);
+  background: rgba(24, 19, 14, 0.88);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.m-dist-prio-btn.is-default::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(244, 196, 66, 0.6);
+}
+
+.m-dist-prio-btn.active {
+  background: linear-gradient(180deg, rgba(164, 118, 42, 0.96), rgba(98, 68, 22, 0.98));
+  border-color: var(--panel-border-bright);
+  color: #fff5d6;
+  box-shadow: 0 0 0 1px rgba(255, 224, 128, 0.28);
+}
+
+.m-dist-prio-btn.active.is-default::after {
+  background: #fff3c4;
+}
+
+.m-dist-target-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.m-dist-target-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  background: rgba(16, 13, 10, 0.56);
+  border: 1px solid rgba(218, 174, 88, 0.18);
+}
+
+.m-dist-target-row.is-met {
+  border-color: rgba(245, 185, 99, 0.55);
+  background: rgba(54, 34, 14, 0.58);
+}
+
+.m-dist-target-stepper .m-step-btn {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+}
+
+.m-dist-target-stepper .m-step-val {
+  min-width: 30px;
+  font-size: 12.5px;
+}
+
+/* ── Overhauled Army Drawer ─────────────────────────────────────────── */
+.m-army-head-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.m-army-rank-card {
+  margin: 4px 0 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(16, 13, 10, 0.56);
+  border: 1px solid rgba(218, 174, 88, 0.2);
+}
+
+.m-army-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.m-army-rank-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 4px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 11.5px;
+}
+
+.m-army-rank-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  color: var(--text-main);
+  min-width: 0;
+}
+
+.m-army-rank-metrics {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-variant-numeric: tabular-nums;
+  color: #f3e6c8;
+  flex-shrink: 0;
+}
+
+.m-army-global-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+
+.m-army-global-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.m-chip-btn.is-wounded {
+  border-color: rgba(242, 138, 72, 0.58);
+  color: #ffd7b3;
+  background: rgba(94, 38, 20, 0.62);
+}
+
+.m-army-tower-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.m-army-tower-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(16, 13, 10, 0.66);
+  border: 1px solid rgba(218, 174, 88, 0.22);
+}
+
+.m-army-tower-card.is-alert {
+  border-color: rgba(245, 185, 99, 0.62);
+  background: rgba(46, 30, 14, 0.66);
+}
+
+.m-army-tower-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.m-army-tower-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+  flex-wrap: wrap;
+}
+
+.m-army-tower-sub {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 2px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #e6d7b8;
+  flex-wrap: wrap;
+}
+
+.m-army-tower-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.m-tower-warn-pill {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.m-army-doctrine-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.m-army-doctrine-card {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(16, 13, 10, 0.6);
+  border: 1px solid rgba(218, 174, 88, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.m-army-seg-group {
+  display: flex;
+  width: 100%;
+}
+
+.m-army-seg-group .m-seg-btn {
+  flex: 1;
+  min-height: 36px;
+  font-size: 11.5px;
+}
+
+/* ── Tower Quick Presets & Rank Count Badges ────────────────────────── */
+.m-tower-preset-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.m-tower-preset-btn {
+  min-height: 28px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(218, 174, 88, 0.28);
+  background: rgba(24, 19, 14, 0.88);
+  color: #f3e4c0;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.m-tower-preset-btn:hover {
+  border-color: var(--panel-border-bright);
+  color: #fff5d6;
+}
+
+.m-rank-count-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgba(218, 174, 88, 0.18);
+  border: 1px solid rgba(218, 174, 88, 0.36);
+  color: #ffe399;
+}
+
+.m-rank-count-badge.is-reserve {
+  background: rgba(74, 162, 238, 0.18);
+  border-color: rgba(132, 210, 255, 0.44);
+  color: #c2e8ff;
+}

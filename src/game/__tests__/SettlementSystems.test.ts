@@ -14,7 +14,12 @@ import {
   shouldUnitLeaveFootpath,
 } from '../RoadNetwork';
 import { Pathfinder } from '../Pathfinder';
-import { EconomyDistribution, getGoodsDistributionPairs } from '../EconomyDistribution';
+import {
+  EconomyDistribution,
+  getGoodsDistributionGroups,
+  getGoodsDistributionPairs,
+  getTargetResourcesForNation,
+} from '../EconomyDistribution';
 import { GeologistSystem } from '../GeologistSystem';
 
 describe('Settlement Systems (Roads, Distribution, Geologist)', () => {
@@ -105,6 +110,70 @@ describe('Settlement Systems (Roads, Distribution, Geologist)', () => {
         nation === 'incas',
       );
     }
+  });
+
+  test('getGoodsDistributionGroups covers Coal, mine foods with favorites, Livestock, and faction medicine + reset helpers', () => {
+    const romanGroups = getGoodsDistributionGroups('romans');
+    const coalGroup = romanGroups.find((g) => g.resource === ResourceType.Coal)!;
+    expect(coalGroup.items.map((i) => i.building)).toEqual([
+      BuildingType.IronSmelter,
+      BuildingType.GoldSmelter,
+      BuildingType.Weaponsmith,
+      BuildingType.Toolsmith,
+    ]);
+
+    const breadGroup = romanGroups.find((g) => g.resource === ResourceType.Bread)!;
+    expect(breadGroup.items).toEqual([
+      { building: BuildingType.CoalMine, favorite: true },
+      { building: BuildingType.IronOreMine },
+      { building: BuildingType.GoldMine },
+    ]);
+    const meatGroup = romanGroups.find((g) => g.resource === ResourceType.Meat)!;
+    expect(meatGroup.items[0]).toEqual({ building: BuildingType.IronOreMine, favorite: true });
+    const fishGroup = romanGroups.find((g) => g.resource === ResourceType.Fish)!;
+    expect(fishGroup.items[0]).toEqual({ building: BuildingType.GoldMine, favorite: true });
+
+    const livestockGroup = romanGroups.find((g) => g.resource === ResourceType.Livestock)!;
+    expect(livestockGroup.items.map((i) => i.building)).toEqual([
+      BuildingType.Butcher,
+      BuildingType.SmallTemple,
+    ]);
+    const wineGroup = romanGroups.find((g) => g.resource === ResourceType.Wine)!;
+    expect(wineGroup.items.map((i) => i.building)).toEqual([
+      BuildingType.GuardTower,
+      BuildingType.Fortress,
+      BuildingType.SmallTemple,
+    ]);
+
+    const vikingGroups = getGoodsDistributionGroups('vikings');
+    expect(vikingGroups.some((g) => g.resource === ResourceType.Livestock)).toBe(false);
+    expect(vikingGroups.find((g) => g.resource === ResourceType.Mead)?.items.map((i) => i.building)).toEqual([
+      BuildingType.GuardTower,
+      BuildingType.Fortress,
+    ]);
+
+    const incaGroups = getGoodsDistributionGroups('incas');
+    expect(incaGroups.find((g) => g.resource === ResourceType.Tequila)?.items.map((i) => i.building)).toEqual([
+      BuildingType.GuardTower,
+      BuildingType.Fortress,
+    ]);
+
+    expect(getTargetResourcesForNation('romans')).toContain(ResourceType.Wine);
+    expect(getTargetResourcesForNation('romans')).toContain(ResourceType.Offering);
+    expect(getTargetResourcesForNation('vikings')).toContain(ResourceType.Mead);
+    expect(getTargetResourcesForNation('vikings')).not.toContain(ResourceType.Offering);
+    expect(getTargetResourcesForNation('incas')).toContain(ResourceType.Tequila);
+
+    const dist = new EconomyDistribution();
+    expect(dist.getDefaultPriority(ResourceType.Coal, BuildingType.IronSmelter)).toBe(4);
+    expect(dist.getDefaultPriority(ResourceType.Wine, BuildingType.GuardTower)).toBe(5);
+    dist.setPriority(ResourceType.Coal, BuildingType.IronSmelter, 1);
+    dist.setTargetQuantity(ResourceType.Tools, 15);
+    dist.resetPriorities();
+    expect(dist.getPriority(ResourceType.Coal, BuildingType.IronSmelter)).toBe(4);
+    expect(dist.getTargetQuantity(ResourceType.Tools)).toBe(15);
+    dist.resetTargetQuantities();
+    expect(dist.getTargetQuantity(ResourceType.Tools)).toBe(0);
   });
 
   test('GeologistSystem discovers mountain veins and grants mine bonus', () => {
