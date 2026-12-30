@@ -16,9 +16,12 @@ import {
   spawnHQSpecialists,
   tickHQSpecialists,
 } from '../HQSpecialists';
+import { CombatAI } from '../CombatAI';
+import { EnemyAI } from '../EnemyAI';
 import { Map as GameMap } from '../Map';
 import { createRomanSkirmish } from '../SkirmishSetup';
-import { Terrain, UnitKind, UnitState } from '../types';
+import { tickTowerArcherFire, type TowerProjectileEvent } from '../TowerWarfare';
+import { Terrain, UnitKind, UnitStance, UnitState } from '../types';
 
 function makeFlatLoop(width = 44, height = 44, exploredExtent = 18): GameLoop {
   const map = new GameMap(width, height);
@@ -336,5 +339,96 @@ describe('HQSpecialists (Settlers II-style Castle Geologist & Scout)', () => {
     expect(r3.ok).toBe(true);
     expect(r3.unitId).toBe(idleFar.id);
     expect(busyClose.carrying?.resource).toBe(ResourceType.Stone);
+  });
+
+  test('Geologists and Scouts are immune to enemy tower archers (incl. double-shot), CombatAI, UnitManager, and EnemyAI', () => {
+    const loop = makeFlatLoop(32, 32, 32);
+    for (let y = 16; y <= 26; y++) {
+      for (let x = 16; x <= 26; x++) {
+        loop.map.get(x, y)!.territory = 2;
+      }
+    }
+    const enemyTower = loop.economy.tryPlaceBuilding(BuildingType.GuardTower, 20, 20, loop.map, 2)!;
+    enemyTower.constructionProgress = 1.0;
+    enemyTower.isActive = true;
+
+    const enemyBowman = loop.unitManager.spawnUnit(UnitKind.Bowman, enemyTower.x, enemyTower.y);
+    enemyBowman.ownerId = 2;
+    enemyBowman.rank = 4; // Rank 4 has double-shot chance
+    loop.economy.garrisonUnit(enemyTower.index, enemyBowman.id);
+    loop.unitManager.garrisonUnit(enemyBowman.id, enemyTower.index);
+
+    const scout = loop.unitManager.spawnUnit(UnitKind.Scout, 18, 20);
+    scout.ownerId = 1;
+    scout.stance = UnitStance.Passive;
+    const geologist = loop.unitManager.spawnUnit(UnitKind.Geologist, 19, 21);
+    geologist.ownerId = 1;
+    geologist.stance = UnitStance.Passive;
+
+    const scoutStartHp = scout.hp;
+    const geoStartHp = geologist.hp;
+
+    // 1. Tower archers (incl. double-shot) fire zero arrows at Scout or Geologist
+    const projectiles: TowerProjectileEvent[] = [];
+    for (let t = 0; t < 120; t++) {
+      tickTowerArcherFire(loop.economy, loop.unitManager, loop.diplomacy, t, projectiles);
+    }
+    expect(projectiles).toHaveLength(0);
+    expect(scout.hp).toBe(scoutStartHp);
+    expect(geologist.hp).toBe(geoStartHp);
+
+    // 2. When a hostile Swordsman enters range, tower shoots the Swordsman and still never splashes onto Scout/Geologist
+    const swordsman = loop.unitManager.spawnUnit(UnitKind.Swordsman, 19, 20);
+    swordsman.ownerId = 1;
+    swordsman.hp = 1; // Ensure kill so double-shot searches for a secondary target
+    for (let t = 0; t < 200; t++) {
+      tickTowerArcherFire(loop.economy, loop.unitManager, loop.diplomacy, t, projectiles);
+      if (!swordsman.isAlive()) break;
+    }
+    expect(swordsman.isAlive()).toBe(false);
+    expect(projectiles.length).toBeGreaterThan(0);
+    for (const p of projectiles) {
+      expect(p.toX).toBe(swordsman.x);
+      expect(p.toY).toBe(swordsman.y);
+    }
+    expect(scout.hp).toBe(scoutStartHp);
+    expect(geologist.hp).toBe(geoStartHp);
+
+    // 3. Field soldiers, attackUnit, forced attackTargetId, CombatAI, and EnemyAI all ignore Scout & Geologist
+    const enemyFighter = loop.unitManager.spawnUnit(UnitKind.Swordsman, 18, 21);
+    enemyFighter.ownerId = 2;
+    enemyFighter.stance = UnitStance.Aggressive;
+
+    expect(loop.unitManager.attackUnit(enemyFighter.id, scout.id)).toBe(false);
+    expect(loop.unitManager.attackUnit(enemyFighter.id, geologist.id)).toBe(false);
+
+    // Even if attackTargetId is forced directly, UnitManager.tick & CombatAI clear it without dealing damage
+    enemyFighter.attackTargetId = scout.id;
+    enemyFighter.state = UnitState.Fighting;
+    loop.unitManager.tick(loop.map);
+    expect(enemyFighter.attackTargetId).toBeNull();
+    expect(scout.hp).toBe(scoutStartHp);
+
+    enemyFighter.attackTargetId = geologist.id;
+    const combatAI = new CombatAI(loop.unitManager, (a, b) => loop.diplomacy.isHostile(a, b));
+    combatAI.tick();
+    expect(enemyFighter.attackTargetId).toBeNull();
+    expect(geologist.hp).toBe(geoStartHp);
+
+    const enemyAI = new EnemyAI(
+      loop.map,
+      loop.economy,
+      loop.unitManager,
+      'normal',
+      (a, b) => loop.diplomacy.isHostile(a, b),
+      2,
+    );
+    for (let i = 0; i < 10; i++) {
+      enemyAI.tick();
+    }
+    expect(enemyFighter.state).toBe(UnitState.Idle);
+    expect(enemyFighter.path).toBeNull();
+    expect(scout.hp).toBe(scoutStartHp);
+    expect(geologist.hp).toBe(geoStartHp);
   });
 });

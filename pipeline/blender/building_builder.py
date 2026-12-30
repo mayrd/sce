@@ -811,10 +811,15 @@ def _build_tower(col, w, d, wh, rh, sockets, m_yard, m_stone, m_plaster, m_roof,
     add_box(col, "Parapet", (pw, pd, 0.22), (0.0, 0.0, pz + 0.11), m_stone, bevel=0.018, grain_along_longest=False)
     add_timber_frame(col, "Hoard", pw * 0.96, pd * 0.96, 0.20, pz - 0.14, 0.0, 0.0, m_timber, mid_beam=False)
     add_crenel_ring(col, "TowerCren", pw, pd, pz + 0.22, 0.0, 0.0, m_stone, merlon_h=0.14, merlon_w=0.14)
-    add_hip_roof(col, "CapRoof", tw * 0.76, td * 0.76, rh, 0.04, pz + 0.20, 0.0, 0.0, m_roof, m_timber)
-    sockets["roofRidgeZ"] = pz + 0.22 + rh
+    # Open flat planked battlement deck so garrisoned archers stand visibly inside the crenellations
+    add_box(col, "RoofDeck", (pw - 0.16, pd - 0.16, 0.04), (0.0, 0.0, pz + 0.22), m_planks, bevel=0.008)
+    # Compact access trapdoor hatch offset to rear corner so front battlement archer slots stay clear
+    add_box(col, "RoofHatch", (0.24, 0.22, 0.036), (-0.16, 0.18, pz + 0.25), m_timber, bevel=0.006)
+    add_box(col, "RoofHatchRim", (0.26, 0.025, 0.02), (-0.16, 0.08, pz + 0.262), m_iron, bevel=0.003)
+    add_cyl(col, "RoofHatchRing", 0.024, 0.024, 0.012, (-0.16, 0.11, pz + 0.27), m_iron, verts=8)
+    sockets["roofRidgeZ"] = pz + 0.22 + 0.18
 
-    bpos = add_banner_pole(col, "TowerBanner", (0.0, 0.0, pz + 0.20 + rh * 0.85), m_timber, m_gold)
+    bpos = add_banner_pole(col, "TowerBanner", (0.0, pd * 0.36, pz + 0.30), m_timber, m_gold)
     sockets["banner"] = {"world": bpos, "scale": 0.92}
 
     add_arched_door(col, "Door", (0.0, -td * 0.5, 0.05), "sw", m_stone, m_planks, m_iron, m_dark, w=0.22, h=0.36)

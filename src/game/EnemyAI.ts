@@ -9,6 +9,7 @@
 
 import { Map as GameMap } from './Map';
 import { Economy } from './Economy';
+import { isCombatImmuneSpecialist } from './Unit';
 import { UnitManager } from './UnitManager';
 import { BuildingType, RESOURCE_COUNT, maxHp, maxSettlers, requiresSettler } from '../economy/types';
 import { Terrain, UnitKind, UnitStance, UnitState } from './types';
@@ -81,6 +82,9 @@ export interface ProjectileEvent {
   toY: number;
   elevated?: boolean;
   isCrit?: boolean;
+  buildingKind?: BuildingType;
+  buildingOwnerId?: number;
+  archerSlot?: number;
 }
 
 export interface EnemyRaidEvent {
@@ -170,7 +174,12 @@ export class EnemyAI {
     const towerDamage = this.behavior.towerDamageOverride ?? tuning.towerDamage;
 
     const hostileUnits = this.unitManager.getAliveUnits().filter(
-      (u) => u.ownerId !== this.ownerId && !u.isGarrisoned() && this.isHostile(this.ownerId, u.ownerId),
+      (u) =>
+        u.ownerId !== this.ownerId &&
+        !u.isGarrisoned() &&
+        !u.isInsideBuilding &&
+        !isCombatImmuneSpecialist(u.kind) &&
+        this.isHostile(this.ownerId, u.ownerId),
     );
     const enemyFighters = this.unitManager.getAliveUnits().filter(
       (u) => u.ownerId === this.ownerId && u.canFight(),

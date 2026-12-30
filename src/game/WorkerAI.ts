@@ -117,7 +117,8 @@ export class WorkerAI {
           continue;
         }
         const itemTile = this.map.get(Math.floor(item.x), Math.floor(item.y));
-        if (itemTile && itemTile.territory > 0 && unit.ownerId > 0 && itemTile.territory !== unit.ownerId) {
+        const hasTerr = unit.ownerId > 0 && Pathfinder.hasTerritoryForOwner(this.map, unit.ownerId);
+        if (itemTile && unit.ownerId > 0 && itemTile.territory !== unit.ownerId && (itemTile.territory > 0 || hasTerr)) {
           item.isReserved = false;
           unit.logisticsTargetItemId = null;
           unit.logisticsTargetBuildingIndex = null;
@@ -153,6 +154,7 @@ export class WorkerAI {
               { x: Math.floor(unit.x), y: Math.floor(unit.y) },
               { x: ix, y: iy },
               allowMountain,
+              unit.ownerId > 0 ? unit.ownerId : undefined,
             );
             if (path) {
               unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, this.map));
@@ -244,6 +246,7 @@ export class WorkerAI {
               { x: Math.floor(unit.x), y: Math.floor(unit.y) },
               { x: flagTile.x, y: flagTile.y },
               allowMountain,
+              unit.ownerId > 0 ? unit.ownerId : undefined,
             );
             if (path) {
               unit.moveAlong(Pathfinder.trimStart(path, unit.x, unit.y, this.map));
@@ -373,6 +376,7 @@ export class WorkerAI {
                 { x: Math.floor(carrier.x), y: Math.floor(carrier.y) },
                 { x: ix, y: iy },
                 allowMountain,
+                ownerId > 0 ? ownerId : undefined,
               );
 
         if (distToItem > pickupDist && !path) {
@@ -416,6 +420,11 @@ export class WorkerAI {
 
       const sx = Math.floor(u.x);
       const sy = Math.floor(u.y);
+      const uTerrOwner = u.ownerId > 0 ? u.ownerId : undefined;
+      const reqTerr =
+        uTerrOwner !== undefined && Pathfinder.hasTerritoryForOwner(this.map, uTerrOwner, { x: sx, y: sy })
+          ? uTerrOwner
+          : undefined;
       let bestPath: ReturnType<typeof Pathfinder.findPath> = undefined;
       for (let r = 1; r <= 10 && !bestPath; r++) {
         const candidates: Array<{ x: number; y: number; dist: number }> = [];
@@ -424,13 +433,13 @@ export class WorkerAI {
             if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
             const tx = sx + dx;
             const ty = sy + dy;
-            if (!Pathfinder.isPassable(this.map, tx, ty)) continue;
+            if (!Pathfinder.isPassableFor(this.map, tx, ty, null, false, reqTerr)) continue;
             candidates.push({ x: tx, y: ty, dist: Math.hypot(dx, dy) });
           }
         }
         candidates.sort((a, b) => a.dist - b.dist);
         for (const c of candidates) {
-          const path = Pathfinder.findPath(this.map, { x: sx, y: sy }, { x: c.x, y: c.y }, true);
+          const path = Pathfinder.findPath(this.map, { x: sx, y: sy }, { x: c.x, y: c.y }, true, uTerrOwner);
           if (path && path.len() > 0) {
             bestPath = path;
             break;
@@ -558,6 +567,7 @@ export class WorkerAI {
         { x: Math.floor(unit.x), y: Math.floor(unit.y) },
         { x: flagTile.x, y: flagTile.y },
         allowMountain,
+        unit.ownerId > 0 ? unit.ownerId : undefined,
       );
       if (path) {
         unit.moveAlong(path);
@@ -595,7 +605,9 @@ export class WorkerAI {
       const path = Pathfinder.findPath(
         this.map,
         { x: Math.floor(unit.x), y: Math.floor(unit.y) },
-        resourcePos
+        resourcePos,
+        false,
+        unit.ownerId > 0 ? unit.ownerId : undefined,
       );
       if (path) {
         unit.moveAlong(path);
@@ -708,6 +720,7 @@ export class WorkerAI {
           { x: Math.floor(unit.x), y: Math.floor(unit.y) },
           { x: building.x, y: building.y },
           allowMountain,
+          unit.ownerId > 0 ? unit.ownerId : undefined,
         );
         if (path) {
           unit.moveAlong(path);

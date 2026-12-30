@@ -130,7 +130,7 @@ export class ConstructionManager {
     const needsDigging = this.checkTerrainNeedsDigging(x, y, map);
 
     // Compute dropoff tile at the building's canonical front player flag
-    const dropoffTile = resolveBuildingFlagTile(map, { kind, x, y });
+    const dropoffTile = resolveBuildingFlagTile(map, { kind, x, y, ownerId });
 
     const site: ConstructionSite = {
       buildingIndex,
@@ -454,6 +454,7 @@ export class ConstructionManager {
     // 3. Check if digger has arrived at site
     const allowMountain = this.siteAllowsMountain(site, map);
     const canClimb = allowMountain || Pathfinder.isMountainTile(map, digger.x, digger.y);
+    const territoryOwner = site.ownerId > 0 ? site.ownerId : undefined;
     const digArrivalDist = Math.max(ARRIVAL_DIST, getBuildingFootprintRadius(site.kind) > 0 ? 2.95 : 1.9);
     const dist = Math.sqrt(
       (digger.x - site.x) ** 2 + (digger.y - site.y) ** 2
@@ -467,6 +468,7 @@ export class ConstructionManager {
           { x: Math.floor(digger.x), y: Math.floor(digger.y) },
           { x: site.x, y: site.y },
           canClimb,
+          territoryOwner,
         );
         if (!path) {
           digger.constructionRole = null;
@@ -573,12 +575,18 @@ export class ConstructionManager {
 
     const allowMountain = this.siteAllowsMountain(site, map);
     const canClimb = allowMountain || Pathfinder.isMountainTile(map, builder.x, builder.y);
+    const territoryOwner = site.ownerId > 0 ? site.ownerId : undefined;
+    const reqTerr =
+      territoryOwner !== undefined &&
+      Pathfinder.hasTerritoryForOwner(map, territoryOwner, { x: site.x, y: site.y }, { x: builder.x, y: builder.y })
+        ? territoryOwner
+        : undefined;
     const builderStart = { x: Math.floor(builder.x), y: Math.floor(builder.y) };
 
     // 3. Validate or recompute builder's target adjacent tile
     let targetTile = site.builderAdjacentTile;
-    if (!targetTile || !Pathfinder.isPassableFor(map, targetTile.x, targetTile.y, null, allowMountain)) {
-      targetTile = this.findAdjacentTile(site.x, site.y, map, allowMountain, builderStart, canClimb);
+    if (!targetTile || !Pathfinder.isPassableFor(map, targetTile.x, targetTile.y, null, allowMountain, reqTerr)) {
+      targetTile = this.findAdjacentTile(site.x, site.y, map, allowMountain, builderStart, canClimb, territoryOwner);
       site.builderAdjacentTile = targetTile;
       builder.path = null;
       if (!targetTile) {
@@ -598,9 +606,9 @@ export class ConstructionManager {
     if (dist > ARRIVAL_DIST) {
       // Still moving — ensure pathfinding
       if (!builder.path || builder.path.len() === 0 || builder.state !== UnitState.Moving) {
-        let path = Pathfinder.findPath(map, builderStart, targetTile, canClimb);
+        let path = Pathfinder.findPath(map, builderStart, targetTile, canClimb, territoryOwner);
         if (!path) {
-          const altTile = this.findAdjacentTile(site.x, site.y, map, allowMountain, builderStart, canClimb);
+          const altTile = this.findAdjacentTile(site.x, site.y, map, allowMountain, builderStart, canClimb, territoryOwner);
           if (altTile) {
             site.builderAdjacentTile = altTile;
             targetTile = altTile;
@@ -608,7 +616,7 @@ export class ConstructionManager {
             if (altDist <= ARRIVAL_DIST) {
               // Already right next to the newly chosen valid tile
             } else {
-              path = Pathfinder.findPath(map, builderStart, altTile, canClimb);
+              path = Pathfinder.findPath(map, builderStart, altTile, canClimb, territoryOwner);
             }
           }
           if (!path && Math.hypot(builder.x - targetTile.x, builder.y - targetTile.y) > ARRIVAL_DIST) {
@@ -698,6 +706,7 @@ export class ConstructionManager {
     if (candidates.length === 0) return false;
 
     const allowMountain = this.siteAllowsMountain(site, map);
+    const territoryOwner = site.ownerId > 0 ? site.ownerId : undefined;
     const digArrivalDist = Math.max(ARRIVAL_DIST, getBuildingFootprintRadius(site.kind) > 0 ? 2.95 : 1.9);
 
     for (const candidate of candidates) {
@@ -711,6 +720,7 @@ export class ConstructionManager {
               { x: Math.floor(candidate.x), y: Math.floor(candidate.y) },
               { x: site.x, y: site.y },
               canClimb,
+              territoryOwner,
             );
       if (dist > digArrivalDist && !path) continue;
 
@@ -756,18 +766,19 @@ export class ConstructionManager {
     if (candidates.length === 0) return false;
 
     const allowMountain = this.siteAllowsMountain(site, map);
+    const territoryOwner = site.ownerId > 0 ? site.ownerId : undefined;
 
     for (const candidate of candidates) {
       const start = { x: Math.floor(candidate.x), y: Math.floor(candidate.y) };
       const canClimb = allowMountain || Pathfinder.isMountainTile(map, candidate.x, candidate.y);
-      const adjTile = this.findAdjacentTile(site.x, site.y, map, allowMountain, start, canClimb);
+      const adjTile = this.findAdjacentTile(site.x, site.y, map, allowMountain, start, canClimb, territoryOwner);
       if (!adjTile) continue;
 
       const dist = Math.hypot(candidate.x - adjTile.x, candidate.y - adjTile.y);
       const path =
         dist <= ARRIVAL_DIST
           ? null
-          : Pathfinder.findPath(map, start, adjTile, canClimb);
+          : Pathfinder.findPath(map, start, adjTile, canClimb, territoryOwner);
       if (dist > ARRIVAL_DIST && !path) continue;
 
       site.builderAdjacentTile = adjTile;
@@ -923,11 +934,18 @@ export class ConstructionManager {
     y: number,
     map: GameMap,
     allowMountain: boolean,
+    territoryOwnerId?: number,
   ): Array<Array<{ x: number; y: number }>> {
     const ring1Flat: Array<{ x: number; y: number }> = [];
     const ring1Mountain: Array<{ x: number; y: number }> = [];
     const ring2Flat: Array<{ x: number; y: number }> = [];
     const ring2Mountain: Array<{ x: number; y: number }> = [];
+    const reqTerr =
+      territoryOwnerId !== undefined &&
+      territoryOwnerId > 0 &&
+      Pathfinder.hasTerritoryForOwner(map, territoryOwnerId, { x, y })
+        ? territoryOwnerId
+        : undefined;
 
     for (let r = 1; r <= 2; r++) {
       const flatBucket = r === 1 ? ring1Flat : ring2Flat;
@@ -938,12 +956,12 @@ export class ConstructionManager {
           const cx = x + dx;
           const cy = y + dy;
           if (cx < 0 || cx >= map.width || cy < 0 || cy >= map.height) continue;
-          if (Pathfinder.isPassableFor(map, cx, cy, null, false)) {
+          if (Pathfinder.isPassableFor(map, cx, cy, null, false, reqTerr)) {
             flatBucket.push({ x: cx, y: cy });
           } else if (
             allowMountain &&
             Pathfinder.isMountainTile(map, cx, cy) &&
-            Pathfinder.isPassableFor(map, cx, cy, null, true)
+            Pathfinder.isPassableFor(map, cx, cy, null, true, reqTerr)
           ) {
             mountainBucket.push({ x: cx, y: cy });
           }
@@ -966,8 +984,9 @@ export class ConstructionManager {
     allowMountain = false,
     from?: { x: number; y: number },
     canClimb?: boolean,
+    territoryOwnerId?: number,
   ): { x: number; y: number } | null {
-    const buckets = this.collectAdjacentBuckets(x, y, map, allowMountain);
+    const buckets = this.collectAdjacentBuckets(x, y, map, allowMountain, territoryOwnerId);
     const climb = canClimb ?? allowMountain;
     for (const bucket of buckets) {
       if (bucket.length === 0) continue;
@@ -981,7 +1000,7 @@ export class ConstructionManager {
         if (Math.hypot(c.x - from.x, c.y - from.y) <= ARRIVAL_DIST) {
           return c;
         }
-        if (Pathfinder.findPath(map, from, c, climb)) {
+        if (Pathfinder.findPath(map, from, c, climb, territoryOwnerId)) {
           return c;
         }
       }

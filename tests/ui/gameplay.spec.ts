@@ -537,6 +537,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(woodStorageBtn).toHaveAttribute('data-stored', '30');
     await expect(page.getByTestId('storage-row-11')).toHaveAttribute('data-stored', '22');
     await expect(page.getByTestId('storage-row-3')).toHaveAttribute('data-stored', '4');
+    await expect(page.getByTestId('storage-row-5')).toHaveCount(0); // Sulfur omitted
     await expect(woodStorageBtn).toHaveAttribute('data-allowed', 'true');
     await woodStorageBtn.click();
     await expect(woodStorageBtn).toHaveAttribute('data-allowed', 'false');

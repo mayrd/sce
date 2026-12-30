@@ -19,7 +19,7 @@ import {
   computeDeterministicRoll,
   computeSoldierHitDamage,
 } from './SoldierRanks';
-import type { Unit } from './Unit';
+import { isCombatImmuneSpecialist, type Unit } from './Unit';
 import type { UnitManager } from './UnitManager';
 import { UnitKind, UnitStance, UnitState } from './types';
 import { getBuildingFootprintRadius } from './BuildCapabilities';
@@ -35,6 +35,7 @@ export const DUEL_ENGAGE_DIST = 4.2;
 export const DUEL_STANDOFF_RADIUS = 3.0;
 export const MIN_MILITARY_GARRISON = 1;
 export const TOWER_CONTEST_RADIUS = 6.0;
+export const TOWER_FIRE_ANIM_TICKS = 6;
 
 export interface TowerProjectileEvent {
   fromX: number;
@@ -43,6 +44,9 @@ export interface TowerProjectileEvent {
   toY: number;
   elevated?: boolean;
   isCrit?: boolean;
+  buildingKind?: BuildingType;
+  buildingOwnerId?: number;
+  archerSlot?: number;
 }
 
 export interface CombatEventRef {
@@ -1954,10 +1958,10 @@ export function tickTowerArcherFire(
     const br = getBuildingGarrisonBreakdown(b, unitManager);
     if (br.bowmen.length === 0) continue;
 
-    for (const bowman of br.bowmen) {
-      if (bowman.attackCooldown > 0) {
-        bowman.attackCooldown--;
-        continue;
+    for (let slot = 0; slot < br.bowmen.length; slot++) {
+      const bowman = br.bowmen[slot];
+      if (bowman.towerFireAnimTicks > 0) {
+        bowman.towerFireAnimTicks--;
       }
 
       const range = bowman.getAttackRange();
@@ -1965,7 +1969,14 @@ export function tickTowerArcherFire(
       let bestScore = -1;
 
       for (const other of alive) {
-        if (other.isGarrisoned() || !diplomacy.isHostile(b.ownerId, other.ownerId)) continue;
+        if (
+          other.isGarrisoned() ||
+          other.isInsideBuilding ||
+          isCombatImmuneSpecialist(other.kind) ||
+          !diplomacy.isHostile(b.ownerId, other.ownerId)
+        ) {
+          continue;
+        }
         const dist = Math.hypot(other.x - b.x, other.y - b.y);
         if (dist > range) continue;
         const assaultingBonus = other.assaultTargetBuildingIndex === b.index ? 2.0 : 0;
@@ -1974,6 +1985,19 @@ export function tickTowerArcherFire(
           bestScore = score;
           target = other;
         }
+      }
+
+      if (target) {
+        bowman.projectileTargetX = target.x;
+        bowman.projectileTargetY = target.y;
+      } else if (bowman.towerFireAnimTicks === 0) {
+        bowman.projectileTargetX = null;
+        bowman.projectileTargetY = null;
+      }
+
+      if (bowman.attackCooldown > 0) {
+        bowman.attackCooldown--;
+        continue;
       }
 
       if (!target) continue;
@@ -1985,6 +2009,7 @@ export function tickTowerArcherFire(
         br.moraleAuraMult,
       );
       target.takeDamage(hit.damage);
+      bowman.towerFireAnimTicks = TOWER_FIRE_ANIM_TICKS;
       projectilesOut.push({
         fromX: b.x,
         fromY: b.y,
@@ -1992,6 +2017,9 @@ export function tickTowerArcherFire(
         toY: target.y,
         elevated: true,
         isCrit: hit.isCrit,
+        buildingKind: b.kind,
+        buildingOwnerId: b.ownerId,
+        archerSlot: slot,
       });
 
       const doubleChance = bowman.getDoubleShotChance();
@@ -2001,6 +2029,8 @@ export function tickTowerArcherFire(
           : alive.find(
               (o) =>
                 !o.isGarrisoned() &&
+                !o.isInsideBuilding &&
+                !isCombatImmuneSpecialist(o.kind) &&
                 diplomacy.isHostile(b.ownerId, o.ownerId) &&
                 Math.hypot(o.x - b.x, o.y - b.y) <= range,
             ) ?? null;
@@ -2019,6 +2049,9 @@ export function tickTowerArcherFire(
             toY: secondTarget.y,
             elevated: true,
             isCrit: hit2.isCrit,
+            buildingKind: b.kind,
+            buildingOwnerId: b.ownerId,
+            archerSlot: slot,
           });
         }
       }

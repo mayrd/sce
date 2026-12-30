@@ -64,6 +64,11 @@ export const ALL_RESOURCES: readonly ResourceType[] = [
   ResourceType.Weapons,
 ] as const;
 
+/** Active warehouse goods shown in storage inventory UI & logistics demands (omits unused Sulfur). */
+export const STORAGE_RESOURCES: readonly ResourceType[] = ALL_RESOURCES.filter(
+  (r) => r !== ResourceType.Sulfur,
+);
+
 // ── Tool Types (discriminants 0–10) ────────────────────────────────
 export enum ToolKind {
   Hammer = 0,
