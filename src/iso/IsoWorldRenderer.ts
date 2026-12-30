@@ -29,7 +29,12 @@ import {
 } from '../game/WorkerActivity';
 import { getStoneDepositVisual, getTreeVisualScale } from '../game/WorldResources';
 import { WildlifeSim } from '../game/WildlifeSim';
-import { getPlayerColor, resolveSeatColorId, spriteNationKey } from '../app/AssetManifest';
+import {
+  getPlayerColor,
+  resolveSeatColorId,
+  spriteNationKey,
+  type SpriteBuildingNation,
+} from '../app/AssetManifest';
 import { BuildingAnimRenderer, drawBuildingPauseBadge } from './BuildingAnimRenderer';
 import { getBuildingAnimSpec } from './BuildingAnimationSpecs';
 import {
@@ -43,6 +48,7 @@ import {
   GROUND_WARE_VISUAL_CENTER_DY,
   IDLE_BOOK_SCALE,
   IDLE_ROPE_ANCHOR_Y,
+  ROOF_ARCHER_SCALE,
   UNIT_WORLD_SCALE,
   type UnitMotionTrack,
   type UnitVisualPose,
@@ -56,6 +62,7 @@ import {
   computeFallingTreePose,
   computeFishingRigPose,
   computeFoliageWindTransform,
+  computeGuardTowerRoofArcherPose,
   computeIdleBookVisual,
   computeIdleJumpRopeVisual,
   computeSproutSaplingScale,
@@ -64,8 +71,10 @@ import {
   getFlagInputWareSlotOffset,
   getFlagOutputWareSlotOffset,
   getGroundWareSlotOffset,
+  getGuardTowerRoofArcherSlot,
   getSettlerRoleSpec,
   mixRgbHex,
+  resolveCropSpriteKey,
   resolveRankedUnitRole,
   resolveSettlerRole,
   resolveUnitDeathFrame,
@@ -172,6 +181,9 @@ export interface ArrowFx {
   duration: number;
   elevated?: boolean;
   isCrit?: boolean;
+  buildingKind?: BuildingType;
+  archerSlot?: number;
+  nation?: SpriteBuildingNation;
 }
 
 export interface FallingTreeFx {
@@ -195,7 +207,7 @@ export interface WorkBurstFx {
   y: number;
   age: number;
   duration: number;
-  kind: 'wood' | 'stone' | 'grain' | 'water' | 'produce';
+  kind: 'wood' | 'stone' | 'grain' | 'grapes' | 'water' | 'produce';
 }
 
 export interface DeathMistFx {
@@ -762,6 +774,19 @@ export class IsoWorldRenderer {
           const tileKey = `${tx},${ty}`;
           const tree = map.worldResources.getTreeAt(map, tx, ty);
           const stone = map.worldResources.getStoneAt(map, tx, ty);
+          const crop = map.worldResources.getCropAt(tx, ty);
+
+          if (crop) {
+            const cSp = this.roadPool.acquire(
+              this.sprites.get(resolveCropSpriteKey(crop.kind, crop.stage)),
+            );
+            cSp.anchor.set(0.5, TERRAIN_ANCHOR_Y);
+            cSp.position.set(pos.x, pos.y);
+            if (crop.stage >= 1) {
+              const swayAmp = crop.stage >= 2 ? 0.022 : 0.01;
+              cSp.skew.set(Math.sin(windWt * 1.35 + tx * 0.7 + ty * 0.5) * swayAmp, 0);
+            }
+          }
 
           if (tree) {
             if (tree.stage === 'stump') {
@@ -806,7 +831,7 @@ export class IsoWorldRenderer {
             }
           }
 
-          if (!tree && !stone && isMeadow(tile.terrain) && roadWear < FOOTPATH_VISIBLE_WEAR) {
+          if (!tree && !stone && !crop && isMeadow(tile.terrain) && roadWear < FOOTPATH_VISIBLE_WEAR) {
             const flip = ((tx * 3 + ty * 7) & 1) === 1 ? -1 : 1;
             if (touchesWater && hash < 14) {
               // Smoothly swaying cattail reeds along lakeshores & streams
@@ -975,6 +1000,7 @@ export class IsoWorldRenderer {
     const localTools = loop.economy.getResource(ResourceType.Tools, localPlayerId);
     const activeLocale = i18n.getLocale();
     const showBuildingNames = overlay.showBuildingNames ?? true;
+    const tickAlpha = loop.getTickAlpha();
     for (const b of loop.economy.buildings) {
       if (b.hp <= 0) continue;
       if (b.x < bounds.minX - 2 || b.x > bounds.maxX + 2 || b.y < bounds.minY - 2 || b.y > bounds.maxY + 2) continue;
@@ -1127,7 +1153,7 @@ export class IsoWorldRenderer {
           flagTile,
         );
 
-        // Compact tower garrison pips (steel sword pips + amber bow pips)
+        // Compact tower garrison pips (steel sword pips + amber bow pips) & visible rooftop archers
         if (
           !isShroudedEnemy &&
           (b.kind === BuildingType.GuardTower ||
@@ -1135,11 +1161,106 @@ export class IsoWorldRenderer {
             b.kind === BuildingType.DarkFortress)
         ) {
           const g = getBuildingGarrisonBreakdown(b, loop.unitManager);
+          const towerSpec = getBuildingAnimSpec(b.kind, seatNation);
+          if (b.kind === BuildingType.GuardTower && g.bowmen.length > 0) {
+            const roofBowmen = g.bowmen.slice(0, 2);
+            for (let slot = 0; slot < roofBowmen.length; slot++) {
+              const bowman = roofBowmen[slot];
+              const roofPose = computeGuardTowerRoofArcherPose({
+                nation: seatNation,
+                slot,
+                towerX: b.x,
+                towerY: b.y,
+                targetX: bowman.projectileTargetX,
+                targetY: bowman.projectileTargetY,
+                towerFireAnimTicks: bowman.towerFireAnimTicks,
+                tickAlpha,
+                wallElapsed: this.wallElapsed,
+                unitId: bowman.id,
+                buildingIndex: b.index,
+              });
+              const unitNation = spriteNationKey(loop.seatNations[bowman.ownerId] ?? seatNation);
+              const unitRank = bowman.rank;
+              const v4Role = resolveRankedUnitRole('archer', unitRank);
+              const isV4 = hasV4Unit(unitNation, v4Role);
+              const v4Dir4 = resolveUnitV4Dir4(roofPose.backFacing);
+              const effectiveState = roofPose.isFiring ? UnitState.Fighting : UnitState.Idle;
+              const workFrame = isV4 ? roofPose.v4WorkFrame : roofPose.workFrame;
+              const idleFrame = isV4 ? resolveV4IdleFrame(this.wallElapsed, bowman.id) : roofPose.idleFrame;
+              const rankScale = getSoldierRankSpec(unitRank).visualScale;
+              const aScale = ROOF_ARCHER_SCALE * rankScale;
+              const ax = pos.x + roofPose.x;
+              const ay = pos.y + roofPose.y + roofPose.bobY;
+              const aZ = isoDepth(b.x, b.y, 23.5 + slot * 0.05);
+
+              const aTex = this.sprites.unitTexture(
+                UnitKind.Bowman,
+                effectiveState,
+                false,
+                null,
+                roofPose.backFacing,
+                0,
+                idleFrame,
+                workFrame,
+                null,
+                null,
+                unitNation,
+                v4Dir4,
+                false,
+                undefined,
+                unitRank,
+              );
+              const aSp = this.worldPool.acquire(aTex);
+              aSp.anchor.set(0.5, 0.88);
+              aSp.position.set(ax, ay);
+              aSp.scale.set((roofPose.facingFlip ? -1 : 1) * aScale, aScale);
+              aSp.zIndex = aZ;
+
+              const tTex = this.sprites.unitTunicTexture(
+                UnitKind.Bowman,
+                effectiveState,
+                false,
+                null,
+                roofPose.backFacing,
+                0,
+                idleFrame,
+                workFrame,
+                null,
+                null,
+                unitNation,
+                v4Dir4,
+                false,
+                undefined,
+                unitRank,
+              );
+              if (tTex !== Texture.EMPTY) {
+                const tSp = this.worldPool.acquire(tTex);
+                tSp.anchor.set(0.5, 0.88);
+                tSp.position.set(ax, ay);
+                tSp.scale.set((roofPose.facingFlip ? -1 : 1) * aScale, aScale);
+                tSp.tint = getPlayerColor(bowman.ownerId, loop.seatColors).num;
+                tSp.zIndex = aZ + 0.01;
+              }
+
+              if (roofPose.isFiring && roofPose.isReleaseApex) {
+                this.drawToolGlintArc(
+                  pos.x + roofPose.arrowOriginX,
+                  pos.y + roofPose.arrowOriginY,
+                  roofPose.facingFlip,
+                  unitRank >= 4 ? 0xffe072 : 0xffe898,
+                  roofPose.workFrame,
+                );
+              }
+            }
+          }
           const pipCount = g.limits.maxSwordsmen + g.limits.maxBowmen;
           const pipGap = 4.5;
           const totalW = pipCount * pipGap + 6;
           const px0 = pos.x - totalW * 0.5;
-          const py = pos.y - (b.kind === BuildingType.GuardTower ? 64 : 78);
+          const py =
+            b.kind === BuildingType.GuardTower
+              ? pos.y + Math.min(-78, towerSpec.roofRidgeY - 16)
+              : pos.y - 78;
           this.fxGfx.roundRect(px0, py - 2.5, totalW, 6.5, 3).fill({ color: 0x0f1419, alpha: 0.78 });
           let cx = px0 + 4;
           for (let i = 0; i < g.limits.maxSwordsmen; i++) {
@@ -1160,27 +1281,6 @@ export class IsoWorldRenderer {
               alpha: filled ? 0.98 : 0.7,
             });
             cx += pipGap;
-          }
-        }
-
-        // Dense 4-stage swaying golden wheat plots synced smoothly around Farms
-        if (b.kind === BuildingType.Farm) {
-          const stage = animState.isProducing
-            ? Math.min(3, Math.floor(animState.productionProgress * 4))
-            : Math.min(3, Math.floor((this.simElapsed * 0.16 + b.index) % 4));
-          const plotOffsets = [[-2, 0], [-2, 1], [-1, 2], [2, 1]];
-          for (const [dx, dy] of plotOffsets) {
-            const fx = b.x + dx;
-            const fy = b.y + dy;
-            const ft = map.get(fx, fy);
-            if (!ft || ft.terrain !== Terrain.Grass || map.isBlockedByBuilding(fx, fy)) continue;
-            const fPos = tileToIso(fx, fy, hf.getTileElevation(fx, fy));
-            const wSp = this.roadPool.acquire(this.sprites.get(`wheat_${stage}`));
-            wSp.anchor.set(0.5, TERRAIN_ANCHOR_Y);
-            wSp.position.set(fPos.x, fPos.y);
-          }
-          if (animState.isProducing) {
-            this.drawWorkshopFleck(pos.x + 12, pos.y + 4, 0xf6d868, b.index + 3);
           }
         }
       } else {
@@ -1360,7 +1460,6 @@ export class IsoWorldRenderer {
     }
 
     // ── 7. Expressive 4-Direction Settlers, Soldiers & Carried Wares ─
-    const tickAlpha = loop.getTickAlpha();
     const simTick = loop.state.ticks;
     const seenUnits = new Set<number>();
     for (const u of loop.unitManager.units) {
@@ -2881,18 +2980,22 @@ export class IsoWorldRenderer {
       const p = Math.min(1, wb.age / Math.max(0.01, wb.duration));
       const elev = hf.getElevationAt(wb.x, wb.y);
       const pos = tileToIso(wb.x, wb.y, elev);
-      const col =
-        wb.kind === 'produce'
-          ? 0xffea75
-          : wb.kind === 'stone'
-            ? 0xd8dce4
-            : wb.kind === 'water'
-              ? 0x9fe4ff
-              : wb.kind === 'grain'
-                ? 0xf4d862
-                : 0xdca862;
       const count = wb.kind === 'produce' ? 6 : 4;
       for (let i = 0; i < count; i++) {
+        const col =
+          wb.kind === 'grapes'
+            ? i % 2 === 0
+              ? 0xa254c4
+              : 0x72c24e
+            : wb.kind === 'produce'
+              ? 0xffea75
+              : wb.kind === 'stone'
+                ? 0xd8dce4
+                : wb.kind === 'water'
+                  ? 0x9fe4ff
+                  : wb.kind === 'grain'
+                    ? 0xf4d862
+                    : 0xdca862;
         const ang = (i / count) * Math.PI * 2 + wb.x;
         const spread = wb.kind === 'produce' ? 14 : 11;
         const bx = pos.x + Math.cos(ang) * spread * p;
@@ -2914,14 +3017,20 @@ export class IsoWorldRenderer {
       const t = Math.min(1, ar.age / dur);
       const p1 = tileToIso(ar.fromX, ar.fromY, hf.getElevationAt(ar.fromX, ar.fromY));
       const p2 = tileToIso(ar.toX, ar.toY, hf.getElevationAt(ar.toX, ar.toY));
-      const startOffY = ar.elevated ? -30 : -10;
-      const arcH = ar.elevated ? 40 : 34;
+      const isTowerRoofArrow =
+        ar.buildingKind === BuildingType.GuardTower && ar.archerSlot !== undefined;
+      const roofSlot = isTowerRoofArrow
+        ? getGuardTowerRoofArcherSlot(ar.nation ?? 'romans', ar.archerSlot!)
+        : null;
+      const x1 = roofSlot ? p1.x + roofSlot.x : p1.x;
+      const startOffY = roofSlot ? roofSlot.y - 11 : ar.elevated ? -30 : -10;
+      const arcH = roofSlot ? 22 : ar.elevated ? 40 : 34;
       const y1 = p1.y + startOffY;
       const y2 = p2.y - 8;
-      const ax = p1.x + (p2.x - p1.x) * t;
+      const ax = x1 + (p2.x - x1) * t;
       const ay = y1 + (y2 - y1) * t - Math.sin(t * Math.PI) * arcH;
       // Tangent vector from derivative of the parabola
-      const dx = p2.x - p1.x;
+      const dx = p2.x - x1;
       const dy = (y2 - y1) - Math.cos(t * Math.PI) * Math.PI * arcH;
       const len = Math.max(1e-3, Math.hypot(dx, dy));
       const ux = dx / len;
@@ -3156,8 +3265,7 @@ export class IsoWorldRenderer {
       if (lblTex !== Texture.EMPTY) {
         const lblSp = this.labelPool.acquire(lblTex);
         lblSp.anchor.set(0.5, 0.5);
-        lblSp.position.set(pos.x, barY + 13);
-        lblSp.scale.set(0.5);
+        lblSp.position.set(pos.x, barY + 9);
       }
     }
   }
