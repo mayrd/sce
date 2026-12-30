@@ -713,6 +713,12 @@ export class IsoGameSession {
         duration: 0.45,
         elevated: proj.elevated ?? true,
         isCrit: proj.isCrit,
+        buildingKind: proj.buildingKind,
+        archerSlot: proj.archerSlot,
+        nation:
+          proj.buildingOwnerId !== undefined
+            ? spriteNationKey(this.loop.seatNations[proj.buildingOwnerId] ?? 'romans')
+            : undefined,
       });
       this.sound.playSpatial('bow_twang', proj.fromX, proj.fromY, centerTile.x, centerTile.y, camRadius, 0.52);
       this.sound.reportCombatActivity(0.5);
