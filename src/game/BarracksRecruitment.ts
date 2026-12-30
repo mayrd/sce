@@ -237,6 +237,8 @@ export function orderBarracksRecruit(
       { x: Math.floor(settler.x), y: Math.floor(settler.y) },
       { x: barracks.x, y: barracks.y },
       settler.kind,
+      false,
+      settler.ownerId > 0 ? settler.ownerId : undefined,
     );
     if (path) {
       settler.recruitBarracksIndex = barracks.index;
@@ -315,6 +317,8 @@ export function tickBarracksRecruitment(
           { x: Math.floor(u.x), y: Math.floor(u.y) },
           { x: barracks.x, y: barracks.y },
           u.kind,
+          false,
+          u.ownerId > 0 ? u.ownerId : undefined,
         );
         if (path) {
           u.moveAlong(Pathfinder.trimStart(path, u.x, u.y, map));

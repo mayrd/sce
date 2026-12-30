@@ -5,10 +5,10 @@
  * Fully migrated from engine/src/units.rs
  */
 
-import { Unit, isCombatImmuneSpecialist } from './Unit';
+import { BASE_UNIT_TILES_PER_TICK, Unit, isCombatImmuneSpecialist } from './Unit';
 import { Terrain, UnitKind, UnitState, UnitStance } from './types';
 import { Map as GameMap } from './Map';
-import { Pathfinder, Path } from './Pathfinder';
+import { Pathfinder, Path, isTerritoryBoundUnit } from './Pathfinder';
 import { computeSoldierHitDamage } from './SoldierRanks';
 import { findBuildingPerimeterTiles, getBuildingSiegeRange } from './BuildingSiege';
 
@@ -93,24 +93,46 @@ export class UnitManager {
 
   // ── Commands ─────────────────────────────────────────────────────
 
-  private resolveUnitStartTile(map: GameMap, unit: Unit): { x: number; y: number } {
+  private resolveUnitStartTile(
+    map: GameMap,
+    unit: Unit,
+    requiredTerritory?: number,
+  ): { x: number; y: number } {
     const rx = Math.round(unit.x);
     const ry = Math.round(unit.y);
-    if (Pathfinder.isPassableFor(map, rx, ry, unit.kind) || map.isBlockedByBuilding(rx, ry)) {
+    if (
+      Pathfinder.isPassableFor(map, rx, ry, unit.kind, false, requiredTerritory) ||
+      (map.isBlockedByBuilding(rx, ry) &&
+        (requiredTerritory === undefined || map.get(rx, ry)?.territory === requiredTerritory))
+    ) {
       return { x: rx, y: ry };
     }
     return { x: Math.floor(unit.x), y: Math.floor(unit.y) };
+  }
+
+  private getTerritoryOwnerForUnit(unit: Unit): number | undefined {
+    return !unit.isRetreatingHome && isTerritoryBoundUnit(unit.kind) && unit.ownerId > 0
+      ? unit.ownerId
+      : undefined;
   }
 
   moveUnitTo(unitId: number, x: number, y: number, map: GameMap): boolean {
     const unit = this.getUnit(unitId);
     if (!unit || !unit.isAlive()) return false;
 
+    const territoryOwner = this.getTerritoryOwnerForUnit(unit);
+    const requiredTerritory =
+      territoryOwner !== undefined &&
+      Pathfinder.hasTerritoryForOwner(map, territoryOwner, { x: unit.x, y: unit.y }, { x, y })
+        ? territoryOwner
+        : undefined;
     const path = Pathfinder.findPathForUnit(
       map,
-      this.resolveUnitStartTile(map, unit),
+      this.resolveUnitStartTile(map, unit, requiredTerritory),
       { x, y },
       unit.kind,
+      false,
+      territoryOwner,
     );
     if (!path) return false;
 
@@ -445,7 +467,7 @@ export class UnitManager {
         // Handle movement (boosted +25% on Stone Roads, +10% on worn footpaths; garrisoned units hold post)
         // Carry leftover step budget smoothly across corners so settlers glide without tile-boundary micro-stutters.
         const roadMult = speedMultiplierAt ? speedMultiplierAt(unit.x, unit.y) : 1.0;
-        let remaining = unit.getSpeed() * 0.1 * roadMult;
+        let remaining = unit.getSpeed() * BASE_UNIT_TILES_PER_TICK * roadMult;
         let tiles = unit.path.getTiles();
         let consumed = false;
 
@@ -486,8 +508,23 @@ export class UnitManager {
               unit.kind === UnitKind.Geologist ||
               Pathfinder.isMountainTile(map, unit.x, unit.y) ||
               Pathfinder.isMountainTile(map, goal.x, goal.y);
+            const territoryOwner = this.getTerritoryOwnerForUnit(unit);
+            const requiredTerritory =
+              territoryOwner !== undefined &&
+              Pathfinder.hasTerritoryForOwner(map, territoryOwner, { x: unit.x, y: unit.y }, goal)
+                ? territoryOwner
+                : undefined;
             let detourStart = { x: Math.round(unit.x), y: Math.round(unit.y) };
-            if (!Pathfinder.isPassableFor(map, detourStart.x, detourStart.y, unit.kind, allowMountain)) {
+            if (
+              !Pathfinder.isPassableFor(
+                map,
+                detourStart.x,
+                detourStart.y,
+                unit.kind,
+                allowMountain,
+                requiredTerritory,
+              )
+            ) {
               let bestDist = Infinity;
               for (let radius = 1; radius <= 2; radius++) {
                 let foundInRing = false;
@@ -496,7 +533,18 @@ export class UnitManager {
                     if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
                     const nx = detourStart.x + dx;
                     const ny = detourStart.y + dy;
-                    if (!Pathfinder.isPassableFor(map, nx, ny, unit.kind, allowMountain)) continue;
+                    if (
+                      !Pathfinder.isPassableFor(
+                        map,
+                        nx,
+                        ny,
+                        unit.kind,
+                        allowMountain,
+                        requiredTerritory,
+                      )
+                    ) {
+                      continue;
+                    }
                     const d = Math.hypot(nx - unit.x, ny - unit.y);
                     if (d < bestDist) {
                       bestDist = d;
@@ -514,6 +562,7 @@ export class UnitManager {
               goal,
               unit.kind,
               allowMountain,
+              territoryOwner,
             );
             tiles = detour ? Pathfinder.trimStart(detour, unit.x, unit.y, map).getTiles() : [];
             consumed = true;

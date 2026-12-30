@@ -82,6 +82,9 @@ export interface ProjectileEvent {
   toY: number;
   elevated?: boolean;
   isCrit?: boolean;
+  buildingKind?: BuildingType;
+  buildingOwnerId?: number;
+  archerSlot?: number;
 }
 
 export interface EnemyRaidEvent {
