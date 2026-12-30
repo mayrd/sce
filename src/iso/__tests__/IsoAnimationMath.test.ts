@@ -17,6 +17,7 @@ import {
   createUnitMotionTrack,
   getGroundWareSlotOffset,
   getGuardTowerRoofArcherSlot,
+  resolveCropSpriteKey,
   resolveGroundWareRenderTile,
   resolveSettlerRole,
   resolveRankedUnitRole,
@@ -1630,5 +1631,27 @@ describe('IsoAnimationMath', () => {
     });
     expect(fireBack.backFacing).toBe(true);
     expect(fireBack.facingFlip).toBe(true);
+  });
+
+  test('resolveCropSpriteKey maps wheat and vine stages 0..3 and all 8 frames exist at 136x96 in nature_atlas.json', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    expect(resolveCropSpriteKey('wheat', 0)).toBe('wheat_0');
+    expect(resolveCropSpriteKey('wheat', 3)).toBe('wheat_3');
+    expect(resolveCropSpriteKey('vine', 0)).toBe('vine_0');
+    expect(resolveCropSpriteKey('vine', 2)).toBe('vine_2');
+    expect(resolveCropSpriteKey('vine', 3)).toBe('vine_3');
+
+    const natureAtlasPath = path.resolve(__dirname, '../../../assets/sprites/nature_atlas.json');
+    const natureMeta = JSON.parse(fs.readFileSync(natureAtlasPath, 'utf8'));
+    for (const prefix of ['wheat', 'vine'] as const) {
+      for (let st = 0; st <= 3; st++) {
+        const key = `${prefix}_${st}`;
+        expect(natureMeta.frames[key]).toBeDefined();
+        expect(natureMeta.frames[key].sourceSize).toEqual({ w: 136, h: 96 });
+        expect(natureMeta.frames[key].frame.w).toBe(136);
+        expect(natureMeta.frames[key].frame.h).toBe(96);
+      }
+    }
   });
 });

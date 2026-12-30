@@ -529,7 +529,7 @@ export class BuildingAnimRenderer {
         resetPooledSprite(lblSp);
         lblSp.anchor.set(0.5, 0.5);
         lblSp.position.set(pos.x, anchors.labelY);
-        lblSp.scale.set(0.5);
+        lblSp.scale.set(1);
       }
     }
   }

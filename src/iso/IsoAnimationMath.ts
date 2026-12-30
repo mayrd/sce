@@ -1126,7 +1126,7 @@ export function computeBuildingIndicatorAnchors(
   const badgeY = baseY + Math.min(-26, roofRidgeY * 0.62);
   return {
     badgeY,
-    labelY: badgeY + 18,
+    labelY: badgeY + 15,
     progressBarY: baseY + Math.min(-44, roofRidgeY - 5),
   };
 }
@@ -1203,6 +1203,12 @@ export function resolveVeinSignSpriteKey(
   if (resource === ResourceType.IronOre) return 'sign_iron';
   if (resource === ResourceType.Sulfur) return 'sign_sulfur';
   return 'sign_coal';
+}
+
+/** Resolve the nature_atlas crop sprite key for dynamic wheat and grapevine growth stages (0..3). */
+export function resolveCropSpriteKey(kind: 'wheat' | 'vine', stage: 0 | 1 | 2 | 3): string {
+  const clamped = Math.max(0, Math.min(3, Math.floor(stage)));
+  return kind === 'vine' ? `vine_${clamped}` : `wheat_${clamped}`;
 }
 
 export const ROOF_ARCHER_SCALE = UNIT_WORLD_SCALE * 0.72;
