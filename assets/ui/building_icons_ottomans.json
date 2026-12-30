@@ -4,7 +4,7 @@
   "image": "building_icons_ottomans.webp",
   "grid": {
     "cols": 8,
-    "rows": 5,
+    "rows": 6,
     "tileSize": 96
   },
   "icons": {
@@ -317,6 +317,22 @@
       "row": 4,
       "x": 576,
       "y": 384,
+      "w": 96,
+      "h": 96
+    },
+    "small_temple": {
+      "col": 7,
+      "row": 4,
+      "x": 672,
+      "y": 384,
+      "w": 96,
+      "h": 96
+    },
+    "large_temple": {
+      "col": 0,
+      "row": 5,
+      "x": 0,
+      "y": 480,
       "w": 96,
       "h": 96
     }

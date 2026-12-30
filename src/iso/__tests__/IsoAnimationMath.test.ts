@@ -774,7 +774,8 @@ describe('IsoAnimationMath', () => {
     for (const k of expectedIdleProps) {
       expect(commonAtlas.frames[k]).toBeDefined();
     }
-    expect(Object.keys(commonAtlas.frames).length).toBe(49);
+    expect(commonAtlas.frames.ware_offering).toBeDefined();
+    expect(Object.keys(commonAtlas.frames).length).toBe(50);
 
     expect(WALK_FRAME_COUNT).toBe(12);
     for (const [role] of Object.entries(SETTLER_ROLE_SPECS)) {
@@ -1653,5 +1654,15 @@ describe('IsoAnimationMath', () => {
         expect(natureMeta.frames[key].frame.h).toBe(96);
       }
     }
+  });
+
+  test('ware_offering frame exists in units_common_atlas.json', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const atlasPath = path.resolve(__dirname, '../../../assets/sprites/units_common_atlas.json');
+    const meta = JSON.parse(fs.readFileSync(atlasPath, 'utf8'));
+    expect(meta.frames.ware_offering).toBeDefined();
+    expect(meta.frames.ware_offering.frame.w).toBe(36);
+    expect(meta.frames.ware_offering.frame.h).toBe(36);
   });
 });

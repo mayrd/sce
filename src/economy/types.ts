@@ -33,10 +33,11 @@ export enum ResourceType {
   Tequila = 22,
   Grapes = 23,
   GoldOre = 24,
+  Offering = 25,
 }
-export const RESOURCE_COUNT = 29; // max discriminant + 1 (24 active + 5 gaps)
+export const RESOURCE_COUNT = 29; // max discriminant + 1 (25 active + 4 gaps)
 
-/** All 24 valid resource types in logical economy display order. */
+/** All 25 valid resource types in logical economy display order. */
 export const ALL_RESOURCES: readonly ResourceType[] = [
   ResourceType.Wood,
   ResourceType.Planks,
@@ -60,6 +61,7 @@ export const ALL_RESOURCES: readonly ResourceType[] = [
   ResourceType.Wine,
   ResourceType.Agave,
   ResourceType.Tequila,
+  ResourceType.Offering,
   ResourceType.Tools,
   ResourceType.Weapons,
 ] as const;
@@ -247,6 +249,7 @@ export function resourceName(r: ResourceType | number): string {
     10: "Honey", 11: "Planks", 12: "Tools", 13: "Weapons", 14: "Bread",
     15: "Flour", 16: "Iron Ingots", 17: "Mead", 18: "Wine", 19: "Livestock",
     20: "Beer", 21: "Agave", 22: "Tequila", 23: "Grapes", 24: "Gold Ore",
+    25: "Offering",
   };
   const disc = typeof r === 'number' ? r : (r as number);
   return names[disc] || `Resource#${disc}`;
@@ -438,7 +441,14 @@ export function buildingInputs(kind: BuildingType): ProdIO[] {
         { resource: ResourceType.Grain, amount: 1 }, { resource: ResourceType.Water, amount: 1 },
       ];
     // ── Divine & Special ──
-    case BuildingType.SmallTemple: return [{ resource: ResourceType.Wine, amount: 1 }];
+    case BuildingType.SmallTemple: return [
+      { resource: ResourceType.Wine, amount: 1 },
+      { resource: ResourceType.Livestock, amount: 1 },
+      { resource: ResourceType.Gold, amount: 1 },
+    ];
+    case BuildingType.LargeTemple: return [
+      { resource: ResourceType.Offering, amount: 1 },
+    ];
     case BuildingType.PowderMill: return [
       { resource: ResourceType.Sulfur, amount: 1 }, { resource: ResourceType.Coal, amount: 1 },
     ];
@@ -478,12 +488,14 @@ export function buildingOutputs(kind: BuildingType): ProdIO[] {
     case BuildingType.Smelter: return [{ resource: ResourceType.IronIngots, amount: 1 }];
     case BuildingType.SiegeWorkshop: return [{ resource: ResourceType.Weapons, amount: 1 }];
     case BuildingType.Shipyard: return [{ resource: ResourceType.Weapons, amount: 1 }]; // Ships simplified to weapons for now
-    // ── Divine & Special (Mana-producing temples) ──
+    // ── Divine & Special (Offering -> Courage chain) ──
+    case BuildingType.SmallTemple:
+      return [{ resource: ResourceType.Offering, amount: 1 }];
+    case BuildingType.LargeTemple:
+      return [];
     case BuildingType.TempleOfBacchus:
     case BuildingType.TempleOfChac:
-    case BuildingType.SmallTemple:
-    case BuildingType.LargeTemple:
-      return [{ resource: ResourceType.Wine, amount: 1 }]; // Mana simplified to wine
+      return [{ resource: ResourceType.Wine, amount: 1 }]; // Legacy unique temples
     case BuildingType.MushroomFarm: return [{ resource: ResourceType.Grain, amount: 2 }]; // Mushrooms
     case BuildingType.DemonGate: return [{ resource: ResourceType.Weapons, amount: 1 }];
     // ── Mining ──
@@ -524,7 +536,7 @@ export function buildingOutputs(kind: BuildingType): ProdIO[] {
 }
 
 // ── Building Metadata ──────────────────────────────────────────────
-/** Ticks between production cycles (at 10 TPS) */
+/** Ticks between production cycles (at 2.5 Hz BASE_TICK_INTERVAL = 0.4s/tick; 150 = 60s) */
 export function productionInterval(kind: BuildingType): number {
   switch (kind) {
     case BuildingType.Sawmill: return 20;
@@ -597,8 +609,8 @@ export function productionInterval(kind: BuildingType): number {
     case BuildingType.SmallResidence: return 12;
     case BuildingType.MediumResidence: return 15;
     case BuildingType.LargeResidence: return 20;
-    case BuildingType.SmallTemple: return 20;
-    case BuildingType.LargeTemple: return 30;
+    case BuildingType.SmallTemple: return 25;
+    case BuildingType.LargeTemple: return 150;
     case BuildingType.Apiary: return 25;
     case BuildingType.MeadMaker: return 35;
     case BuildingType.Brewery: return 22;

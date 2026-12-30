@@ -177,14 +177,19 @@ export const PRODUCTION_CHAINS: readonly ProductionChainDef[] = [
   },
   {
     id: 'divine_romans',
-    title: 'Roman Wine Medicine',
-    icon: '🍷',
-    accent: '#ce93d8',
+    title: 'Roman Offering & Courage',
+    icon: '🏛️',
+    accent: '#f4c442',
     nation: 'romans',
     steps: [
       { building: BuildingType.Vineyard, inputs: [], outputs: [ResourceType.Grapes] },
       { building: BuildingType.Winery, inputs: [ResourceType.Grapes], outputs: [ResourceType.Wine] },
-      { building: BuildingType.GuardTower, inputs: [ResourceType.Wine], outputs: [] },
+      {
+        building: BuildingType.SmallTemple,
+        inputs: [ResourceType.Wine, ResourceType.Livestock, ResourceType.Gold],
+        outputs: [ResourceType.Offering],
+      },
+      { building: BuildingType.LargeTemple, inputs: [ResourceType.Offering], outputs: [] },
     ],
   },
   {
@@ -289,6 +294,7 @@ function resourceColorHex(r: ResourceType): string {
       return '#9e9e9e';
     case ResourceType.GoldOre:
     case ResourceType.Gold:
+    case ResourceType.Offering:
       return '#ffd54f';
     case ResourceType.Water:
       return '#4fc3f7';

@@ -44,6 +44,7 @@ const GRAND_BUILDINGS = new Set<BuildingType>([
   BuildingType.Castle,
   BuildingType.Fortress,
   BuildingType.DarkFortress,
+  BuildingType.LargeTemple,
 ]);
 
 const MEDIUM_BUILDINGS = new Set<BuildingType>([
@@ -76,7 +77,7 @@ const MEDIUM_BUILDINGS = new Set<BuildingType>([
   BuildingType.Waterworks,
   BuildingType.AgaveFarm,
   BuildingType.Distillery,
-  BuildingType.LargeTemple,
+  BuildingType.SmallTemple,
   BuildingType.DarkTemple,
 ]);
 

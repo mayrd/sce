@@ -96,7 +96,7 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
             const status = state.buildingStatusCounts[opt.kind];
             const built = status?.built ?? 0;
             const constructing = status?.constructing ?? 0;
-            const name = tBuildingName(opt.kind, locale);
+            const name = tBuildingName(opt.kind, locale, state.nation);
             const countLabel =
               constructing > 0
                 ? t('m.build.countBuiltAndBuilding', { built, building: constructing })

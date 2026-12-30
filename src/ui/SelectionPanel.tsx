@@ -266,6 +266,13 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                 )}
               </div>
             )}
+            {b.kind === BuildingType.LargeTemple && (
+              <div class="m-vein-hint" data-testid="large-temple-courage-hint">
+                {state.army.courage >= state.army.courageMax
+                  ? t('m.temple.courageMaxed')
+                  : t('m.temple.courageYield', { pts: 10, sec: 60 })}
+              </div>
+            )}
           </div>
         )}
 

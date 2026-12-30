@@ -193,6 +193,8 @@ const C1_STAGES: CampaignStageDefinition[] = [
       BuildingType.MeadMaker,
       BuildingType.AgaveFarm,
       BuildingType.Distillery,
+      BuildingType.SmallTemple,
+      BuildingType.LargeTemple,
     ],
     unlocksDecorations: true,
   },

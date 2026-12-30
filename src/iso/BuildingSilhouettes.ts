@@ -212,12 +212,30 @@ const DECOR_GRAND_SILHOUETTE: BuildingSilhouette = {
   bands: [[-38, 38], [-36, 36], [-34, 34], [-34, 34], [-35, 35], [-34, 34], [-28, 28], [-14, 14]],
 };
 
+const SMALL_TEMPLE_SILHOUETTE: BuildingSilhouette = {
+  frameW: 120,
+  frameH: 114,
+  contentTop: 24,
+  contentBottom: 109,
+  bands: [[-48, 48], [-46, 46], [-42, 42], [-40, 40], [-38, 38], [-34, 34], [-24, 24], [-12, 12]],
+};
+
+const LARGE_TEMPLE_SILHOUETTE: BuildingSilhouette = {
+  frameW: 148,
+  frameH: 140,
+  contentTop: 40,
+  contentBottom: 132,
+  bands: [[-64, 64], [-60, 60], [-56, 56], [-52, 52], [-48, 48], [-44, 44], [-34, 34], [-18, 18]],
+};
+
 export function getBuildingSilhouette(key: string): BuildingSilhouette {
   const exact = BUILDING_SILHOUETTES[key];
   if (exact) return exact;
   if (key.endsWith('_decor_small')) return DECOR_SMALL_SILHOUETTE;
   if (key.endsWith('_decor_medium')) return DECOR_MEDIUM_SILHOUETTE;
   if (key.endsWith('_decor_grand')) return DECOR_GRAND_SILHOUETTE;
+  if (key.endsWith('_small_temple')) return SMALL_TEMPLE_SILHOUETTE;
+  if (key.endsWith('_large_temple')) return LARGE_TEMPLE_SILHOUETTE;
   return DEFAULT_SILHOUETTE;
 }
 
@@ -583,6 +601,10 @@ export function buildingSpriteSuffix(kind: BuildingType): string {
       return 'decor_medium';
     case BuildingType.DecorGrand:
       return 'decor_grand';
+    case BuildingType.SmallTemple:
+      return 'small_temple';
+    case BuildingType.LargeTemple:
+      return 'large_temple';
     default:
       return 'residence_s';
   }
@@ -595,6 +617,8 @@ export function buildingSpriteKey(
 ): string {
   if (kind === BuildingType.Vineyard) return 'romans_vineyard';
   if (kind === BuildingType.Winery) return 'romans_winery';
+  if (kind === BuildingType.SmallTemple) return 'romans_small_temple';
+  if (kind === BuildingType.LargeTemple) return 'romans_large_temple';
   if (kind === BuildingType.Apiary) return 'vikings_apiary';
   if (kind === BuildingType.AgaveFarm) return 'incas_agave';
   return `${nation}_${buildingSpriteSuffix(kind)}`;

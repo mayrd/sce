@@ -434,6 +434,8 @@ def _gen_scale_diorama(manifest, v4_b_tex, v4_u_tex, v4_t_tex) -> None:
         ("romans_waterworks", 8, 12),
         ("romans_mine", 11, 12),
         ("romans_decor_grand", 6, 6),
+        ("romans_small_temple", 5, 15),
+        ("romans_large_temple", 10, 15),
         ("romans_farm", 2, 13),
         ("romans_forester", 1, 15),
         ("romans_stonecutter", 13, 4),

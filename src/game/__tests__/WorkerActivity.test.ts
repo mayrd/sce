@@ -527,7 +527,7 @@ describe('Settlers-IV WorkerActivity woodcutter & workshop loops', () => {
     ];
 
     for (const n of nations) {
-      expect(Object.keys(BUILDING_DOOR_ANCHORS[n])).toHaveLength(18);
+      expect(Object.keys(BUILDING_DOOR_ANCHORS[n])).toHaveLength(20);
     }
 
     for (const nation of nations) {

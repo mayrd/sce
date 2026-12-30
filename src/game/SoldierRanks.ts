@@ -9,6 +9,13 @@
 import type { PlayableNation } from '../app/AssetManifest';
 import { BuildingType, ResourceType } from '../economy/types';
 import type { Economy } from './Economy';
+import {
+  COURAGE_FALLBACK_CRIT_MULTIPLIER,
+  MAX_CRIT_CHANCE,
+  getCourageAttackMultiplier,
+  getCourageCritBonus,
+  getCourageDefenseMultiplier,
+} from './TempleCourage';
 import { getMedicineResourceForNation } from './TowerMedicine';
 import type { Unit } from './Unit';
 import type { UnitManager } from './UnitManager';
@@ -251,19 +258,33 @@ export function computeDeterministicRoll(seed: number): number {
   return x / 4294967296;
 }
 
-/** Compute effective hit damage applying attacker crit, morale aura, and defender armor reduction. */
+/** Compute effective hit damage applying attacker crit, morale aura, Courage (Mut), and defender armor/Courage. */
 export function computeSoldierHitDamage(
   attacker: Unit,
   defender: Unit,
   rollSeed: number,
   moraleMult = 1.0,
+  attackerCourage = 0,
+  defenderCourage = 0,
 ): { damage: number; isCrit: boolean } {
-  const baseDmg = attacker.getAttackDamage() * moraleMult;
-  const critChance = attacker.getCritChance();
+  const baseDmg =
+    attacker.getAttackDamage() * moraleMult * getCourageAttackMultiplier(attackerCourage);
+  const critChance = Math.min(
+    MAX_CRIT_CHANCE,
+    attacker.getCritChance() + getCourageCritBonus(attackerCourage),
+  );
   const isCrit = critChance > 0 && computeDeterministicRoll(rollSeed) < critChance;
-  const rawDmg = isCrit ? baseDmg * attacker.getCritMultiplier() : baseDmg;
+  const critMult =
+    attacker.getCritMultiplier() > 1
+      ? attacker.getCritMultiplier()
+      : COURAGE_FALLBACK_CRIT_MULTIPLIER;
+  const rawDmg = isCrit ? baseDmg * critMult : baseDmg;
   const armor = defender.getArmorReduction();
-  const finalDmg = Math.max(1, Math.round(rawDmg * (1 - armor)));
+  const afterArmor = rawDmg * (1 - armor);
+  const finalDmg = Math.max(
+    1,
+    Math.round(afterArmor * getCourageDefenseMultiplier(defenderCourage)),
+  );
   return { damage: finalDmg, isCrit };
 }
 

@@ -130,12 +130,18 @@ def fmt_val(v: Any) -> str:
     return json.dumps(v)
 
 
+V4_ONLY_FRAMES: Dict[str, tuple[float, float]] = {
+    "romans_small_temple": (120.0, 114.0),
+    "romans_large_temple": (148.0, 140.0),
+}
+
+
 def main() -> None:
     specs: Dict[str, Dict[str, Any]] = json.loads(SPEC_JSON.read_text(encoding="utf-8"))
     sil_frames = load_silhouette_keys_and_frames()
 
     missing = sorted(set(sil_frames.keys()) - set(specs.keys()))
-    extra = sorted(set(specs.keys()) - set(sil_frames.keys()))
+    extra = sorted(set(specs.keys()) - set(sil_frames.keys()) - set(V4_ONLY_FRAMES.keys()))
     if missing:
         raise SystemExit(f"Missing building_anim_specs.json entries: {missing}")
     if extra:
@@ -143,6 +149,10 @@ def main() -> None:
 
     errors: list[str] = []
     for k, (fw, fh) in sil_frames.items():
+        errors.extend(validate_spec(k, specs[k], fw, fh))
+    v4_extra_keys = [k for k in V4_ONLY_FRAMES if k in specs]
+    for k in v4_extra_keys:
+        fw, fh = V4_ONLY_FRAMES[k]
         errors.extend(validate_spec(k, specs[k], fw, fh))
     if errors:
         raise SystemExit("Validation errors:\n  " + "\n  ".join(errors))
@@ -302,15 +312,24 @@ def main() -> None:
     lines.extend([
         "};",
         "",
+        "export const V4_EXTRA_ANIM_SPECS: Readonly<Record<string, BuildingAnimSpec>> = {",
+    ])
+    for key in v4_extra_keys:
+        lines.append(f"  {key}: {fmt_val(specs[key])},")
+
+    lines.extend([
+        "};",
+        "",
         "export function getBuildingAnimSpec(",
         "  kind: BuildingType,",
         "  nation: SpriteBuildingNation,",
         "): BuildingAnimSpec {",
-        "  return BUILDING_ANIM_SPECS[buildingSpriteKey(kind, nation)] ?? DEFAULT_ANIM_SPEC;",
+        "  const key = buildingSpriteKey(kind, nation);",
+        "  return BUILDING_ANIM_SPECS[key] ?? V4_EXTRA_ANIM_SPECS[key] ?? DEFAULT_ANIM_SPEC;",
         "}",
         "",
         "export function getBuildingAnimSpecByKey(key: string): BuildingAnimSpec {",
-        "  return BUILDING_ANIM_SPECS[key] ?? DEFAULT_ANIM_SPEC;",
+        "  return BUILDING_ANIM_SPECS[key] ?? V4_EXTRA_ANIM_SPECS[key] ?? DEFAULT_ANIM_SPEC;",
         "}",
         "",
         "export function buildingHasChimney(",

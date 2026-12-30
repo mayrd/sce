@@ -2,7 +2,7 @@
   "version": "1.0.0",
   "grid": {
     "cols": 8,
-    "rows": 5,
+    "rows": 6,
     "tileSize": 96
   },
   "factions": {
@@ -100,7 +100,9 @@
     { "id": "healer", "category": "military", "fallbackShape": "mortar", "fallbackColors": ["#a8a49c", "#5ea84c"] },
     { "id": "decor_small", "category": "decor", "fallbackShape": "pillar", "fallbackColors": ["#e6dfd0", "#d4a844"] },
     { "id": "decor_medium", "category": "decor", "fallbackShape": "obelisk", "fallbackColors": ["#d8b674", "#f4ca44"] },
-    { "id": "decor_grand", "category": "decor", "fallbackShape": "arch", "fallbackColors": ["#e6dfd0", "#d8a844"] }
+    { "id": "decor_grand", "category": "decor", "fallbackShape": "arch", "fallbackColors": ["#e6dfd0", "#d8a844"] },
+    { "id": "small_temple", "category": "military", "fallbackShape": "goblet", "fallbackColors": ["#f4c442", "#c84b31"] },
+    { "id": "large_temple", "category": "military", "fallbackShape": "temple", "fallbackColors": ["#efe8d8", "#f4c442"] }
   ],
   "buildingTypeMap": {
     "Woodcutter": "woodcutter",
@@ -150,7 +152,9 @@
     "Brewery": "winery",
     "DecorSmall": "decor_small",
     "DecorMedium": "decor_medium",
-    "DecorGrand": "decor_grand"
+    "DecorGrand": "decor_grand",
+    "SmallTemple": "small_temple",
+    "LargeTemple": "large_temple"
   },
   "factionBuildingTypeOverrides": {
     "vikings": { "Brewery": "mead_maker" },
@@ -187,7 +191,9 @@
     "agave": "agave_farm",
     "decor_small": "decor_small",
     "decor_medium": "decor_medium",
-    "decor_grand": "decor_grand"
+    "decor_grand": "decor_grand",
+    "small_temple": "small_temple",
+    "large_temple": "large_temple"
   },
   "factionSpriteOverrides": {
     "vikings": { "ranch": "pig_ranch", "brewery": "mead_maker" },

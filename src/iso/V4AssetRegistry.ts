@@ -42,12 +42,14 @@ export const V4_MIGRATED_BUILDINGS: ReadonlySet<string> = new Set([
   "romans_forester",
   "romans_fortress",
   "romans_healer",
+  "romans_large_temple",
   "romans_mill",
   "romans_mine",
   "romans_ranch",
   "romans_residence_m",
   "romans_residence_s",
   "romans_sawmill",
+  "romans_small_temple",
   "romans_smelter",
   "romans_stonecutter",
   "romans_storage",
@@ -333,6 +335,14 @@ export const V4_BUILDING_DOORS: Readonly<Record<string, { x: number; y: number; 
     "h": 12.2,
     "style": "door"
   },
+  "romans_large_temple": {
+    "x": -10.18,
+    "y": -0.79,
+    "side": "sw",
+    "w": 11.6,
+    "h": 16.6,
+    "style": "door"
+  },
   "romans_mill": {
     "x": 12.94,
     "y": 1.37,
@@ -376,6 +386,14 @@ export const V4_BUILDING_DOORS: Readonly<Record<string, { x: number; y: number; 
   "romans_sawmill": {
     "x": -21.62,
     "y": -2.45,
+    "side": "sw",
+    "w": 8.2,
+    "h": 12.9,
+    "style": "door"
+  },
+  "romans_small_temple": {
+    "x": -4.42,
+    "y": -3.47,
     "side": "sw",
     "w": 8.2,
     "h": 12.9,

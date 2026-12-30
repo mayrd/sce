@@ -425,6 +425,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('build-btn-72')).toHaveCount(0); // Healer replaced by medicine chain
     await expect(page.getByTestId('build-btn-27')).toBeVisible(); // Apiary (Vikings)
     await expect(page.getByTestId('build-btn-28')).toBeVisible(); // MeadMaker (Vikings)
+    await expect(page.getByTestId('build-btn-85')).toHaveCount(0); // Roman SmallTemple only
+    await expect(page.getByTestId('build-btn-86')).toHaveCount(0); // Roman LargeTemple only
 
     await page.getByTestId('build-subtab-decor').click();
     await expect(page.getByTestId('decor-count-small')).toHaveText('0');
@@ -1708,6 +1710,23 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('btn-focus-barracks')).toHaveCount(0);
     await expect(page.getByTestId('army-drawer')).not.toContainText('Train Sword');
     await expect(page.getByTestId('army-drawer')).not.toContainText('Train Archer');
+    await expect(page.getByTestId('army-courage-card')).toBeVisible();
+    await expect(page.getByTestId('army-courage-score')).toHaveText('0/100');
+    await expect(page.getByTestId('army-courage-bonuses')).toContainText('+0%');
+    await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          syncStore: () => void;
+          loop: { economy: { grantCourageFromOffering: (ownerId: number, count: number) => number } };
+        };
+      }).s4wnSession;
+      if (!s) throw new Error('Missing window.s4wnSession');
+      s.loop.economy.grantCourageFromOffering(1, 5);
+      s.syncStore();
+    });
+    await expect(page.getByTestId('army-courage-score')).toHaveText('50/100');
+    await expect(page.getByTestId('army-courage-bonuses')).toContainText('+20%');
+    await expect(page.getByTestId('army-courage-bonuses')).toContainText('+15%');
 
     // Verify invalid building index recruitment is rejected, clear Castle Weapons to test 0 -> 2 -> 1 flow
     const recruitBaseline = await page.evaluate(() => {
@@ -2126,6 +2145,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('build-subtab-military').click();
     await expect(page.getByTestId('build-btn-80')).toContainText('Weinbauer');
     await expect(page.getByTestId('build-btn-89')).toContainText('Winzer');
+    await expect(page.getByTestId('build-btn-85')).toContainText('Opferschrein');
+    await expect(page.getByTestId('build-btn-86')).toContainText('Pantheon');
 
     // Emit a structured settlement alert and verify German alert pill & MapDrawer translation
     await page.evaluate(() => {

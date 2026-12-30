@@ -38,6 +38,9 @@ export function getGoodsDistributionPairs(nation?: PlayableNation): GoodsDistrib
   if (nation === 'incas') {
     pairs.push({ resource: ResourceType.Water, building: BuildingType.Distillery });
   }
+  if (nation === 'romans') {
+    pairs.push({ resource: ResourceType.Livestock, building: BuildingType.SmallTemple });
+  }
   return pairs;
 }
 
@@ -63,6 +66,10 @@ const DEFAULT_RULES: DistributionRule[] = [
   { resource: ResourceType.Flour, building: BuildingType.Bakery, label: 'Flour → Bakery', priority: 4 },
   { resource: ResourceType.Grapes, building: BuildingType.Winery, label: 'Grapes → Winery', priority: 3 },
   { resource: ResourceType.Livestock, building: BuildingType.Butcher, label: 'Livestock → Butcher', priority: 4 },
+  { resource: ResourceType.Livestock, building: BuildingType.SmallTemple, label: 'Livestock → Small Temple', priority: 3 },
+  { resource: ResourceType.Gold, building: BuildingType.SmallTemple, label: 'Gold → Small Temple', priority: 3 },
+  { resource: ResourceType.Wine, building: BuildingType.SmallTemple, label: 'Wine → Small Temple', priority: 3 },
+  { resource: ResourceType.Offering, building: BuildingType.LargeTemple, label: 'Offering → Large Temple', priority: 4 },
 ];
 
 export interface TargetQuantityRule {
@@ -83,6 +90,7 @@ const DEFAULT_TARGET_RESOURCES: ResourceType[] = [
   ResourceType.Grapes,
   ResourceType.Wine,
   ResourceType.Tequila,
+  ResourceType.Offering,
 ];
 
 export interface SerializedDistributionState {

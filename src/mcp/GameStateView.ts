@@ -36,6 +36,11 @@ import {
 import { type SeatPlayerId, evaluateCouchMatchOutcome } from '../game/CouchMatchSetup';
 import type { GameLoop } from '../game/GameLoop';
 import { Pathfinder } from '../game/Pathfinder';
+import {
+  MAX_COURAGE_SCORE,
+  getCourageAttackBonusPct,
+  getCourageDefenseBonusPct,
+} from '../game/TempleCourage';
 import { Terrain, UnitKind, UnitState } from '../game/types';
 
 function normKey(raw: string): string {
@@ -88,6 +93,11 @@ const BUILDING_ALIASES: Record<string, BuildingType> = {
   romanobelisk: BuildingType.DecorMedium,
   obelisk: BuildingType.DecorMedium,
   triumphalarch: BuildingType.DecorGrand,
+  smalltemple: BuildingType.SmallTemple,
+  votiveshrine: BuildingType.SmallTemple,
+  opferschrein: BuildingType.SmallTemple,
+  largetemple: BuildingType.LargeTemple,
+  pantheon: BuildingType.LargeTemple,
 };
 
 const BUILDING_MAP: Map<string, BuildingType> = (() => {
@@ -122,6 +132,8 @@ const RESOURCE_ALIASES: Record<string, ResourceType> = {
   swords: ResourceType.Weapons,
   wheat: ResourceType.Grain,
   grape: ResourceType.Grapes,
+  opfergabe: ResourceType.Offering,
+  offerings: ResourceType.Offering,
 };
 
 const RESOURCE_MAP: Map<string, ResourceType> = (() => {
@@ -309,6 +321,7 @@ export function buildGameSummary(
         computeOutputPileCount(loop, b.outputBuffer),
         8,
         toolStock,
+        loop.economy.getBuildingInputsForOwner(b.kind, b.ownerId),
       );
       if (status !== 'working' && status !== 'building') {
         stalled.push({ index: b.index, kind: name, x: b.x, y: b.y, status });
@@ -353,6 +366,7 @@ export function buildGameSummary(
       y: a.y,
     }));
 
+  const courageScore = loop.economy.getCourage(playerId);
   const out: Record<string, unknown> = {
     ...(meta?.gameId ? { gameId: meta.gameId } : {}),
     ...(meta?.mode ? { mode: meta.mode } : {}),
@@ -372,6 +386,13 @@ export function buildGameSummary(
       swordsmen,
       bowmen,
       specialists,
+    },
+    courage: {
+      score: courageScore,
+      max: MAX_COURAGE_SCORE,
+      attackBonusPct: getCourageAttackBonusPct(courageScore),
+      defenseBonusPct: getCourageDefenseBonusPct(courageScore),
+      offeringsConverted: loop.economy.getOfferingsConverted(playerId),
     },
     buildings: {
       total: loop.economy.buildings.filter((b) => b.ownerId === playerId && b.hp > 0).length,
@@ -436,7 +457,13 @@ export function listBuildingsView(
 
     const status =
       b.ownerId === playerId
-        ? evaluateBuildingStatus(b, computeOutputPileCount(loop, b.outputBuffer), 8, toolStock)
+        ? evaluateBuildingStatus(
+            b,
+            computeOutputPileCount(loop, b.outputBuffer),
+            8,
+            toolStock,
+            loop.economy.getBuildingInputsForOwner(b.kind, b.ownerId),
+          )
         : b.constructionProgress < 1.0
           ? 'building'
           : 'working';

@@ -62,6 +62,7 @@ const LARGE_CLEARANCE_TYPES = new Set<BuildingType>([
   BuildingType.Castle,
   BuildingType.Fortress,
   BuildingType.DarkFortress,
+  BuildingType.LargeTemple,
   BuildingType.Colosseum,
   BuildingType.Amphitheater,
   BuildingType.Observatory,
@@ -455,6 +456,7 @@ export function evaluateBuildingStatus(
   outputPileCount: number,
   outputLimit = 8,
   availableTools?: number,
+  inputsOverride?: ReadonlyArray<{ resource: ResourceType; amount: number }>,
 ): BuildingHealthStatus {
   if (b.constructionProgress < 1.0) {
     return b.constructionPaused ? 'paused' : 'building';
@@ -485,7 +487,7 @@ export function evaluateBuildingStatus(
     const hasAnyFood = MINE_FOOD_IDS.some((f) => (b.inputBuffer[f as number] ?? 0) >= 1);
     if (!hasAnyFood) return 'no_inputs';
   } else {
-    const ins = buildingInputs(b.kind);
+    const ins = inputsOverride ?? buildingInputs(b.kind);
     if (ins.length > 0) {
       const missingAny = ins.some((inp) => (b.inputBuffer[inp.resource as number] ?? 0) < inp.amount);
       if (missingAny) return 'no_inputs';

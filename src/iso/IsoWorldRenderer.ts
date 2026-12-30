@@ -1120,6 +1120,7 @@ export class IsoWorldRenderer {
               loop.economy.getBuildingOutputTotal(b, flagTile.x, flagTile.y),
               Economy.BUILDING_OUTPUT_LIMIT,
               localTools,
+              loop.economy.getBuildingInputsForOwner(b.kind, b.ownerId),
             )
           : undefined;
         this.buildingAnimRenderer.renderBuilding(

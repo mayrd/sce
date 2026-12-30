@@ -25,6 +25,7 @@ import { Map as GameMap } from './Map';
 import { Terrain, UnitState } from './types';
 import { BuildingType, ResourceType, buildingOutputs, productionInterval, requiresSettler } from '../economy/types';
 import { Pathfinder } from './Pathfinder';
+import { LARGE_TEMPLE_RITUAL_TICKS, MAX_COURAGE_SCORE } from './TempleCourage';
 import {
   getBuildingFootprintRadius,
   isMineBuilding,
@@ -225,6 +226,7 @@ export function isFieldJobBuilding(kind: BuildingType): boolean {
 
 export function isWorkerActivityBuilding(kind: BuildingType): boolean {
   if (isFieldJobBuilding(kind)) return true;
+  if (kind === BuildingType.LargeTemple) return true;
   return requiresSettler(kind) && productionInterval(kind) > 0 && buildingOutputs(kind).length > 0;
 }
 
@@ -246,7 +248,9 @@ export type BuildingDoorSuffix =
   | 'toolsmith'
   | 'weaponsmith'
   | 'residence_s'
-  | 'residence_m';
+  | 'residence_m'
+  | 'small_temple'
+  | 'large_temple';
 
 /** Map a worker/production BuildingType to its sprite suffix in `buildings_atlas.json`. */
 export function buildingDoorSuffix(kind: BuildingType): BuildingDoorSuffix {
@@ -308,6 +312,10 @@ export function buildingDoorSuffix(kind: BuildingType): BuildingDoorSuffix {
     case BuildingType.Weaponsmith:
     case BuildingType.WeaponFoundry:
       return 'weaponsmith';
+    case BuildingType.SmallTemple:
+      return 'small_temple';
+    case BuildingType.LargeTemple:
+      return 'large_temple';
     default:
       return 'mill';
   }
@@ -340,6 +348,8 @@ export const BUILDING_DOOR_ANCHORS: Record<
     weaponsmith: { x: -12.27, y: -0.88, w: 7.5, h: 12.9, side: 'left', style: 'door' },
     residence_s: { x: -10.18, y: 4.47, w: 7.5, h: 12.9, side: 'left', style: 'door' },
     residence_m: { x: -11.37, y: 0.59, w: 7.5, h: 12.9, side: 'left', style: 'door' },
+    small_temple: { x: -10.5, y: 1.5, w: 8, h: 13, side: 'left', style: 'door' },
+    large_temple: { x: -14.0, y: 4.0, w: 10, h: 15, side: 'left', style: 'door' },
   },
   vikings: {
     woodcutter: { x: -19, y: -10, w: 8, h: 12, side: 'left', style: 'door' },
@@ -360,6 +370,8 @@ export const BUILDING_DOOR_ANCHORS: Record<
     weaponsmith: { x: -21, y: -9, w: 8, h: 12, side: 'left', style: 'door' },
     residence_s: { x: -5, y: -2, w: 8, h: 12, side: 'left', style: 'door' },
     residence_m: { x: -16, y: -6, w: 9, h: 13, side: 'left', style: 'door' },
+    small_temple: { x: -10, y: -4, w: 8, h: 13, side: 'left', style: 'door' },
+    large_temple: { x: -14, y: -2, w: 10, h: 15, side: 'left', style: 'door' },
   },
   incas: {
     woodcutter: { x: -18, y: -3, w: 8, h: 12, side: 'left', style: 'door' },
@@ -380,6 +392,8 @@ export const BUILDING_DOOR_ANCHORS: Record<
     weaponsmith: { x: -5, y: -9, w: 8, h: 12, side: 'left', style: 'open' },
     residence_s: { x: -13, y: -4, w: 9, h: 13, side: 'left', style: 'arch' },
     residence_m: { x: -14, y: -10, w: 9, h: 13, side: 'left', style: 'arch' },
+    small_temple: { x: -10, y: -4, w: 8, h: 13, side: 'left', style: 'door' },
+    large_temple: { x: -14, y: -2, w: 10, h: 15, side: 'left', style: 'door' },
   },
   egyptians: {
     woodcutter: { x: -7, y: -5, w: 8, h: 12, side: 'right', style: 'door' },
@@ -400,6 +414,8 @@ export const BUILDING_DOOR_ANCHORS: Record<
     weaponsmith: { x: -12, y: -9, w: 9, h: 13, side: 'left', style: 'arch' },
     residence_s: { x: -15, y: -2, w: 9, h: 13, side: 'left', style: 'arch' },
     residence_m: { x: -14, y: -3, w: 8, h: 13, side: 'left', style: 'arch' },
+    small_temple: { x: -10, y: -4, w: 8, h: 13, side: 'left', style: 'door' },
+    large_temple: { x: -14, y: -2, w: 10, h: 15, side: 'left', style: 'door' },
   },
   ottomans: {
     woodcutter: { x: 13, y: -3, w: 8, h: 12, side: 'right', style: 'door' },
@@ -420,6 +436,8 @@ export const BUILDING_DOOR_ANCHORS: Record<
     weaponsmith: { x: -22, y: -7, w: 9, h: 13, side: 'left', style: 'arch' },
     residence_s: { x: -14, y: -2, w: 9, h: 13, side: 'left', style: 'arch' },
     residence_m: { x: -16, y: -2, w: 9, h: 13, side: 'left', style: 'arch' },
+    small_temple: { x: -10, y: -4, w: 8, h: 13, side: 'left', style: 'arch' },
+    large_temple: { x: -14, y: -2, w: 10, h: 15, side: 'left', style: 'arch' },
   },
   greeks: {
     woodcutter: { x: 4, y: -4, w: 8, h: 12, side: 'right', style: 'door' },
@@ -440,6 +458,8 @@ export const BUILDING_DOOR_ANCHORS: Record<
     weaponsmith: { x: 10, y: -8, w: 9, h: 13, side: 'right', style: 'arch' },
     residence_s: { x: 10, y: -4, w: 8, h: 12, side: 'right', style: 'door' },
     residence_m: { x: -14, y: -4, w: 8, h: 12, side: 'left', style: 'door' },
+    small_temple: { x: -10, y: -4, w: 8, h: 13, side: 'left', style: 'door' },
+    large_temple: { x: -14, y: -2, w: 10, h: 15, side: 'left', style: 'door' },
   },
 };
 
@@ -577,6 +597,30 @@ export function getBuildingWorkLayout(
         tool: 'hammer',
         chipKind: 'grain',
         workTicks: 18,
+        restTicks: 8,
+      };
+    case BuildingType.SmallTemple:
+      return {
+        doorThreshold,
+        doorFront,
+        doorPx,
+        inputPile: { dx: 0.04, dy: 0.68 },
+        station: null,
+        tool: 'hammer',
+        chipKind: 'stone',
+        workTicks: 24,
+        restTicks: 8,
+      };
+    case BuildingType.LargeTemple:
+      return {
+        doorThreshold,
+        doorFront,
+        doorPx,
+        inputPile: { dx: 0.04, dy: 0.72 },
+        station: null,
+        tool: 'hammer',
+        chipKind: 'stone',
+        workTicks: LARGE_TEMPLE_RITUAL_TICKS,
         restTicks: 8,
       };
     case BuildingType.Butcher:
@@ -1310,7 +1354,7 @@ interface WorkshopPlan {
 
 function inspectWorkshopInputs(building: BuildingData, economy: Economy): WorkshopPlan | null {
   const outputs = economy.getBuildingOutputs(building.kind);
-  if (outputs.length === 0) return null;
+  if (outputs.length === 0 && building.kind !== BuildingType.LargeTemple) return null;
 
   if (isFoodMine(building.kind)) {
     const fav = getMineFavoriteFood(building.kind);
@@ -1333,7 +1377,7 @@ function inspectWorkshopInputs(building: BuildingData, economy: Economy): Worksh
     };
   }
 
-  const reqInputs = economy.getBuildingInputs(building.kind);
+  const reqInputs = economy.getBuildingInputsForOwner(building.kind, building.ownerId);
   const hasAll = reqInputs.every((inp) => (building.inputBuffer[inp.resource as number] ?? 0) >= inp.amount);
   if (!hasAll) return null;
   return {
@@ -1437,7 +1481,10 @@ export function tickWorkerActivity(
   nation: BuildingSpriteNation = 'romans',
 ): boolean {
   const job = FIELD_JOBS[building.kind];
-  const isWorkshop = !job && economy.getRequiresSettler(building.kind) && economy.getBuildingOutputs(building.kind).length > 0;
+  const isWorkshop =
+    !job &&
+    economy.getRequiresSettler(building.kind) &&
+    (economy.getBuildingOutputs(building.kind).length > 0 || building.kind === BuildingType.LargeTemple);
   const isPaused = !building.isActive || Boolean(building.targetPaused);
 
   // Non-producing staffed buildings (Residence, StorageYard, Healer, Marketplace, etc.)
@@ -1635,8 +1682,11 @@ export function tickWorkerActivity(
 
     // Workshop readiness check
     building.noWorkSite = false;
+    const largeTempleMaxed =
+      building.kind === BuildingType.LargeTemple &&
+      economy.getCourage(building.ownerId) >= MAX_COURAGE_SCORE;
     const plan = inspectWorkshopInputs(building, economy);
-    if (isPaused || outputPileFull || !plan) {
+    if (isPaused || outputPileFull || largeTempleMaxed || !plan) {
       building.workerInside = false;
       return true;
     }
@@ -1731,7 +1781,7 @@ export function tickWorkerActivity(
       return true;
     }
 
-    const reqInputs = economy.getBuildingInputs(building.kind);
+    const reqInputs = economy.getBuildingInputsForOwner(building.kind, building.ownerId);
     if (reqInputs.length > 0 || isFoodMine(building.kind)) {
       unit.workPhase = 'fetching_input';
       unit.workTimer = 2;
@@ -2239,6 +2289,19 @@ export function tickWorkerActivity(
     }
 
     if (unit.workshopIndoorWork) {
+      if (building.kind === BuildingType.LargeTemple) {
+        economy.grantCourageFromOffering(building.ownerId, 1);
+        events.push({ type: 'produce', x: building.x, y: building.y });
+        unit.pendingWorkshopInputs = null;
+        unit.pendingWorkshopOutputs = null;
+        unit.workshopIndoorWork = false;
+        unit.workPhase = 'inside';
+        unit.workTimer = layout.restTicks;
+        unit.isInsideBuilding = true;
+        unit.state = UnitState.Idle;
+        building.workerInside = false;
+        return true;
+      }
       unit.workshopIndoorWork = false;
       building.workerInside = false;
       unit.workPhase = 'opening_door_out';
@@ -2494,7 +2557,7 @@ export function computeBuildingProductionInfo(
     return null;
   }
 
-  const reqInputs = economy.getBuildingInputs(building.kind);
+  const reqInputs = economy.getBuildingInputsForOwner(building.kind, building.ownerId);
   const reqOutputs = economy.getBuildingOutputs(building.kind);
 
   // Build input storage slots (all food mines accept and always display all 3 MINE_FOODS, favorite first)
@@ -2777,12 +2840,14 @@ export function computeBuildingProductionInfo(
           doorInStep;
     const workTicks = layout.workTicks + 1;
     const carryFromStationTicks =
-      layout.station !== null
-        ? localWalkTicksEstimate(stX, stY, dropTile.x, dropTile.y) + 1
-        : DOOR_ANIM_TICKS +
-          exitStep +
-          localWalkTicksEstimate(doorFrontX, doorFrontY, dropTile.x, dropTile.y) +
-          1;
+      building.kind === BuildingType.LargeTemple
+        ? 0
+        : layout.station !== null
+          ? localWalkTicksEstimate(stX, stY, dropTile.x, dropTile.y) + 1
+          : DOOR_ANIM_TICKS +
+            exitStep +
+            localWalkTicksEstimate(doorFrontX, doorFrontY, dropTile.x, dropTile.y) +
+            1;
     const fullCycleTicks =
       DOOR_ANIM_TICKS + exitStep + fetchTicks + toStationTicks + workTicks + carryFromStationTicks;
 

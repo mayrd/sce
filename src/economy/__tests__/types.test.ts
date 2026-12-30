@@ -301,10 +301,21 @@ describe('buildingInputs / buildingOutputs', () => {
     ]);
   });
 
-  test('Small Temple requires wine (Roman mana source)', () => {
+  test('Small Temple requires wine, livestock, and gold and produces Offering', () => {
     expect(buildingInputs(BuildingType.SmallTemple)).toEqual([
       { resource: ResourceType.Wine, amount: 1 },
+      { resource: ResourceType.Livestock, amount: 1 },
+      { resource: ResourceType.Gold, amount: 1 },
     ]);
+    expect(buildingOutputs(BuildingType.SmallTemple)).toEqual([
+      { resource: ResourceType.Offering, amount: 1 },
+    ]);
+    expect(buildingInputs(BuildingType.LargeTemple)).toEqual([
+      { resource: ResourceType.Offering, amount: 1 },
+    ]);
+    expect(buildingOutputs(BuildingType.LargeTemple)).toEqual([]);
+    expect(productionInterval(BuildingType.LargeTemple)).toBe(150);
+    expect(resourceName(ResourceType.Offering)).toBe('Offering');
   });
 
   test('Powder Mill requires sulfur and coal', () => {
