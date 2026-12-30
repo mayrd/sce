@@ -1386,9 +1386,8 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     const castle = addBuilding(loop, BuildingType.Castle, 10, 20, 1);
     const yard = addBuilding(loop, BuildingType.StorageYard, 18, 20, 1);
 
-    // Fill Castle to bulk limit (CASTLE_STORAGE_CAPACITY - CASTLE_PROMO_RESERVE)
-    castle.inputBuffer[ResourceType.Planks] =
-      Economy.CASTLE_STORAGE_CAPACITY - Economy.CASTLE_PROMO_RESERVE;
+    // Fill Castle Planks slot to its per-resource limit (100); Gold & Wine remain open
+    castle.inputBuffer[ResourceType.Planks] = Economy.CASTLE_STORAGE_CAPACITY;
     yard.inputBuffer[ResourceType.Gold] = 1;
     yard.inputBuffer[ResourceType.Wine] = 1;
     loop.economy.resources[ResourceType.Gold] = 1;

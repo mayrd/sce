@@ -152,7 +152,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
             >
               <span>📦 {t('m.castle.tabStorage')}</span>
               <small class="m-castle-tab-count">
-                {totalStored}/{b.storageCapacity}
+                {totalStored}
               </small>
             </button>
             <button
@@ -423,7 +423,10 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                 >
                   <ResourceIcon resource={entry.resource} size={14} />
                   <span class="m-storage-name">{tResourceName(entry.resource, locale)}</span>
-                  <b class="m-storage-count">{entry.stored}</b>
+                  <b class="m-storage-count">
+                    {entry.stored}
+                    <span class="m-storage-cap">/{b.storageCapacity}</span>
+                  </b>
                   <span class="m-storage-flag" aria-hidden="true">
                     {entry.allowed ? '✓' : '✕'}
                   </span>
