@@ -296,7 +296,7 @@ describe('Settlers IV Gameplay & Mechanics Overhaul', () => {
       garrisonUnitIds: [] as number[],
     };
     loop.economy.buildings.push(emptyTower);
-    const capturer = loop.unitManager.spawnUnit(UnitKind.Swordsman, 41, 20);
+    const capturer = loop.unitManager.spawnUnit(UnitKind.Swordsman, 41, 21);
     capturer.ownerId = PLAYER_ID;
     capturer.stance = UnitStance.StandGround;
 

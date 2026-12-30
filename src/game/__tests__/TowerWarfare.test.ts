@@ -593,7 +593,7 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
 
     // Swap from (1, 0) -> (0, 1): Swordsman must remain inside until the Bowman actually arrives
     expect(setTowerGarrisonTarget(loop.economy, loop.unitManager, map, tower.index, 1, 0, 1)).toBe(true);
-    for (let t = 0; t < 260; t++) {
+    for (let t = 0; t < 340; t++) {
       loop.update(GameLoop.BASE_TICK_INTERVAL);
       expect(getBuildingGarrisonBreakdown(tower, loop.unitManager).total).toBeGreaterThanOrEqual(1);
     }
@@ -737,7 +737,7 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     capturer.ownerId = 1;
     capturer.assaultTargetBuildingIndex = enemyTower.index;
 
-    for (let t = 0; t < 10; t++) {
+    for (let t = 0; t < 60; t++) {
       loop.update(GameLoop.BASE_TICK_INTERVAL);
       if (enemyTower.ownerId === 1) break;
     }
@@ -766,7 +766,7 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     enemy.ownerId = 2;
     enemy.assaultTargetBuildingIndex = playerTower.index;
 
-    for (let t = 0; t < 10; t++) {
+    for (let t = 0; t < 40; t++) {
       loop.update(GameLoop.BASE_TICK_INTERVAL);
       if (playerTower.ownerId === 2) break;
     }
@@ -981,7 +981,9 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     closeYellow.ownerId = 4;
 
     loop2.state.ticks = 1;
-    loop2.tickPlayerDefenseAndHealing();
+    for (let t = 0; t < 80 && tower2.ownerId !== 4; t++) {
+      loop2.update(GameLoop.BASE_TICK_INTERVAL);
+    }
     expect(tower2.ownerId).toBe(4);
     expect(tower2.assignedSettlers).toHaveLength(0);
     expect(settler2.assignedBuilding).toBeNull();
@@ -1031,8 +1033,8 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     const strandedBuilder = loop.unitManager.spawnUnit(UnitKind.Settler, 38, 39);
     strandedBuilder.ownerId = 1;
 
-    // Enemy Swordsman takes the undefended tower
-    const attacker = loop.unitManager.spawnUnit(UnitKind.Swordsman, 41, 40);
+    // Enemy Swordsman takes the undefended tower at its doorway
+    const attacker = loop.unitManager.spawnUnit(UnitKind.Swordsman, 41, 41);
     attacker.ownerId = 2;
     attacker.assaultTargetBuildingIndex = lostTower.index;
 
@@ -1160,11 +1162,11 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
       buildingSpriteKey(vikingTower.kind, spriteNationKey(getBuildingVisualNation(vikingTower, loop.seatNations))),
     ).toBe('vikings_tower');
 
-    // Viking captures the undefended Roman GuardTower and Fortress
-    const vikingAtt1 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 21);
+    // Viking captures the undefended Roman GuardTower and Fortress at their doorways
+    const vikingAtt1 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 21, 21);
     vikingAtt1.ownerId = 2;
     vikingAtt1.assaultTargetBuildingIndex = romanTower.index;
-    const vikingAtt2 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 30, 21);
+    const vikingAtt2 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 31, 22);
     vikingAtt2.ownerId = 2;
     vikingAtt2.assaultTargetBuildingIndex = romanFortress.index;
 
@@ -1192,7 +1194,7 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
         u.takeDamage(9999);
       }
     }
-    const egyptAtt = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 21);
+    const egyptAtt = loop.unitManager.spawnUnit(UnitKind.Swordsman, 21, 21);
     egyptAtt.ownerId = 3;
     egyptAtt.assaultTargetBuildingIndex = romanTower.index;
 
@@ -1313,7 +1315,9 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     expect(isolatedEnemy.duelPartnerId).toBeNull();
 
     // Part B: undefended tower captures & occupies cleanly even with unreachable enemy within DUEL_ENGAGE_DIST across the moat
-    loop.tickPlayerDefenseAndHealing();
+    for (let t = 0; t < 60 && enemyTower.ownerId !== 1; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+    }
     expect(enemyTower.ownerId).toBe(1);
     expect(attacker.garrisonBuildingIndex).toBe(enemyTower.index);
     expect(enemyTower.garrisonUnitIds).toContain(attacker.id);
@@ -1492,7 +1496,7 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     const p1Castle = addBuilding(loop, BuildingType.Castle, 10, 20, 1);
     const enemyTower = addBuilding(loop, BuildingType.GuardTower, 26, 20, 2);
 
-    const lead = loop.unitManager.spawnUnit(UnitKind.Swordsman, 25, 20);
+    const lead = loop.unitManager.spawnUnit(UnitKind.Swordsman, 27, 21);
     lead.ownerId = 1;
     lead.homeBuildingIndex = p1Castle.index;
     lead.assaultTargetBuildingIndex = enemyTower.index;
@@ -1537,7 +1541,7 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     const reserve = stationSoldier(loop, p1Castle, UnitKind.Swordsman, 0);
     const enemyTower = addBuilding(loop, BuildingType.GuardTower, 26, 20, 2);
 
-    const capturer = loop.unitManager.spawnUnit(UnitKind.Swordsman, 25, 20);
+    const capturer = loop.unitManager.spawnUnit(UnitKind.Swordsman, 27, 21);
     capturer.ownerId = 1;
     capturer.assaultTargetBuildingIndex = enemyTower.index;
 
@@ -1549,5 +1553,189 @@ describe('Settlers II × IV Hybrid Tower Warfare', () => {
     loop.update(GameLoop.BASE_TICK_INTERVAL);
     loop.update(GameLoop.BASE_TICK_INTERVAL);
     expect(reserve.garrisonTargetBuildingIndex).toBe(enemyTower.index);
+  });
+
+  test('winning tower defender walks back to doorway instead of teleporting from 2.4 tiles away', () => {
+    const map = makeFlatMap(40, 40);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+
+    const tower = addBuilding(loop, BuildingType.GuardTower, 20, 20, 1);
+    const defender = loop.unitManager.spawnUnit(UnitKind.Swordsman, 22.4, 20);
+    defender.ownerId = 1;
+    defender.homeBuildingIndex = tower.index;
+    defender.duelBuildingIndex = tower.index;
+    defender.stance = UnitStance.Aggressive;
+
+    loop.tickPlayerDefenseAndHealing();
+
+    // Must NOT teleport/fly inside from 2.4 tiles away (old 2.95 snap radius)
+    expect(defender.isGarrisoned()).toBe(false);
+    expect(defender.garrisonBuildingIndex).toBeNull();
+    expect(defender.garrisonTargetBuildingIndex).toBe(tower.index);
+    expect(defender.isReturningToGarrison).toBe(true);
+    expect(defender.state).toBe(UnitState.Moving);
+    expect(defender.path).not.toBeNull();
+    expect(defender.path!.isEmpty()).toBe(false);
+
+    // Advance a few ticks: defender should visibly progress toward doorway (21, 21) before entering
+    let sawIntermediateWalk = false;
+    for (let t = 0; t < 60; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (!defender.isGarrisoned() && defender.x < 22.3) {
+        sawIntermediateWalk = true;
+      }
+      if (defender.isGarrisoned()) break;
+    }
+
+    expect(sawIntermediateWalk).toBe(true);
+    expect(defender.isGarrisoned()).toBe(true);
+    expect(defender.garrisonBuildingIndex).toBe(tower.index);
+  });
+
+  test('soldier marching from Castle to Tower A defends nearby open-field enemy and resumes walking into Tower A', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const castle = addBuilding(loop, BuildingType.Castle, 8, 20, 1);
+    const rank4 = stationSoldier(loop, castle, UnitKind.Swordsman, 4);
+    const towerA = addBuilding(loop, BuildingType.GuardTower, 28, 20, 1);
+    towerA.desiredSwordsmen = 1;
+
+    // Step until Castle dispatches rank4 toward towerA
+    for (let t = 0; t < 10 && rank4.isGarrisoned(); t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+    }
+    expect(rank4.isGarrisoned()).toBe(false);
+    expect(rank4.garrisonTargetBuildingIndex).toBe(towerA.index);
+    expect(rank4.isReturningToGarrison).toBe(false);
+    expect(rank4.stance).toBe(UnitStance.Defensive);
+
+    // Spawn a weak enemy ~3 tiles away from the marching soldier along the route (not near either building)
+    const enemy = loop.unitManager.spawnUnit(UnitKind.Swordsman, rank4.x + 3, rank4.y + 1);
+    enemy.ownerId = 2;
+    enemy.hp = 15;
+    enemy.stance = UnitStance.Defensive;
+
+    let engagedEnemy = false;
+    for (let t = 0; t < 300; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (rank4.attackTargetId === enemy.id) {
+        engagedEnemy = true;
+        expect(rank4.garrisonTargetBuildingIndex).toBe(towerA.index);
+      }
+      if (rank4.isGarrisoned() && !enemy.isAlive()) break;
+    }
+
+    expect(engagedEnemy).toBe(true);
+    expect(enemy.isAlive()).toBe(false);
+    expect(rank4.isGarrisoned()).toBe(true);
+    expect(rank4.garrisonBuildingIndex).toBe(towerA.index);
+  });
+
+  test('soldier marching from Castle to Tower A defends attacked nearby Tower B then walks into Tower A', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    addBuilding(loop, BuildingType.Castle, 6, 20, 1);
+    const towerB = addBuilding(loop, BuildingType.GuardTower, 18, 20, 1);
+    towerB.desiredSwordsmen = 1;
+    const towerA = addBuilding(loop, BuildingType.GuardTower, 30, 20, 1);
+    towerA.desiredSwordsmen = 1;
+
+    // En-route stationing soldier marching from Castle to Tower A, currently within TOWER_CONTEST_RADIUS of Tower B
+    const enRoute = loop.unitManager.spawnUnit(UnitKind.Swordsman, 16, 23);
+    enRoute.ownerId = 1;
+    enRoute.rank = 4;
+    enRoute.homeBuildingIndex = towerA.index;
+    enRoute.garrisonTargetBuildingIndex = towerA.index;
+    enRoute.isReturningToGarrison = false;
+    enRoute.stance = UnitStance.Defensive;
+    expect(loop.unitManager.moveUnitTo(enRoute.id, towerA.x + 1, towerA.y + 1, map)).toBe(true);
+
+    // Weak enemy attacker right next to undefended Tower B
+    const enemy = loop.unitManager.spawnUnit(UnitKind.Swordsman, 19, 20);
+    enemy.ownerId = 2;
+    enemy.hp = 15;
+    enemy.assaultTargetBuildingIndex = towerB.index;
+
+    // On first defense tick, enRoute should step in to defend Tower B while preserving Tower A as its destination
+    loop.tickPlayerDefenseAndHealing();
+    expect(enRoute.duelBuildingIndex).toBe(towerB.index);
+    expect(enRoute.garrisonTargetBuildingIndex).toBe(towerA.index);
+    expect(enRoute.homeBuildingIndex).toBe(towerA.index);
+    expect(towerB.ownerId).toBe(1);
+
+    // Advance until enemy falls and enRoute finishes walking into Tower A (NOT Tower B)
+    let sawWalkToTowerA = false;
+    for (let t = 0; t < 300; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (!enemy.isAlive() && !enRoute.isGarrisoned() && enRoute.garrisonTargetBuildingIndex === towerA.index) {
+        sawWalkToTowerA = true;
+      }
+      if (enRoute.isGarrisoned()) break;
+    }
+
+    expect(enemy.isAlive()).toBe(false);
+    expect(towerB.ownerId).toBe(1);
+    expect(sawWalkToTowerA).toBe(true);
+    expect(enRoute.isGarrisoned()).toBe(true);
+    expect(enRoute.garrisonBuildingIndex).toBe(towerA.index);
+    expect(towerB.garrisonUnitIds).not.toContain(enRoute.id);
+  });
+
+  test('victorious attackers walk to the captured tower doorway instead of teleporting from duel range', () => {
+    const map = makeFlatMap(48, 48);
+    const loop = new GameLoop(map);
+    loop.state.isPaused = false;
+    loop.disableEnemyAI = true;
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+
+    const enemyTower = addBuilding(loop, BuildingType.GuardTower, 24, 20, 2);
+    const winner1 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 22, 20);
+    winner1.ownerId = 1;
+    winner1.assaultTargetBuildingIndex = enemyTower.index;
+
+    const winner2 = loop.unitManager.spawnUnit(UnitKind.Swordsman, 21, 20);
+    winner2.ownerId = 1;
+    winner2.assaultTargetBuildingIndex = enemyTower.index;
+
+    // On tick 1 neither attacker is at doorway (25, 21) -> must walk, NOT capture/teleport from 2–3 tiles away
+    loop.tickPlayerDefenseAndHealing();
+    expect(enemyTower.ownerId).toBe(2);
+    expect(winner1.isGarrisoned()).toBe(false);
+    expect(winner2.isGarrisoned()).toBe(false);
+    expect(winner1.state).toBe(UnitState.Moving);
+    expect(winner1.path).not.toBeNull();
+    expect(winner1.path!.isEmpty()).toBe(false);
+
+    // Step until tower flips: winner1 enters at doorway while trailing winner2 walks to doorway (not teleported)
+    let flippedCheckDone = false;
+    for (let t = 0; t < 120; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+      if (!flippedCheckDone && enemyTower.ownerId === 1) {
+        expect(winner1.isGarrisoned()).toBe(true);
+        expect(winner1.garrisonBuildingIndex).toBe(enemyTower.index);
+        expect(winner2.isGarrisoned()).toBe(false);
+        expect(winner2.garrisonTargetBuildingIndex).toBe(enemyTower.index);
+        flippedCheckDone = true;
+      }
+      if (winner1.isGarrisoned() && winner2.isGarrisoned()) break;
+    }
+
+    expect(flippedCheckDone).toBe(true);
+    expect(winner2.isGarrisoned()).toBe(true);
+    expect(winner2.garrisonBuildingIndex).toBe(enemyTower.index);
   });
 });

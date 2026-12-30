@@ -437,7 +437,8 @@ export function callCastleSoldierToTower(
   soldier.homeBuildingIndex = b.index;
   soldier.garrisonTargetBuildingIndex = b.index;
   soldier.isReturningToGarrison = false;
-  unitManager.moveUnitTo(soldier.id, b.x, b.y, map);
+  soldier.stance = UnitStance.Defensive;
+  walkSoldierToBuildingDoor(soldier, b, unitManager, map);
 
   if (soldier.kind === UnitKind.Swordsman) {
     b.desiredSwordsmen = Math.min(
@@ -762,6 +763,45 @@ function findReturnGarrisonBuilding(
   );
 }
 
+function isAtBuildingDoorway(unit: Unit, building: BuildingData, map: GameMap): boolean {
+  const radius = getBuildingFootprintRadius(building.kind);
+  const door = resolveDoorwayDropTile(map, building.x, building.y, false, radius);
+  if (Math.hypot(unit.x - door.x, unit.y - door.y) <= 0.75) {
+    return true;
+  }
+  // Fallback arrival ONLY when the soldier was explicitly routed to building center
+  // (e.g., canonical front doorway was blocked and Pathfinder routed to a side perimeter tile)
+  // and has finished walking right up to the building's outer perimeter.
+  const atBuildingEdge =
+    Math.abs(unit.x - building.x) <= radius + 1.35 &&
+    Math.abs(unit.y - building.y) <= radius + 1.35;
+  return (
+    atBuildingEdge &&
+    unit.targetX === building.x &&
+    unit.targetY === building.y &&
+    (!unit.path || unit.path.isEmpty())
+  );
+}
+
+function walkSoldierToBuildingDoor(
+  unit: Unit,
+  building: BuildingData,
+  unitManager: UnitManager,
+  map: GameMap,
+): boolean {
+  const door = resolveDoorwayDropTile(
+    map,
+    building.x,
+    building.y,
+    false,
+    getBuildingFootprintRadius(building.kind),
+  );
+  if (unitManager.moveUnitTo(unit.id, door.x, door.y, map)) {
+    return true;
+  }
+  return unitManager.moveUnitTo(unit.id, building.x, building.y, map);
+}
+
 function routeSoldierToReturnGarrison(
   unit: Unit,
   economy: Economy,
@@ -781,8 +821,7 @@ function routeSoldierToReturnGarrison(
 
   const candidates = collectReturnGarrisonCandidates(unit, economy, unitManager, excludeBuildingIndex);
   for (const dest of candidates) {
-    const dist = Math.hypot(unit.x - dest.x, unit.y - dest.y);
-    if (dist <= 2.95) {
+    if (isAtBuildingDoorway(unit, dest, map)) {
       if (economy.garrisonUnit(dest.index, unit.id)) {
         unit.garrison(dest.index);
         unit.x = dest.x;
@@ -791,7 +830,7 @@ function routeSoldierToReturnGarrison(
       }
       continue;
     }
-    if (unitManager.moveUnitTo(unit.id, dest.x, dest.y, map)) {
+    if (walkSoldierToBuildingDoor(unit, dest, unitManager, map)) {
       unit.garrisonTargetBuildingIndex = dest.index;
       unit.isReturningToGarrison = true;
       return { garrisoned: false, moved: true };
@@ -879,7 +918,8 @@ function dispatchSoldierBetweenBuildings(
   soldier.homeBuildingIndex = target.index;
   soldier.garrisonTargetBuildingIndex = target.index;
   soldier.isReturningToGarrison = isReturningToGarrison;
-  unitManager.moveUnitTo(soldier.id, target.x, target.y, map);
+  soldier.stance = UnitStance.Defensive;
+  walkSoldierToBuildingDoor(soldier, target, unitManager, map);
 }
 
 function dispatchFromNearestReserve(
@@ -1002,8 +1042,7 @@ export function tickTowerStaffing(
         .sort((a, c) => Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y));
       const g = candidates[0];
       if (!g) return false;
-      const dist = Math.hypot(g.x - b.x, g.y - b.y);
-      if (dist <= 2.95) {
+      if (isAtBuildingDoorway(g, b, map)) {
         if (economy.garrisonUnit(b.index, g.id)) {
           g.garrison(b.index);
           g.x = b.x;
@@ -1013,10 +1052,11 @@ export function tickTowerStaffing(
         }
         return false;
       }
-      if (unitManager.moveUnitTo(g.id, b.x, b.y, map)) {
+      if (walkSoldierToBuildingDoor(g, b, unitManager, map)) {
         g.homeBuildingIndex = b.index;
         g.garrisonTargetBuildingIndex = b.index;
         g.isReturningToGarrison = false;
+        g.stance = UnitStance.Defensive;
         return true;
       }
       return false;
@@ -1131,6 +1171,13 @@ export function tickTowerStaffing(
   // 2. Advance soldiers marching into a garrison target
   for (const u of alive) {
     if (u.isGarrisoned() || u.garrisonTargetBuildingIndex === null) continue;
+    if (
+      u.attackTargetId !== null ||
+      u.duelPartnerId !== null ||
+      u.duelBuildingIndex !== null
+    ) {
+      continue;
+    }
     const tb = economy.getBuilding(u.garrisonTargetBuildingIndex);
     if (
       !tb ||
@@ -1147,7 +1194,7 @@ export function tickTowerStaffing(
         u.garrisonTargetBuildingIndex,
         pausedIndices,
       );
-      if (fallback && unitManager.moveUnitTo(u.id, fallback.x, fallback.y, map)) {
+      if (fallback && walkSoldierToBuildingDoor(u, fallback, unitManager, map)) {
         u.garrisonTargetBuildingIndex = fallback.index;
         u.isReturningToGarrison = true;
       } else {
@@ -1158,8 +1205,7 @@ export function tickTowerStaffing(
       continue;
     }
 
-    const dist = Math.hypot(u.x - tb.x, u.y - tb.y);
-    if (dist <= 2.95) {
+    if (isAtBuildingDoorway(u, tb, map)) {
       if (economy.garrisonUnit(tb.index, u.id)) {
         u.garrison(tb.index);
         u.x = tb.x;
@@ -1168,8 +1214,8 @@ export function tickTowerStaffing(
       } else {
         u.garrisonTargetBuildingIndex = null;
       }
-    } else if (!u.path || u.path.isEmpty()) {
-      if (!unitManager.moveUnitTo(u.id, tb.x, tb.y, map)) {
+    } else if (u.state !== UnitState.Moving || !u.path || u.path.isEmpty()) {
+      if (!walkSoldierToBuildingDoor(u, tb, unitManager, map)) {
         u.garrisonTargetBuildingIndex = null;
         u.garrisonCooldownTicks = 20;
       }
@@ -1195,15 +1241,14 @@ export function tickTowerStaffing(
     }
     const dest = findReturnGarrisonBuilding(u, economy, unitManager, undefined, pausedIndices);
     if (!dest) continue;
-    const dist = Math.hypot(u.x - dest.x, u.y - dest.y);
-    if (dist <= 2.95) {
+    if (isAtBuildingDoorway(u, dest, map)) {
       if (economy.garrisonUnit(dest.index, u.id)) {
         u.garrison(dest.index);
         u.x = dest.x;
         u.y = dest.y;
         territoryChanged = true;
       }
-    } else if (unitManager.moveUnitTo(u.id, dest.x, dest.y, map)) {
+    } else if (walkSoldierToBuildingDoor(u, dest, unitManager, map)) {
       u.garrisonTargetBuildingIndex = dest.index;
       u.isReturningToGarrison = true;
     } else {
@@ -1330,15 +1375,42 @@ export function tickTowerDuelsAndCapture(
           activeDefender.duelBuildingIndex = null;
           activeDefender.duelPartnerId = null;
           activeDefender.attackTargetId = null;
-          if (Math.hypot(activeDefender.x - b.x, activeDefender.y - b.y) <= 2.95 && economy.garrisonUnit(b.index, activeDefender.id)) {
-            activeDefender.garrison(b.index);
-            activeDefender.x = b.x;
-            activeDefender.y = b.y;
-            territoryChanged = true;
+          activeDefender.stance = UnitStance.Defensive;
+
+          // Preserve original intended stationing tower if this defender was marching to be stationed there;
+          // otherwise return to their origin/defended building b.
+          const enRouteDest =
+            activeDefender.garrisonTargetBuildingIndex !== null
+              ? economy.getBuilding(activeDefender.garrisonTargetBuildingIndex)
+              : undefined;
+          const keepEnRouteDest =
+            isValidFriendlyMilitaryBuilding(enRouteDest, activeDefender.ownerId) &&
+            canAcceptGarrisonSoldier(enRouteDest, activeDefender.kind, unitManager);
+          const returnDest = keepEnRouteDest
+            ? enRouteDest
+            : isValidFriendlyMilitaryBuilding(b, activeDefender.ownerId) &&
+                canAcceptGarrisonSoldier(b, activeDefender.kind, unitManager)
+              ? b
+              : null;
+
+          if (returnDest) {
+            if (isAtBuildingDoorway(activeDefender, returnDest, map) && economy.garrisonUnit(returnDest.index, activeDefender.id)) {
+              activeDefender.garrison(returnDest.index);
+              activeDefender.x = returnDest.x;
+              activeDefender.y = returnDest.y;
+              territoryChanged = true;
+            } else {
+              activeDefender.homeBuildingIndex = returnDest.index;
+              activeDefender.garrisonTargetBuildingIndex = returnDest.index;
+              activeDefender.isReturningToGarrison = !keepEnRouteDest;
+              if (!walkSoldierToBuildingDoor(activeDefender, returnDest, unitManager, map)) {
+                const ret = routeSoldierToReturnGarrison(activeDefender, economy, unitManager, map, returnDest.index);
+                if (ret.garrisoned) territoryChanged = true;
+              }
+            }
           } else {
-            activeDefender.garrisonTargetBuildingIndex = b.index;
-            activeDefender.isReturningToGarrison = true;
-            unitManager.moveUnitTo(activeDefender.id, b.x, b.y, map);
+            const ret = routeSoldierToReturnGarrison(activeDefender, economy, unitManager, map);
+            if (ret.garrisoned) territoryChanged = true;
           }
         }
       }
@@ -1372,6 +1444,7 @@ export function tickTowerDuelsAndCapture(
             dist <= DUEL_ENGAGE_DIST ||
             (dist <= TOWER_CONTEST_RADIUS &&
               (u.garrisonTargetBuildingIndex === b.index ||
+                (u.garrisonTargetBuildingIndex !== null && !u.isReturningToGarrison) ||
                 (u.attackTargetId !== null && nearAttackers.some((a) => a.id === u.attackTargetId))));
           if (!eligible) return false;
           return nearAttackers.some((a) => canUnitsEngage(map, a, u));
@@ -1382,9 +1455,20 @@ export function tickTowerDuelsAndCapture(
         );
       const nearbyDef = outsideDefenders[0];
       if (nearbyDef) {
+        const keepStationingTarget =
+          nearbyDef.garrisonTargetBuildingIndex !== null &&
+          !nearbyDef.isReturningToGarrison &&
+          isValidFriendlyMilitaryBuilding(
+            economy.getBuilding(nearbyDef.garrisonTargetBuildingIndex),
+            nearbyDef.ownerId,
+          );
         nearbyDef.duelBuildingIndex = b.index;
-        nearbyDef.homeBuildingIndex = b.index;
-        nearbyDef.garrisonTargetBuildingIndex = null;
+        if (keepStationingTarget) {
+          nearbyDef.homeBuildingIndex = nearbyDef.garrisonTargetBuildingIndex;
+        } else {
+          nearbyDef.homeBuildingIndex = b.index;
+          nearbyDef.garrisonTargetBuildingIndex = null;
+        }
         nearbyDef.isReturningToGarrison = false;
         nearbyDef.stance = UnitStance.Aggressive;
         defender = nearbyDef;
@@ -1485,6 +1569,7 @@ export function tickTowerDuelsAndCapture(
           (dist <= TOWER_CONTEST_RADIUS &&
             (u.duelBuildingIndex === b.index ||
               u.garrisonTargetBuildingIndex === b.index ||
+              (u.garrisonTargetBuildingIndex !== null && !u.isReturningToGarrison) ||
               (u.attackTargetId !== null && sortedNearAttackers.some((a) => a.id === u.attackTargetId))));
         if (!eligible) return false;
         return sortedNearAttackers.some((a) => canUnitsEngage(map, a, u));
@@ -1653,7 +1738,48 @@ export function tickTowerDuelsAndCapture(
     }
 
     if (isTowerBuilding(b.kind)) {
-      const closestAtt = sortedNearAttackers[0];
+      const door = resolveDoorwayDropTile(
+        map,
+        b.x,
+        b.y,
+        false,
+        getBuildingFootprintRadius(b.kind),
+      );
+      const captureCandidates = [...sortedNearAttackers].sort(
+        (a, c) =>
+          Math.hypot(a.x - door.x, a.y - door.y) - Math.hypot(c.x - door.x, c.y - door.y) ||
+          a.id - c.id,
+      );
+      const closestAtt = captureCandidates[0];
+      if (!isAtBuildingDoorway(closestAtt, b, map)) {
+        const limits = garrisonRoleLimits(b.kind);
+        let walkingCount = 0;
+        for (const att of captureCandidates) {
+          if (att.ownerId !== closestAtt.ownerId) continue;
+          if (walkingCount >= limits.maxSwordsmen) break;
+          att.duelPartnerId = null;
+          att.duelBuildingIndex = null;
+          att.attackTargetId = null;
+          if (att.assaultTargetBuildingIndex === null) {
+            att.assaultTargetBuildingIndex = b.index;
+          }
+          const curGoal = att.path?.goal();
+          const hasDoorPath =
+            att.path !== null &&
+            !att.path.isEmpty() &&
+            curGoal !== undefined &&
+            ((curGoal.x === door.x && curGoal.y === door.y) ||
+              (att.targetX === b.x && att.targetY === b.y));
+          if (hasDoorPath) {
+            att.state = UnitState.Moving;
+          } else {
+            walkSoldierToBuildingDoor(att, b, unitManager, map);
+          }
+          walkingCount++;
+        }
+        continue;
+      }
+
       if (br.bowmen.length > 0 && b.hp > b.maxHp * 0.6) {
         // Breach the doorway while Bowmen fire down from the tower
         const breachDmg = Math.max(8, Math.round(closestAtt.getAttackDamage() * 0.35));
@@ -1712,18 +1838,29 @@ export function tickTowerDuelsAndCapture(
       }
 
       const limits = garrisonRoleLimits(b.kind);
-      const winners = sortedNearAttackers.filter((u) => u.ownerId === newOwner && u.isAlive());
+      const winners = captureCandidates.filter((u) => u.ownerId === newOwner && u.isAlive());
       let entered = 0;
+      let assignedReinforcements = 0;
       for (const w of winners) {
         w.assaultTargetBuildingIndex = null;
         w.duelPartnerId = null;
         w.duelBuildingIndex = null;
         w.attackTargetId = null;
-        if (entered < limits.maxSwordsmen && economy.garrisonUnit(b.index, w.id)) {
-          w.garrison(b.index);
-          w.x = b.x;
-          w.y = b.y;
-          entered++;
+        if (entered + assignedReinforcements < limits.maxSwordsmen) {
+          if (isAtBuildingDoorway(w, b, map) && economy.garrisonUnit(b.index, w.id)) {
+            w.garrison(b.index);
+            w.x = b.x;
+            w.y = b.y;
+            entered++;
+          } else if (walkSoldierToBuildingDoor(w, b, unitManager, map)) {
+            w.homeBuildingIndex = b.index;
+            w.garrisonTargetBuildingIndex = b.index;
+            w.isReturningToGarrison = false;
+            w.stance = UnitStance.Defensive;
+            assignedReinforcements++;
+          } else {
+            routeSoldierToReturnGarrison(w, economy, unitManager, map, b.index);
+          }
         } else {
           routeSoldierToReturnGarrison(w, economy, unitManager, map, b.index);
         }
@@ -1741,22 +1878,22 @@ export function tickTowerDuelsAndCapture(
           (a, c) =>
             Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y) || a.id - c.id,
         );
-      let assignedReinforcements = 0;
       for (const u of trailingAttackers) {
         if (u.kind === UnitKind.Swordsman && entered + assignedReinforcements < limits.maxSwordsmen) {
           u.assaultTargetBuildingIndex = null;
           u.duelPartnerId = null;
           u.duelBuildingIndex = null;
           u.attackTargetId = null;
-          if (Math.hypot(u.x - b.x, u.y - b.y) <= DUEL_ENGAGE_DIST && economy.garrisonUnit(b.index, u.id)) {
+          if (isAtBuildingDoorway(u, b, map) && economy.garrisonUnit(b.index, u.id)) {
             u.garrison(b.index);
             u.x = b.x;
             u.y = b.y;
             entered++;
-          } else if (unitManager.moveUnitTo(u.id, b.x, b.y, map)) {
+          } else if (walkSoldierToBuildingDoor(u, b, unitManager, map)) {
             u.homeBuildingIndex = b.index;
             u.garrisonTargetBuildingIndex = b.index;
             u.isReturningToGarrison = false;
+            u.stance = UnitStance.Defensive;
             assignedReinforcements++;
           } else {
             routeSoldierToReturnGarrison(u, economy, unitManager, map, b.index);
