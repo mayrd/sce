@@ -1126,7 +1126,7 @@ export function computeBuildingIndicatorAnchors(
   const badgeY = baseY + Math.min(-26, roofRidgeY * 0.62);
   return {
     badgeY,
-    labelY: badgeY + 18,
+    labelY: badgeY + 15,
     progressBarY: baseY + Math.min(-44, roofRidgeY - 5),
   };
 }
