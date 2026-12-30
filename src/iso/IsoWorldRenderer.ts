@@ -3153,8 +3153,7 @@ export class IsoWorldRenderer {
       if (lblTex !== Texture.EMPTY) {
         const lblSp = this.labelPool.acquire(lblTex);
         lblSp.anchor.set(0.5, 0.5);
-        lblSp.position.set(pos.x, barY + 13);
-        lblSp.scale.set(0.5);
+        lblSp.position.set(pos.x, barY + 9);
       }
     }
   }
