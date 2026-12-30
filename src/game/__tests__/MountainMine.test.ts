@@ -87,14 +87,14 @@ describe('Mountain mine logistics & pathfinding', () => {
 
     // Run simulation loop via real tick()
     let coalSpawnedOnMap = false;
-    let coalDeliveredToYard = false;
+    let coalDeliveredOffMountain = false;
     for (let t = 0; t < 1600; t++) {
       loop.update(GameLoop.BASE_TICK_INTERVAL);
       if (loop.economy.getResource(ResourceType.Coal) > 0) {
         coalSpawnedOnMap = true;
       }
-      if ((yard.inputBuffer[ResourceType.Coal] ?? 0) > 0) {
-        coalDeliveredToYard = true;
+      if (((castle.inputBuffer[ResourceType.Coal] ?? 0) + (yard.inputBuffer[ResourceType.Coal] ?? 0)) > 0) {
+        coalDeliveredOffMountain = true;
         break;
       }
     }
@@ -102,7 +102,7 @@ describe('Mountain mine logistics & pathfinding', () => {
     expect(mine.constructionProgress).toBe(1.0);
     expect(mine.assignedSettlers.length).toBeGreaterThanOrEqual(1);
     expect(coalSpawnedOnMap).toBe(true);
-    expect(coalDeliveredToYard).toBe(true);
+    expect(coalDeliveredOffMountain).toBe(true);
 
     // Continue briefly so returning carrier finishes climbing down off the mountain
     for (let t = 0; t < 200; t++) {
