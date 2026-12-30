@@ -216,4 +216,34 @@ describe('Faction-Specific Medicine Chains & Tower/Fortress Healing', () => {
     expect(vFort.inputBuffer[ResourceType.Wine]).toBe(2);
     expect(mFort.inputBuffer[ResourceType.Mead]).toBe(2);
   });
+
+  test('registerTowerMedicineDemands honors custom priorityResolver per building type', () => {
+    const map = makeFlatMap();
+    const loop = new GameLoop(map);
+    loop.seatNations[1] = 'romans';
+
+    const tower = addCompleteBuilding(loop, BuildingType.GuardTower, 12, 12, 1);
+    stationSoldier(loop, tower, UnitKind.Swordsman, 0, 50);
+    const fort = addCompleteBuilding(loop, BuildingType.Fortress, 22, 12, 1);
+    stationSoldier(loop, fort, UnitKind.Swordsman, 0, 50);
+
+    registerTowerMedicineDemands(
+      loop.economy,
+      loop.unitManager,
+      loop.seatNations,
+      (res, bKind) => {
+        if (res === ResourceType.Wine && bKind === BuildingType.GuardTower) return 2;
+        return 5;
+      },
+    );
+
+    const towerDemand = loop.economy.logistics
+      .getDemands()
+      .find((d) => d.buildingIndex === tower.index && d.type === ResourceType.Wine);
+    const fortDemand = loop.economy.logistics
+      .getDemands()
+      .find((d) => d.buildingIndex === fort.index && d.type === ResourceType.Wine);
+    expect(towerDemand?.priority).toBe(2);
+    expect(fortDemand?.priority).toBe(5);
+  });
 });

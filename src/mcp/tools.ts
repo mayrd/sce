@@ -480,6 +480,40 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
     },
   },
   {
+    name: 'set_military_doctrine',
+    description:
+      'Configure military doctrine (staffingOrder, defaultTowerFill), apply a fill preset across all towers, or recall wounded soldiers to the Castle.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        gameId: GAME_ID_PROP,
+        staffingOrder: {
+          type: 'string',
+          enum: ['strongest', 'weakest'],
+          description: 'Optional rank priority when staffing GuardTowers/Fortresses.',
+        },
+        defaultTowerFill: {
+          type: 'string',
+          enum: ['minimal', 'balanced', 'full'],
+          description: 'Optional default fill level for newly completed towers.',
+        },
+        applyAllTowersFill: {
+          type: 'string',
+          enum: ['minimal', 'balanced', 'full'],
+          description: 'Optional preset applied immediately to all owned towers.',
+        },
+        recallWounded: {
+          type: 'boolean',
+          description: 'If true, recalls wounded soldiers from towers back to the Castle HQ.',
+        },
+        buildingIndex: {
+          type: 'number',
+          description: 'Optional specific tower index when recallWounded is true.',
+        },
+      },
+    },
+  },
+  {
     name: 'send_tower_soldier_to_castle',
     description: 'Send a specific garrisoned soldier from a tower back to the Castle.',
     inputSchema: {
@@ -883,6 +917,33 @@ export async function callMcpTool(
             },
           }),
         );
+
+      case 'set_military_doctrine': {
+        const results: Record<string, unknown> = { ok: true };
+        if (args.staffingOrder !== undefined || args.defaultTowerFill !== undefined) {
+          results.doctrine = manager.dispatchAction(gameId, {
+            type: 'set_military_doctrine',
+            payload: {
+              ...(args.staffingOrder !== undefined ? { staffingOrder: args.staffingOrder } : {}),
+              ...(args.defaultTowerFill !== undefined ? { defaultTowerFill: args.defaultTowerFill } : {}),
+            },
+          });
+        }
+        if (args.applyAllTowersFill !== undefined) {
+          results.fillResult = manager.dispatchAction(gameId, {
+            type: 'apply_all_towers_fill',
+            payload: { preset: args.applyAllTowersFill },
+          });
+        }
+        if (args.recallWounded === true) {
+          results.recallResult = manager.dispatchAction(gameId, {
+            type: 'recall_wounded_to_castle',
+            payload:
+              typeof args.buildingIndex === 'number' ? { buildingIndex: args.buildingIndex } : {},
+          });
+        }
+        return okJson(results);
+      }
 
       case 'send_tower_soldier_to_castle':
         return okJson(

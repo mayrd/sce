@@ -31,12 +31,29 @@ import type { BuildSubTab } from '../economy/buildCategories';
 import type { MineralType, MineVeinSummary } from '../game/GeologistSystem';
 import type { SelectedUnitDetail } from '../game/UnitInspector';
 import type { HQSpecialistStatus } from '../game/HQSpecialists';
-import type { TowerSoldierItem } from '../game/TowerWarfare';
+import type {
+  ArmyRankBreakdownRow,
+  ArmyTowerSummary,
+  MilitaryDoctrineConfig,
+  TowerFillPreset,
+  TowerSoldierItem,
+  TowerSoldierRankGroup,
+  TowerStaffingOrder,
+} from '../game/TowerWarfare';
 import type { TowerMedicineStatus } from '../game/TowerMedicine';
 import type { PlayerColorId } from './AssetManifest';
 import type { BuildingKindCount } from '../game/OverviewFilter';
 
-export type { TowerSoldierItem, TowerMedicineStatus };
+export type {
+  ArmyRankBreakdownRow,
+  ArmyTowerSummary,
+  MilitaryDoctrineConfig,
+  TowerFillPreset,
+  TowerMedicineStatus,
+  TowerSoldierItem,
+  TowerSoldierRankGroup,
+  TowerStaffingOrder,
+};
 
 export interface LatestPingInfo {
   id: number;
@@ -118,6 +135,8 @@ export interface SelectedBuildingSnapshot {
   garrisonRoster: GarrisonRosterEntry[];
   towerSoldiers: TowerSoldierItem[];
   castleReserveSoldiers: TowerSoldierItem[];
+  towerRankGroups: TowerSoldierRankGroup[];
+  castleReserveRankGroups: TowerSoldierRankGroup[];
   hasCastleSpace: boolean;
   towerMedicine: TowerMedicineStatus | null;
   castlePromotionGroups: CastlePromotionGroup[];
@@ -183,6 +202,14 @@ export interface ArmySummary {
   inTowers: number;
   highestRank: number;
   towerCount: number;
+  towerCap: number;
+  enRouteSoldiers: number;
+  woundedTotal: number;
+  woundedInTowers: number;
+  recallableWoundedCount: number;
+  rankRows: ArmyRankBreakdownRow[];
+  towers: ArmyTowerSummary[];
+  doctrine: MilitaryDoctrineConfig;
   geologists: number;
   geologistStatus: HQSpecialistStatus;
   scoutStatus: HQSpecialistStatus;
@@ -235,6 +262,10 @@ export interface GameStoreState {
   selectedBorderStone: SelectedBorderStoneSnapshot | null;
   army: ArmySummary;
 
+  // Economy & Distribution (reactive snapshot for Goods drawer)
+  distributionRules: Array<{ resource: number; building: number; weight: number }>;
+  distributionTargets: Array<{ resource: ResourceType; target: number }>;
+
   // Alerts, Toasts & Couch Multiplayer
   alerts: GameAlert[];
   /** Ephemeral top alert pill shown briefly when a new alert arrives (cleared automatically after ALERT_BANNER_DURATION_MS). */
@@ -284,6 +315,7 @@ export interface GameCommands {
   setZoom: (z: number) => void;
   focusCastle: () => void;
   focusTower: () => void;
+  focusBuilding: (buildingIndex: number) => void;
   focusTile: (x: number, y: number) => void;
   togglePause: () => void;
   cycleGameSpeed: () => void;
@@ -309,9 +341,13 @@ export interface GameCommands {
   garrisonSelectedTower: () => void;
   ungarrisonSelectedTower: () => void;
   setTowerGarrisonTarget: (desiredSwordsmen: number, desiredBowmen: number) => void;
+  setTowerGarrisonTargetFor: (buildingIndex: number, desiredSwordsmen: number, desiredBowmen: number) => void;
   sendTowerSoldierToCastle: (unitId: number) => void;
   callCastleSoldierToTower: (unitId: number) => void;
   promoteCastleSoldier: (kind: 'swordsman' | 'bowman', fromRank: number) => void;
+  setMilitaryDoctrine: (patch: Partial<MilitaryDoctrineConfig>) => void;
+  applyAllTowersFill: (preset: TowerFillPreset) => void;
+  recallWoundedToCastle: (buildingIndex?: number) => void;
   demolishSelectedBuilding: () => void;
   attackSelectedBuilding: (attackerCount?: number) => void;
   clearSelection: () => void;
@@ -327,6 +363,9 @@ export interface GameCommands {
 
   // Economy Distribution & Ally Gifts
   setDistributionPriority: (resource: number, building: number, weight: number) => void;
+  setDistributionTarget: (resource: ResourceType, target: number) => void;
+  resetDistributionPriorities: () => void;
+  resetDistributionTargets: () => void;
   getDistributionSnapshot: () => Array<{ resource: number; building: number; weight: number }>;
   giftResourceToAlly: (toPlayerId: number, resource: ResourceType, amount: number) => void;
 
@@ -425,6 +464,14 @@ export class GameStore {
         inTowers: 0,
         highestRank: 0,
         towerCount: 0,
+        towerCap: 0,
+        enRouteSoldiers: 0,
+        woundedTotal: 0,
+        woundedInTowers: 0,
+        recallableWoundedCount: 0,
+        rankRows: [],
+        towers: [],
+        doctrine: { staffingOrder: 'strongest', defaultTowerFill: 'minimal' },
         geologists: 0,
         geologistStatus: 'ready',
         scoutStatus: 'ready',
@@ -437,6 +484,8 @@ export class GameStore {
         courageAttackPct: 0,
         courageDefensePct: 0,
       },
+      distributionRules: [],
+      distributionTargets: [],
       alerts: [],
       bannerAlert: null,
       toast: null,

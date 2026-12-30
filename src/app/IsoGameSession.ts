@@ -140,6 +140,9 @@ import {
 } from './GameStore';
 import { buildCastlePromotionGroups } from '../game/SoldierRanks';
 import {
+  type MilitaryDoctrineConfig,
+  type TowerFillPreset,
+  buildArmyOverviewSnapshot,
   getBuildingGarrisonBreakdown,
   getTowerSoldierTransferLists,
   isMilitaryGarrisonBuilding,
@@ -1235,6 +1238,39 @@ export class IsoGameSession {
         }
         break;
       }
+      case 'set_military_doctrine': {
+        if (!isLocal) break;
+        if (outcome.ok) {
+          this.sound.play('click', 0.45);
+        }
+        break;
+      }
+      case 'apply_all_towers_fill': {
+        if (!isLocal) break;
+        if (outcome.ok) {
+          this.sound.play('select', 0.5);
+          this.store.showToast(
+            i18n.t('m.toast.allTowersUpdated', { count: Number(data.updatedCount ?? 0) }),
+          );
+        } else {
+          this.sound.play('error', 0.45);
+          this.store.showToast(i18n.t('m.toast.noTower'));
+        }
+        break;
+      }
+      case 'recall_wounded_to_castle': {
+        if (!isLocal) break;
+        if (outcome.ok) {
+          this.sound.play('select', 0.5);
+          this.store.showToast(
+            i18n.t('m.toast.woundedRecalled', { count: Number(data.recalledCount ?? 0) }),
+          );
+        } else {
+          this.sound.play('error', 0.45);
+          this.store.showToast(i18n.t('m.toast.noWoundedRecallable'));
+        }
+        break;
+      }
       case 'promote_castle_soldier': {
         if (!isLocal) break;
         if (outcome.ok && data.newRank !== undefined) {
@@ -1682,6 +1718,9 @@ export class IsoGameSession {
     } else {
       this.camera.focusTile(this.loop.map.width * 0.5, this.loop.map.height * 0.5, 0, instant);
     }
+    if (!instant) {
+      this.store.update({ activeTab: 'none' });
+    }
   }
 
   focusTower(): void {
@@ -1706,6 +1745,20 @@ export class IsoGameSession {
     this.selectedMountainCoord = null;
     this.selectedBorderStoneCoord = null;
     this.focusTile(next.x, next.y);
+    this.store.update({ activeTab: 'none' });
+    this.sound.play('select', 0.45);
+    this.syncStore();
+  }
+
+  focusBuilding(buildingIndex: number): void {
+    const b = this.loop.economy.getBuilding(buildingIndex);
+    if (!b || b.hp <= 0) return;
+    this.selectedUnitIds.clear();
+    this.selectedBuildingIndex = b.index;
+    this.selectedVeinCoord = null;
+    this.selectedMountainCoord = null;
+    this.selectedBorderStoneCoord = null;
+    this.focusTile(b.x, b.y);
     this.store.update({ activeTab: 'none' });
     this.sound.play('select', 0.45);
     this.syncStore();
@@ -1899,6 +1952,42 @@ export class IsoGameSession {
         desiredSwordsmen,
         desiredBowmen,
       },
+    });
+  }
+
+  setTowerGarrisonTargetFor(
+    buildingIndex: number,
+    desiredSwordsmen: number,
+    desiredBowmen: number,
+  ): void {
+    this.dispatchCommand({
+      type: 'set_tower_garrison_target',
+      payload: {
+        buildingIndex,
+        desiredSwordsmen,
+        desiredBowmen,
+      },
+    });
+  }
+
+  setMilitaryDoctrine(patch: Partial<MilitaryDoctrineConfig>): void {
+    this.dispatchCommand({
+      type: 'set_military_doctrine',
+      payload: { ...patch },
+    });
+  }
+
+  applyAllTowersFill(preset: TowerFillPreset): void {
+    this.dispatchCommand({
+      type: 'apply_all_towers_fill',
+      payload: { preset },
+    });
+  }
+
+  recallWoundedToCastle(buildingIndex?: number): void {
+    this.dispatchCommand({
+      type: 'recall_wounded_to_castle',
+      payload: buildingIndex !== undefined ? { buildingIndex } : {},
     });
   }
 
@@ -2286,7 +2375,13 @@ export class IsoGameSession {
         const transferLists =
           b.ownerId === localId && b.constructionProgress >= 1.0 && isTowerBuilding(b.kind)
             ? getTowerSoldierTransferLists(b, this.loop.economy, this.loop.unitManager)
-            : { towerSoldiers: [], castleReserveSoldiers: [], hasCastleSpace: false };
+            : {
+                towerSoldiers: [],
+                castleReserveSoldiers: [],
+                towerRankGroups: [],
+                castleReserveRankGroups: [],
+                hasCastleSpace: false,
+              };
         selectedBuilding = {
           index: b.index,
           kind: b.kind,
@@ -2316,6 +2411,8 @@ export class IsoGameSession {
           garrisonRoster,
           towerSoldiers: transferLists.towerSoldiers,
           castleReserveSoldiers: transferLists.castleReserveSoldiers,
+          towerRankGroups: transferLists.towerRankGroups,
+          castleReserveRankGroups: transferLists.castleReserveRankGroups,
           hasCastleSpace: transferLists.hasCastleSpace,
           towerMedicine:
             b.ownerId === localId && b.constructionProgress >= 1.0 && isTowerBuilding(b.kind)
@@ -2574,6 +2671,12 @@ export class IsoGameSession {
           }
         }
         const courage = this.loop.economy.getCourage(localId);
+        const overview = buildArmyOverviewSnapshot(
+          this.loop.economy,
+          this.loop.unitManager,
+          localId,
+          nation,
+        );
         return {
           totalSoldiers: swordsmen + archers,
           swordsmen,
@@ -2582,6 +2685,14 @@ export class IsoGameSession {
           inTowers,
           highestRank,
           towerCount: localTowers.length,
+          towerCap: overview.towerCap,
+          enRouteSoldiers: overview.enRouteSoldiers,
+          woundedTotal: overview.woundedTotal,
+          woundedInTowers: overview.woundedInTowers,
+          recallableWoundedCount: overview.recallableWoundedCount,
+          rankRows: overview.rankRows,
+          towers: overview.towers,
+          doctrine: this.loop.getMilitaryDoctrine(localId),
           geologists,
           geologistStatus,
           scoutStatus,
@@ -2595,6 +2706,12 @@ export class IsoGameSession {
           courageDefensePct: getCourageDefenseBonusPct(courage),
         };
       })(),
+      distributionRules: this.loop.distribution.getRules().map((r) => ({
+        resource: r.resource,
+        building: r.building,
+        weight: r.priority,
+      })),
+      distributionTargets: this.loop.distribution.getTargetQuantities(),
       alerts: this.loop.alertInbox.getAlerts().slice(0, 6),
       matchStats: outcome !== 'playing' ? this.loop.matchStats.serialize() : null,
       allyIds: seatRoster.filter((pid) => pid !== localId && this.loop.diplomacy.areAllies(localId, pid)),

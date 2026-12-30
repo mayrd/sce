@@ -13,7 +13,7 @@
  */
 
 import type { PlayableNation } from '../app/AssetManifest';
-import { ResourceType } from '../economy/types';
+import { BuildingType, ResourceType } from '../economy/types';
 import type { BuildingData, Economy } from './Economy';
 import { type CombatEventRef, isTowerBuilding } from './TowerWarfare';
 import type { Unit } from './Unit';
@@ -139,6 +139,7 @@ export function registerTowerMedicineDemands(
   economy: Economy,
   unitManager: UnitManager,
   seatNations: Readonly<Record<number, PlayableNation>>,
+  priorityResolver?: (resource: ResourceType, building: BuildingType) => number,
 ): void {
   if (!Array.isArray(economy?.buildings) || typeof unitManager?.getUnit !== 'function') return;
   for (const b of economy.buildings) {
@@ -159,6 +160,9 @@ export function registerTowerMedicineDemands(
     );
     const needed = targetBuf - (b.inputBuffer[disc] ?? 0);
     if (needed > 0) {
+      const prio = priorityResolver
+        ? priorityResolver(medicineRes, b.kind)
+        : TOWER_MEDICINE_DEMAND_PRIORITY;
       economy.logistics.registerDemand(
         b.index,
         medicineRes,
@@ -167,7 +171,7 @@ export function registerTowerMedicineDemands(
         b.y,
         false,
         0,
-        TOWER_MEDICINE_DEMAND_PRIORITY,
+        prio,
       );
       economy.dispatchStockpileForDemand(medicineRes, b.ownerId, b.x, b.y);
     }

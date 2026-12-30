@@ -38,8 +38,12 @@ import { Pathfinder } from './Pathfinder';
 import { promoteCastleSoldier } from './SoldierRanks';
 import {
   MIN_MILITARY_GARRISON,
+  type MilitaryDoctrineConfig,
+  type TowerFillPreset,
+  applyAllTowersFillPreset,
   callCastleSoldierToTower,
   launchTowerAssault,
+  recallWoundedSoldiersToCastle,
   sendTowerSoldierToCastle,
   setTowerGarrisonTarget,
   ungarrisonMilitaryBuilding,
@@ -637,6 +641,60 @@ export function executeGameCommand(
         ok: false,
         resultCode: `rejected:${res.reason ?? 'failed'}`,
         reason: res.reason,
+      };
+    }
+
+    case 'set_military_doctrine': {
+      const patch: Partial<MilitaryDoctrineConfig> = {};
+      if (p.staffingOrder === 'strongest' || p.staffingOrder === 'weakest') {
+        patch.staffingOrder = p.staffingOrder;
+      }
+      if (
+        p.defaultTowerFill === 'minimal' ||
+        p.defaultTowerFill === 'balanced' ||
+        p.defaultTowerFill === 'full'
+      ) {
+        patch.defaultTowerFill = p.defaultTowerFill;
+      }
+      const next = loop.setMilitaryDoctrine(ownerId, patch);
+      return { ok: true, resultCode: 'ok', data: { ...next } };
+    }
+
+    case 'apply_all_towers_fill': {
+      const preset: TowerFillPreset =
+        p.preset === 'full' || p.preset === 'balanced' || p.preset === 'minimal'
+          ? p.preset
+          : 'minimal';
+      const res = applyAllTowersFillPreset(loop.economy, loop.unitManager, loop.map, ownerId, preset);
+      return {
+        ok: res.updatedCount > 0,
+        resultCode: res.updatedCount > 0 ? 'ok' : 'rejected:no_towers',
+        reason: res.updatedCount > 0 ? undefined : 'no_towers',
+        data: { preset, updatedCount: res.updatedCount },
+      };
+    }
+
+    case 'recall_wounded_to_castle': {
+      const specificBuildingIndex =
+        typeof p.buildingIndex === 'number' && Number.isFinite(p.buildingIndex)
+          ? p.buildingIndex
+          : undefined;
+      const res = recallWoundedSoldiersToCastle(
+        loop.economy,
+        loop.unitManager,
+        loop.map,
+        ownerId,
+        specificBuildingIndex,
+      );
+      if (res.territoryChanged) {
+        loop.territoryManager.updateTerritory();
+        loop.refreshVisibility();
+      }
+      return {
+        ok: res.recalledCount > 0,
+        resultCode: res.recalledCount > 0 ? 'ok' : 'rejected:none_recallable',
+        reason: res.recalledCount > 0 ? undefined : 'none_recallable',
+        data: { recalledCount: res.recalledCount, territoryChanged: res.territoryChanged },
       };
     }
 

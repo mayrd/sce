@@ -4,7 +4,7 @@ SCE includes a zero-dependency **Model Context Protocol (MCP)** server (`src/mcp
 
 AI agents can run **solo headless matches** (skirmish vs AI or Portal Campaign Chapters I–II) or join **live 2–4 player Couch Multiplayer rooms** over `scripts/mp-relay.mjs` using Node 22's built-in `WebSocket` global. Every gameplay action flows through the exact same pure simulation core (`GameLoop` + [CommandExecutor.ts](../src/game/CommandExecutor.ts)) used by the browser client.
 
-By default the server exposes **37 gameplay tools** and **2 resources**. When `WORKBENCH_ENABLED=true` is also set, it adds **8 Studio Asset Workbench tools** and **2 workbench resources** (**45 tools** / **4 resources** total).
+By default the server exposes **38 gameplay tools** and **2 resources**. When `WORKBENCH_ENABLED=true` is also set, it adds **8 Studio Asset Workbench tools** and **2 workbench resources** (**46 tools** / **4 resources** total).
 
 ---
 
@@ -15,7 +15,7 @@ By default the server exposes **37 gameplay tools** and **2 resources**. When `W
 | [cli.ts](../src/mcp/cli.ts) | CLI entrypoint supporting Streamable HTTP (`--http`, default) and local `--stdio` modes; forwards `WORKBENCH_ENABLED` / `WORKBENCH_URL`. |
 | [HttpServer.ts](../src/mcp/HttpServer.ts) | Zero-dep Node `http` server implementing Streamable HTTP (`POST /mcp`, `DELETE /mcp`, `Mcp-Session-Id`, CORS, `GET /` incl. `workbenchEnabled`, `GET /healthz`, optional bearer auth, SSE reply mode, `1 MB` JSON body cap, `15m` request timeout for live Blender rebuilds). |
 | [McpProtocol.ts](../src/mcp/McpProtocol.ts) | JSON-RPC 2.0 handler (`initialize`, `notifications/*`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, single & batch payloads). |
-| [tools.ts](../src/mcp/tools.ts) | Definitions and dispatcher for all **37 gameplay MCP tools** (`McpContentBlock` supports `text` and `image` blocks). |
+| [tools.ts](../src/mcp/tools.ts) | Definitions and dispatcher for all **38 gameplay MCP tools** (`McpContentBlock` supports `text` and `image` blocks). |
 | [workbenchTools.ts](../src/mcp/workbenchTools.ts) | Zero-dep proxy layer exposing **8 `workbench_*` tools** and **2 `sce://workbench/*` resources** ONLY when both `MCP_ENABLED` and `WORKBENCH_ENABLED` are truthy. |
 | [GameSessionManager.ts](../src/mcp/GameSessionManager.ts) | Lifecycle manager for solo matches (`advance_ticks`) and live Couch MP sessions (`LockstepCoordinator` + `mp-relay.mjs`). |
 | [GameStateView.ts](../src/mcp/GameStateView.ts) | Fog-of-War-aware, token-efficient snapshots, ASCII map overview, ranked build-spot finder, production guide, and human-readable building/resource name resolvers. |
@@ -143,7 +143,7 @@ curl -sS -X POST http://localhost:8766/mcp \
 
 ---
 
-## 6. Gameplay Tool Catalog (37 Tools)
+## 6. Gameplay Tool Catalog (38 Tools)
 
 Most gameplay tools accept an optional `gameId` (defaulting to the most recently created/used match).
 
@@ -191,7 +191,7 @@ Most gameplay tools accept an optional `gameId` (defaulting to the most recently
 | `set_goods_priority` | Set distribution priority (`1..5`) for a resource → building rule and/or target stock cap (`0..200`, `0` = unlimited). |
 | `gift_resource` | Gift resources to an allied player seat. |
 
-### Units, Specialists & Military (13)
+### Units, Specialists & Military (14)
 
 | Tool | Description |
 | :--- | :--- |
@@ -204,6 +204,7 @@ Most gameplay tools accept an optional `gameId` (defaulting to the most recently
 | `garrison_tower` | Garrison the nearest free soldier into an owned military building. |
 | `ungarrison_tower` | Withdraw one soldier from an owned military building (retains minimum garrison rules). |
 | `set_tower_garrison_target` | Set desired swordsmen and bowmen counts for a GuardTower or Fortress. |
+| `set_military_doctrine` | Configure `staffingOrder` / `defaultTowerFill`, apply a fill preset across all towers, or recall wounded soldiers to the Castle. |
 | `send_tower_soldier_to_castle` | Send a specific garrisoned soldier from a tower back to the Castle. |
 | `call_castle_soldier_to_tower` | Call a specific soldier from the Castle to garrison a tower. |
 | `promote_castle_soldier` | Promote a stationed Castle soldier (`swordsman` / `bowman`, `fromRank` `0..3`) using Castle warehouse stock. |

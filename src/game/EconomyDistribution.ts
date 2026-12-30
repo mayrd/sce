@@ -9,6 +9,7 @@
 import { BuildingType, ResourceType } from '../economy/types';
 import type { PlayableNation } from '../app/AssetManifest';
 import { getLivestockRanchForNation } from '../economy/buildCategories';
+import { getMedicineResourceForNation } from './TowerMedicine';
 
 export interface DistributionRule {
   resource: ResourceType;
@@ -22,26 +23,126 @@ export interface GoodsDistributionPair {
   building: BuildingType;
 }
 
-/** Return the active goods priority pairs shown in the Goods drawer for a faction. */
-export function getGoodsDistributionPairs(nation?: PlayableNation): GoodsDistributionPair[] {
+export interface GoodsDistributionGroup {
+  resource: ResourceType;
+  items: Array<{ building: BuildingType; favorite?: boolean }>;
+}
+
+/** Return grouped competing goods priority rules shown in the Goods drawer for a faction. */
+export function getGoodsDistributionGroups(nation?: PlayableNation): GoodsDistributionGroup[] {
   const ranchKind = getLivestockRanchForNation(nation).kind;
-  const pairs: GoodsDistributionPair[] = [
-    { resource: ResourceType.Coal, building: BuildingType.IronSmelter },
-    { resource: ResourceType.Coal, building: BuildingType.GoldSmelter },
-    { resource: ResourceType.IronIngots, building: BuildingType.Toolsmith },
-    { resource: ResourceType.IronIngots, building: BuildingType.Weaponsmith },
-    { resource: ResourceType.Grain, building: BuildingType.Mill },
-    { resource: ResourceType.Grain, building: ranchKind },
-    { resource: ResourceType.Water, building: BuildingType.Bakery },
-    { resource: ResourceType.Water, building: ranchKind },
+  const drinkRes = getMedicineResourceForNation(nation);
+  const waterItems: GoodsDistributionGroup['items'] = [
+    { building: BuildingType.Bakery },
+    { building: ranchKind },
   ];
   if (nation === 'incas') {
-    pairs.push({ resource: ResourceType.Water, building: BuildingType.Distillery });
+    waterItems.push({ building: BuildingType.Distillery });
   }
+  const drinkItems: GoodsDistributionGroup['items'] = [
+    { building: BuildingType.GuardTower },
+    { building: BuildingType.Fortress },
+  ];
   if (nation === 'romans') {
-    pairs.push({ resource: ResourceType.Livestock, building: BuildingType.SmallTemple });
+    drinkItems.push({ building: BuildingType.SmallTemple });
   }
-  return pairs;
+
+  const groups: GoodsDistributionGroup[] = [
+    {
+      resource: ResourceType.Coal,
+      items: [
+        { building: BuildingType.IronSmelter },
+        { building: BuildingType.GoldSmelter },
+        { building: BuildingType.Weaponsmith },
+        { building: BuildingType.Toolsmith },
+      ],
+    },
+    {
+      resource: ResourceType.IronIngots,
+      items: [
+        { building: BuildingType.Weaponsmith },
+        { building: BuildingType.Toolsmith },
+      ],
+    },
+    {
+      resource: ResourceType.Grain,
+      items: [
+        { building: BuildingType.Mill },
+        { building: ranchKind },
+      ],
+    },
+    {
+      resource: ResourceType.Water,
+      items: waterItems,
+    },
+    {
+      resource: ResourceType.Bread,
+      items: [
+        { building: BuildingType.CoalMine, favorite: true },
+        { building: BuildingType.IronOreMine },
+        { building: BuildingType.GoldMine },
+      ],
+    },
+    {
+      resource: ResourceType.Meat,
+      items: [
+        { building: BuildingType.IronOreMine, favorite: true },
+        { building: BuildingType.CoalMine },
+        { building: BuildingType.GoldMine },
+      ],
+    },
+    {
+      resource: ResourceType.Fish,
+      items: [
+        { building: BuildingType.GoldMine, favorite: true },
+        { building: BuildingType.CoalMine },
+        { building: BuildingType.IronOreMine },
+      ],
+    },
+  ];
+  if (nation === 'romans') {
+    groups.push({
+      resource: ResourceType.Livestock,
+      items: [
+        { building: BuildingType.Butcher },
+        { building: BuildingType.SmallTemple },
+      ],
+    });
+  }
+  groups.push({
+    resource: drinkRes,
+    items: drinkItems,
+  });
+  return groups;
+}
+
+/** Return the active goods priority pairs shown in the Goods drawer for a faction. */
+export function getGoodsDistributionPairs(nation?: PlayableNation): GoodsDistributionPair[] {
+  const out: GoodsDistributionPair[] = [];
+  for (const group of getGoodsDistributionGroups(nation)) {
+    for (const item of group.items) {
+      out.push({ resource: group.resource, building: item.building });
+    }
+  }
+  return out;
+}
+
+/** Return the target stockpile cap resources relevant for a faction in the Goods drawer. */
+export function getTargetResourcesForNation(nation?: PlayableNation): ResourceType[] {
+  const resources: ResourceType[] = [
+    ResourceType.Planks,
+    ResourceType.Bread,
+    ResourceType.Meat,
+    ResourceType.IronIngots,
+    ResourceType.Tools,
+    ResourceType.Weapons,
+    ResourceType.Gold,
+    getMedicineResourceForNation(nation),
+  ];
+  if (nation === 'romans') {
+    resources.push(ResourceType.Offering);
+  }
+  return resources;
 }
 
 const DEFAULT_RULES: DistributionRule[] = [
@@ -63,12 +164,27 @@ const DEFAULT_RULES: DistributionRule[] = [
   { resource: ResourceType.Water, building: BuildingType.GoatRanch, label: 'Water → Goat Ranch', priority: 3 },
   { resource: ResourceType.Water, building: BuildingType.GooseRanch, label: 'Water → Goose Ranch', priority: 3 },
   { resource: ResourceType.Water, building: BuildingType.Distillery, label: 'Water → Distillery', priority: 3 },
+  { resource: ResourceType.Bread, building: BuildingType.CoalMine, label: 'Bread → Coal Mine', priority: 4 },
+  { resource: ResourceType.Bread, building: BuildingType.IronOreMine, label: 'Bread → Iron Mine', priority: 3 },
+  { resource: ResourceType.Bread, building: BuildingType.GoldMine, label: 'Bread → Gold Mine', priority: 3 },
+  { resource: ResourceType.Meat, building: BuildingType.IronOreMine, label: 'Meat → Iron Mine', priority: 4 },
+  { resource: ResourceType.Meat, building: BuildingType.CoalMine, label: 'Meat → Coal Mine', priority: 3 },
+  { resource: ResourceType.Meat, building: BuildingType.GoldMine, label: 'Meat → Gold Mine', priority: 3 },
+  { resource: ResourceType.Fish, building: BuildingType.GoldMine, label: 'Fish → Gold Mine', priority: 4 },
+  { resource: ResourceType.Fish, building: BuildingType.CoalMine, label: 'Fish → Coal Mine', priority: 3 },
+  { resource: ResourceType.Fish, building: BuildingType.IronOreMine, label: 'Fish → Iron Mine', priority: 3 },
   { resource: ResourceType.Flour, building: BuildingType.Bakery, label: 'Flour → Bakery', priority: 4 },
   { resource: ResourceType.Grapes, building: BuildingType.Winery, label: 'Grapes → Winery', priority: 3 },
   { resource: ResourceType.Livestock, building: BuildingType.Butcher, label: 'Livestock → Butcher', priority: 4 },
   { resource: ResourceType.Livestock, building: BuildingType.SmallTemple, label: 'Livestock → Small Temple', priority: 3 },
   { resource: ResourceType.Gold, building: BuildingType.SmallTemple, label: 'Gold → Small Temple', priority: 3 },
+  { resource: ResourceType.Wine, building: BuildingType.GuardTower, label: 'Wine → Guard Tower', priority: 5 },
+  { resource: ResourceType.Wine, building: BuildingType.Fortress, label: 'Wine → Fortress', priority: 5 },
   { resource: ResourceType.Wine, building: BuildingType.SmallTemple, label: 'Wine → Small Temple', priority: 3 },
+  { resource: ResourceType.Mead, building: BuildingType.GuardTower, label: 'Mead → Guard Tower', priority: 5 },
+  { resource: ResourceType.Mead, building: BuildingType.Fortress, label: 'Mead → Fortress', priority: 5 },
+  { resource: ResourceType.Tequila, building: BuildingType.GuardTower, label: 'Tequila → Guard Tower', priority: 5 },
+  { resource: ResourceType.Tequila, building: BuildingType.Fortress, label: 'Tequila → Fortress', priority: 5 },
   { resource: ResourceType.Offering, building: BuildingType.LargeTemple, label: 'Offering → Large Temple', priority: 4 },
 ];
 
@@ -176,6 +292,22 @@ export class EconomyDistribution {
   getPriority(resource: ResourceType, building: BuildingType): number {
     const rule = this.rules.find((r) => r.resource === resource && r.building === building);
     return rule ? rule.priority : 3;
+  }
+
+  getDefaultPriority(resource: ResourceType, building: BuildingType): number {
+    const rule = DEFAULT_RULES.find((r) => r.resource === resource && r.building === building);
+    return rule ? rule.priority : 3;
+  }
+
+  resetPriorities(): void {
+    this.rules = DEFAULT_RULES.map((r) => ({ ...r }));
+  }
+
+  resetTargetQuantities(): void {
+    this.targetQuantities.clear();
+    for (const res of DEFAULT_TARGET_RESOURCES) {
+      this.targetQuantities.set(res, 0);
+    }
   }
 
   /** Set a target stock cap for a resource (0 = unlimited, clamped to 0..200). */

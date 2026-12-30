@@ -771,8 +771,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('tower-medicine-status')).toBeVisible();
     await expect(page.getByTestId('tower-stationed-list')).toBeVisible();
     await expect(page.getByTestId('tower-castle-reserve-list')).toBeVisible();
-    await expect(page.getByTestId(`tower-soldier-row-${exactIds.towerSendId}`)).toBeVisible();
-    await expect(page.getByTestId(`castle-reserve-row-${exactIds.castleCallId}`)).toBeVisible();
+    await expect(page.getByTestId('tower-rank-row-swordsman-3')).toBeVisible();
+    await expect(page.getByTestId('castle-rank-row-swordsman-1')).toBeVisible();
     const towerSheet = await page.evaluate(() => {
       const sheet = document.querySelector('[data-testid="selection-sheet"]') as HTMLElement | null;
       const topbar = document.querySelector('.m-topbar') as HTMLElement | null;
@@ -796,7 +796,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     expect(towerSheet.maxHeightPx).toBeGreaterThanOrEqual(620);
 
     // Send exact Rank 3 Swordsman from tower to Castle (keep Rank 0 in tower)
-    await page.getByTestId(`btn-tower-send-castle-${exactIds.towerSendId}`).click();
+    await page.getByTestId('btn-tower-send-rank-swordsman-3').click();
     const afterSend = await page.evaluate((ids) => {
       const s = (window as unknown as {
         s4wnSession?: {
@@ -820,33 +820,190 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     expect(afterSend.stayInTower).toBe(true);
     expect(afterSend.sentRemovedFromTower).toBe(true);
 
-    // Call exact Rank 1 Swordsman from Castle to tower (keep Rank 4 in Castle)
-    await page.getByTestId(`btn-tower-call-soldier-${exactIds.castleCallId}`).click();
+    // Call one Rank 1 Swordsman from Castle to tower (keep Rank 4 General in Castle)
+    const beforeCall = await page.evaluate((ids) => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          loop: {
+            economy: { buildings: Array<{ index: number; garrisonUnitIds?: number[] }> };
+            unitManager: {
+              getUnit: (id: number) => { kind: number; rank: number; garrisonTargetBuildingIndex: number | null } | undefined;
+              getAliveUnits: () => Array<{ ownerId: number; kind: number; rank: number; garrisonTargetBuildingIndex: number | null }>;
+            };
+          };
+        };
+      }).s4wnSession!;
+      const castle = s.loop.economy.buildings.find((b) => b.index === ids.castleIndex)!;
+      const rank1InCastle = (castle.garrisonUnitIds ?? []).filter((uid) => {
+        const u = s.loop.unitManager.getUnit(uid);
+        return u && u.kind === 1 && u.rank === 1;
+      }).length;
+      return { rank1InCastle };
+    }, exactIds);
+    await page.getByTestId('btn-tower-call-rank-swordsman-1').click();
     const afterCall = await page.evaluate((ids) => {
       const s = (window as unknown as {
         s4wnSession?: {
           loop: {
             economy: { buildings: Array<{ index: number; garrisonUnitIds?: number[] }> };
-            unitManager: { getUnit: (id: number) => { garrisonTargetBuildingIndex: number | null; garrisonBuildingIndex: number | null } | undefined };
+            unitManager: {
+              getUnit: (id: number) => { kind: number; rank: number; garrisonTargetBuildingIndex: number | null; garrisonBuildingIndex: number | null } | undefined;
+              getAliveUnits: () => Array<{ ownerId: number; kind: number; rank: number; garrisonTargetBuildingIndex: number | null; garrisonBuildingIndex: number | null }>;
+            };
           };
         };
       }).s4wnSession!;
       const castle = s.loop.economy.buildings.find((b) => b.index === ids.castleIndex)!;
-      const called = s.loop.unitManager.getUnit(ids.castleCallId)!;
+      const rank1InCastle = (castle.garrisonUnitIds ?? []).filter((uid) => {
+        const u = s.loop.unitManager.getUnit(uid);
+        return u && u.kind === 1 && u.rank === 1;
+      }).length;
+      const rank1EnRouteToTower = s.loop.unitManager.getAliveUnits().filter(
+        (u) =>
+          u.ownerId === 1 &&
+          u.kind === 1 &&
+          u.rank === 1 &&
+          u.garrisonBuildingIndex === null &&
+          u.garrisonTargetBuildingIndex === ids.towerIndex,
+      ).length;
       return {
-        calledTarget: called.garrisonTargetBuildingIndex,
-        calledGarrison: called.garrisonBuildingIndex,
+        rank1InCastle,
+        rank1EnRouteToTower,
         highStaysInCastle: Boolean(castle.garrisonUnitIds?.includes(ids.castleStayId)),
-        lowLeftCastle: !castle.garrisonUnitIds?.includes(ids.castleCallId),
       };
     }, exactIds);
-    expect(afterCall.calledTarget).toBe(exactIds.towerIndex);
-    expect(afterCall.calledGarrison).toBeNull();
+    expect(afterCall.rank1InCastle).toBe(beforeCall.rank1InCastle - 1);
+    expect(afterCall.rank1EnRouteToTower).toBeGreaterThanOrEqual(1);
     expect(afterCall.highStaysInCastle).toBe(true);
-    expect(afterCall.lowLeftCastle).toBe(true);
+
+    // Scalability check: 20 Swordsmen in Castle render at most 5 compact rank rows (not 20 rows)
+    const castleCount20 = await page.evaluate((ids) => {
+      const s = (window as unknown as {
+        s4wnSession?: {
+          syncStore: () => void;
+          loop: {
+            state: { isPaused: boolean };
+            economy: {
+              buildings: Array<{
+                index: number;
+                x: number;
+                y: number;
+                garrisonUnitIds?: number[];
+                desiredSwordsmen?: number;
+              }>;
+              garrisonUnit: (bIdx: number, uId: number) => boolean;
+              ungarrisonUnit: (bIdx: number, uId: number) => boolean;
+            };
+            unitManager: {
+              spawnUnit: (kind: number, x: number, y: number) => {
+                id: number;
+                ownerId: number;
+                rank: number;
+                hp: number;
+                getMaxHp: () => number;
+                garrison: (bIdx: number) => void;
+              };
+            };
+          };
+        };
+      }).s4wnSession!;
+      const prevPaused = s.loop.state.isPaused;
+      s.loop.state.isPaused = true;
+      const castle = s.loop.economy.buildings.find((b) => b.index === ids.castleIndex)!;
+      const tower = s.loop.economy.buildings.find((b) => b.index === ids.towerIndex)!;
+      const prevDesiredSw = tower.desiredSwordsmen;
+      const existing = [...(castle.garrisonUnitIds ?? [])];
+      const tempIds: number[] = [];
+      for (const uid of existing) {
+        s.loop.economy.ungarrisonUnit(castle.index, uid);
+      }
+      for (let i = 0; i < 20; i++) {
+        const sw = s.loop.unitManager.spawnUnit(1, castle.x, castle.y);
+        sw.ownerId = 1;
+        sw.rank = i % 5;
+        sw.hp = sw.getMaxHp();
+        s.loop.economy.garrisonUnit(castle.index, sw.id);
+        sw.garrison(castle.index);
+        tempIds.push(sw.id);
+      }
+      (window as unknown as {
+        __tempCastleReserve?: {
+          existing: number[];
+          tempIds: number[];
+          prevPaused: boolean;
+          prevDesiredSw?: number;
+        };
+      }).__tempCastleReserve = {
+        existing,
+        tempIds,
+        prevPaused,
+        prevDesiredSw,
+      };
+      s.syncStore();
+      return castle.garrisonUnitIds?.length ?? 0;
+    }, exactIds);
+    expect(castleCount20).toBe(20);
+    await expect(page.getByTestId('tower-castle-reserve-list').locator('.m-status-pill')).toHaveText('20');
+    const reserveRowCount = await page
+      .getByTestId('tower-castle-reserve-list')
+      .locator('[data-testid^="castle-rank-row-"]')
+      .count();
+    expect(reserveRowCount).toBeLessThanOrEqual(5);
+    await expect(page.getByTestId('btn-tower-call-rank-swordsman-4')).toBeEnabled();
+    await page.getByTestId('btn-tower-call-rank-swordsman-4').click();
+    await expect(page.getByTestId('tower-castle-reserve-list').locator('.m-status-pill')).toHaveText('19');
+    await page.evaluate((ids) => {
+      const w = window as unknown as {
+        __tempCastleReserve?: {
+          existing: number[];
+          tempIds: number[];
+          prevPaused: boolean;
+          prevDesiredSw?: number;
+        };
+        s4wnSession?: {
+          syncStore: () => void;
+          loop: {
+            state: { isPaused: boolean };
+            economy: {
+              buildings: Array<{
+                index: number;
+                garrisonUnitIds?: number[];
+                desiredSwordsmen?: number;
+              }>;
+              garrisonUnit: (bIdx: number, uId: number) => boolean;
+              ungarrisonUnit: (bIdx: number, uId: number) => boolean;
+            };
+            unitManager: {
+              units: Array<{ id: number; garrison: (bIdx: number) => void }>;
+            };
+          };
+        };
+      };
+      const s = w.s4wnSession!;
+      const saved = w.__tempCastleReserve;
+      if (!saved) return;
+      const castle = s.loop.economy.buildings.find((b) => b.index === ids.castleIndex)!;
+      const tower = s.loop.economy.buildings.find((b) => b.index === ids.towerIndex)!;
+      const tempSet = new Set(saved.tempIds);
+      for (const uid of [...(castle.garrisonUnitIds ?? [])]) {
+        s.loop.economy.ungarrisonUnit(castle.index, uid);
+      }
+      s.loop.unitManager.units = s.loop.unitManager.units.filter((u) => !tempSet.has(u.id));
+      for (const uid of saved.existing) {
+        const u = s.loop.unitManager.units.find((x) => x.id === uid);
+        if (u) {
+          s.loop.economy.garrisonUnit(castle.index, uid);
+          u.garrison(castle.index);
+        }
+      }
+      tower.desiredSwordsmen = saved.prevDesiredSw;
+      s.loop.state.isPaused = saved.prevPaused;
+      delete w.__tempCastleReserve;
+      s.syncStore();
+    }, exactIds);
 
     // Verify a GuardTower with only 1 stationed soldier disables withdrawal buttons and shows hint
-    const lastSoldierId = await page.evaluate(() => {
+    await page.evaluate(() => {
       const s = (window as unknown as {
         s4wnSession?: {
           selectedBuildingIndex: number | null;
@@ -862,6 +1019,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
               spawnUnit: (kind: number, x: number, y: number) => {
                 id: number;
                 ownerId: number;
+                rank: number;
                 garrison: (bIdx: number) => void;
               };
             };
@@ -894,15 +1052,15 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       s.loop.economy.buildings.push(soloTower);
       const sole = s.loop.unitManager.spawnUnit(1, soloTower.x, soloTower.y);
       sole.ownerId = 1;
+      sole.rank = 0;
       s.loop.economy.garrisonUnit(soloTower.index, sole.id);
       sole.garrison(soloTower.index);
       s.selectedUnitIds.clear();
       s.selectedBuildingIndex = soloTower.index;
       s.syncStore();
-      return sole.id;
     });
     await expect(page.getByTestId('btn-tower-sword-minus')).toBeDisabled();
-    await expect(page.getByTestId(`btn-tower-send-castle-${lastSoldierId}`)).toBeDisabled();
+    await expect(page.getByTestId('btn-tower-send-rank-swordsman-0')).toBeDisabled();
     await expect(page.getByTestId('tower-keep-last-hint')).toBeVisible();
 
     // Ensure friendlyTower still has 2 stationed Swordsmen for the subsequent S2 assault test
@@ -1703,6 +1861,36 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('economy-drawer')).toBeVisible();
     await expect(page.getByTestId('economy-drawer')).not.toContainText(/Brewery|Brauerei/i);
     await expect(page.getByTestId('economy-drawer')).toContainText(/Bakery|Bäckerei/i);
+    // Coal must list all 4 consumers and every visible rule must have exactly 1 active priority button
+    await expect(page.getByTestId('dist-row-2-66')).toBeVisible(); // Coal -> IronSmelter (default 4)
+    await expect(page.getByTestId('dist-row-2-65')).toBeVisible(); // Coal -> GoldSmelter (default 3)
+    await expect(page.getByTestId('dist-row-2-5')).toBeVisible(); // Coal -> Weaponsmith (default 4)
+    await expect(page.getByTestId('dist-row-2-4')).toBeVisible(); // Coal -> Toolsmith (default 3)
+    await expect(page.getByTestId('dist-row-14-62')).toBeVisible(); // Bread -> CoalMine (default 4)
+    const activeAudit = await page.evaluate(() => {
+      const rows = Array.from(document.querySelectorAll('[data-testid^="dist-row-"]'));
+      return {
+        rowCount: rows.length,
+        badRows: rows
+          .filter((r) => r.querySelectorAll('.m-dist-prio-btn.active').length !== 1)
+          .map((r) => r.getAttribute('data-testid')),
+      };
+    });
+    expect(activeAudit.rowCount).toBeGreaterThanOrEqual(15);
+    expect(activeAudit.badRows).toEqual([]);
+    await expect(page.getByTestId('btn-dist-prio-2-66-4')).toHaveClass(/active/);
+    await expect(page.getByTestId('btn-dist-prio-2-5-4')).toHaveClass(/active/);
+    await expect(page.getByTestId('btn-dist-prio-14-62-4')).toHaveClass(/active/);
+    await page.getByTestId('btn-dist-prio-2-65-5').click();
+    await expect(page.getByTestId('btn-dist-prio-2-65-5')).toHaveClass(/active/);
+    await page.getByTestId('btn-dist-reset-priorities').click();
+    await expect(page.getByTestId('btn-dist-prio-2-65-3')).toHaveClass(/active/);
+    await page.getByTestId('btn-economy-tab-targets').click();
+    await expect(page.getByTestId('dist-target-val-12')).toHaveText('∞');
+    await page.getByTestId('btn-dist-target-plus-12').click();
+    await expect(page.getByTestId('dist-target-val-12')).toHaveText('5');
+    await page.getByTestId('btn-dist-reset-targets').click();
+    await expect(page.getByTestId('dist-target-val-12')).toHaveText('∞');
 
     await page.getByTestId('dock-army').click();
     await expect(page.getByTestId('army-drawer')).toBeVisible();
@@ -1711,6 +1899,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('army-drawer')).not.toContainText('Train Sword');
     await expect(page.getByTestId('army-drawer')).not.toContainText('Train Archer');
     await expect(page.getByTestId('army-courage-card')).toBeVisible();
+    await expect(page.getByTestId('army-rank-breakdown')).toBeVisible();
     await expect(page.getByTestId('army-courage-score')).toHaveText('0/100');
     await expect(page.getByTestId('army-courage-bonuses')).toContainText('+0%');
     await page.evaluate(() => {
@@ -1727,6 +1916,24 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('army-courage-score')).toHaveText('50/100');
     await expect(page.getByTestId('army-courage-bonuses')).toContainText('+20%');
     await expect(page.getByTestId('army-courage-bonuses')).toContainText('+15%');
+    await page.getByTestId('btn-army-tab-towers').click();
+    await expect(page.getByTestId('army-towers-list')).toBeVisible();
+    await expect(page.getByTestId('btn-all-towers-minimal')).toBeVisible();
+    await expect(page.getByTestId('btn-all-towers-balanced')).toBeVisible();
+    await expect(page.getByTestId('btn-all-towers-full')).toBeVisible();
+    await page.getByTestId('btn-army-tab-doctrine').click();
+    await page.getByTestId('btn-doctrine-order-weakest').click();
+    await page.getByTestId('btn-doctrine-fill-balanced').click();
+    await expect(page.getByTestId('btn-doctrine-order-weakest')).toHaveClass(/active/);
+    await expect(page.getByTestId('btn-doctrine-fill-balanced')).toHaveClass(/active/);
+    const updatedDoctrine = await page.evaluate(() => {
+      const s = (window as unknown as {
+        s4wnSession?: { loop: { getMilitaryDoctrine: (pid: number) => { staffingOrder: string; defaultTowerFill: string } } };
+      }).s4wnSession!;
+      return s.loop.getMilitaryDoctrine(1);
+    });
+    expect(updatedDoctrine).toEqual({ staffingOrder: 'weakest', defaultTowerFill: 'balanced' });
+    await page.getByTestId('btn-army-tab-overview').click();
 
     // Verify invalid building index recruitment is rejected, clear Castle Weapons to test 0 -> 2 -> 1 flow
     const recruitBaseline = await page.evaluate(() => {
