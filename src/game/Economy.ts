@@ -5,7 +5,7 @@
  * Fully migrated from engine/src/economy.rs
  */
 
-import { BuildingType, ResourceType, RESOURCE_COUNT, ALL_RESOURCES, STORAGE_RESOURCES, buildCost, buildingInputs, buildingOutputs, productionInterval, requiresSettler, buildTime, maxHp, maxSettlers, CostItem, garrisonCapacity, buildingCategory, BuildingCategory, ProdIO, isDecorationBuilding, decorationCombatBonusForBuilding } from '../economy/types';
+import { BuildingType, ResourceType, RESOURCE_COUNT, ALL_RESOURCES, STORAGE_RESOURCES, buildCost, buildingInputs, buildingOutputs, productionInterval, requiresSettler, buildTime, maxHp, maxSettlers, CostItem, garrisonCapacity, buildingCategory, BuildingCategory, ProdIO, isDecorationBuilding, decorationCourageForBuilding } from '../economy/types';
 import { BlockedLandmark, hasBuildingCorridorClearance } from './BuildCapabilities';
 import { Map as GameMap } from './Map';
 import { LogisticsManager } from './Logistics';
@@ -133,7 +133,7 @@ export class Economy {
   resources: number[] = new Array(RESOURCE_COUNT).fill(0);
   buildings: BuildingData[] = [];
   nextBuildingIndex: number = 1;
-  storageCapacity: number = 50;
+  storageCapacity: number = Economy.BASE_STORAGE;
   constructionCompletions: number = 0;
   resourcePickups: number = 0;
   logistics: LogisticsManager;
@@ -153,14 +153,14 @@ export class Economy {
   private playerCourage: Map<number, number> = new Map();
   private offeringsConverted: Map<number, number> = new Map();
 
-  /** Base storage capacity without any StorageYard buildings. */
-  static readonly BASE_STORAGE = 50;
-  /** Internal warehouse capacity of each Castle building (holds full starting stockpile plus early surplus). */
-  static readonly CASTLE_STORAGE_CAPACITY = 1000;
-  /** Slots inside Castle kept exclusively for soldier promotion goods (Gold, Wine, Mead, Tequila). */
+  /** Base per-resource storage capacity without any StorageYard buildings. */
+  static readonly BASE_STORAGE = 100;
+  /** Per-resource warehouse capacity of each Castle building. */
+  static readonly CASTLE_STORAGE_CAPACITY = 100;
+  /** Legacy constant retained for backwards compatibility (per-resource slots no longer block promo goods). */
   static readonly CASTLE_PROMO_RESERVE = 16;
-  /** Additional storage capacity per completed StorageYard building. */
-  static readonly STORAGE_PER_YARD = 50;
+  /** Per-resource storage capacity added by each completed StorageYard/Storehouse building. */
+  static readonly STORAGE_PER_YARD = 20;
   /** Settlers IV rule: max output items piled in front of a production building before it pauses. */
   static readonly BUILDING_OUTPUT_LIMIT = 8;
   /** Settlers IV rule: max input items buffered per input slot of a production building. */
@@ -271,16 +271,32 @@ export class Economy {
     return [...this.getStockpile(ownerId)];
   }
 
-  /** Current Courage (Mut) score for a player [0..MAX_COURAGE_SCORE]. */
-  getCourage(ownerId = 1): number {
-    return this.playerCourage.get(ownerId) ?? 0;
+  /** Total Courage (Mut) granted by completed decoration monuments (and legacy placed decorations). */
+  getDecorationCourage(ownerId = 1): number {
+    let total = ownerId === 1 ? this.decorationCourageBonus : 0;
+    for (const b of this.buildings) {
+      if (
+        b.ownerId === ownerId &&
+        b.hp > 0 &&
+        b.constructionProgress >= 1.0 &&
+        isDecorationBuilding(b.kind)
+      ) {
+        total += decorationCourageForBuilding(b.kind);
+      }
+    }
+    return total;
   }
 
-  /** Add Courage (Mut) points to a player, clamped to [0..MAX_COURAGE_SCORE]. */
+  /** Current Courage (Mut) score for a player [0..MAX_COURAGE_SCORE], combining Offerings & Monuments. */
+  getCourage(ownerId = 1): number {
+    return clampCourageScore((this.playerCourage.get(ownerId) ?? 0) + this.getDecorationCourage(ownerId));
+  }
+
+  /** Add Courage (Mut) points to a player's ritual score, returning combined score clamped to [0..MAX_COURAGE_SCORE]. */
   addCourage(amount: number, ownerId = 1): number {
-    const next = clampCourageScore(this.getCourage(ownerId) + amount);
-    this.playerCourage.set(ownerId, next);
-    return next;
+    const base = this.playerCourage.get(ownerId) ?? 0;
+    this.playerCourage.set(ownerId, clampCourageScore(base + amount));
+    return this.getCourage(ownerId);
   }
 
   /** Convert completed LargeTemple Offering rituals into Courage (Mut) points. */
@@ -744,7 +760,7 @@ export class Economy {
     );
   }
 
-  /** Internal warehouse capacity of a storage building (Castle, StorageYard, or Storehouse). */
+  /** Per-resource warehouse capacity of a storage building (Castle: 100, StorageYard/Storehouse: 20). */
   getStorageBuildingCapacity(kind: BuildingType): number {
     if (kind === BuildingType.Castle) return Economy.CASTLE_STORAGE_CAPACITY;
     if (kind === BuildingType.StorageYard || kind === BuildingType.Storehouse) {
@@ -841,7 +857,7 @@ export class Economy {
     }
   }
 
-  /** Register demand for allowed resource types at warehouses (Castles & StorageYards accept surplus outputs up to free capacity) */
+  /** Register demand for allowed resource types at warehouses (per-resource cap: Castle 100, StorageYard 20) */
   registerStorageYardDemands(): void {
     const promoGoods = new Set<ResourceType>([
       ResourceType.Gold,
@@ -850,35 +866,25 @@ export class Economy {
       ResourceType.Tequila,
       ResourceType.Weapons,
     ]);
-    const castlesWithRoom: Array<{ castle: BuildingData; freeCap: number }> = [];
+    const castles: BuildingData[] = [];
 
     for (const building of this.buildings) {
       if (building.constructionProgress < 1.0 || !building.isActive) continue;
       if (!this.isBuildingConnectedToCastle(building)) continue;
 
       if (this.isStorageBuilding(building.kind)) {
-        const cap = this.getStorageBuildingCapacity(building.kind);
-        const totalStored = ALL_RESOURCES.reduce(
-          (sum, r) => sum + (building.inputBuffer[r as number] ?? 0),
-          0,
-        );
-        const freeCap = Math.max(0, cap - totalStored);
-        if (freeCap <= 0) continue;
         // Castles (3x3 footprint, arrivalDist = 3.4) use minItemDistSq = 13 so carriers never
         // loop starting crates beside the Castle or freshly dispatched perimeter crates.
         const minItemDistSq = building.kind === BuildingType.Castle ? 13 : 9;
         const isCastle = building.kind === BuildingType.Castle;
-        const bulkFreeCap = isCastle
-          ? Math.max(0, cap - Economy.CASTLE_PROMO_RESERVE - totalStored)
-          : freeCap;
         if (isCastle) {
-          castlesWithRoom.push({ castle: building, freeCap });
+          castles.push(building);
         }
         for (const r of STORAGE_RESOURCES) {
           if (building.storageAllowed?.[r] === false) continue;
-          const isCastlePromoGood = isCastle && promoGoods.has(r);
-          const room = isCastle && !isCastlePromoGood ? bulkFreeCap : freeCap;
+          const room = this.getRemainingInputRoom(building, r);
           if (room <= 0) continue;
+          const isCastlePromoGood = isCastle && promoGoods.has(r);
           this.logistics.registerDemand(
             building.index,
             r,
@@ -894,11 +900,12 @@ export class Economy {
     }
 
     // Physically dispatch Gold, faction drinks & Weapons stored in StorageYards/Storehouses toward Castles with room
-    if (castlesWithRoom.length === 0) return;
+    if (castles.length === 0) return;
     const resolver = this.itemOwnerResolver;
-    for (const { castle } of castlesWithRoom) {
+    for (const castle of castles) {
       for (const r of promoGoods) {
         if (castle.storageAllowed?.[r] === false) continue;
+        if (this.getRemainingInputRoom(castle, r) <= 0) continue;
         const hasUnreservedCrate = this.logistics
           .getItems()
           .some(
@@ -981,11 +988,7 @@ export class Economy {
     if (this.isStorageBuilding(building.kind)) {
       if (building.storageAllowed?.[resource] === false) return 0;
       const cap = this.getStorageBuildingCapacity(building.kind);
-      const totalStored = ALL_RESOURCES.reduce(
-        (sum, r) => sum + (building.inputBuffer[r as number] ?? 0),
-        0,
-      );
-      return Math.max(0, cap - totalStored);
+      return Math.max(0, cap - (building.inputBuffer[resource as number] ?? 0));
     }
     const cap = this.getBuildingInputCap(building, resource);
     return Math.max(0, cap - (building.inputBuffer[resource as number] ?? 0));
@@ -1388,28 +1391,17 @@ export class Economy {
     return this.resourcePickups;
   }
 
-  /** Recalculate global Combat Strength from gold bars and monuments */
+  /** Recalculate global Combat Strength from gold bars and unique monuments (decorations grant Courage). */
   public decorationCombatBonus = 0;
+  public decorationCourageBonus = 0;
 
   private recalculateCombatStrength(): void {
     const goldBars = this.getResource(ResourceType.Gold);
     const monumentCount = this.buildings.filter(
       b => buildingCategory(b.kind) === BuildingCategory.Unique && !isDecorationBuilding(b.kind),
     ).length;
-    let builtDecorBonus = 0;
-    for (const b of this.buildings) {
-      if (
-        b.ownerId === 1 &&
-        b.hp > 0 &&
-        b.constructionProgress >= 1.0 &&
-        isDecorationBuilding(b.kind)
-      ) {
-        builtDecorBonus += decorationCombatBonusForBuilding(b.kind);
-      }
-    }
 
-    this.combatStrength =
-      Math.floor(goldBars / 10) + monumentCount * 2 + builtDecorBonus + this.decorationCombatBonus;
+    this.combatStrength = Math.floor(goldBars / 10) + monumentCount * 2;
   }
 
   // ── Nation.json Override Helpers ──────────────────────────────────

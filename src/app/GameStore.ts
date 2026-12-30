@@ -6,7 +6,8 @@
 
 import type { SpriteBuildingNation } from './AssetManifest';
 import {
-  loadShowBuildingNamesPreference,
+  type BuildingNamesMode,
+  loadBuildingNamesModePreference,
   loadShowProductionBarsPreference,
 } from './UiPreferences';
 import { BuildingType, RESOURCE_COUNT, ResourceType } from '../economy/types';
@@ -273,7 +274,7 @@ export interface GameStoreState {
   toast: string | null;
   pauseMenuOpen: boolean;
   showProductionBars: boolean;
-  showBuildingNames: boolean;
+  buildingNamesMode: BuildingNamesMode;
   sfxVolume: number;
   ambienceVolume: number;
   musicVolume: number;
@@ -325,7 +326,7 @@ export interface GameCommands {
   toggleFullscreen: () => Promise<void>;
   toggleWakeLock: () => Promise<void>;
   toggleShowProductionBars: () => void;
-  toggleShowBuildingNames: () => void;
+  setBuildingNamesMode: (mode: BuildingNamesMode) => void;
 
   // Build & Decor
   startPlaceBuilding: (kind: BuildingType) => void;
@@ -492,7 +493,7 @@ export class GameStore {
       toast: null,
       pauseMenuOpen: false,
       showProductionBars: loadShowProductionBarsPreference(),
-      showBuildingNames: loadShowBuildingNamesPreference(),
+      buildingNamesMode: loadBuildingNamesModePreference(),
       sfxVolume: 0.7,
       ambienceVolume: 0.45,
       musicVolume: 0.35,

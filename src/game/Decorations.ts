@@ -16,6 +16,7 @@ import { hasDecorationBuildingClearance } from './BuildCapabilities';
 export {
   isDecorationBuilding,
   decorationCombatBonusForBuilding,
+  decorationCourageForBuilding,
   decorationTierToBuildingType,
   buildingTypeToDecorationTier,
 } from '../economy/types';
@@ -35,6 +36,7 @@ export interface DecorationSpec {
   names: Record<Locale, string>;
   cost: { planks: number; stone: number; gold: number };
   combatBonus: number;
+  courageBonus: number;
 }
 
 export interface PlacedDecoration {
@@ -45,17 +47,21 @@ export interface PlacedDecoration {
   y: number;
   ownerId: number;
   combatBonus: number;
+  courageBonus: number;
 }
 
 export interface SerializedDecorationsState {
   nextId: number;
-  items: PlacedDecoration[];
+  items: Array<Omit<PlacedDecoration, 'courageBonus'> & { courageBonus?: number }>;
 }
 
-const TIER_COSTS: Record<DecorationTier, { planks: number; stone: number; gold: number; combatBonus: number }> = {
-  small: { planks: 1, stone: 1, gold: 1, combatBonus: 1 },
-  medium: { planks: 2, stone: 3, gold: 2, combatBonus: 2 },
-  grand: { planks: 3, stone: 5, gold: 3, combatBonus: 3 },
+const TIER_COSTS: Record<
+  DecorationTier,
+  { planks: number; stone: number; gold: number; combatBonus: number; courageBonus: number }
+> = {
+  small: { planks: 1, stone: 1, gold: 1, combatBonus: 1, courageBonus: 5 },
+  medium: { planks: 2, stone: 3, gold: 2, combatBonus: 2, courageBonus: 10 },
+  grand: { planks: 3, stone: 5, gold: 3, combatBonus: 3, courageBonus: 15 },
 };
 
 const FACTION_NAMES: Record<PlayableNation, Record<DecorationTier, Record<Locale, string>>> = {
@@ -115,6 +121,7 @@ export function getDecorationsForNation(nation: PlayableNation): DecorationSpec[
       gold: TIER_COSTS[tier].gold,
     },
     combatBonus: TIER_COSTS[tier].combatBonus,
+    courageBonus: TIER_COSTS[tier].courageBonus,
   }));
 }
 
@@ -130,6 +137,7 @@ export function getDecorationSpec(nation: PlayableNation, tier: DecorationTier):
       gold: TIER_COSTS[tier].gold,
     },
     combatBonus: TIER_COSTS[tier].combatBonus,
+    courageBonus: TIER_COSTS[tier].courageBonus,
   };
 }
 
@@ -145,6 +153,14 @@ export class DecorationManager {
     let total = 0;
     for (const d of this.items) {
       if (d.ownerId === ownerId) total += d.combatBonus;
+    }
+    return total;
+  }
+
+  getTotalCourageBonus(ownerId = 1): number {
+    let total = 0;
+    for (const d of this.items) {
+      if (d.ownerId === ownerId) total += d.courageBonus;
     }
     return total;
   }
@@ -206,9 +222,10 @@ export class DecorationManager {
       y: ty,
       ownerId,
       combatBonus: spec.combatBonus,
+      courageBonus: spec.courageBonus,
     };
     this.items.push(decoration);
-    economy.decorationCombatBonus = this.getTotalCombatBonus(ownerId);
+    economy.decorationCourageBonus = this.getTotalCourageBonus(ownerId);
     return { ok: true, decoration };
   }
 
@@ -247,6 +264,7 @@ export class DecorationManager {
         y: Math.round(Number(d.y) || 0),
         ownerId: Number(d.ownerId) || 1,
         combatBonus: Number(d.combatBonus) || TIER_COSTS[tier].combatBonus,
+        courageBonus: Number((d as Partial<PlacedDecoration>).courageBonus) || TIER_COSTS[tier].courageBonus,
       });
     }
   }

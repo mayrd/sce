@@ -937,6 +937,15 @@ export function decorationCombatBonusForBuilding(kind: BuildingType): number {
   }
 }
 
+export function decorationCourageForBuilding(kind: BuildingType): number {
+  switch (kind) {
+    case BuildingType.DecorSmall: return 5;
+    case BuildingType.DecorMedium: return 10;
+    case BuildingType.DecorGrand: return 15;
+    default: return 0;
+  }
+}
+
 export function decorationTierToBuildingType(tier: 'small' | 'medium' | 'grand'): BuildingType {
   switch (tier) {
     case 'medium': return BuildingType.DecorMedium;

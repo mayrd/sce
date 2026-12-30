@@ -279,11 +279,9 @@ export class WorkerAI {
     }
 
     const inFlightCounts = new Map<string, number>();
-    const inFlightByBuildingTotal = new Map<number, number>();
     const bumpInFlight = (buildingIndex: number, res: number) => {
       const key = `${buildingIndex}:${res}`;
       inFlightCounts.set(key, (inFlightCounts.get(key) ?? 0) + 1);
-      inFlightByBuildingTotal.set(buildingIndex, (inFlightByBuildingTotal.get(buildingIndex) ?? 0) + 1);
     };
 
     for (const u of this.unitManager.getAliveUnits()) {
@@ -328,12 +326,6 @@ export class WorkerAI {
           if (room <= 0) return false;
           const key = `${d.buildingIndex}:${d.type as number}`;
           const alreadyEnRoute = inFlightCounts.get(key) ?? 0;
-          if (this.economy.isStorageBuilding(b.kind)) {
-            return (
-              (inFlightByBuildingTotal.get(d.buildingIndex) ?? 0) < room &&
-              alreadyEnRoute < d.amount
-            );
-          }
           return alreadyEnRoute < Math.min(d.amount, room);
         }, (item) => {
           // Carriers only fetch crates lying on their own nation's land — never walk

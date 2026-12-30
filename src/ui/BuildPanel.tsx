@@ -44,11 +44,12 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
 
   const isTabLocked = (id: BuildSubTab) => {
     if (!unlockedSet) return false;
-    if (id === 'decor') return decorLocked;
-    return getBuildMenuItems(id, state.nation).every((item) => !unlockedSet.has(item.kind));
+    const tabItemsLocked = getBuildMenuItems(id, state.nation).every((item) => !unlockedSet.has(item.kind));
+    if (id === 'decor') return decorLocked && tabItemsLocked;
+    return tabItemsLocked;
   };
 
-  const list = sub === 'decor' ? [] : getBuildMenuItems(sub, state.nation);
+  const list = getBuildMenuItems(sub, state.nation);
   const decorList = getDecorationsForNation(state.nation);
 
   const formatChainHint = (kind: BuildingType): string => {
@@ -61,6 +62,108 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
       return ` (→ ${outputs.join(', ')})`;
     }
     return '';
+  };
+
+  const renderBuildingCard = (opt: (typeof list)[number]) => {
+    const locked = isBuildingLocked(opt.kind);
+    const unlockStage =
+      locked && state.campaign
+        ? getBuildingUnlockStage(opt.kind, state.campaign.missionId)
+        : 1;
+    const costs = buildCost(opt.kind);
+    const housingBonus = buildingHousingCapacity(opt.kind);
+    const status = state.buildingStatusCounts[opt.kind];
+    const built = status?.built ?? 0;
+    const constructing = status?.constructing ?? 0;
+    const name = tBuildingName(opt.kind, locale, state.nation);
+    const countLabel =
+      constructing > 0
+        ? t('m.build.countBuiltAndBuilding', { built, building: constructing })
+        : t('m.build.countBuilt', { built });
+    const cardTitle = locked
+      ? `${name} — ${t('m.campaign.lockedStage', { stage: unlockStage })}`
+      : `${name} — ${countLabel}${formatChainHint(opt.kind)}`;
+
+    return (
+      <button
+        type="button"
+        key={opt.kind}
+        class={`m-build-card ${locked ? 'locked' : ''}`}
+        data-testid={`build-btn-${opt.kind}`}
+        data-building-kind={opt.kind}
+        data-locked={locked ? 'true' : 'false'}
+        title={cardTitle}
+        onClick={() => {
+          if (locked) {
+            store.showToast(t('m.campaign.lockedToast', { stage: unlockStage }));
+          } else {
+            store.commands.startPlaceBuilding(opt.kind);
+          }
+        }}
+      >
+        <BuildingIcon
+          kind={opt.kind}
+          nation={state.nation}
+          className="m-build-card-icon"
+          locked={locked}
+        />
+        <div class="m-build-body">
+          <span class="m-build-name">{name}</span>
+          {locked ? (
+            <div class="m-cost-row">
+              <span class="m-lock-chip">
+                {t('m.campaign.lockedStage', { stage: unlockStage })}
+              </span>
+            </div>
+          ) : (
+            <div class="m-cost-row">
+              {costs.map((c) => {
+                const missing = (state.resources[c.resource] ?? 0) < c.amount;
+                return (
+                  <span
+                    class={`m-cost-chip ${missing ? 'missing' : ''}`}
+                    key={c.resource}
+                  >
+                    <ResourceIcon resource={c.resource} size={12} />
+                    <span>{c.amount}</span>
+                  </span>
+                );
+              })}
+              {housingBonus > 0 && (
+                <span
+                  class="m-cost-chip m-housing-chip"
+                  data-testid={`build-housing-${opt.kind}`}
+                >
+                  <SettlerIcon size={11} />
+                  <span>+{housingBonus}</span>
+                </span>
+              )}
+              <span
+                class="m-build-counts"
+                data-testid={`build-counts-${opt.kind}`}
+                title={countLabel}
+                aria-label={countLabel}
+              >
+                <span
+                  class={`m-build-count ${built > 0 ? 'has-built' : 'is-zero'}`}
+                  data-testid={`build-count-${opt.kind}`}
+                >
+                  {built}
+                </span>
+                {constructing > 0 && (
+                  <span
+                    class="m-build-constructing"
+                    data-testid={`build-constructing-${opt.kind}`}
+                  >
+                    +{constructing}
+                  </span>
+                )}
+              </span>
+            </div>
+          )}
+        </div>
+      </button>
+    );
   };
 
   return (
@@ -85,110 +188,11 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
 
       {sub !== 'decor' ? (
         <div class="m-build-grid">
-          {list.map((opt) => {
-            const locked = isBuildingLocked(opt.kind);
-            const unlockStage =
-              locked && state.campaign
-                ? getBuildingUnlockStage(opt.kind, state.campaign.missionId)
-                : 1;
-            const costs = buildCost(opt.kind);
-            const housingBonus = buildingHousingCapacity(opt.kind);
-            const status = state.buildingStatusCounts[opt.kind];
-            const built = status?.built ?? 0;
-            const constructing = status?.constructing ?? 0;
-            const name = tBuildingName(opt.kind, locale, state.nation);
-            const countLabel =
-              constructing > 0
-                ? t('m.build.countBuiltAndBuilding', { built, building: constructing })
-                : t('m.build.countBuilt', { built });
-            const cardTitle = locked
-              ? `${name} — ${t('m.campaign.lockedStage', { stage: unlockStage })}`
-              : `${name} — ${countLabel}${formatChainHint(opt.kind)}`;
-
-            return (
-              <button
-                type="button"
-                key={opt.kind}
-                class={`m-build-card ${locked ? 'locked' : ''}`}
-                data-testid={`build-btn-${opt.kind}`}
-                data-building-kind={opt.kind}
-                data-locked={locked ? 'true' : 'false'}
-                title={cardTitle}
-                onClick={() => {
-                  if (locked) {
-                    store.showToast(t('m.campaign.lockedToast', { stage: unlockStage }));
-                  } else {
-                    store.commands.startPlaceBuilding(opt.kind);
-                  }
-                }}
-              >
-                <BuildingIcon
-                  kind={opt.kind}
-                  nation={state.nation}
-                  className="m-build-card-icon"
-                  locked={locked}
-                />
-                <div class="m-build-body">
-                  <span class="m-build-name">{name}</span>
-                  {locked ? (
-                    <div class="m-cost-row">
-                      <span class="m-lock-chip">
-                        {t('m.campaign.lockedStage', { stage: unlockStage })}
-                      </span>
-                    </div>
-                  ) : (
-                    <div class="m-cost-row">
-                      {costs.map((c) => {
-                        const missing = (state.resources[c.resource] ?? 0) < c.amount;
-                        return (
-                          <span
-                            class={`m-cost-chip ${missing ? 'missing' : ''}`}
-                            key={c.resource}
-                          >
-                            <ResourceIcon resource={c.resource} size={12} />
-                            <span>{c.amount}</span>
-                          </span>
-                        );
-                      })}
-                      {housingBonus > 0 && (
-                        <span
-                          class="m-cost-chip m-housing-chip"
-                          data-testid={`build-housing-${opt.kind}`}
-                        >
-                          <SettlerIcon size={11} />
-                          <span>+{housingBonus}</span>
-                        </span>
-                      )}
-                      <span
-                        class="m-build-counts"
-                        data-testid={`build-counts-${opt.kind}`}
-                        title={countLabel}
-                        aria-label={countLabel}
-                      >
-                        <span
-                          class={`m-build-count ${built > 0 ? 'has-built' : 'is-zero'}`}
-                          data-testid={`build-count-${opt.kind}`}
-                        >
-                          {built}
-                        </span>
-                        {constructing > 0 && (
-                          <span
-                            class="m-build-constructing"
-                            data-testid={`build-constructing-${opt.kind}`}
-                          >
-                            +{constructing}
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </button>
-            );
-          })}
+          {list.map(renderBuildingCard)}
         </div>
       ) : (
         <div class="m-build-grid">
+          {list.map(renderBuildingCard)}
           {decorList.map((d) => {
             const kind = decorationTierToBuildingType(d.tier);
             const costs = buildCost(kind);
@@ -202,7 +206,8 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
             const decorName = d.names[locale] ?? d.names.en;
             const unlockStage = state.campaign
               ? getBuildingUnlockStage(kind, state.campaign.missionId)
-              : 5;
+              : 6;
+            const courageHint = `+${d.courageBonus} ${t('m.army.courage')}`;
             return (
               <button
                 type="button"
@@ -211,7 +216,7 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
                 data-testid={`build-btn-${kind}`}
                 data-building-kind={kind}
                 data-locked={decorLocked ? 'true' : 'false'}
-                title={decorLocked ? decorName : `${decorName} — ${countLabel}`}
+                title={decorLocked ? decorName : `${decorName} — ${countLabel} (${courageHint})`}
                 onClick={() => {
                   if (decorLocked) {
                     store.showToast(t('m.campaign.lockedToast', { stage: unlockStage }));
@@ -234,7 +239,9 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
                     </div>
                   ) : (
                     <div class="m-cost-row">
-                      <span class="m-cost-chip">+{d.combatBonus}% ⚔️</span>
+                      <span class="m-cost-chip" data-testid={`decor-courage-${d.tier}`} title={courageHint}>
+                        🔥 +{d.courageBonus}
+                      </span>
                       {costs.map((c) => {
                         const missing = (state.resources[c.resource] ?? 0) < c.amount;
                         return (

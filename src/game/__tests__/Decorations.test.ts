@@ -29,12 +29,13 @@ function makeOwnedGrassMap(size = 20): GameMap {
 }
 
 describe('Faction Decorations (Zierobjekte)', () => {
-  it('provides 3 localized monuments per playable nation with ascending combat bonuses', () => {
+  it('provides 3 localized monuments per playable nation with ascending courage bonuses', () => {
     const nations: PlayableNation[] = ['romans', 'vikings', 'incas', 'egyptians', 'ottomans', 'greeks', 'trojans'];
     for (const nation of nations) {
       const specs = getDecorationsForNation(nation);
       expect(specs).toHaveLength(3);
       expect(specs.map((s) => s.combatBonus)).toEqual([1, 2, 3]);
+      expect(specs.map((s) => s.courageBonus)).toEqual([5, 10, 15]);
       for (const spec of specs) {
         expect(spec.names.en.length).toBeGreaterThan(0);
         expect(spec.names.de.length).toBeGreaterThan(0);
@@ -44,7 +45,7 @@ describe('Faction Decorations (Zierobjekte)', () => {
     }
   });
 
-  it('validates territory, resources, deducts costs, boosts Economy.combatStrength, and serializes cleanly', () => {
+  it('validates territory, resources, deducts costs, boosts Economy.getCourage, and serializes cleanly', () => {
     const map = makeOwnedGrassMap(20);
     const eco = new Economy();
     eco.storageCapacity = 200;
@@ -61,20 +62,24 @@ describe('Faction Decorations (Zierobjekte)', () => {
     const res1 = mgr.placeDecoration('medium', 'vikings', 6, 6, 1, eco, map);
     expect(res1.ok).toBe(true);
     expect(res1.decoration?.combatBonus).toBe(2);
+    expect(res1.decoration?.courageBonus).toBe(10);
     expect(eco.getResource(ResourceType.Gold)).toBe(3);
 
     // Overlapping placement rejected
     expect(mgr.placeDecoration('small', 'vikings', 6, 6, 1, eco, map).ok).toBe(false);
 
-    // Economy tick reflects decorationCombatBonus in combatStrength
+    // Economy courage reflects legacy decorationCourageBonus
     eco.tick(1.0);
-    expect(eco.combatStrength).toBeGreaterThanOrEqual(2);
+    expect(eco.decorationCourageBonus).toBe(10);
+    expect(eco.getCourage(1)).toBe(10);
 
     // Round-trip serialization
     const restored = new DecorationManager();
     restored.deserialize(mgr.serialize());
     expect(restored.getDecorations()).toHaveLength(1);
     expect(restored.getTotalCombatBonus(1)).toBe(2);
+    expect(restored.getTotalCourageBonus(1)).toBe(10);
+    expect(restored.getDecorations()[0]?.courageBonus).toBe(10);
   });
 
   it('builds decorations via tryPlaceBuilding, deferred carrier delivery (Planks/Stone/Gold), and builders', () => {
@@ -87,6 +92,7 @@ describe('Faction Decorations (Zierobjekte)', () => {
     castle.inputBuffer[ResourceType.Gold] = goldBefore;
     loop.economy.tick(1.0);
     const baseStrength = loop.economy.combatStrength;
+    const baseCourage = loop.economy.getCourage(PLAYER_ID);
 
     // Pick a free grass tile near the Castle
     let spot: { x: number; y: number } | null = null;
@@ -121,8 +127,9 @@ describe('Faction Decorations (Zierobjekte)', () => {
     expect(loop.economy.getResource(ResourceType.Stone, PLAYER_ID)).toBe(stoneBefore);
     expect(loop.economy.getResource(ResourceType.Gold, PLAYER_ID)).toBe(goldBefore);
 
-    // Incomplete decoration grants 0 combat bonus and 0 monument victory progress
+    // Incomplete decoration grants 0 courage bonus and 0 monument victory progress
     loop.economy.tick(1.0);
+    expect(loop.economy.getCourage(PLAYER_ID)).toBe(baseCourage);
     expect(loop.economy.combatStrength).toBe(baseStrength);
     expect(evaluateVictoryCondition('monument', loop, 'en').snapshot.progress).toBe('0/5');
 
@@ -136,16 +143,21 @@ describe('Faction Decorations (Zierobjekte)', () => {
     expect(loop.economy.getResource(ResourceType.Stone, PLAYER_ID)).toBe(stoneBefore - 1);
     expect(loop.economy.getResource(ResourceType.Gold, PLAYER_ID)).toBe(goldBefore - 1);
 
-    // Completed monument boosts combatStrength by +1 and counts toward Monument Victory
+    // Completed monument grants +5 Courage (no duplicate legacy combatStrength bonus) and counts toward Monument Victory
     loop.economy.tick(1.0);
-    expect(loop.economy.combatStrength).toBe(baseStrength + 1);
+    expect(loop.economy.getCourage(PLAYER_ID)).toBe(baseCourage + 5);
+    expect(loop.economy.combatStrength).toBe(baseStrength);
     expect(evaluateVictoryCondition('monument', loop, 'en').snapshot.progress).toBe('1/5');
 
-    // Demolishing removes combat bonus and refunds floor(cost * 0.5)
+    // Stacks additively with sacrificed Offerings
+    loop.economy.grantCourageFromOffering(PLAYER_ID, 1);
+    expect(loop.economy.getCourage(PLAYER_ID)).toBe(baseCourage + 15);
+
+    // Demolishing removes the +5 monument Courage bonus while keeping Offering Courage
     const demo = loop.economy.demolishBuilding(decorBuilding.index);
     expect(demo.ok).toBe(true);
     loop.economy.tick(1.0);
-    expect(loop.economy.combatStrength).toBe(baseStrength);
+    expect(loop.economy.getCourage(PLAYER_ID)).toBe(baseCourage + 10);
   });
 
   it('places medium and grand monuments via place_building and migrates legacy saved decorations', () => {
@@ -217,7 +229,8 @@ describe('Faction Decorations (Zierobjekte)', () => {
       expect(evaluateVictoryCondition('monument', restored, 'en').snapshot.progress).toBe('1/5');
       restored.economy.tick(1.0);
       expect(restored.economy.decorationCombatBonus).toBe(0);
-      expect(restored.economy.combatStrength).toBeGreaterThanOrEqual(2);
+      expect(restored.economy.decorationCourageBonus).toBe(0);
+      expect(restored.economy.getCourage(PLAYER_ID)).toBe(10);
     } finally {
       if (prevLS === undefined) {
         delete (globalThis as { localStorage?: Storage }).localStorage;

@@ -1760,6 +1760,13 @@ button:disabled {
   flex-shrink: 0;
 }
 
+.m-storage-cap {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  opacity: 0.85;
+}
+
 .m-storage-item.has-stock .m-storage-count {
   color: #f6d57a;
 }

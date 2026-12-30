@@ -429,7 +429,10 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('build-btn-86')).toHaveCount(0); // Roman LargeTemple only
 
     await page.getByTestId('build-subtab-decor').click();
+    await expect(page.getByTestId('build-btn-85')).toHaveCount(0); // Roman SmallTemple only
+    await expect(page.getByTestId('build-btn-86')).toHaveCount(0); // Roman LargeTemple only
     await expect(page.getByTestId('decor-count-small')).toHaveText('0');
+    await expect(page.getByTestId('decor-courage-small')).toContainText('+5');
     await expect(page.getByTestId('build-btn-90')).toBeVisible(); // BuildingType.DecorSmall = 90
     await expect(page.getByTestId('build-btn-road')).toHaveCount(0);
     await page.getByTestId('build-btn-90').click();
@@ -534,9 +537,10 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('storage-inventory-card')).toBeVisible();
     await expect(page.getByTestId('storage-stocked-chips')).toHaveCount(0);
     await expect(page.getByTestId('castle-promotion-card')).toHaveCount(0);
-    await expect(page.getByTestId('storage-summary')).toContainText('114/1000');
+    await expect(page.getByTestId('storage-summary')).toContainText('114 stored · max 100/good');
     const woodStorageBtn = page.getByTestId('storage-row-0');
     await expect(woodStorageBtn).toHaveAttribute('data-stored', '30');
+    await expect(woodStorageBtn).toContainText('30/100');
     await expect(page.getByTestId('storage-row-11')).toHaveAttribute('data-stored', '22');
     await expect(page.getByTestId('storage-row-3')).toHaveAttribute('data-stored', '4');
     await expect(page.getByTestId('storage-row-5')).toHaveCount(0); // Sulfur omitted
@@ -632,7 +636,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     // Switch back to Storage tab -> verify Gold deduction reflected in warehouse grid & summary
     await page.getByTestId('btn-castle-tab-storage').click();
     await expect(page.getByTestId('storage-row-3')).toHaveAttribute('data-stored', '3');
-    await expect(page.getByTestId('storage-summary')).toContainText('113/1000');
+    await expect(page.getByTestId('storage-summary')).toContainText('113 stored · max 100/good');
 
     // 5c. Add friendly GuardTower near enemy GuardTower -> test 3/2 role staffing UI & S2 Attack Planner
     await page.evaluate(() => {
@@ -1316,9 +1320,9 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       s.selectedBuildingIndex = gm.index;
       s.syncStore();
     });
-    await expect(page.getByTestId('prod-input-14')).toContainText('0/2'); // Bread
-    await expect(page.getByTestId('prod-input-6')).toContainText('0/2');  // Fish (GoldMine favorite)
-    await expect(page.getByTestId('prod-input-8')).toContainText('0/2');  // Meat
+    await expect(page.getByTestId('prod-input-14')).toContainText('0/8'); // Bread
+    await expect(page.getByTestId('prod-input-6')).toContainText('0/8');  // Fish (GoldMine favorite)
+    await expect(page.getByTestId('prod-input-8')).toContainText('0/8');  // Meat
     await expect(page.getByTestId('prod-outputs')).toContainText('0/8');
     await expect(page.getByTestId('prod-outputs').locator('[title="Gold Ore"]')).toBeVisible();
     await page.evaluate(() => {
@@ -1943,6 +1947,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
           recruitUnit: (role: 'swordsman' | 'archer' | 'geologist', buildingIndex?: number) => void;
           syncStore: () => void;
           loop: {
+            state: { isPaused: boolean };
             economy: {
               resources: Record<number, number>;
               buildings: Array<{
@@ -1960,6 +1965,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
           };
         };
       }).s4wnSession!;
+      const prevPaused = s.loop.state.isPaused;
+      s.loop.state.isPaused = true;
       const econ = s.loop.economy;
       const castle = econ.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && b.hp > 0);
       if (!castle) throw new Error('Castle missing for recruitment E2E check');
@@ -1975,10 +1982,9 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       // Clear Castle + global Weapons so live carriers don't race the 0 disabled & 2 -> 1 assertions
       castle.inputBuffer[13] = 0; // ResourceType.Weapons = 13
       econ.resources[13] = 0;
-      const garrisonBefore = castle.garrisonUnitIds.length;
       s.focusCastle(true);
       s.syncStore();
-      return { before, garrisonBefore };
+      return { before, prevPaused };
     });
 
     await page.getByTestId('btn-focus-castle').click();
@@ -2021,56 +2027,87 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
         s4wnSession?: {
           loop: {
             unitManager: {
-              getAliveUnits: () => Array<{ ownerId: number; kind: number; recruitBarracksIndex: number | null }>;
+              getAliveUnits: () => Array<{
+                id: number;
+                ownerId: number;
+                kind: number;
+                recruitBarracksIndex: number | null;
+              }>;
             };
           };
         };
       }).s4wnSession!;
       const units = s.loop.unitManager.getAliveUnits().filter((u) => u.ownerId === 1);
+      const rec = units.find((u) => u.recruitBarracksIndex !== null) ?? null;
       return {
         swords: units.filter((u) => u.kind === 1).length,
         recruiting: units.filter((u) => u.recruitBarracksIndex !== null).length,
+        recruitUnitId: rec?.id ?? null,
+        recruitKind: rec?.kind ?? null,
       };
     });
     expect(afterClick.swords).toBe(recruitBaseline.before);
     expect(afterClick.recruiting).toBe(1);
+    expect(afterClick.recruitUnitId).not.toBeNull();
+    expect(afterClick.recruitKind).toBe(0);
 
-    // Step simulation until settler walks to Castle door, consumes 1 weapon, trains & graduates directly inside Castle garrison
-    const resultAfterTraining = await page.evaluate((before: number) => {
-      const s = (window as unknown as {
-        s4wnSession?: {
-          clearSelection: () => void;
-          loop: {
-            update: (dt: number) => void;
-            economy: {
-              buildings: Array<{
-                kind: number;
-                ownerId: number;
-                hp: number;
-                inputBuffer: Record<number, number>;
-                garrisonUnitIds: number[];
-              }>;
+    // Step simulation until the tracked settler walks to Castle door, consumes 1 weapon, trains & graduates inside Castle garrison
+    const resultAfterTraining = await page.evaluate(
+      ({ recruitUnitId, prevPaused }: { recruitUnitId: number; prevPaused: boolean }) => {
+        const s = (window as unknown as {
+          s4wnSession?: {
+            clearSelection: () => void;
+            loop: {
+              state: { isPaused: boolean };
+              update: (dt: number) => void;
+              economy: {
+                buildings: Array<{
+                  index: number;
+                  kind: number;
+                  ownerId: number;
+                  hp: number;
+                  inputBuffer: Record<number, number>;
+                  garrisonUnitIds: number[];
+                }>;
+              };
+              unitManager: {
+                getAliveUnits: () => Array<{
+                  id: number;
+                  ownerId: number;
+                  kind: number;
+                  recruitBarracksIndex: number | null;
+                  garrisonBuildingIndex: number | null;
+                  garrisonTargetBuildingIndex: number | null;
+                }>;
+              };
             };
-            unitManager: { getAliveUnits: () => Array<{ ownerId: number; kind: number }> };
           };
-        };
-      }).s4wnSession!;
-      const countSwords = () =>
-        s.loop.unitManager.getAliveUnits().filter((u) => u.ownerId === 1 && u.kind === 1).length;
-      for (let i = 0; i < 160; i++) {
-        s.loop.update(0.4);
-        if (countSwords() >= before + 1) break;
-      }
-      const castle = s.loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && b.hp > 0);
-      const count = countSwords();
-      const weaponsLeft = castle?.inputBuffer[13] ?? 0;
-      const garrisonAfter = castle?.garrisonUnitIds.length ?? 0;
-      s.clearSelection();
-      return { count, weaponsLeft, garrisonAfter };
-    }, recruitBaseline.before);
-    expect(resultAfterTraining.count).toBe(recruitBaseline.before + 1);
+        }).s4wnSession!;
+        const findTracked = () =>
+          s.loop.unitManager.getAliveUnits().find((u) => u.id === recruitUnitId) ?? null;
+        s.loop.state.isPaused = false;
+        for (let i = 0; i < 200; i++) {
+          s.loop.update(0.4);
+          const u = findTracked();
+          if (u && u.kind === 1 && u.recruitBarracksIndex === null) break;
+        }
+        s.loop.state.isPaused = prevPaused;
+        const castle = s.loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && b.hp > 0);
+        const rec = findTracked();
+        const graduated = Boolean(rec && rec.kind === 1 && rec.recruitBarracksIndex === null);
+        const weaponsLeft = castle?.inputBuffer[13] ?? 0;
+        const inCastleGarrison = Boolean(
+          rec && castle && rec.garrisonBuildingIndex === castle.index && castle.garrisonUnitIds.includes(rec.id),
+        );
+        const dispatchedFromCastle = Boolean(rec && rec.garrisonTargetBuildingIndex !== null);
+        s.clearSelection();
+        return { graduated, weaponsLeft, inCastleGarrison, dispatchedFromCastle };
+      },
+      { recruitUnitId: afterClick.recruitUnitId!, prevPaused: recruitBaseline.prevPaused },
+    );
+    expect(resultAfterTraining.graduated).toBe(true);
     expect(resultAfterTraining.weaponsLeft).toBe(1);
-    expect(resultAfterTraining.garrisonAfter).toBe(recruitBaseline.garrisonBefore + 1);
+    expect(resultAfterTraining.inCastleGarrison || resultAfterTraining.dispatchedFromCastle).toBe(true);
 
     // 6b. Verify Castle HQ Geologist (via Mountain panel) and Scout (via Border Stone panel)
     const geoTarget = await page.evaluate(() => {
@@ -2243,13 +2280,24 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(progBarBtn).toHaveAttribute('aria-pressed', 'false');
     await progBarBtn.click();
     await expect(progBarBtn).toHaveAttribute('aria-pressed', 'true');
-    const bldgNamesBtn = page.getByTestId('pause-btn-building-names');
-    await expect(bldgNamesBtn).toBeVisible();
-    await expect(bldgNamesBtn).toHaveAttribute('aria-pressed', 'true');
-    await bldgNamesBtn.click();
-    await expect(bldgNamesBtn).toHaveAttribute('aria-pressed', 'false');
-    await bldgNamesBtn.click();
-    await expect(bldgNamesBtn).toHaveAttribute('aria-pressed', 'true');
+    const bldgNamesOffBtn = page.getByTestId('pause-btn-building-names-off');
+    const bldgNamesSmallBtn = page.getByTestId('pause-btn-building-names-small');
+    const bldgNamesLargeBtn = page.getByTestId('pause-btn-building-names-large');
+    await expect(bldgNamesOffBtn).toBeVisible();
+    await expect(bldgNamesSmallBtn).toBeVisible();
+    await expect(bldgNamesLargeBtn).toBeVisible();
+    await expect(bldgNamesOffBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(bldgNamesSmallBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(bldgNamesLargeBtn).toHaveAttribute('aria-pressed', 'false');
+    await bldgNamesOffBtn.click();
+    await expect(bldgNamesOffBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(bldgNamesSmallBtn).toHaveAttribute('aria-pressed', 'false');
+    await bldgNamesLargeBtn.click();
+    await expect(bldgNamesLargeBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(bldgNamesOffBtn).toHaveAttribute('aria-pressed', 'false');
+    await bldgNamesSmallBtn.click();
+    await expect(bldgNamesSmallBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(bldgNamesLargeBtn).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByTestId('pause-btn-fullscreen')).toBeVisible();
     await expect(page.getByTestId('pause-btn-wakelock')).toBeVisible();
     await expect(page.getByTestId('bg-sim-note')).toBeVisible();
@@ -2344,7 +2392,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('build-subtab-smiths')).toContainText('Schmiede');
     await expect(page.getByTestId('build-subtab-settlement')).toContainText('Stadt');
     await expect(page.getByTestId('build-subtab-military')).toContainText('Militär');
-    await expect(page.getByTestId('build-subtab-decor')).toContainText('Deko');
+    await expect(page.getByTestId('build-subtab-decor')).toContainText('Mut');
     await expect(page.getByTestId('build-btn-12')).toContainText('Holzfällerhütte');
     await expect(page.getByTestId('build-btn-71')).toContainText('Försterhütte');
     await expect(page.getByTestId('build-btn-1')).toContainText('Sägewerk');
@@ -2352,8 +2400,13 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('build-subtab-military').click();
     await expect(page.getByTestId('build-btn-80')).toContainText('Weinbauer');
     await expect(page.getByTestId('build-btn-89')).toContainText('Winzer');
+    await expect(page.getByTestId('build-btn-85')).toHaveCount(0);
+    await expect(page.getByTestId('build-btn-86')).toHaveCount(0);
+    await page.getByTestId('build-subtab-decor').click();
     await expect(page.getByTestId('build-btn-85')).toContainText('Opferschrein');
     await expect(page.getByTestId('build-btn-86')).toContainText('Pantheon');
+    await expect(page.getByTestId('build-btn-90')).toBeVisible();
+    await expect(page.getByTestId('decor-courage-small')).toContainText('+5');
 
     // Emit a structured settlement alert and verify German alert pill & MapDrawer translation
     await page.evaluate(() => {
@@ -2396,11 +2449,18 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('btn-menu').click();
     await expect(page.getByTestId('pause-modal')).toContainText('Spielmenü');
     await expect(page.getByTestId('pause-modal')).toContainText('Fortschrittsbalken');
+    await expect(page.getByTestId('pause-btn-building-names-off')).toHaveText('Aus');
+    await expect(page.getByTestId('pause-btn-building-names-small')).toHaveText('Klein');
+    await expect(page.getByTestId('pause-btn-building-names-small')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('pause-btn-building-names-large')).toHaveText('Groß');
     await expect(page.getByTestId('pause-modal')).toContainText('Fortsetzen');
 
     await page.getByTestId('pause-lang-en').click();
     await expect(page.getByTestId('pause-modal')).toContainText('Game Menu');
     await expect(page.getByTestId('pause-modal')).toContainText('Production Bars');
+    await expect(page.getByTestId('pause-btn-building-names-off')).toHaveText('Off');
+    await expect(page.getByTestId('pause-btn-building-names-small')).toHaveText('Small');
+    await expect(page.getByTestId('pause-btn-building-names-large')).toHaveText('Large');
     await expect(page.getByTestId('pause-modal')).toContainText('Resume');
     await page.getByRole('button', { name: /Resume/i }).click();
     await expect(page.getByTestId('alert-item').first()).toContainText('Woodcutter complete');

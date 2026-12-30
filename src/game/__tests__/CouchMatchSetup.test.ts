@@ -31,10 +31,10 @@ describe('CouchMatchSetup (2–4 Players + AI + Teams)', () => {
       let totalStored = 0;
       for (const r of ALL_RESOURCES) {
         expect(c.inputBuffer[r]).toBe(stock[r]);
+        expect(c.inputBuffer[r]).toBeLessThanOrEqual(Economy.CASTLE_STORAGE_CAPACITY);
         totalStored += c.inputBuffer[r];
       }
       expect(totalStored).toBeGreaterThan(0);
-      expect(totalStored).toBeLessThan(Economy.CASTLE_STORAGE_CAPACITY);
     }
 
     // Each AI starting GuardTower also starts garrisoned with 3 defenders (2/1)
