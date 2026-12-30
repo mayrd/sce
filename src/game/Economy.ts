@@ -5,7 +5,7 @@
  * Fully migrated from engine/src/economy.rs
  */
 
-import { BuildingType, ResourceType, RESOURCE_COUNT, ALL_RESOURCES, buildCost, buildingInputs, buildingOutputs, productionInterval, requiresSettler, buildTime, maxHp, maxSettlers, CostItem, garrisonCapacity, buildingCategory, BuildingCategory, ProdIO, isDecorationBuilding, decorationCombatBonusForBuilding } from '../economy/types';
+import { BuildingType, ResourceType, RESOURCE_COUNT, ALL_RESOURCES, STORAGE_RESOURCES, buildCost, buildingInputs, buildingOutputs, productionInterval, requiresSettler, buildTime, maxHp, maxSettlers, CostItem, garrisonCapacity, buildingCategory, BuildingCategory, ProdIO, isDecorationBuilding, decorationCombatBonusForBuilding } from '../economy/types';
 import { BlockedLandmark, hasBuildingCorridorClearance } from './BuildCapabilities';
 import { Map as GameMap } from './Map';
 import { LogisticsManager } from './Logistics';
@@ -738,7 +738,7 @@ export class Economy {
     const building = this.getBuilding(buildingIndex);
     if (!building || !this.isStorageBuilding(building.kind)) return false;
     if (!building.storageAllowed) building.storageAllowed = {};
-    for (const r of ALL_RESOURCES) {
+    for (const r of STORAGE_RESOURCES) {
       building.storageAllowed[r] = allowed;
     }
     if (!allowed) {
@@ -751,7 +751,7 @@ export class Economy {
   getStorageInventory(buildingIndex: number): Array<{ resource: ResourceType; stored: number; allowed: boolean }> {
     const building = this.getBuilding(buildingIndex);
     if (!building || !this.isStorageBuilding(building.kind)) return [];
-    return ALL_RESOURCES.map(resource => ({
+    return STORAGE_RESOURCES.map(resource => ({
       resource,
       stored: building.inputBuffer[resource as number] ?? 0,
       allowed: building.storageAllowed?.[resource] !== false,
@@ -827,7 +827,7 @@ export class Economy {
         if (isCastle) {
           castlesWithRoom.push({ castle: building, freeCap });
         }
-        for (const r of ALL_RESOURCES) {
+        for (const r of STORAGE_RESOURCES) {
           if (building.storageAllowed?.[r] === false) continue;
           const isCastlePromoGood = isCastle && promoGoods.has(r);
           const room = isCastle && !isCastlePromoGood ? bulkFreeCap : freeCap;
