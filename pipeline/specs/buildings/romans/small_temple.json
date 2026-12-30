@@ -1,0 +1,40 @@
+{
+  "id": "small_temple",
+  "faction": "romans",
+  "buildingType": "SmallTemple",
+  "sizeClass": "medium",
+  "footprintTiles": 2,
+  "archetype": "small_temple",
+  "customMesh": null,
+  "constructionStages": [
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseWidth": 1.06,
+    "baseDepth": 0.94,
+    "wallHeight": 0.72,
+    "roofHeight": 0.36,
+    "roofOverhang": 0.1,
+    "roofStyle": "gable",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": false
+  },
+  "props": [
+    "ionic_column",
+    "amphora_rack",
+    "torch_sconce",
+    "flower_urn"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {
+    "fires": true,
+    "windows": true,
+    "door": true
+  }
+}

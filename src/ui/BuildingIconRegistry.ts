@@ -48,11 +48,13 @@ export type BuildingIconId =
   | 'healer'
   | 'decor_small'
   | 'decor_medium'
-  | 'decor_grand';
+  | 'decor_grand'
+  | 'small_temple'
+  | 'large_temple';
 
 export const BUILDING_ICON_GRID = {
   cols: 8,
-  rows: 5,
+  rows: 6,
   tileSize: 96,
 } as const;
 
@@ -96,6 +98,8 @@ export const BUILDING_ICON_INDEX: Readonly<Record<BuildingIconId, { col: number;
   decor_small: { col: 4, row: 4 },
   decor_medium: { col: 5, row: 4 },
   decor_grand: { col: 6, row: 4 },
+  small_temple: { col: 7, row: 4 },
+  large_temple: { col: 0, row: 5 },
 };
 
 const BUILDING_TYPE_ICON_MAP: Readonly<Partial<Record<BuildingType, BuildingIconId>>> = {
@@ -147,6 +151,8 @@ const BUILDING_TYPE_ICON_MAP: Readonly<Partial<Record<BuildingType, BuildingIcon
   [BuildingType.DecorSmall]: 'decor_small',
   [BuildingType.DecorMedium]: 'decor_medium',
   [BuildingType.DecorGrand]: 'decor_grand',
+  [BuildingType.SmallTemple]: 'small_temple',
+  [BuildingType.LargeTemple]: 'large_temple',
 };
 
 const FACTION_BUILDING_TYPE_OVERRIDES: Readonly<Partial<Record<PlayableNation, Readonly<Partial<Record<BuildingType, BuildingIconId>>>>>> = {
@@ -190,6 +196,8 @@ const BUILDING_SPRITE_ICON_MAP: Readonly<Record<string, BuildingIconId>> = {
   decor_small: 'decor_small',
   decor_medium: 'decor_medium',
   decor_grand: 'decor_grand',
+  small_temple: 'small_temple',
+  large_temple: 'large_temple',
 };
 
 const FACTION_SPRITE_OVERRIDES: Readonly<Partial<Record<SpriteBuildingNation, Readonly<Record<string, BuildingIconId>>>>> = {

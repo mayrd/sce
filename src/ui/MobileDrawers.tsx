@@ -169,7 +169,7 @@ export function EconomyDrawer({ state, store }: { state: GameStoreState; store: 
             <div class="m-dist-row" key={`${p.resource}-${p.building}`}>
               <span class="m-dist-label">
                 <ResourceIcon resource={p.resource} size={15} />{' '}
-                {tResourceName(p.resource, locale)} → {tBuildingName(p.building, locale)}
+                {tResourceName(p.resource, locale)} → {tBuildingName(p.building, locale, state.nation)}
               </span>
               <div class="m-seg-group">
                 {[1, 3, 5].map((val) => (
@@ -207,6 +207,7 @@ export function EconomyDrawer({ state, store }: { state: GameStoreState; store: 
 export function ArmyDrawer({ state, store }: { state: GameStoreState; store: GameStore }) {
   const { locale, t } = useTranslation();
   const { army } = state;
+  const couragePct = Math.round((army.courage / Math.max(1, army.courageMax)) * 100);
   return (
     <section class="m-drawer" data-testid="army-drawer">
       <div class="m-drawer-row">
@@ -234,6 +235,20 @@ export function ArmyDrawer({ state, store }: { state: GameStoreState; store: Gam
         <div class="m-army-stat">
           <span>🏹 {t('m.drawer.selectArchers')}</span>
           <b>{army.archers}</b>
+        </div>
+      </div>
+      <div class="m-army-courage-card" data-testid="army-courage-card">
+        <div class="m-army-courage-head">
+          <span>🔥 {t('m.army.courage')}</span>
+          <b data-testid="army-courage-score">
+            {army.courage}/{army.courageMax}
+          </b>
+          <span class="m-army-courage-bonuses" data-testid="army-courage-bonuses">
+            ⚔️ +{army.courageAttackPct}% · 🛡️ +{army.courageDefensePct}%
+          </span>
+        </div>
+        <div class="m-army-courage-track">
+          <div class="m-army-courage-fill" style={{ width: `${Math.min(100, Math.max(0, couragePct))}%` }} />
         </div>
       </div>
       <div class="m-action-grid-2">

@@ -337,8 +337,12 @@ export class UnitManager {
 
   // ── Tick ─────────────────────────────────────────────────────────
 
-  tick(map: GameMap, speedMultiplierAt?: (x: number, y: number) => number): void {
-    this.tickUnits(map, null, speedMultiplierAt);
+  tick(
+    map: GameMap,
+    speedMultiplierAt?: (x: number, y: number) => number,
+    courageResolver?: (ownerId: number) => number,
+  ): void {
+    this.tickUnits(map, null, speedMultiplierAt, courageResolver);
     this.tickTacticalOrders(map);
   }
 
@@ -351,8 +355,9 @@ export class UnitManager {
     map: GameMap,
     culler: { isWithinView(x: number, y: number): boolean },
     speedMultiplierAt?: (x: number, y: number) => number,
+    courageResolver?: (ownerId: number) => number,
   ): void {
-    this.tickUnits(map, culler, speedMultiplierAt);
+    this.tickUnits(map, culler, speedMultiplierAt, courageResolver);
     this.tickTacticalOrders(map);
   }
 
@@ -360,6 +365,7 @@ export class UnitManager {
     map: GameMap,
     culler: { isWithinView(x: number, y: number): boolean } | null,
     speedMultiplierAt?: (x: number, y: number) => number,
+    courageResolver?: (ownerId: number) => number,
   ): void {
     this.deathCount = 0;
     this.combatCount = 0;
@@ -627,6 +633,9 @@ export class UnitManager {
               unit,
               target,
               this.combatCount * 37 + unit.id * 19 + target.id * 11,
+              1.0,
+              courageResolver ? courageResolver(unit.ownerId) : 0,
+              courageResolver ? courageResolver(target.ownerId) : 0,
             );
             const died = target.takeDamage(hit.damage);
             unit.attackCooldown = unit.getAttackInterval();

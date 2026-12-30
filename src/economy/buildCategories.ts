@@ -106,14 +106,29 @@ export const BUILD_MENU_ITEMS: Record<Exclude<BuildSubTab, 'decor'>, ReadonlyArr
   ],
 };
 
-/** Resolve build menu items for a subtab with faction-specific livestock ranch & medicine buildings. */
+/** Return the faction-specific Offering/Courage temple pair (starting with Romans). */
+export function getTempleBuildingsForNation(nation?: PlayableNation): ReadonlyArray<BuildingMenuItem> {
+  if (nation === 'romans') {
+    return [
+      { kind: BuildingType.SmallTemple, icon: '🏛️' },
+      { kind: BuildingType.LargeTemple, icon: '⛩️' },
+    ];
+  }
+  return [];
+}
+
+/** Resolve build menu items for a subtab with faction-specific livestock ranch, medicine & temple buildings. */
 export function getBuildMenuItems(
   tab: Exclude<BuildSubTab, 'decor'>,
   nation?: PlayableNation,
 ): ReadonlyArray<BuildingMenuItem> {
   const items = BUILD_MENU_ITEMS[tab];
   if (tab === 'military') {
-    return [...items, ...getMedicineBuildingsForNation(nation)];
+    return [
+      ...items,
+      ...getMedicineBuildingsForNation(nation),
+      ...getTempleBuildingsForNation(nation),
+    ];
   }
   if (tab !== 'food' || !nation) return items;
   const ranch = getLivestockRanchForNation(nation);

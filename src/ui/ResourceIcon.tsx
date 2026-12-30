@@ -282,6 +282,21 @@ function renderResourceGlyph(resource: ResourceType) {
           <path d="M2.6 13.4 L4.6 11.4" stroke="#7a4c22" stroke-width="1.8" stroke-linecap="round" />
         </>
       );
+    case ResourceType.Offering:
+      return (
+        <>
+          {/* Marble tray base */}
+          <ellipse cx="8" cy="13.2" rx="5.2" ry="1.6" fill="#ebe3d2" stroke="#7d6a4c" stroke-width="0.8" />
+          {/* Golden chalice foot & stem */}
+          <path d="M5.6 12.6 L10.4 12.6 L8.9 10.6 H7.1 Z" fill="#e6b422" stroke="#7c5a08" stroke-width="0.7" />
+          {/* Golden bowl with ruby wine */}
+          <path d="M3.2 6.8 H12.8 C12.4 9.8 10.4 11.1 8 11.1 C5.6 11.1 3.6 9.8 3.2 6.8 Z" fill="#f4c442" stroke="#7c5a08" stroke-width="0.85" />
+          <ellipse cx="8" cy="6.8" rx="4.6" ry="1.4" fill="#9c1f3d" stroke="#591020" stroke-width="0.7" />
+          {/* Flame / golden offering glint */}
+          <path d="M8 2.2 C9.2 3.8 9.6 4.8 9.2 5.9 C8.8 6.5 7.2 6.5 6.8 5.9 C6.4 4.8 6.8 3.8 8 2.2 Z" fill="#ffd95a" stroke="#c84b31" stroke-width="0.65" />
+          <path d="M2.6 9.8 C3.4 11.2 4.6 12.2 6 12.6 M13.4 9.8 C12.6 11.2 11.4 12.2 10 12.6" stroke="#4f8e3d" stroke-width="0.9" stroke-linecap="round" />
+        </>
+      );
     default:
       return <circle cx="8" cy="8" r="5" fill="#b8b8b8" />;
   }

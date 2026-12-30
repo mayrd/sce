@@ -247,6 +247,7 @@ export class GameLoop {
   constructor(map: GameMap) {
     this.map = map;
     this.economy = new Economy();
+    this.economy.nationResolver = (ownerId) => this.seatNations[ownerId] ?? 'romans';
     this.unitManager = new UnitManager();
     this.nation = new Nation();
     this.workerAI = new WorkerAI(
@@ -461,10 +462,11 @@ export class GameLoop {
 
     // Unit tick — cull off-screen units on non-full ticks, with road speed bonus
     const roadSpeedAt = (x: number, y: number) => this.roadNetwork.getSpeedMultiplier(x, y);
+    const courageAt = (ownerId: number) => this.economy.getCourage(ownerId);
     if (isFullTick || this.state.showFullMap) {
-      this.unitManager.tick(this.map, roadSpeedAt);
+      this.unitManager.tick(this.map, roadSpeedAt, courageAt);
     } else {
-      this.unitManager.tickCulled(this.map, this.viewCuller, roadSpeedAt);
+      this.unitManager.tickCulled(this.map, this.viewCuller, roadSpeedAt, courageAt);
     }
     if (typeof this.unitManager.tickGarrisons === 'function') {
       this.unitManager.tickGarrisons(this.economy, (a, b) => this.diplomacy.isHostile(a, b));
@@ -1485,6 +1487,7 @@ export class GameLoop {
       }
     }
 
+    this.economy.nationResolver = (ownerId) => this.seatNations[ownerId] ?? 'romans';
     this.workerAI = new WorkerAI(
       this.economy,
       this.unitManager,

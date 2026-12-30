@@ -9,6 +9,7 @@ import {
 import type { BuildingHealthStatus } from '../game/BuildCapabilities';
 import type { GameAlert } from '../game/AlertInbox';
 import { getDecorationSpec, type DecorationErrorCode } from '../game/Decorations';
+import { getTempleSpec } from '../game/TempleCourage';
 import type { DemolishErrorCode } from '../game/Economy';
 import type { SettlerProfessionKey, UnitActivityDescriptor } from '../game/UnitInspector';
 import { UnitKind, UnitState } from '../game/types';
@@ -43,6 +44,7 @@ const RESOURCE_NAMES: Record<Exclude<Locale, 'en'>, Partial<Record<ResourceType,
     [ResourceType.Beer]: 'Bier',
     [ResourceType.Agave]: 'Agave',
     [ResourceType.Tequila]: 'Tequila',
+    [ResourceType.Offering]: 'Opfergabe',
   },
   fr: {
     [ResourceType.Wood]: 'Bois',
@@ -70,6 +72,7 @@ const RESOURCE_NAMES: Record<Exclude<Locale, 'en'>, Partial<Record<ResourceType,
     [ResourceType.Beer]: 'Bière',
     [ResourceType.Agave]: 'Agave',
     [ResourceType.Tequila]: 'Tequila',
+    [ResourceType.Offering]: 'Offrande',
   },
   es: {
     [ResourceType.Wood]: 'Madera',
@@ -97,6 +100,7 @@ const RESOURCE_NAMES: Record<Exclude<Locale, 'en'>, Partial<Record<ResourceType,
     [ResourceType.Beer]: 'Cerveza',
     [ResourceType.Agave]: 'Agave',
     [ResourceType.Tequila]: 'Tequila',
+    [ResourceType.Offering]: 'Ofrenda',
   },
 };
 
@@ -297,6 +301,10 @@ export function tBuildingName(
   if (decorTier) {
     const spec = getDecorationSpec(nation ?? 'romans', decorTier);
     return spec.names[locale] ?? spec.names.en;
+  }
+  if (kind === BuildingType.SmallTemple || kind === BuildingType.LargeTemple) {
+    const spec = getTempleSpec(nation ?? 'romans', kind);
+    return spec[locale] ?? spec.en;
   }
   if (locale === 'en') return buildingName(kind);
   return BUILDING_NAMES[locale][kind] ?? buildingName(kind);

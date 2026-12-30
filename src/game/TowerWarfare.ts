@@ -2007,6 +2007,8 @@ export function tickTowerArcherFire(
         target,
         tick * 31 + bowman.id * 17,
         br.moraleAuraMult,
+        economy.getCourage(b.ownerId),
+        economy.getCourage(target.ownerId),
       );
       target.takeDamage(hit.damage);
       bowman.towerFireAnimTicks = TOWER_FIRE_ANIM_TICKS;
@@ -2040,6 +2042,8 @@ export function tickTowerArcherFire(
             secondTarget,
             tick * 71 + bowman.id * 13,
             br.moraleAuraMult * 0.75,
+            economy.getCourage(b.ownerId),
+            economy.getCourage(secondTarget.ownerId),
           );
           secondTarget.takeDamage(hit2.damage);
           projectilesOut.push({

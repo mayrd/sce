@@ -1083,7 +1083,11 @@ export function computeBuildingAnimationState(
     );
   } else if (building.workerDriven) {
     isProducing = canOperate && Boolean(building.activelyProducing);
-  } else if (INDOOR_WORKSHOP_KINDS.has(mechanismKind)) {
+  } else if (
+    INDOOR_WORKSHOP_KINDS.has(mechanismKind) ||
+    building.kind === BuildingType.SmallTemple ||
+    building.kind === BuildingType.LargeTemple
+  ) {
     isProducing =
       canOperate &&
       (building.productionCounter > 0 ||

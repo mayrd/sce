@@ -294,15 +294,21 @@ export const BUILDING_ANIM_SPECS: Readonly<Record<string, BuildingAnimSpec>> = {
   incas_agave: { roofRidgeY: -54, windows: [{ x: -14, y: -20, scale: 0.42 }], sign: { x: -14, y: -22, side: 'sw', sizePx: 13 } },
 };
 
+export const V4_EXTRA_ANIM_SPECS: Readonly<Record<string, BuildingAnimSpec>> = {
+  romans_small_temple: { roofRidgeY: -53.9, fires: [{ x: -1.92, y: 3.2, kind: 'brazier', scale: 0.38, idleEmbers: true }], windows: [{ x: 21.12, y: -19.96, scale: 0.36 }], sign: { x: 13.06, y: -14.34, side: 'se', sizePx: 10.1 } },
+  romans_large_temple: { roofRidgeY: -61.5, fires: [{ x: -36.48, y: -11.11, kind: 'brazier', scale: 0.46, idleEmbers: true }, { x: -1.92, y: 6.16, kind: 'brazier', scale: 0.46, idleEmbers: true }], windows: [{ x: 14.47, y: -19.05, scale: 0.38 }, { x: 28.02, y: -25.82, scale: 0.38 }, { x: 28.02, y: -35.8, scale: 0.38 }], sign: { x: 7.3, y: -12.32, side: 'se', sizePx: 12.2 } },
+};
+
 export function getBuildingAnimSpec(
   kind: BuildingType,
   nation: SpriteBuildingNation,
 ): BuildingAnimSpec {
-  return BUILDING_ANIM_SPECS[buildingSpriteKey(kind, nation)] ?? DEFAULT_ANIM_SPEC;
+  const key = buildingSpriteKey(kind, nation);
+  return BUILDING_ANIM_SPECS[key] ?? V4_EXTRA_ANIM_SPECS[key] ?? DEFAULT_ANIM_SPEC;
 }
 
 export function getBuildingAnimSpecByKey(key: string): BuildingAnimSpec {
-  return BUILDING_ANIM_SPECS[key] ?? DEFAULT_ANIM_SPEC;
+  return BUILDING_ANIM_SPECS[key] ?? V4_EXTRA_ANIM_SPECS[key] ?? DEFAULT_ANIM_SPEC;
 }
 
 export function buildingHasChimney(

@@ -10,6 +10,13 @@ import { BlockedLandmark, hasBuildingCorridorClearance } from './BuildCapabiliti
 import { Map as GameMap } from './Map';
 import { LogisticsManager } from './Logistics';
 import { BARRACKS_WEAPON_CAPACITY } from './BarracksRecruitment';
+import type { PlayableNation } from '../app/AssetManifest';
+import {
+  COURAGE_PER_OFFERING,
+  MAX_COURAGE_SCORE,
+  clampCourageScore,
+  getSmallTempleInputsForNation,
+} from './TempleCourage';
 
 export type DemolishErrorCode = 'not_found' | 'last_castle';
 
@@ -140,6 +147,12 @@ export class Economy {
   /** Optional connectivity check returning whether a building has a friendly land path to its owner's Castle. */
   public buildingConnectedResolver: ((building: BuildingData) => boolean) | null = null;
 
+  /** Optional resolver returning the playable nation for a given player ID (used for faction-specific temple recipes). */
+  public nationResolver?: (ownerId: number) => PlayableNation;
+
+  private playerCourage: Map<number, number> = new Map();
+  private offeringsConverted: Map<number, number> = new Map();
+
   /** Base storage capacity without any StorageYard buildings. */
   static readonly BASE_STORAGE = 50;
   /** Internal warehouse capacity of each Castle building (holds full starting stockpile plus early surplus). */
@@ -254,6 +267,40 @@ export class Economy {
 
   getResourceCounts(ownerId = 1): number[] {
     return [...this.getStockpile(ownerId)];
+  }
+
+  /** Current Courage (Mut) score for a player [0..MAX_COURAGE_SCORE]. */
+  getCourage(ownerId = 1): number {
+    return this.playerCourage.get(ownerId) ?? 0;
+  }
+
+  /** Add Courage (Mut) points to a player, clamped to [0..MAX_COURAGE_SCORE]. */
+  addCourage(amount: number, ownerId = 1): number {
+    const next = clampCourageScore(this.getCourage(ownerId) + amount);
+    this.playerCourage.set(ownerId, next);
+    return next;
+  }
+
+  /** Convert completed LargeTemple Offering rituals into Courage (Mut) points. */
+  grantCourageFromOffering(ownerId = 1, count = 1): number {
+    const n = Math.max(0, Math.floor(count));
+    if (n <= 0) return this.getCourage(ownerId);
+    this.offeringsConverted.set(ownerId, (this.offeringsConverted.get(ownerId) ?? 0) + n);
+    return this.addCourage(n * COURAGE_PER_OFFERING, ownerId);
+  }
+
+  /** Total number of Offerings converted into Courage by a player's Large Temples. */
+  getOfferingsConverted(ownerId = 1): number {
+    return this.offeringsConverted.get(ownerId) ?? 0;
+  }
+
+  /** Resolve building inputs for a specific owner, substituting faction-specific drink/livestock for SmallTemple. */
+  getBuildingInputsForOwner(kind: BuildingType, ownerId = 1): ProdIO[] {
+    if (kind === BuildingType.SmallTemple) {
+      const nation = this.nationResolver ? this.nationResolver(ownerId) : 'romans';
+      return getSmallTempleInputsForNation(nation);
+    }
+    return this.getBuildingInputs(kind);
   }
 
   addResource(r: ResourceType, amount: number, ownerId = 1): number {
@@ -907,10 +954,19 @@ export class Economy {
     if (building.kind === BuildingType.Sawmill) {
       return resource === ResourceType.Wood ? Economy.SAWMILL_WOOD_INPUT_CAP : 0;
     }
+    if (building.kind === BuildingType.LargeTemple) {
+      return resource === ResourceType.Offering ? 4 : 0;
+    }
+    if (building.kind === BuildingType.SmallTemple) {
+      const inp = this.getBuildingInputsForOwner(building.kind, building.ownerId).find(
+        (i) => i.resource === resource,
+      );
+      return inp ? 2 : 0;
+    }
     if (isFoodMine(building.kind)) {
       return MINE_FOODS.includes(resource) ? 2 : 0;
     }
-    const inp = this.getBuildingInputs(building.kind).find((i) => i.resource === resource);
+    const inp = this.getBuildingInputsForOwner(building.kind, building.ownerId).find((i) => i.resource === resource);
     return inp ? Math.max(inp.amount, 2) : 0;
   }
 
@@ -1116,11 +1172,15 @@ export class Economy {
 
       // Widelands-inspired Target Quantity cap: auto-pause Player 1 production once stock meets target
       const buildingOutputs = this.getBuildingOutputs(building.kind);
+      const largeTempleMaxed =
+        building.kind === BuildingType.LargeTemple &&
+        this.getCourage(building.ownerId) >= MAX_COURAGE_SCORE;
       if (
-        isTargetMet &&
-        building.ownerId === 1 &&
-        buildingOutputs.length > 0 &&
-        buildingOutputs.every(out => isTargetMet(out.resource))
+        largeTempleMaxed ||
+        (isTargetMet &&
+          building.ownerId === 1 &&
+          buildingOutputs.length > 0 &&
+          buildingOutputs.every(out => isTargetMet(out.resource)))
       ) {
         building.targetPaused = true;
         continue;
@@ -1130,7 +1190,7 @@ export class Economy {
       // Register missing input demands on EVERY tick (up to each building's input cap) so carriers
       // immediately haul upstream outputs (e.g., Woodcutter -> Sawmill, Farm -> Mill)
       // even while the workshop's worker is still walking over.
-      const inputs = this.getBuildingInputs(building.kind);
+      const inputs = this.getBuildingInputsForOwner(building.kind, building.ownerId);
       const foodMine = isFoodMine(building.kind);
       let chosenMineFood: ResourceType | null = null;
       let favoriteMineBonus = false;
@@ -1178,7 +1238,11 @@ export class Economy {
           const disc = inp.resource as number;
           const needed = this.getRemainingInputRoom(building, inp.resource);
           if (needed > 0) {
-            const prio = priorityResolver ? priorityResolver(disc as ResourceType, building.kind) : 3;
+            const basePrio = priorityResolver ? priorityResolver(disc as ResourceType, building.kind) : 3;
+            const prio =
+              building.kind === BuildingType.LargeTemple && inp.resource === ResourceType.Offering
+                ? Math.max(basePrio, 4)
+                : basePrio;
             this.logistics.registerDemand(
               building.index,
               disc as ResourceType,
@@ -1253,6 +1317,11 @@ export class Economy {
               building.inputBuffer[disc] -= inp.amount;
               this.consumeStockpile(inp.resource, inp.amount, building.ownerId);
             }
+          }
+
+          if (building.kind === BuildingType.LargeTemple) {
+            this.grantCourageFromOffering(building.ownerId, 1);
+            continue;
           }
 
           // Produce outputs strictly clamped to remaining capacity (<= BUILDING_OUTPUT_LIMIT)
@@ -1459,6 +1528,8 @@ export class Economy {
       storageCapacity: this.storageCapacity,
       combatStrength: this.combatStrength,
       playerStockpiles: Object.fromEntries(this.playerStockpiles.entries()),
+      playerCourage: Object.fromEntries(this.playerCourage.entries()),
+      offeringsConverted: Object.fromEntries(this.offeringsConverted.entries()),
     };
   }
 
@@ -1480,6 +1551,28 @@ export class Economy {
             arr[i] = Number.isFinite(n) ? n : 0;
           }
           this.playerStockpiles.set(Number(k), arr);
+        }
+      }
+    }
+
+    this.playerCourage.clear();
+    if (data?.playerCourage && typeof data.playerCourage === 'object') {
+      for (const [k, v] of Object.entries(data.playerCourage)) {
+        const owner = Number(k);
+        const val = Number(v);
+        if (Number.isFinite(owner) && Number.isFinite(val)) {
+          this.playerCourage.set(owner, clampCourageScore(val));
+        }
+      }
+    }
+
+    this.offeringsConverted.clear();
+    if (data?.offeringsConverted && typeof data.offeringsConverted === 'object') {
+      for (const [k, v] of Object.entries(data.offeringsConverted)) {
+        const owner = Number(k);
+        const val = Number(v);
+        if (Number.isFinite(owner) && Number.isFinite(val) && val >= 0) {
+          this.offeringsConverted.set(owner, Math.floor(val));
         }
       }
     }

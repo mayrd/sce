@@ -74,6 +74,9 @@ from roman_buildings_military import (
     build_decor_medium,
     build_decor_small,
     build_fortress,
+    build_large_temple,
+    build_small_temple,
+    build_temple_construction_stage,
 )
 from roman_buildings_village import (
     build_brewery,
@@ -283,6 +286,8 @@ def build_roman_building(
             build_mine_construction_stage(col, w, d, stage, m_dict)
         elif arch in ("decor_small", "decor_medium", "decor_grand"):
             build_decor_construction_stage(col, arch, stage, m_dict)
+        elif arch in ("small_temple", "large_temple"):
+            build_temple_construction_stage(col, arch, stage, m_dict)
         else:
             _build_construction_stage(col, w, d, wh, rh, stage, m_yard_rural, m_stone, m_plaster, m_timber, m_planks, m_roof, m_earth, m_fol_dark)
         return col, sockets
@@ -325,6 +330,8 @@ def build_roman_building(
             "healer": build_healer,
             "barracks": build_barracks,
             "fortress": build_fortress,
+            "small_temple": build_small_temple,
+            "large_temple": build_large_temple,
         }
         if arch in dispatch:
             dispatch[arch](col, w, d, wh, rh, ov, sockets, m_dict)
@@ -431,6 +438,8 @@ def _resolve_roman_sign_placement(
         "weaponsmith": ((0.42, 0.08, 0.58), "se", 0.34),
         "winery": ((-0.12, -0.20, 0.74), "sw", 0.34),
         "woodcutter": ((0.38, 0.07, 0.78), "se", 0.34),
+        "small_temple": ((0.36, 0.04, 0.50), "se", 0.28),
+        "large_temple": ((0.46, -0.26, 0.62), "se", 0.34),
     }
     entry = table.get(arch)
     if entry is None:
@@ -444,7 +453,7 @@ def _resolve_roman_sign_placement(
 
     pos, side, size = entry
     # Skip ray-snap on protruding ornaments / conical / arch facades already placed flush
-    if arch in ("castle", "fortress", "healer", "mine", "mill", "waterworks", "stonecutter", "tower"):
+    if arch in ("castle", "fortress", "healer", "mine", "mill", "waterworks", "stonecutter", "tower", "large_temple"):
         return (pos, side, size)
     snapped = _snap_sign_to_outer_wall(scene, pos, side, max_shift=0.45)
     return (snapped, side, size)

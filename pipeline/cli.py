@@ -428,9 +428,9 @@ def _load_or_process_frames(
         saved = json.loads(proc_meta_path.read_text(encoding="utf-8"))
         prev_entries = {e["key"]: e for e in saved.get("frames", [])}
         if not force_process:
-            has_raw_beauty = any((cdir / f"{fr['key']}_beauty.png").exists() for fr in meta.get("frames", []))
+            has_all_raw = all((cdir / f"{fr['key']}_beauty.png").exists() for fr in meta.get("frames", []))
             saved_digest = str(saved.get("digest", ""))
-            if saved_digest in (digest, f"hydrated:{digest}") or (saved_digest.startswith("hydrated:") and not has_raw_beauty):
+            if saved_digest in (digest, f"hydrated:{digest}") or not has_all_raw:
                 loaded: List[Dict[str, Any]] = []
                 all_ok = True
                 for entry in saved.get("frames", []):

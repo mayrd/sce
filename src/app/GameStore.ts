@@ -190,6 +190,10 @@ export interface ArmySummary {
   housingUsed: number;
   housingCap: number;
   combatStrength: number;
+  courage: number;
+  courageMax: number;
+  courageAttackPct: number;
+  courageDefensePct: number;
 }
 
 export interface GameStoreState {
@@ -428,6 +432,10 @@ export class GameStore {
         housingUsed: 0,
         housingCap: 28,
         combatStrength: 100,
+        courage: 0,
+        courageMax: 100,
+        courageAttackPct: 0,
+        courageDefensePct: 0,
       },
       alerts: [],
       bannerAlert: null,

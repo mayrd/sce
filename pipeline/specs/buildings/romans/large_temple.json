@@ -1,0 +1,39 @@
+{
+  "id": "large_temple",
+  "faction": "romans",
+  "buildingType": "LargeTemple",
+  "sizeClass": "large",
+  "footprintTiles": 3,
+  "archetype": "large_temple",
+  "customMesh": null,
+  "constructionStages": [
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseWidth": 1.56,
+    "baseDepth": 1.52,
+    "wallHeight": 0.92,
+    "roofHeight": 0.56,
+    "roofOverhang": 0.12,
+    "roofStyle": "cone",
+    "scaleMul": 1.0,
+    "hasDoorOpen": true,
+    "doorSide": "sw",
+    "chimney": false
+  },
+  "props": [
+    "ionic_column",
+    "torch_sconce",
+    "flower_urn"
+  ],
+  "mechanism": {
+    "kind": "none"
+  },
+  "sockets": {
+    "fires": true,
+    "windows": true,
+    "door": true
+  }
+}

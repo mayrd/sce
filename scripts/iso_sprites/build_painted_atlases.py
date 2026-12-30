@@ -2154,7 +2154,7 @@ def _build_units_wares_and_badges() -> Dict[str, Image.Image]:
     for wkey in (
         "wood", "planks", "stone", "coal", "ironore", "iron", "goldore", "gold",
         "grain", "flour", "bread", "fish", "livestock", "meat", "water", "beer",
-        "grapes", "wine", "honey", "mead", "agave", "tequila", "tools", "weapons",
+        "grapes", "wine", "honey", "mead", "agave", "tequila", "offering", "tools", "weapons",
     ):
         frames[f"ware_{wkey}"] = make_painted_ware(wkey)
 

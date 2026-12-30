@@ -56,6 +56,11 @@ import {
 } from '../game/OverviewFilter';
 import { computeHousingProductionInfo } from '../game/HousingSystem';
 import { computeBuildingProductionInfo, resolveBuildingFlagTile } from '../game/WorkerActivity';
+import {
+  MAX_COURAGE_SCORE,
+  getCourageAttackBonusPct,
+  getCourageDefenseBonusPct,
+} from '../game/TempleCourage';
 import { type FoleySoundId } from '../audio/FoleySynth';
 import { SoundManager } from '../audio/SoundManager';
 import { BackgroundSimClock, formatCatchUpDuration } from '../core/BackgroundSimClock';
@@ -2211,6 +2216,7 @@ export class IsoGameSession {
           outputPileCount,
           Economy.BUILDING_OUTPUT_LIMIT,
           this.loop.economy.getResource(ResourceType.Tools, localId),
+          this.loop.economy.getBuildingInputsForOwner(b.kind, b.ownerId),
         );
         const secondsPerTick =
           GameLoop.BASE_TICK_INTERVAL / Math.max(0.25, this.loop.state.gameSpeed);
@@ -2567,6 +2573,7 @@ export class IsoGameSession {
             else if (localTowerSet.has(s.garrisonBuildingIndex)) inTowers++;
           }
         }
+        const courage = this.loop.economy.getCourage(localId);
         return {
           totalSoldiers: swordsmen + archers,
           swordsmen,
@@ -2582,6 +2589,10 @@ export class IsoGameSession {
           housingUsed: alive.length,
           housingCap: this.loop.getHousingCap(localId),
           combatStrength: Math.round(100 + this.loop.economy.combatStrength),
+          courage,
+          courageMax: MAX_COURAGE_SCORE,
+          courageAttackPct: getCourageAttackBonusPct(courage),
+          courageDefensePct: getCourageDefenseBonusPct(courage),
         };
       })(),
       alerts: this.loop.alertInbox.getAlerts().slice(0, 6),

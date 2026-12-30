@@ -47,6 +47,8 @@ const EXPECTED_ROMAN_BUILDINGS = [
   'romans_vineyard',
   'romans_winery',
   'romans_healer',
+  'romans_small_temple',
+  'romans_large_temple',
 ] as const;
 
 const EXPECTED_ROMAN_DECORS = [
