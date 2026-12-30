@@ -1126,11 +1126,12 @@ export interface BuildingWorldIndicators {
 export function computeBuildingIndicatorAnchors(
   baseY: number,
   roofRidgeY: number,
+  labelSize: 'small' | 'large' = 'small',
 ): { badgeY: number; labelY: number; progressBarY: number } {
   const badgeY = baseY + Math.min(-26, roofRidgeY * 0.62);
   return {
     badgeY,
-    labelY: badgeY + 15,
+    labelY: badgeY + (labelSize === 'large' ? 18 : 15),
     progressBarY: baseY + Math.min(-44, roofRidgeY - 5),
   };
 }

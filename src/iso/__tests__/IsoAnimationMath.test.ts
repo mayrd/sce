@@ -515,6 +515,12 @@ describe('IsoAnimationMath', () => {
       progress: 0,
     });
 
+    // Small vs large label anchor spacing
+    const smallAnchor = computeBuildingIndicatorAnchors(100, -40, 'small');
+    const largeAnchor = computeBuildingIndicatorAnchors(100, -40, 'large');
+    expect(smallAnchor.labelY).toBe(smallAnchor.badgeY + 15);
+    expect(largeAnchor.labelY).toBe(largeAnchor.badgeY + 18);
+
     // Construction sites show pause badge when paused and name when enabled, never hourglass
     expect(
       computeBuildingWorldIndicators({

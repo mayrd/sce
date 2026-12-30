@@ -41,6 +41,7 @@ import {
   type BuildingMillTrack,
   type RanchHerdTrack,
 } from './IsoAnimationMath';
+import type { BuildingNamesMode } from '../app/UiPreferences';
 import type { IsoBuildingLabelCache } from './IsoBuildingLabelCache';
 import { isoDepth, tileToIso } from './IsoProjection';
 import type { IsoSpriteBank } from './IsoSpriteBank';
@@ -76,7 +77,7 @@ export interface BuildingAnimContext {
   isOwn: boolean;
   showProductionBars: boolean;
   healthStatus?: BuildingHealthStatus;
-  showBuildingNames: boolean;
+  buildingNamesMode: BuildingNamesMode;
   locale: Locale;
   labelPool?: SpriteAcquirePool;
   buildingLabels?: IsoBuildingLabelCache;
@@ -502,9 +503,10 @@ export class BuildingAnimRenderer {
       showProductionBars: ctx.showProductionBars,
       healthStatus: ctx.healthStatus,
       noWorkSite: Boolean(b.noWorkSite),
-      showBuildingNames: ctx.showBuildingNames,
+      showBuildingNames: ctx.buildingNamesMode !== 'off',
     });
-    const anchors = computeBuildingIndicatorAnchors(pos.y, spec.roofRidgeY);
+    const labelSize = ctx.buildingNamesMode === 'large' ? 'large' : 'small';
+    const anchors = computeBuildingIndicatorAnchors(pos.y, spec.roofRidgeY, labelSize);
     if (indicators.showPauseBadge) {
       drawBuildingPauseBadge(ctx.fxGfx, pos.x, anchors.badgeY);
     } else if (indicators.showWaitingBadge) {
@@ -522,8 +524,8 @@ export class BuildingAnimRenderer {
         .roundRect(bx + 1, by + 1, Math.max(1.5, (bw - 2) * indicators.progress), bh - 2, 1)
         .fill({ color: 0x6ce5ff, alpha: 0.96 });
     }
-    if (indicators.showBuildingName && ctx.labelPool && ctx.buildingLabels) {
-      const lblTex = ctx.buildingLabels.getLabel(b.kind, ctx.locale);
+    if (indicators.showBuildingName && ctx.buildingNamesMode !== 'off' && ctx.labelPool && ctx.buildingLabels) {
+      const lblTex = ctx.buildingLabels.getLabel(b.kind, ctx.locale, ctx.buildingNamesMode);
       if (lblTex !== Texture.EMPTY) {
         const lblSp = ctx.labelPool.acquire(lblTex);
         resetPooledSprite(lblSp);

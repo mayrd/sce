@@ -5,7 +5,7 @@
  * Fully migrated from engine/src/economy.rs
  */
 
-import { BuildingType, ResourceType, RESOURCE_COUNT, ALL_RESOURCES, STORAGE_RESOURCES, buildCost, buildingInputs, buildingOutputs, productionInterval, requiresSettler, buildTime, maxHp, maxSettlers, CostItem, garrisonCapacity, buildingCategory, BuildingCategory, ProdIO, isDecorationBuilding, decorationCombatBonusForBuilding } from '../economy/types';
+import { BuildingType, ResourceType, RESOURCE_COUNT, ALL_RESOURCES, STORAGE_RESOURCES, buildCost, buildingInputs, buildingOutputs, productionInterval, requiresSettler, buildTime, maxHp, maxSettlers, CostItem, garrisonCapacity, buildingCategory, BuildingCategory, ProdIO, isDecorationBuilding, decorationCourageForBuilding } from '../economy/types';
 import { BlockedLandmark, hasBuildingCorridorClearance } from './BuildCapabilities';
 import { Map as GameMap } from './Map';
 import { LogisticsManager } from './Logistics';
@@ -269,16 +269,32 @@ export class Economy {
     return [...this.getStockpile(ownerId)];
   }
 
-  /** Current Courage (Mut) score for a player [0..MAX_COURAGE_SCORE]. */
-  getCourage(ownerId = 1): number {
-    return this.playerCourage.get(ownerId) ?? 0;
+  /** Total Courage (Mut) granted by completed decoration monuments (and legacy placed decorations). */
+  getDecorationCourage(ownerId = 1): number {
+    let total = ownerId === 1 ? this.decorationCourageBonus : 0;
+    for (const b of this.buildings) {
+      if (
+        b.ownerId === ownerId &&
+        b.hp > 0 &&
+        b.constructionProgress >= 1.0 &&
+        isDecorationBuilding(b.kind)
+      ) {
+        total += decorationCourageForBuilding(b.kind);
+      }
+    }
+    return total;
   }
 
-  /** Add Courage (Mut) points to a player, clamped to [0..MAX_COURAGE_SCORE]. */
+  /** Current Courage (Mut) score for a player [0..MAX_COURAGE_SCORE], combining Offerings & Monuments. */
+  getCourage(ownerId = 1): number {
+    return clampCourageScore((this.playerCourage.get(ownerId) ?? 0) + this.getDecorationCourage(ownerId));
+  }
+
+  /** Add Courage (Mut) points to a player's ritual score, returning combined score clamped to [0..MAX_COURAGE_SCORE]. */
   addCourage(amount: number, ownerId = 1): number {
-    const next = clampCourageScore(this.getCourage(ownerId) + amount);
-    this.playerCourage.set(ownerId, next);
-    return next;
+    const base = this.playerCourage.get(ownerId) ?? 0;
+    this.playerCourage.set(ownerId, clampCourageScore(base + amount));
+    return this.getCourage(ownerId);
   }
 
   /** Convert completed LargeTemple Offering rituals into Courage (Mut) points. */
@@ -1377,28 +1393,17 @@ export class Economy {
     return this.resourcePickups;
   }
 
-  /** Recalculate global Combat Strength from gold bars and monuments */
+  /** Recalculate global Combat Strength from gold bars and unique monuments (decorations grant Courage). */
   public decorationCombatBonus = 0;
+  public decorationCourageBonus = 0;
 
   private recalculateCombatStrength(): void {
     const goldBars = this.getResource(ResourceType.Gold);
     const monumentCount = this.buildings.filter(
       b => buildingCategory(b.kind) === BuildingCategory.Unique && !isDecorationBuilding(b.kind),
     ).length;
-    let builtDecorBonus = 0;
-    for (const b of this.buildings) {
-      if (
-        b.ownerId === 1 &&
-        b.hp > 0 &&
-        b.constructionProgress >= 1.0 &&
-        isDecorationBuilding(b.kind)
-      ) {
-        builtDecorBonus += decorationCombatBonusForBuilding(b.kind);
-      }
-    }
 
-    this.combatStrength =
-      Math.floor(goldBars / 10) + monumentCount * 2 + builtDecorBonus + this.decorationCombatBonus;
+    this.combatStrength = Math.floor(goldBars / 10) + monumentCount * 2;
   }
 
   // ── Nation.json Override Helpers ──────────────────────────────────

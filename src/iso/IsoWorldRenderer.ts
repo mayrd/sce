@@ -92,6 +92,7 @@ import { getRoundedTerritoryBorders } from './IsoBorderStones';
 import { ISO_CIRCLE_RX_PER_TILE, ISO_CIRCLE_RY_PER_TILE } from './IsoFogMath';
 import { IsoFogOverlay } from './IsoFogOverlay';
 import { IsoBuildingGroundCache } from './IsoBuildingGroundCache';
+import type { BuildingNamesMode } from '../app/UiPreferences';
 import { IsoBuildingLabelCache } from './IsoBuildingLabelCache';
 import { computeBuildingGroundBlend } from './IsoBuildingGroundMath';
 import { IsoRoundedTileCache } from './IsoRoundedTileCache';
@@ -238,6 +239,7 @@ export interface RenderOverlayState {
   deathMists?: DeathMistFx[];
   showProductionBars?: boolean;
   showBuildingNames?: boolean;
+  buildingNamesMode?: BuildingNamesMode;
 }
 
 class SpritePool {
@@ -999,7 +1001,8 @@ export class IsoWorldRenderer {
     const buildingFlagTiles = new Set<string>();
     const localTools = loop.economy.getResource(ResourceType.Tools, localPlayerId);
     const activeLocale = i18n.getLocale();
-    const showBuildingNames = overlay.showBuildingNames ?? true;
+    const buildingNamesMode: BuildingNamesMode =
+      overlay.buildingNamesMode ?? (overlay.showBuildingNames === false ? 'off' : 'small');
     const tickAlpha = loop.getTickAlpha();
     for (const b of loop.economy.buildings) {
       if (b.hp <= 0) continue;
@@ -1135,7 +1138,7 @@ export class IsoWorldRenderer {
             isOwn,
             showProductionBars: overlay.showProductionBars ?? true,
             healthStatus,
-            showBuildingNames,
+            buildingNamesMode,
             locale: activeLocale,
             labelPool: this.labelPool,
             buildingLabels: this.buildingLabels,
@@ -1293,7 +1296,7 @@ export class IsoWorldRenderer {
           animState,
           true,
           flagTile,
-          showBuildingNames,
+          buildingNamesMode,
           activeLocale,
         );
       }
@@ -3109,7 +3112,7 @@ export class IsoWorldRenderer {
     animState: BuildingAnimState,
     visible: boolean,
     flagTile: { x: number; y: number },
-    showBuildingNames: boolean,
+    buildingNamesMode: BuildingNamesMode,
     locale: Locale,
   ): void {
     this.doorVisualOpen.set(b.index, 0);
@@ -3261,12 +3264,13 @@ export class IsoWorldRenderer {
     this.fxGfx
       .roundRect(barX + 1, barY + 1, Math.max(2, (barW - 2) * b.constructionProgress), 3, 1.5)
       .fill({ color: isBuildPaused ? 0x8e99a6 : 0xf4c44e });
-    if (showBuildingNames && b.ownerId === loop.localPlayerId) {
-      const lblTex = this.buildingLabels.getLabel(b.kind, locale);
+    if (buildingNamesMode !== 'off' && b.ownerId === loop.localPlayerId) {
+      const lblTex = this.buildingLabels.getLabel(b.kind, locale, buildingNamesMode);
       if (lblTex !== Texture.EMPTY) {
         const lblSp = this.labelPool.acquire(lblTex);
         lblSp.anchor.set(0.5, 0.5);
-        lblSp.position.set(pos.x, barY + 9);
+        lblSp.position.set(pos.x, barY + (buildingNamesMode === 'large' ? 12 : 9));
+        lblSp.scale.set(1);
       }
     }
   }

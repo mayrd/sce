@@ -130,6 +130,7 @@ describe('buildCost', () => {
     const {
       isDecorationBuilding,
       decorationCombatBonusForBuilding,
+      decorationCourageForBuilding,
       decorationTierToBuildingType,
       buildingTypeToDecorationTier,
     } = require('../types');
@@ -142,11 +143,13 @@ describe('buildCost', () => {
     expect(buildingTypeToDecorationTier(BuildingType.DecorMedium)).toBe('medium');
     expect(buildingTypeToDecorationTier(BuildingType.DecorGrand)).toBe('grand');
     expect(buildingTypeToDecorationTier(BuildingType.Woodcutter)).toBeNull();
+    expect(decorationCourageForBuilding(BuildingType.Woodcutter)).toBe(0);
 
-    for (const [kind, bonus, expectedCost] of [
+    for (const [kind, bonus, courage, expectedCost] of [
       [
         BuildingType.DecorSmall,
         1,
+        5,
         [
           { resource: ResourceType.Planks, amount: 1 },
           { resource: ResourceType.Stone, amount: 1 },
@@ -156,6 +159,7 @@ describe('buildCost', () => {
       [
         BuildingType.DecorMedium,
         2,
+        10,
         [
           { resource: ResourceType.Planks, amount: 2 },
           { resource: ResourceType.Stone, amount: 3 },
@@ -165,6 +169,7 @@ describe('buildCost', () => {
       [
         BuildingType.DecorGrand,
         3,
+        15,
         [
           { resource: ResourceType.Planks, amount: 3 },
           { resource: ResourceType.Stone, amount: 5 },
@@ -174,6 +179,7 @@ describe('buildCost', () => {
     ] as const) {
       expect(isDecorationBuilding(kind)).toBe(true);
       expect(decorationCombatBonusForBuilding(kind)).toBe(bonus);
+      expect(decorationCourageForBuilding(kind)).toBe(courage);
       expect(buildCost(kind)).toEqual(expectedCost);
       expect(requiresSettler(kind)).toBe(false);
       expect(maxSettlers(kind)).toBe(0);

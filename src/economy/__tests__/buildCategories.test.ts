@@ -96,9 +96,12 @@ describe('Building menu categories catalog', () => {
       BuildingType.Fortress,
       BuildingType.Vineyard,
       BuildingType.Winery,
+    ]);
+    expect(getBuildMenuItems('decor', 'romans').map((b) => b.kind)).toEqual([
       BuildingType.SmallTemple,
       BuildingType.LargeTemple,
     ]);
+    expect(getBuildMenuItems('decor', 'vikings')).toEqual([]);
     expect(getBuildMenuItems('military', 'vikings').map((b) => b.kind)).toEqual([
       BuildingType.GuardTower,
       BuildingType.Fortress,
