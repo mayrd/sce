@@ -3,7 +3,7 @@ import { GameStore, GameStoreState } from '../app/GameStore';
 import {
   BuildingType,
   ResourceType,
-  decorationCombatBonusForBuilding,
+  decorationCourageForBuilding,
   isDecorationBuilding,
 } from '../economy/types';
 import { hasOutdoorWorkArea } from '../game/BuildCapabilities';
@@ -63,7 +63,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
     const isOwn = b.ownerId === state.localPlayerId;
     const isComplete = b.constructionProgress >= 1.0;
     const isDecor = isDecorationBuilding(b.kind);
-    const decorBonus = decorationCombatBonusForBuilding(b.kind);
+    const decorCourage = decorationCourageForBuilding(b.kind);
     const hasWorkArea = isOwn && isComplete && hasOutdoorWorkArea(b.kind);
     const isCastle = isOwn && isComplete && b.kind === BuildingType.Castle;
     const isTower = isOwn && isComplete && isTowerBuilding(b.kind);
@@ -98,7 +98,7 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
             <span class="m-status-pill">
               {isComplete
                 ? isDecor
-                  ? `+${decorBonus}% ⚔️`
+                  ? `🔥 +${decorCourage}`
                   : isMilitaryHeader
                     ? `🛡 ${b.garrisonCount}/${b.garrisonCap}`
                     : prodStateLabel ?? tBuildingStatus(b.status, locale)
@@ -272,6 +272,18 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                   : t('m.temple.courageYield', { pts: 10, sec: 60 })}
               </div>
             )}
+          </div>
+        )}
+
+        {isOwn && isDecor && isComplete && (
+          <div class="m-prod-card" data-testid="decor-courage-card">
+            <div class="m-prod-top">
+              <span class="m-prod-lbl">🔥 {t('m.army.courage')}</span>
+              <b>+{decorCourage}</b>
+            </div>
+            <div class="m-vein-hint">
+              {state.army.courage}/{state.army.courageMax} · ⚔️ +{state.army.courageAttackPct}% · 🛡️ +{state.army.courageDefensePct}%
+            </div>
           </div>
         )}
 

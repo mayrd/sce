@@ -1589,6 +1589,7 @@ export class GameLoop {
         });
       }
       this.economy.decorationCombatBonus = 0;
+      this.economy.decorationCourageBonus = 0;
     }
     this.distribution = new EconomyDistribution();
     if (data.distribution) {
