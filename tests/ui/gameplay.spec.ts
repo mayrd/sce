@@ -1943,6 +1943,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
           recruitUnit: (role: 'swordsman' | 'archer' | 'geologist', buildingIndex?: number) => void;
           syncStore: () => void;
           loop: {
+            state: { isPaused: boolean };
             economy: {
               resources: Record<number, number>;
               buildings: Array<{
@@ -1960,6 +1961,8 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
           };
         };
       }).s4wnSession!;
+      const prevPaused = s.loop.state.isPaused;
+      s.loop.state.isPaused = true;
       const econ = s.loop.economy;
       const castle = econ.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && b.hp > 0);
       if (!castle) throw new Error('Castle missing for recruitment E2E check');
@@ -1978,7 +1981,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       const garrisonBefore = castle.garrisonUnitIds.length;
       s.focusCastle(true);
       s.syncStore();
-      return { before, garrisonBefore };
+      return { before, garrisonBefore, prevPaused };
     });
 
     await page.getByTestId('btn-focus-castle').click();
@@ -2036,11 +2039,12 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     expect(afterClick.recruiting).toBe(1);
 
     // Step simulation until settler walks to Castle door, consumes 1 weapon, trains & graduates directly inside Castle garrison
-    const resultAfterTraining = await page.evaluate((before: number) => {
+    const resultAfterTraining = await page.evaluate(({ before, prevPaused }: { before: number; prevPaused: boolean }) => {
       const s = (window as unknown as {
         s4wnSession?: {
           clearSelection: () => void;
           loop: {
+            state: { isPaused: boolean };
             update: (dt: number) => void;
             economy: {
               buildings: Array<{
@@ -2057,17 +2061,19 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
       }).s4wnSession!;
       const countSwords = () =>
         s.loop.unitManager.getAliveUnits().filter((u) => u.ownerId === 1 && u.kind === 1).length;
+      s.loop.state.isPaused = false;
       for (let i = 0; i < 160; i++) {
         s.loop.update(0.4);
         if (countSwords() >= before + 1) break;
       }
+      s.loop.state.isPaused = prevPaused;
       const castle = s.loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === 0 && b.hp > 0);
       const count = countSwords();
       const weaponsLeft = castle?.inputBuffer[13] ?? 0;
       const garrisonAfter = castle?.garrisonUnitIds.length ?? 0;
       s.clearSelection();
       return { count, weaponsLeft, garrisonAfter };
-    }, recruitBaseline.before);
+    }, { before: recruitBaseline.before, prevPaused: recruitBaseline.prevPaused });
     expect(resultAfterTraining.count).toBe(recruitBaseline.before + 1);
     expect(resultAfterTraining.weaponsLeft).toBe(1);
     expect(resultAfterTraining.garrisonAfter).toBe(recruitBaseline.garrisonBefore + 1);
@@ -2243,13 +2249,24 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(progBarBtn).toHaveAttribute('aria-pressed', 'false');
     await progBarBtn.click();
     await expect(progBarBtn).toHaveAttribute('aria-pressed', 'true');
-    const bldgNamesBtn = page.getByTestId('pause-btn-building-names');
-    await expect(bldgNamesBtn).toBeVisible();
-    await expect(bldgNamesBtn).toHaveAttribute('aria-pressed', 'true');
-    await bldgNamesBtn.click();
-    await expect(bldgNamesBtn).toHaveAttribute('aria-pressed', 'false');
-    await bldgNamesBtn.click();
-    await expect(bldgNamesBtn).toHaveAttribute('aria-pressed', 'true');
+    const bldgNamesOffBtn = page.getByTestId('pause-btn-building-names-off');
+    const bldgNamesSmallBtn = page.getByTestId('pause-btn-building-names-small');
+    const bldgNamesLargeBtn = page.getByTestId('pause-btn-building-names-large');
+    await expect(bldgNamesOffBtn).toBeVisible();
+    await expect(bldgNamesSmallBtn).toBeVisible();
+    await expect(bldgNamesLargeBtn).toBeVisible();
+    await expect(bldgNamesOffBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(bldgNamesSmallBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(bldgNamesLargeBtn).toHaveAttribute('aria-pressed', 'false');
+    await bldgNamesOffBtn.click();
+    await expect(bldgNamesOffBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(bldgNamesSmallBtn).toHaveAttribute('aria-pressed', 'false');
+    await bldgNamesLargeBtn.click();
+    await expect(bldgNamesLargeBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(bldgNamesOffBtn).toHaveAttribute('aria-pressed', 'false');
+    await bldgNamesSmallBtn.click();
+    await expect(bldgNamesSmallBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(bldgNamesLargeBtn).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByTestId('pause-btn-fullscreen')).toBeVisible();
     await expect(page.getByTestId('pause-btn-wakelock')).toBeVisible();
     await expect(page.getByTestId('bg-sim-note')).toBeVisible();
@@ -2396,11 +2413,18 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('btn-menu').click();
     await expect(page.getByTestId('pause-modal')).toContainText('Spielmenü');
     await expect(page.getByTestId('pause-modal')).toContainText('Fortschrittsbalken');
+    await expect(page.getByTestId('pause-btn-building-names-off')).toHaveText('Aus');
+    await expect(page.getByTestId('pause-btn-building-names-small')).toHaveText('Klein');
+    await expect(page.getByTestId('pause-btn-building-names-small')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('pause-btn-building-names-large')).toHaveText('Groß');
     await expect(page.getByTestId('pause-modal')).toContainText('Fortsetzen');
 
     await page.getByTestId('pause-lang-en').click();
     await expect(page.getByTestId('pause-modal')).toContainText('Game Menu');
     await expect(page.getByTestId('pause-modal')).toContainText('Production Bars');
+    await expect(page.getByTestId('pause-btn-building-names-off')).toHaveText('Off');
+    await expect(page.getByTestId('pause-btn-building-names-small')).toHaveText('Small');
+    await expect(page.getByTestId('pause-btn-building-names-large')).toHaveText('Large');
     await expect(page.getByTestId('pause-modal')).toContainText('Resume');
     await page.getByRole('button', { name: /Resume/i }).click();
     await expect(page.getByTestId('alert-item').first()).toContainText('Woodcutter complete');

@@ -42,10 +42,36 @@ export function saveShowProductionBarsPreference(enabled: boolean, storage?: Wri
   saveBooleanPreference(SHOW_PRODUCTION_BARS_STORAGE_KEY, enabled, storage);
 }
 
+export type BuildingNamesMode = 'off' | 'small' | 'large';
+
+export function loadBuildingNamesModePreference(storage?: StorageLike): BuildingNamesMode {
+  try {
+    const store = storage !== undefined ? storage : typeof localStorage !== 'undefined' ? localStorage : null;
+    if (!store) return 'small';
+    const raw = store.getItem(SHOW_BUILDING_NAMES_STORAGE_KEY);
+    if (raw === 'off' || raw === '0' || raw === 'false') return 'off';
+    if (raw === 'large') return 'large';
+    if (raw === 'small' || raw === '1' || raw === 'true') return 'small';
+    return 'small';
+  } catch {
+    return 'small';
+  }
+}
+
+export function saveBuildingNamesModePreference(mode: BuildingNamesMode, storage?: WritableStorageLike): void {
+  try {
+    const store = storage !== undefined ? storage : typeof localStorage !== 'undefined' ? localStorage : null;
+    if (!store) return;
+    store.setItem(SHOW_BUILDING_NAMES_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+}
+
 export function loadShowBuildingNamesPreference(storage?: StorageLike): boolean {
-  return loadBooleanPreference(SHOW_BUILDING_NAMES_STORAGE_KEY, true, storage);
+  return loadBuildingNamesModePreference(storage) !== 'off';
 }
 
 export function saveShowBuildingNamesPreference(enabled: boolean, storage?: WritableStorageLike): void {
-  saveBooleanPreference(SHOW_BUILDING_NAMES_STORAGE_KEY, enabled, storage);
+  saveBuildingNamesModePreference(enabled ? 'small' : 'off', storage);
 }
