@@ -889,38 +889,150 @@ def make_painted_wildlife(kind: str, frame: int) -> Image.Image:
 def make_wheat_stages() -> Dict[str, Image.Image]:
     """Derive 4 progressive isometric wheat field growth stages from painted n_wheat."""
     src = Image.open(ART_DIR / "nature" / "wheat.webp").convert("RGBA")
-    # Crop inner rectangle centered on wheat patch, stretch onto 136x96 diamond
     diamond_mask = Image.new("L", (FRAME_W, FLAT_H), 0)
-    ImageDraw.Draw(diamond_mask).polygon(diamond_pts(CENTER_X, CENTER_Y, HALF_W - 4, HALF_H - 2), fill=255)
+    ImageDraw.Draw(diamond_mask).polygon(diamond_pts(CENTER_X, CENTER_Y, HALF_W - 2, HALF_H - 1), fill=255)
     diamond_mask = diamond_mask.filter(ImageFilter.GaussianBlur(radius=1.5))
-
-    base_fit = src.resize((FRAME_W - 6, FLAT_H - 12), Image.LANCZOS)
-    full = Image.new("RGBA", (FRAME_W, FLAT_H), (0, 0, 0, 0))
-    full.paste(base_fit, (3, 4))
-
-    arr = np.asarray(full).astype(np.float32)
     mask_a = np.asarray(diamond_mask).astype(np.float32) / 255.0
 
-    # Derive stages by tinting & adjusting stalk height: 0=young green shoots -> 3=lush golden ripe
+    # Derive stages by tinting & adjusting stalk height: 0=mown stubble -> 3=lush golden ripe
     stages: Dict[str, Image.Image] = {}
     specs = [
-        (0.42, (0.58, 0.96, 0.44), 0.78),  # Stage 0: fresh short green shoots
-        (0.65, (0.72, 1.02, 0.48), 0.92),  # Stage 1: growing green stalks
-        (0.84, (0.94, 1.02, 0.62), 0.98),  # Stage 2: ripening yellow-green wheat
-        (1.00, (1.02, 1.00, 0.96), 1.00),  # Stage 3: lush golden ripe wheat
+        (0.56, (0.78, 0.72, 0.44), 0.86),  # Stage 0: freshly mown warm ochre/tan stubble
+        (0.72, (0.62, 0.98, 0.45), 0.94),  # Stage 1: fresh short green shoots
+        (0.88, (0.94, 1.02, 0.60), 0.98),  # Stage 2: ripening yellow-green stalks
+        (1.00, (1.02, 1.00, 0.96), 1.00),  # Stage 3: lush golden ripe wheat (all 3 rows intact)
     ]
-    for st, (kr, kg, kb), alpha_scale in specs:
-        scaled_h = max(16, int(round(src.height * (0.45 + 0.55 * st))))
-        fit_st = src.resize((FRAME_W - 8, max(28, int(round((FLAT_H - 14) * (0.60 + 0.40 * st))))), Image.LANCZOS)
-        can = Image.new("RGBA", (FRAME_W, FLAT_H), (0, 0, 0, 0))
-        can.paste(fit_st, (4, CENTER_Y + HALF_H - fit_st.height - 6))
-        a = np.asarray(can).astype(np.float32)
-        a[..., 0] = np.clip(a[..., 0] * kr, 0, 255)
-        a[..., 1] = np.clip(a[..., 1] * kg, 0, 255)
-        a[..., 2] = np.clip(a[..., 2] * kb, 0, 255)
-        a[..., 3] = np.clip(a[..., 3] * mask_a * alpha_scale, 0, 255)
-        stages[f"wheat_{len(stages)}"] = Image.fromarray(a.astype(np.uint8), "RGBA")
+    base_w = FRAME_W - 10  # 126px
+    base_h = min(FLAT_H - 28, int(round(base_w * src.height / max(1, src.width))))  # ~70px
+    px = (FRAME_W - base_w) // 2
+    py = CENTER_Y + HALF_H - base_h  # aligns bottom corner cleanly to diamond bottom (y=68)
+
+    # For stage 0..2, softly blend shorter tinted wheat over a warm tilled-soil base so all 3 rows remain legible
+    base_img = Image.new("RGBA", (FRAME_W, FLAT_H), (0, 0, 0, 0))
+    base_img.paste(src.resize((base_w, base_h), Image.LANCZOS), (px, max(0, py)))
+    base_arr = np.asarray(base_img).astype(np.float32)
+
+    for idx, (st, (kr, kg, kb), alpha_scale) in enumerate(specs):
+        a = base_arr.copy()
+        if idx == 0:
+            # Mown stubble: mute brightness & shift golden stalks toward warm ochre-brown stubble
+            lum = 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
+            a[..., 0] = np.clip((a[..., 0] * 0.45 + lum * 0.55) * kr * 0.92, 0, 255)
+            a[..., 1] = np.clip((a[..., 1] * 0.45 + lum * 0.55) * kg * 0.86, 0, 255)
+            a[..., 2] = np.clip((a[..., 2] * 0.45 + lum * 0.55) * kb * 0.78, 0, 255)
+        else:
+            a[..., 0] = np.clip(a[..., 0] * kr, 0, 255)
+            a[..., 1] = np.clip(a[..., 1] * kg, 0, 255)
+            a[..., 2] = np.clip(a[..., 2] * kb, 0, 255)
+        # Keep top stalks unclipped above diamond top while feathering the diamond rim softly
+        a[..., 3] = np.clip(a[..., 3] * (0.25 + 0.75 * mask_a) * alpha_scale, 0, 255)
+        if idx == 0:
+            a[..., 3] = np.clip(base_arr[..., 3] * mask_a * alpha_scale, 0, 255)
+        # For stages 0..2, slightly compress vertical height of the image content inside the diamond
+        if st < 0.99:
+            stage_pil = Image.fromarray(a.astype(np.uint8), "RGBA")
+            sh = max(44, int(round(base_h * (0.72 + 0.28 * st))))
+            cropped = stage_pil.crop((px, max(0, py), px + base_w, min(FLAT_H, max(0, py) + base_h)))
+            squashed = cropped.resize((base_w, sh), Image.LANCZOS)
+            out_can = Image.new("RGBA", (FRAME_W, FLAT_H), (0, 0, 0, 0))
+            out_can.paste(squashed, (px, max(0, CENTER_Y + HALF_H - sh - 2)))
+            stages[f"wheat_{idx}"] = out_can
+        else:
+            stages[f"wheat_{idx}"] = Image.fromarray(a.astype(np.uint8), "RGBA")
     return stages
+
+
+def make_vine_stages() -> Dict[str, Image.Image]:
+    """Derive 4 progressive isometric grapevine plot stages from painted nature/vine.webp."""
+    src = Image.open(ART_DIR / "nature" / "vine.webp").convert("RGBA")
+    base_w = FRAME_W - 10  # 126px
+    base_h = min(FLAT_H - 24, int(round(base_w * src.height / max(1, src.width))))  # ~72px
+    px = (FRAME_W - base_w) // 2
+    py = max(0, CENTER_Y + HALF_H - base_h)
+
+    base_img = Image.new("RGBA", (FRAME_W, FLAT_H), (0, 0, 0, 0))
+    base_img.paste(src.resize((base_w, base_h), Image.LANCZOS), (px, py))
+    base_arr = np.asarray(base_img).astype(np.float32)
+
+    r = base_arr[..., 0]
+    g = base_arr[..., 1]
+    b = base_arr[..., 2]
+    alpha = base_arr[..., 3]
+    opaque = alpha > 24
+
+    # Detect purple grape clusters (blue & red dominate over green)
+    grape_mask = opaque & (b > g * 1.05) & (r > g * 0.94)
+    # Detect green vine leaves (green clearly dominates over red/blue)
+    leaf_mask = opaque & (~grape_mask) & (g > r * 1.04) & (g > b * 1.18)
+
+    # Bottom diamond feather (keep top trellis posts intact, feather outer grass skirt gently)
+    diamond_mask = Image.new("L", (FRAME_W, FLAT_H), 0)
+    ImageDraw.Draw(diamond_mask).polygon(diamond_pts(CENTER_X, CENTER_Y, HALF_W - 1, HALF_H), fill=255)
+    diamond_mask = diamond_mask.filter(ImageFilter.GaussianBlur(radius=1.4))
+    dm = np.asarray(diamond_mask).astype(np.float32) / 255.0
+    yy = np.arange(FLAT_H, dtype=np.float32)[:, None]
+    # Above center_y - 10 allow wooden trellis posts to rise cleanly without clipping
+    post_keep = np.clip((float(CENTER_Y) - 6.0 - yy) / 14.0, 0.0, 1.0)
+    edge_mask = np.maximum(dm, post_keep)
+
+    stages: Dict[str, Image.Image] = {}
+    # (alpha_scale, grape_mode, leaf_tint, global_tint)
+    stage_specs = [
+        (0.88, "pruned", (0.76, 0.72, 0.56), (0.94, 0.90, 0.84)),   # Stage 0: freshly harvested / pruned stakes & sparse shoots
+        (0.94, "budding", (0.72, 1.08, 0.56), (0.96, 1.00, 0.90)),  # Stage 1: budding spring vines
+        (0.98, "veraison", (0.94, 1.04, 0.78), (0.99, 1.00, 0.95)), # Stage 2: lush leafy rows with early berries
+        (1.00, "ripe", (1.02, 1.04, 0.96), (1.02, 1.00, 1.00)),     # Stage 3: heavy ripe deep-purple Roman grapes
+    ]
+
+    for idx, (a_scale, g_mode, l_tint, g_tint) in enumerate(stage_specs):
+        a = base_arr.copy()
+        lum = 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
+
+        # Global subtle lighting warmth
+        a[..., 0] *= g_tint[0]
+        a[..., 1] *= g_tint[1]
+        a[..., 2] *= g_tint[2]
+
+        # Foliage progression
+        if idx == 0:
+            # Pruned: mute bright vine leaves toward warm olive/brown dormant shoots
+            a[..., 0] = np.where(leaf_mask, (lum * 0.65 + r * 0.35) * l_tint[0], a[..., 0])
+            a[..., 1] = np.where(leaf_mask, (lum * 0.65 + g * 0.35) * l_tint[1], a[..., 1])
+            a[..., 2] = np.where(leaf_mask, (lum * 0.65 + b * 0.35) * l_tint[2], a[..., 2])
+        else:
+            a[..., 0] = np.where(leaf_mask, a[..., 0] * l_tint[0], a[..., 0])
+            a[..., 1] = np.where(leaf_mask, a[..., 1] * l_tint[1], a[..., 1])
+            a[..., 2] = np.where(leaf_mask, a[..., 2] * l_tint[2], a[..., 2])
+
+        # Grape cluster progression
+        if g_mode == "pruned":
+            # Hide purple berries into muted shadow-wood / dry brown-olive foliage
+            a[..., 0] = np.where(grape_mask, lum * 1.08 + 20.0, a[..., 0])
+            a[..., 1] = np.where(grape_mask, lum * 0.88 + 14.0, a[..., 1])
+            a[..., 2] = np.where(grape_mask, lum * 0.56 + 6.0, a[..., 2])
+        elif g_mode == "budding":
+            # Young green unripe buds
+            a[..., 0] = np.where(grape_mask, lum * 0.82 + 12.0, a[..., 0])
+            a[..., 1] = np.where(grape_mask, lum * 1.24 + 22.0, a[..., 1])
+            a[..., 2] = np.where(grape_mask, lum * 0.60 + 8.0, a[..., 2])
+        elif g_mode == "veraison":
+            # Early ripening: muted dusky rose-plum berries blended with green
+            a[..., 0] = np.where(grape_mask, a[..., 0] * 0.92 + 10.0, a[..., 0])
+            a[..., 1] = np.where(grape_mask, a[..., 1] * 1.18 + 14.0, a[..., 1])
+            a[..., 2] = np.where(grape_mask, a[..., 2] * 0.86, a[..., 2])
+        else:
+            # Ripe: vibrant sunlit deep-purple clusters
+            a[..., 0] = np.where(grape_mask, a[..., 0] * 1.14 + 8.0, a[..., 0])
+            a[..., 1] = np.where(grape_mask, a[..., 1] * 0.92, a[..., 1])
+            a[..., 2] = np.where(grape_mask, a[..., 2] * 1.22 + 10.0, a[..., 2])
+
+        a[..., 0] = np.clip(a[..., 0], 0, 255)
+        a[..., 1] = np.clip(a[..., 1], 0, 255)
+        a[..., 2] = np.clip(a[..., 2], 0, 255)
+        a[..., 3] = np.clip(alpha * edge_mask * a_scale, 0, 255)
+        stages[f"vine_{idx}"] = Image.fromarray(a.astype(np.uint8), "RGBA")
+    return stages
+
 
 
 def make_painted_signpost(name: str) -> Image.Image:
@@ -1175,6 +1287,7 @@ def build_nature_atlas() -> Dict[str, Image.Image]:
             frames[f"{wkind}_{f}"] = make_painted_wildlife(wkind, f)
 
     frames.update(make_wheat_stages())
+    frames.update(make_vine_stages())
 
     for sign_name in ("sign_coal", "sign_iron", "sign_gold", "sign_sulfur", "sign_empty"):
         frames[sign_name] = make_painted_signpost(sign_name)
