@@ -133,7 +133,7 @@ export class Economy {
   resources: number[] = new Array(RESOURCE_COUNT).fill(0);
   buildings: BuildingData[] = [];
   nextBuildingIndex: number = 1;
-  storageCapacity: number = 50;
+  storageCapacity: number = Economy.BASE_STORAGE;
   constructionCompletions: number = 0;
   resourcePickups: number = 0;
   logistics: LogisticsManager;
@@ -153,14 +153,14 @@ export class Economy {
   private playerCourage: Map<number, number> = new Map();
   private offeringsConverted: Map<number, number> = new Map();
 
-  /** Base storage capacity without any StorageYard buildings. */
-  static readonly BASE_STORAGE = 50;
-  /** Internal warehouse capacity of each Castle building (holds full starting stockpile plus early surplus). */
-  static readonly CASTLE_STORAGE_CAPACITY = 1000;
-  /** Slots inside Castle kept exclusively for soldier promotion goods (Gold, Wine, Mead, Tequila). */
+  /** Base per-resource storage capacity without any StorageYard buildings. */
+  static readonly BASE_STORAGE = 100;
+  /** Per-resource warehouse capacity of each Castle building. */
+  static readonly CASTLE_STORAGE_CAPACITY = 100;
+  /** Legacy constant retained for backwards compatibility (per-resource slots no longer block promo goods). */
   static readonly CASTLE_PROMO_RESERVE = 16;
-  /** Additional storage capacity per completed StorageYard building. */
-  static readonly STORAGE_PER_YARD = 50;
+  /** Per-resource storage capacity added by each completed StorageYard/Storehouse building. */
+  static readonly STORAGE_PER_YARD = 20;
   /** Settlers IV rule: max output items piled in front of a production building before it pauses. */
   static readonly BUILDING_OUTPUT_LIMIT = 8;
   /** Max Wood logs buffered in a completed Sawmill's input storage (8 logs = 8 Plank cycles). */
@@ -758,7 +758,7 @@ export class Economy {
     );
   }
 
-  /** Internal warehouse capacity of a storage building (Castle, StorageYard, or Storehouse). */
+  /** Per-resource warehouse capacity of a storage building (Castle: 100, StorageYard/Storehouse: 20). */
   getStorageBuildingCapacity(kind: BuildingType): number {
     if (kind === BuildingType.Castle) return Economy.CASTLE_STORAGE_CAPACITY;
     if (kind === BuildingType.StorageYard || kind === BuildingType.Storehouse) {
@@ -855,7 +855,7 @@ export class Economy {
     }
   }
 
-  /** Register demand for allowed resource types at warehouses (Castles & StorageYards accept surplus outputs up to free capacity) */
+  /** Register demand for allowed resource types at warehouses (per-resource cap: Castle 100, StorageYard 20) */
   registerStorageYardDemands(): void {
     const promoGoods = new Set<ResourceType>([
       ResourceType.Gold,
@@ -864,35 +864,25 @@ export class Economy {
       ResourceType.Tequila,
       ResourceType.Weapons,
     ]);
-    const castlesWithRoom: Array<{ castle: BuildingData; freeCap: number }> = [];
+    const castles: BuildingData[] = [];
 
     for (const building of this.buildings) {
       if (building.constructionProgress < 1.0 || !building.isActive) continue;
       if (!this.isBuildingConnectedToCastle(building)) continue;
 
       if (this.isStorageBuilding(building.kind)) {
-        const cap = this.getStorageBuildingCapacity(building.kind);
-        const totalStored = ALL_RESOURCES.reduce(
-          (sum, r) => sum + (building.inputBuffer[r as number] ?? 0),
-          0,
-        );
-        const freeCap = Math.max(0, cap - totalStored);
-        if (freeCap <= 0) continue;
         // Castles (3x3 footprint, arrivalDist = 3.4) use minItemDistSq = 13 so carriers never
         // loop starting crates beside the Castle or freshly dispatched perimeter crates.
         const minItemDistSq = building.kind === BuildingType.Castle ? 13 : 9;
         const isCastle = building.kind === BuildingType.Castle;
-        const bulkFreeCap = isCastle
-          ? Math.max(0, cap - Economy.CASTLE_PROMO_RESERVE - totalStored)
-          : freeCap;
         if (isCastle) {
-          castlesWithRoom.push({ castle: building, freeCap });
+          castles.push(building);
         }
         for (const r of STORAGE_RESOURCES) {
           if (building.storageAllowed?.[r] === false) continue;
-          const isCastlePromoGood = isCastle && promoGoods.has(r);
-          const room = isCastle && !isCastlePromoGood ? bulkFreeCap : freeCap;
+          const room = this.getRemainingInputRoom(building, r);
           if (room <= 0) continue;
+          const isCastlePromoGood = isCastle && promoGoods.has(r);
           this.logistics.registerDemand(
             building.index,
             r,
@@ -908,11 +898,12 @@ export class Economy {
     }
 
     // Physically dispatch Gold, faction drinks & Weapons stored in StorageYards/Storehouses toward Castles with room
-    if (castlesWithRoom.length === 0) return;
+    if (castles.length === 0) return;
     const resolver = this.itemOwnerResolver;
-    for (const { castle } of castlesWithRoom) {
+    for (const castle of castles) {
       for (const r of promoGoods) {
         if (castle.storageAllowed?.[r] === false) continue;
+        if (this.getRemainingInputRoom(castle, r) <= 0) continue;
         const hasUnreservedCrate = this.logistics
           .getItems()
           .some(
@@ -995,11 +986,7 @@ export class Economy {
     if (this.isStorageBuilding(building.kind)) {
       if (building.storageAllowed?.[resource] === false) return 0;
       const cap = this.getStorageBuildingCapacity(building.kind);
-      const totalStored = ALL_RESOURCES.reduce(
-        (sum, r) => sum + (building.inputBuffer[r as number] ?? 0),
-        0,
-      );
-      return Math.max(0, cap - totalStored);
+      return Math.max(0, cap - (building.inputBuffer[resource as number] ?? 0));
     }
     if (isFoodMine(building.kind)) {
       if (!MINE_FOODS.includes(resource)) return 0;

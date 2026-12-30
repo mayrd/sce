@@ -370,12 +370,12 @@ describe('Economy — save/load round-trip', () => {
 });
 
 describe('Economy — StorageYard capacity', () => {
-  test('base storage capacity is 50 without StorageYards', () => {
+  test('base storage capacity is 100 per resource without StorageYards', () => {
     const economy = new Economy();
-    expect(economy.storageCapacity).toBe(50);
+    expect(economy.storageCapacity).toBe(100);
   });
 
-  test('StorageYard increases capacity to 100 after buildTime ticks', () => {
+  test('StorageYard increases capacity to 120 after buildTime ticks', () => {
     const economy = new Economy();
     const map = makeBuildableMap(10, 10, 1);
     const yard = economy.tryPlaceBuilding(BuildingType.StorageYard, 3, 3, map, 1)!;
@@ -399,14 +399,14 @@ describe('Economy — StorageYard capacity', () => {
   test('addResource respects dynamic capacity from StorageYards', () => {
     const economy = new Economy();
     const map = makeBuildableMap(10, 10, 1);
-    // One StorageYard → cap = 50 + 50 = 100
+    // One StorageYard → cap = 100 + 20 = 120
     economy.tryPlaceBuilding(BuildingType.StorageYard, 3, 3, map, 1)!;
     for (let i = 0; i < 30; i++) economy.tick(1.0);
 
-    economy.addResource(ResourceType.Gold, 90);
+    economy.addResource(ResourceType.Gold, 110);
     const added = economy.addResource(ResourceType.Gold, 20);
-    expect(added).toBe(10); // 100 - 90 = 10 room
-    expect(economy.getResource(ResourceType.Gold)).toBe(100);
+    expect(added).toBe(10); // 120 - 110 = 10 room
+    expect(economy.getResource(ResourceType.Gold)).toBe(120);
   });
 
   test('StorageYard inventory reports all 20 resources and per-resource allow/block filters logistics demands', () => {
@@ -746,15 +746,17 @@ describe('Economy — deferred-material construction (Settlers IV)', () => {
     castle2.isActive = true;
 
     expect(economy.isStorageBuilding(BuildingType.Castle)).toBe(true);
-    expect(Economy.CASTLE_STORAGE_CAPACITY).toBe(1000);
-    expect(economy.getStorageBuildingCapacity(BuildingType.Castle)).toBe(1000);
+    expect(Economy.CASTLE_STORAGE_CAPACITY).toBe(100);
+    expect(Economy.STORAGE_PER_YARD).toBe(20);
+    expect(economy.getStorageBuildingCapacity(BuildingType.Castle)).toBe(100);
+    expect(economy.getStorageBuildingCapacity(BuildingType.StorageYard)).toBe(20);
     expect(economy.getBuildingInputCap(castle1, ResourceType.Wood)).toBe(Economy.CASTLE_STORAGE_CAPACITY);
 
-    // 1 or 2 Castles must NOT inflate global storageCapacity beyond BASE_STORAGE (50)
+    // 1 or 2 Castles must NOT inflate global storageCapacity beyond BASE_STORAGE (100)
     economy.tick(1.0);
     expect(economy.storageCapacity).toBe(Economy.BASE_STORAGE);
 
-    // Adding a StorageYard still raises global storageCapacity by STORAGE_PER_YARD once built
+    // Adding a StorageYard still raises global storageCapacity by STORAGE_PER_YARD (20) once built
     const yard = economy.tryPlaceBuilding(BuildingType.StorageYard, 12, 6, map, 1)!;
     for (let i = 0; i < 30; i++) economy.tick(1.0);
     expect(yard.constructionProgress).toBe(1.0);
@@ -853,13 +855,13 @@ describe('Economy — deferred-material construction (Settlers IV)', () => {
     yard.isActive = true;
     expect(economy.seedCastleStartingStock(yard, 1)).toBe(0);
 
-    // Respects CASTLE_STORAGE_CAPACITY cap (1000)
+    // Respects independent CASTLE_STORAGE_CAPACITY cap (100 per resource)
     economy.resources.fill(0);
-    economy.resources[ResourceType.Wood] = 700;
-    economy.resources[ResourceType.Stone] = 400;
-    expect(economy.seedCastleStartingStock(castle, 1)).toBe(Economy.CASTLE_STORAGE_CAPACITY);
-    const totalAfterCap = ALL_RESOURCES.reduce((s, r) => s + castle.inputBuffer[r], 0);
-    expect(totalAfterCap).toBe(Economy.CASTLE_STORAGE_CAPACITY);
+    economy.resources[ResourceType.Wood] = 150;
+    economy.resources[ResourceType.Stone] = 120;
+    expect(economy.seedCastleStartingStock(castle, 1)).toBe(2 * Economy.CASTLE_STORAGE_CAPACITY);
+    expect(castle.inputBuffer[ResourceType.Wood]).toBe(Economy.CASTLE_STORAGE_CAPACITY);
+    expect(castle.inputBuffer[ResourceType.Stone]).toBe(Economy.CASTLE_STORAGE_CAPACITY);
 
     // Deferred construction pulls crates from Castle without double-decrementing
     economy.removeBuilding(yard.index);

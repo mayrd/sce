@@ -537,9 +537,10 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('storage-inventory-card')).toBeVisible();
     await expect(page.getByTestId('storage-stocked-chips')).toHaveCount(0);
     await expect(page.getByTestId('castle-promotion-card')).toHaveCount(0);
-    await expect(page.getByTestId('storage-summary')).toContainText('114/1000');
+    await expect(page.getByTestId('storage-summary')).toContainText('114 stored · max 100/good');
     const woodStorageBtn = page.getByTestId('storage-row-0');
     await expect(woodStorageBtn).toHaveAttribute('data-stored', '30');
+    await expect(woodStorageBtn).toContainText('30/100');
     await expect(page.getByTestId('storage-row-11')).toHaveAttribute('data-stored', '22');
     await expect(page.getByTestId('storage-row-3')).toHaveAttribute('data-stored', '4');
     await expect(page.getByTestId('storage-row-5')).toHaveCount(0); // Sulfur omitted
@@ -635,7 +636,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     // Switch back to Storage tab -> verify Gold deduction reflected in warehouse grid & summary
     await page.getByTestId('btn-castle-tab-storage').click();
     await expect(page.getByTestId('storage-row-3')).toHaveAttribute('data-stored', '3');
-    await expect(page.getByTestId('storage-summary')).toContainText('113/1000');
+    await expect(page.getByTestId('storage-summary')).toContainText('113 stored · max 100/good');
 
     // 5c. Add friendly GuardTower near enemy GuardTower -> test 3/2 role staffing UI & S2 Attack Planner
     await page.evaluate(() => {

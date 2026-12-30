@@ -1,4 +1,4 @@
-import { BuildingType, ALL_RESOURCES, ResourceType, productionInterval } from '../../economy/types';
+import { BuildingType, ResourceType, productionInterval } from '../../economy/types';
 import { evaluateBuildingStatus } from '../BuildCapabilities';
 import { Economy, MINE_FOODS, getMineFavoriteFood } from '../Economy';
 import { Map as GameMap } from '../Map';
@@ -391,7 +391,7 @@ describe('Strict Building Input & Output Caps', () => {
     }
   });
 
-  test('StorageYard never exceeds STORAGE_PER_YARD (60) total stored items', () => {
+  test('StorageYard caps each resource independently at STORAGE_PER_YARD (20)', () => {
     const map = makeGrassMap();
     const economy = new Economy();
     const um = new UnitManager();
@@ -400,9 +400,9 @@ describe('Strict Building Input & Output Caps', () => {
     const yard = economy.tryPlaceBuilding(BuildingType.StorageYard, 10, 10, map, 1)!;
     yard.constructionProgress = 1.0;
     yard.isActive = true;
-    yard.inputBuffer[ResourceType.Wood] = Economy.STORAGE_PER_YARD - 1;
+    yard.inputBuffer[ResourceType.Stone] = Economy.STORAGE_PER_YARD - 1;
 
-    // Spawn 3 carriers arriving at the yard with Stone while only 1 slot remains
+    // Spawn 3 carriers arriving at the yard with Stone while only 1 Stone slot remains
     for (let i = 0; i < 3; i++) {
       const c = um.spawnUnit(UnitKind.Settler, yard.x, yard.y + 1);
       c.ownerId = 1;
@@ -411,14 +411,24 @@ describe('Strict Building Input & Output Caps', () => {
     }
 
     ai.logisticsTick();
-    const totalStored = ALL_RESOURCES.reduce((s, r) => s + (yard.inputBuffer[r] ?? 0), 0);
-    expect(totalStored).toBe(Economy.STORAGE_PER_YARD);
+    expect(yard.inputBuffer[ResourceType.Stone]).toBe(Economy.STORAGE_PER_YARD);
     expect(economy.logistics.getItems().filter((i) => i.type === ResourceType.Stone)).toHaveLength(2);
 
-    // No new StorageYard demands may be registered once full
+    // Full Stone slot suppresses Stone demand, while Wood STILL has full 20-unit room
     economy.logistics.clearDemands();
     economy.registerStorageYardDemands();
-    expect(economy.logistics.getDemands().filter((d) => d.buildingIndex === yard.index)).toHaveLength(0);
+    const yardDemands = economy.logistics.getDemands().filter((d) => d.buildingIndex === yard.index);
+    expect(yardDemands.some((d) => d.type === ResourceType.Stone)).toBe(false);
+    expect(yardDemands.some((d) => d.type === ResourceType.Wood)).toBe(true);
+    expect(economy.getRemainingInputRoom(yard, ResourceType.Wood)).toBe(Economy.STORAGE_PER_YARD);
+
+    // Castle caps each resource independently at 100
+    const castle = economy.tryPlaceBuilding(BuildingType.Castle, 4, 10, map, 1)!;
+    castle.constructionProgress = 1.0;
+    castle.isActive = true;
+    castle.inputBuffer[ResourceType.Wood] = Economy.CASTLE_STORAGE_CAPACITY;
+    expect(economy.getRemainingInputRoom(castle, ResourceType.Wood)).toBe(0);
+    expect(economy.getRemainingInputRoom(castle, ResourceType.Stone)).toBe(Economy.CASTLE_STORAGE_CAPACITY);
   });
 
   test('construction site never exceeds required build material cost', () => {
