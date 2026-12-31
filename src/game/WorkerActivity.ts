@@ -843,6 +843,7 @@ interface FieldWorkCandidate {
   siteX: number;
   siteY: number;
   dist: number;
+  priorityOrder?: number;
 }
 
 function collectFieldWorkCandidates(
@@ -907,6 +908,7 @@ function collectFieldWorkCandidates(
           siteX: x,
           siteY: y,
           dist: candidateDist,
+          priorityOrder: plot.lastHarvestOrder ?? 0,
         });
       } else if (isWoodcutter) {
         if (!Pathfinder.isPassableFor(map, x, y, null, false, reqTerr)) continue;
@@ -1063,7 +1065,7 @@ function collectFieldWorkCandidates(
     }
   }
 
-  candidates.sort((a, b) => a.dist - b.dist);
+  candidates.sort((a, b) => (a.priorityOrder ?? 0) - (b.priorityOrder ?? 0) || a.dist - b.dist);
   return candidates;
 }
 
@@ -1177,18 +1179,39 @@ export function resolveDoorwayDropTile(
   const outsideFootprint = (dx: number, dy: number): boolean =>
     Math.max(Math.abs(dx), Math.abs(dy)) > footprintRadius;
 
+  const hasPassableOwnedCardinalNeighbor = (
+    nx: number,
+    ny: number,
+    includeMountain: boolean,
+    reqTerr: number,
+  ): boolean => {
+    for (const [cdx, cdy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      if (Pathfinder.isPassableFor(map, nx + cdx, ny + cdy, null, includeMountain, reqTerr)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   const findInOffsets = (
     offsets: Array<[number, number]>,
     includeMountain: boolean,
     reqTerr?: number,
+    requireOpenNeighbor = false,
   ): { x: number; y: number } | null => {
     for (const [dx, dy] of offsets) {
       if (!outsideFootprint(dx, dy)) continue;
       const nx = bx + dx;
       const ny = by + dy;
-      if (Pathfinder.isPassableFor(map, nx, ny, null, includeMountain, reqTerr)) {
-        return { x: nx, y: ny };
+      if (!Pathfinder.isPassableFor(map, nx, ny, null, includeMountain, reqTerr)) continue;
+      if (
+        reqTerr !== undefined &&
+        requireOpenNeighbor &&
+        !hasPassableOwnedCardinalNeighbor(nx, ny, includeMountain, reqTerr)
+      ) {
+        continue;
       }
+      return { x: nx, y: ny };
     }
     return null;
   };
@@ -1199,6 +1222,13 @@ export function resolveDoorwayDropTile(
       : (map.get(bx, by)?.territory ?? 0);
 
   if (reqTerr > 0) {
+    const ownedOpen =
+      findInOffsets(frontOffsets, false, reqTerr, true) ??
+      (allowMountain ? findInOffsets(frontOffsets, true, reqTerr, true) : null) ??
+      findInOffsets(fallbackOffsets, false, reqTerr, true) ??
+      (allowMountain ? findInOffsets(fallbackOffsets, true, reqTerr, true) : null);
+    if (ownedOpen) return ownedOpen;
+
     const owned =
       findInOffsets(frontOffsets, false, reqTerr) ??
       (allowMountain ? findInOffsets(frontOffsets, true, reqTerr) : null) ??

@@ -1213,11 +1213,19 @@ export class Economy {
           }
         }
         // Keep each accepted mine food slot topped up to BUILDING_INPUT_LIMIT (8, favorite prioritized)
+        // with empty-input fairness so well-fed favorites never starve empty mines.
+        const totalFood = MINE_FOODS.reduce((sum, f) => sum + (building.inputBuffer[f as number] ?? 0), 0);
         for (const food of MINE_FOODS) {
           const room = this.getRemainingInputRoom(building, food);
           if (room <= 0) continue;
           const basePrio = priorityResolver ? priorityResolver(food, building.kind) : 3;
-          const prio = food === fav ? basePrio : Math.max(1, basePrio - 1);
+          const rawPrio = food === fav ? basePrio : Math.max(1, basePrio - 1);
+          const prio =
+            totalFood === 0
+              ? Math.min(5, rawPrio + 1)
+              : totalFood >= 2
+                ? Math.max(1, rawPrio - 1)
+                : rawPrio;
           this.logistics.registerDemand(
             building.index,
             food,
@@ -1240,10 +1248,17 @@ export class Economy {
           const needed = this.getRemainingInputRoom(building, inp.resource);
           if (needed > 0) {
             const basePrio = priorityResolver ? priorityResolver(disc as ResourceType, building.kind) : 3;
-            const prio =
+            const rawPrio =
               building.kind === BuildingType.LargeTemple && inp.resource === ResourceType.Offering
                 ? Math.max(basePrio, 4)
                 : basePrio;
+            const stored = building.inputBuffer[disc] ?? 0;
+            const prio =
+              stored === 0
+                ? Math.min(5, rawPrio + 1)
+                : stored >= 2
+                  ? Math.max(1, rawPrio - 1)
+                  : rawPrio;
             this.logistics.registerDemand(
               building.index,
               disc as ResourceType,

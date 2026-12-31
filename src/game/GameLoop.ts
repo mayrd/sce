@@ -823,6 +823,32 @@ export class GameLoop {
           900,
         );
       }
+
+      // 4. Warn when Tools hit 0 and an active workshop is waiting for a tool to staff
+      if (
+        tick % 50 === 0 &&
+        b.constructionProgress >= 1.0 &&
+        b.isActive &&
+        !b.targetPaused &&
+        this.economy.getRequiresSettler(b.kind) &&
+        b.assignedSettlers.length === 0 &&
+        this.economy.getResource(ResourceType.Tools, this.localPlayerId) < 1
+      ) {
+        this.alertInbox.push(
+          {
+            category: 'economy',
+            code: 'no_tool',
+            params: { buildingKind: b.kind },
+            title: `${buildingName(b.kind)} needs a Tool`,
+            detail: 'No Tools available — produce Tools at a Toolsmith',
+            x: b.x,
+            y: b.y,
+            tick,
+            dedupeKey: 'no_tool_global',
+          },
+          900,
+        );
+      }
     }
   }
 

@@ -387,8 +387,9 @@ describe('productionInterval', () => {
 });
 
 describe('requiresSettler', () => {
-  test('Castle, Storehouse, Barracks, and military fortifications do not require a settler', () => {
+  test('Castle, StorageYard, Storehouse, Barracks, and military fortifications do not require a settler', () => {
     expect(requiresSettler(BuildingType.Castle)).toBe(false);
+    expect(requiresSettler(BuildingType.StorageYard)).toBe(false);
     expect(requiresSettler(BuildingType.Storehouse)).toBe(false);
     expect(requiresSettler(BuildingType.Barracks)).toBe(false);
     expect(requiresSettler(BuildingType.GuardTower)).toBe(false);

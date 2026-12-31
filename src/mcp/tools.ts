@@ -374,10 +374,10 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
         role: { type: 'string', enum: ['swordsman', 'archer', 'bowman', 'geologist', 'scout'] },
         buildingIndex: {
           type: 'number',
-          description: 'Completed Castle building index.',
+          description: 'Optional completed Castle building index (defaults to your Castle).',
         },
       },
-      required: ['role', 'buildingIndex'],
+      required: ['role'],
     },
   },
   {
@@ -549,11 +549,14 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
       type: 'object',
       properties: {
         gameId: GAME_ID_PROP,
-        buildingIndex: { type: 'number' },
+        buildingIndex: {
+          type: 'number',
+          description: 'Optional completed Castle building index (defaults to your Castle).',
+        },
         kind: { type: 'string', enum: ['swordsman', 'bowman', 'archer'] },
         fromRank: { type: 'number', description: 'Current rank (0..3).' },
       },
-      required: ['buildingIndex', 'kind', 'fromRank'],
+      required: ['kind', 'fromRank'],
     },
   },
   {
@@ -873,7 +876,10 @@ export async function callMcpTool(
         return okJson(
           manager.dispatchAction(gameId, {
             type: 'recruit_unit',
-            payload: { role: String(args.role), buildingIndex: Number(args.buildingIndex) },
+            payload: {
+              role: String(args.role),
+              ...(args.buildingIndex !== undefined ? { buildingIndex: Number(args.buildingIndex) } : {}),
+            },
           }),
         );
 
@@ -997,7 +1003,7 @@ export async function callMcpTool(
           manager.dispatchAction(gameId, {
             type: 'promote_castle_soldier',
             payload: {
-              buildingIndex: Number(args.buildingIndex),
+              ...(args.buildingIndex !== undefined ? { buildingIndex: Number(args.buildingIndex) } : {}),
               kind: String(args.kind),
               fromRank: Number(args.fromRank),
             },

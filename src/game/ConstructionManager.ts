@@ -545,7 +545,8 @@ export class ConstructionManager {
       return;
     }
 
-    // 3. Request carrier deliveries for missing materials
+    // 3. Re-sync dropoff tile in case borders/blockers shifted, then request missing materials
+    site.dropoffTile = resolveBuildingFlagTile(map, building);
     this.requestMaterialDelivery(site, building, economy, unitManager);
   }
 

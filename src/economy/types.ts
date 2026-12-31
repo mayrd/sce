@@ -622,6 +622,7 @@ export function productionInterval(kind: BuildingType): number {
 export function requiresSettler(kind: BuildingType): boolean {
   return (
     kind !== BuildingType.Castle &&
+    kind !== BuildingType.StorageYard &&
     kind !== BuildingType.Storehouse &&
     kind !== BuildingType.Barracks &&
     kind !== BuildingType.GuardTower &&
@@ -895,6 +896,7 @@ export function maxSettlers(kind: BuildingType): number {
   switch (kind) {
     case BuildingType.Castle: return 3;
     case BuildingType.Storehouse: return 1;
+    case BuildingType.StorageYard:
     case BuildingType.GuardTower:
     case BuildingType.Fortress:
     case BuildingType.DarkFortress:
