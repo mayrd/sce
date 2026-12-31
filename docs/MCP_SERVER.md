@@ -195,7 +195,7 @@ Most gameplay tools accept an optional `gameId` (defaulting to the most recently
 
 | Tool | Description |
 | :--- | :--- |
-| `recruit_unit` | Recruit a `swordsman` / `archer` at a Barracks, or convert a free settler into a `geologist` at a Castle. |
+| `recruit_unit` | Recruit a `swordsman` / `archer` (`bowman` alias) at a completed Castle, or convert a free settler into a `geologist` or missing HQ `scout`. |
 | `move_units` | Move one or more commandable units to `(x, y)`. |
 | `stop_units` | Stop one or more commandable units immediately. |
 | `send_geologist` | Dispatch the HQ Geologist to survey mountain terrain at `(x, y)`. |

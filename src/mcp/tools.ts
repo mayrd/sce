@@ -5,6 +5,7 @@
  * tools with human-readable building/resource names.
  */
 
+import type { PlayableNation } from '../app/AssetManifest';
 import type { PingIntent } from '../core/MultiplayerNetcode';
 import type { CampaignMissionId } from '../game/CampaignMissions';
 import type { DecorationTier } from '../game/Decorations';
@@ -19,6 +20,7 @@ import {
   listBuildingsView,
   listUnitsView,
   parseBuildingType,
+  parseOwnerFilter,
   parseResourceType,
 } from './GameStateView';
 
@@ -238,11 +240,12 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
   },
   {
     name: 'get_production_guide',
-    description: 'Reference guide of buildable buildings with construction costs, inputs, outputs, settler requirement, and garrison cap.',
+    description: 'Reference guide of buildable buildings with construction costs, inputs, outputs, settler requirement, housing bonus, placement requirements, and garrison cap.',
     inputSchema: {
       type: 'object',
       properties: {
-        category: { type: 'string', description: 'Optional filter: raw | food | smiths | settlement | military.' },
+        category: { type: 'string', description: 'Optional filter: raw | food | smiths | settlement | military | decor (alias: courage).' },
+        nation: { type: 'string', description: 'Optional nation for faction-specific buildings/recipes (defaults to active match nation or romans).' },
       },
     },
   },
@@ -368,7 +371,7 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
       type: 'object',
       properties: {
         gameId: GAME_ID_PROP,
-        role: { type: 'string', enum: ['swordsman', 'archer', 'geologist', 'scout'] },
+        role: { type: 'string', enum: ['swordsman', 'archer', 'bowman', 'geologist', 'scout'] },
         buildingIndex: {
           type: 'number',
           description: 'Completed Castle building index.',
@@ -547,7 +550,7 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
       properties: {
         gameId: GAME_ID_PROP,
         buildingIndex: { type: 'number' },
-        kind: { type: 'string', enum: ['swordsman', 'bowman'] },
+        kind: { type: 'string', enum: ['swordsman', 'bowman', 'archer'] },
         fromRank: { type: 'number', description: 'Current rank (0..3).' },
       },
       required: ['buildingIndex', 'kind', 'fromRank'],
@@ -684,9 +687,15 @@ export async function callMcpTool(
       case 'list_buildings': {
         const session = manager.getSession(gameId);
         const loop = manager.requireLoop(session);
+        const owner = parseOwnerFilter(args.owner);
+        if (owner === null) {
+          return errJson(
+            `Invalid owner filter "${String(args.owner)}". Expected one of: self, ally, enemy, all.`,
+          );
+        }
         return okJson(
           listBuildingsView(loop, session.playerId, {
-            owner: (args.owner as 'self' | 'ally' | 'enemy' | 'all') ?? 'self',
+            owner,
             kind: typeof args.kind === 'string' ? args.kind : undefined,
             onlyStalled: Boolean(args.onlyStalled),
             limit: typeof args.limit === 'number' ? args.limit : undefined,
@@ -703,9 +712,15 @@ export async function callMcpTool(
       case 'list_units': {
         const session = manager.getSession(gameId);
         const loop = manager.requireLoop(session);
+        const owner = parseOwnerFilter(args.owner);
+        if (owner === null) {
+          return errJson(
+            `Invalid owner filter "${String(args.owner)}". Expected one of: self, ally, enemy, all.`,
+          );
+        }
         return okJson(
           listUnitsView(loop, session.playerId, {
-            owner: (args.owner as 'self' | 'ally' | 'enemy' | 'all') ?? 'self',
+            owner,
             kind: typeof args.kind === 'string' ? args.kind : undefined,
             onlyIdle: Boolean(args.onlyIdle),
             onlyMilitary: Boolean(args.onlyMilitary),
@@ -736,8 +751,24 @@ export async function callMcpTool(
         );
       }
 
-      case 'get_production_guide':
-        return okJson(buildProductionGuide(typeof args.category === 'string' ? args.category : undefined));
+      case 'get_production_guide': {
+        let nation: PlayableNation = 'romans';
+        if (typeof args.nation === 'string' && args.nation.trim()) {
+          nation = args.nation.trim().toLowerCase() as PlayableNation;
+        } else {
+          try {
+            const session = manager.getSession(gameId);
+            if (session.loop) {
+              nation = (session.loop.seatNations[session.playerId] ?? 'romans') as PlayableNation;
+            }
+          } catch {
+            // No active session — default to romans
+          }
+        }
+        return okJson(
+          buildProductionGuide(typeof args.category === 'string' ? args.category : undefined, nation),
+        );
+      }
 
       // ── Economy & Building Actions ─────────────────────────────────
       case 'place_building': {

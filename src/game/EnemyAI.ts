@@ -43,34 +43,34 @@ export const DIFFICULTY_TUNING: Record<DifficultyLevel, DifficultyTuning> = {
   easy: {
     reinforceInterval: 750,
     barracksReinforceInterval: 540,
-    expandInterval: 450,
+    expandInterval: 360,
     firstRaidTick: 3000, // 20 min @ 1× (5 min @ 4×)
     raidInterval: 1500,
     raidMinSquad: 6,
     maxGarrison: 6,
-    maxBuildings: 6,
+    maxBuildings: 8,
     towerDamage: 8,
   },
   normal: {
     reinforceInterval: 560,
     barracksReinforceInterval: 400,
-    expandInterval: 300,
+    expandInterval: 210,
     firstRaidTick: 2100, // 14 min @ 1× (3.5 min @ 4×)
     raidInterval: 1200,
     raidMinSquad: 6,
     maxGarrison: 10,
-    maxBuildings: 9,
+    maxBuildings: 12,
     towerDamage: 12,
   },
   hard: {
     reinforceInterval: 340,
     barracksReinforceInterval: 240,
-    expandInterval: 190,
+    expandInterval: 140,
     firstRaidTick: 1350, // 9 min @ 1× (2.25 min @ 4×)
     raidInterval: 900,
     raidMinSquad: 5,
     maxGarrison: 16,
-    maxBuildings: 12,
+    maxBuildings: 15,
     towerDamage: 16,
   },
 };

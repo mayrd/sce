@@ -298,6 +298,10 @@ export function createCouchMatch(config: CouchMatchConfig): GameLoop {
       const px = a.x + (a.x < cx ? -7 : 7);
       const py = a.y + (a.y < cy ? -5 : 5);
       paintOrganicLake(map, px, py, 2.6, 2.2);
+    } else {
+      const px = Math.max(4, Math.min(width - 5, a.x + (a.x < cx ? -6 : 6)));
+      const py = Math.max(4, Math.min(height - 5, a.y + (a.y < cy ? -5 : 5)));
+      paintOrganicLake(map, px, py, 2.2, 1.9);
     }
 
     const fdx = a.x < cx ? (spacious ? -6 : -5) : (spacious ? 6 : 5);

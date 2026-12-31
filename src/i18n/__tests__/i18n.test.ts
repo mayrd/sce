@@ -83,7 +83,7 @@ describe('Settlers IV building names and status localization', () => {
     expect(tBuildingName(BuildingType.SulfurMine, 'es')).toBe('Mina de azufre');
   });
 
-  it('localizes all 9 BuildingHealthStatus values across EN, DE, FR, and ES', () => {
+  it('localizes all 10 BuildingHealthStatus values across EN, DE, FR, and ES', () => {
     const statuses: BuildingHealthStatus[] = [
       'building',
       'paused',
@@ -93,6 +93,7 @@ describe('Settlers IV building names and status localization', () => {
       'no_garrison',
       'full',
       'no_inputs',
+      'no_work_site',
       'working',
     ];
     for (const locale of ['en', 'de', 'fr', 'es'] as const) {
@@ -173,6 +174,19 @@ describe('Game notifications and error toast localization', () => {
       read: false,
     },
     {
+      id: 10,
+      category: 'warfare',
+      code: 'building_destroyed',
+      params: { buildingKind: BuildingType.Waterworks, x: 36, y: 31 },
+      title: 'Waterworks destroyed!',
+      detail: 'Fallback detail',
+      x: 36,
+      y: 31,
+      tick: 65,
+      dedupeKey: 'building-destroyed-10',
+      read: false,
+    },
+    {
       id: 6,
       category: 'economy',
       code: 'output_full',
@@ -226,13 +240,14 @@ describe('Game notifications and error toast localization', () => {
     },
   ];
 
-  test('all 9 AlertMessageCode types translate across EN, DE, FR, ES with no uninterpolated tokens', () => {
+  test('all 10 AlertMessageCode types translate across EN, DE, FR, ES with no uninterpolated tokens', () => {
     const expectedCodes: AlertMessageCode[] = [
       'mine_depleted',
       'enemy_raid',
       'ceasefire_expired',
       'building_complete',
       'building_under_attack',
+      'building_destroyed',
       'output_full',
       'vein_discovered',
       'tower_captured',

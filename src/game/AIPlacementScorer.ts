@@ -10,7 +10,14 @@
 import { BuildingType } from '../economy/types';
 import { Map as GameMap } from './Map';
 import { Terrain } from './types';
-import { isMineBuilding, hasBuildingCorridorClearance } from './BuildCapabilities';
+import {
+  WATERWORKS_WATER_RADIUS,
+  hasBuildingCorridorClearance,
+  isCoastalBuilding,
+  isMineBuilding,
+  isTileCoastal,
+  isTileNearWater,
+} from './BuildCapabilities';
 
 export interface AIBuildingSummary {
   kind: BuildingType;
@@ -67,6 +74,10 @@ export function scorePlacementTile(
     if (tile.terrain !== Terrain.Mountain) return -Infinity;
   } else {
     if (tile.terrain === Terrain.Mountain || !map.isBuildable(x, y)) return -Infinity;
+    if (isCoastalBuilding(kind) && !isTileCoastal(map, x, y)) return -Infinity;
+    if (kind === BuildingType.Waterworks && !isTileNearWater(map, x, y, WATERWORKS_WATER_RADIUS)) {
+      return -Infinity;
+    }
   }
 
   // Keep clean walkable corridors around all existing buildings
@@ -174,5 +185,11 @@ export function pickNextAIBuilding(
   if (hasNearbyMountain && count(BuildingType.IronOreMine) < 1) return BuildingType.IronOreMine;
   if (count(BuildingType.GuardTower) < 2) return BuildingType.GuardTower;
   if (count(BuildingType.Weaponsmith) < 1) return BuildingType.Weaponsmith;
+  if (count(BuildingType.Stonecutter) < 1) return BuildingType.Stonecutter;
+  if (hasNearbyMountain && count(BuildingType.CoalMine) < 1) return BuildingType.CoalMine;
+  if (count(BuildingType.IronSmelter) < 1) return BuildingType.IronSmelter;
+  if (count(BuildingType.Mill) < 1) return BuildingType.Mill;
+  if (count(BuildingType.Bakery) < 1) return BuildingType.Bakery;
+  if (count(BuildingType.GuardTower) < 3) return BuildingType.GuardTower;
   return null;
 }

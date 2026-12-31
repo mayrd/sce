@@ -57,7 +57,7 @@ import {
   tickTowerDuelsAndCapture,
   tickTowerStaffing,
 } from './TowerWarfare';
-import { tickBarracksRecruitment } from './BarracksRecruitment';
+import { isEligibleSettlerForRecruit, tickBarracksRecruitment } from './BarracksRecruitment';
 import {
   registerTowerMedicineDemands,
   tickTowerMedicineHealing,
@@ -971,7 +971,7 @@ export class GameLoop {
     );
   }
 
-  /** Count unassigned civilian settlers (available for hauling, construction, or staffing buildings). */
+  /** Count unassigned civilian Settlers (excludes dedicated Worker builders). */
   getFreeSettlerCount(ownerId = 1): number {
     if (!this.unitManager?.getAliveUnits) return 0;
     return this.unitManager
@@ -979,11 +979,19 @@ export class GameLoop {
       .filter(
         (u) =>
           u.ownerId === ownerId &&
-          (u.kind === UnitKind.Settler || u.kind === UnitKind.Worker) &&
+          u.kind === UnitKind.Settler &&
           u.assignedBuilding === null &&
           u.constructionRole === null &&
           u.recruitBarracksIndex === null,
       ).length;
+  }
+
+  /** Count Settlers currently eligible for Castle recruitment (idle first, or empty-handed carriers). */
+  getRecruitableSettlerCount(ownerId = 1): number {
+    if (!this.unitManager?.getAliveUnits) return 0;
+    return this.unitManager
+      .getAliveUnits()
+      .filter((u) => isEligibleSettlerForRecruit(u, ownerId)).length;
   }
 
   /**
@@ -1060,6 +1068,26 @@ export class GameLoop {
               y: b.y,
               tick: this.state.ticks,
               dedupeKey: `tower-destroyed-${b.index}`,
+            },
+            10,
+          );
+        } else if (b.ownerId === this.localPlayerId) {
+          const bLabel = buildingName(b.kind);
+          this.alertInbox.push(
+            {
+              category: 'warfare',
+              code: 'building_destroyed',
+              params: {
+                buildingKind: b.kind,
+                x: Math.round(b.x),
+                y: Math.round(b.y),
+              },
+              title: `${bLabel} destroyed!`,
+              detail: `Enemy forces destroyed your ${bLabel} at (${Math.round(b.x)}, ${Math.round(b.y)})`,
+              x: b.x,
+              y: b.y,
+              tick: this.state.ticks,
+              dedupeKey: `building-destroyed-${b.index}`,
             },
             10,
           );

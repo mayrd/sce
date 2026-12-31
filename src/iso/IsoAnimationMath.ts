@@ -1171,6 +1171,7 @@ export function computeBuildingWorldIndicators(params: {
   const showPauseBadge = !params.isActive;
   const missingForProduction =
     params.healthStatus === 'no_inputs' ||
+    params.healthStatus === 'no_work_site' ||
     params.healthStatus === 'no_tool' ||
     params.healthStatus === 'no_worker' ||
     Boolean(params.noWorkSite);

@@ -312,9 +312,28 @@ export class WorkerAI {
 
     if (idleCarriers.length === 0) return;
 
+    const allAliveUnits = this.unitManager.getAliveUnits();
     const owners = Array.from(new Set(idleCarriers.map(c => c.ownerId)));
     for (const ownerId of owners) {
-      const pool = idleCarriers.filter(c => c.ownerId === ownerId);
+      const hasOpenSites = this.economy.buildings.some(
+        (b) =>
+          b.ownerId === ownerId &&
+          b.hp > 0 &&
+          b.constructionProgress < 1.0 &&
+          !b.constructionPaused &&
+          this.economy.isBuildingConnectedToCastle(b),
+      );
+      const ownerHasAnySettler = allAliveUnits.some(
+        (u) =>
+          u.ownerId === ownerId &&
+          u.kind === UnitKind.Settler &&
+          u.assignedBuilding === null &&
+          u.constructionRole === null &&
+          u.recruitBarracksIndex === null,
+      );
+      const pool = idleCarriers.filter(
+        (c) => c.ownerId === ownerId && !(hasOpenSites && ownerHasAnySettler && c.kind === UnitKind.Worker),
+      );
       let safety = pool.length * 2;
       while (pool.length > 0 && safety-- > 0) {
         const match = this.economy.logistics.matchDemand((d) => {
@@ -337,17 +356,20 @@ export class WorkerAI {
 
         const { demand, item } = match;
 
-        // Pick the closest idle carrier to the item
-        let bestIdx = 0;
+        // Strictly prefer dedicated Settler carriers over Worker builders; pick closest in preferred tier
+        const hasIdleSettlerInPool = pool.some((c) => c.kind === UnitKind.Settler);
+        let bestIdx = -1;
         let bestDistSq = Infinity;
         for (let i = 0; i < pool.length; i++) {
           const c = pool[i];
+          if (hasIdleSettlerInPool && c.kind !== UnitKind.Settler) continue;
           const dSq = (c.x - item.x) ** 2 + (c.y - item.y) ** 2;
           if (dSq < bestDistSq) {
             bestDistSq = dSq;
             bestIdx = i;
           }
         }
+        if (bestIdx === -1) break;
         const carrier = pool[bestIdx];
 
         const ix = Math.round(item.x);

@@ -16,7 +16,7 @@ import {
   garrisonCapacity,
 } from '../economy/types';
 import type { ReplayCommand } from '../core/MultiplayerNetcode';
-import { hasOutdoorWorkArea, isMineBuilding } from './BuildCapabilities';
+import { diagnoseBuildingPlacement, hasOutdoorWorkArea, isMineBuilding } from './BuildCapabilities';
 import {
   areDecorationsUnlockedInCampaign,
   getBuildingUnlockStage,
@@ -78,7 +78,7 @@ function executeRecruitCommand(
   role: string,
   buildingIndex: number,
 ): CommandOutcome {
-  const isMilitary = role === 'swordsman' || role === 'archer';
+  const isMilitary = role === 'swordsman' || role === 'archer' || role === 'bowman';
 
   if (isMilitary) {
     const target = loop.economy.getBuilding(buildingIndex);
@@ -99,7 +99,7 @@ function executeRecruitCommand(
       };
     }
 
-    const targetKind = role === 'archer' ? UnitKind.Bowman : UnitKind.Swordsman;
+    const targetKind = role === 'archer' || role === 'bowman' ? UnitKind.Bowman : UnitKind.Swordsman;
     const res = orderCastleRecruit(
       loop.economy,
       loop.unitManager,
@@ -179,6 +179,23 @@ export function executeGameCommand(
           resultCode: 'rejected:locked',
           reason: `locked_until_stage_${stage}`,
           data: { stage },
+        };
+      }
+      const diag = diagnoseBuildingPlacement(
+        kind,
+        loop.map,
+        loop.economy.buildings,
+        x,
+        y,
+        ownerId,
+        loop.economy.blockedLandmark,
+      );
+      if (!diag.ok) {
+        return {
+          ok: false,
+          resultCode: `rejected:${diag.reasonCode}`,
+          reason: diag.reason,
+          data: { reasonCode: diag.reasonCode },
         };
       }
       const created = loop.economy.tryPlaceBuilding(kind, x, y, loop.map, ownerId);
@@ -700,7 +717,7 @@ export function executeGameCommand(
 
     case 'promote_castle_soldier': {
       const castleIdx = Number(p.buildingIndex);
-      const kind = p.kind === 'bowman' ? UnitKind.Bowman : UnitKind.Swordsman;
+      const kind = p.kind === 'bowman' || p.kind === 'archer' ? UnitKind.Bowman : UnitKind.Swordsman;
       const fromRank = Number(p.fromRank);
       const nation = loop.seatNations[ownerId] ?? 'romans';
       const res = promoteCastleSoldier(
@@ -715,8 +732,8 @@ export function executeGameCommand(
       if (res.ok && res.newRank !== undefined) {
         return {
           ok: true,
-          resultCode: `ok:rank${res.newRank + 1}`,
-          data: { buildingIndex: castleIdx, newRank: res.newRank },
+          resultCode: `ok:rank${res.newRank}`,
+          data: { buildingIndex: castleIdx, newRank: res.newRank, newLevel: res.newRank + 1 },
         };
       }
       return {

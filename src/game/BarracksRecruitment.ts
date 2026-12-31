@@ -76,6 +76,23 @@ function isFreeSettlerForRecruit(u: Unit, ownerId: number): boolean {
   );
 }
 
+function isEmptyHandedCarrierForRecruit(u: Unit, ownerId: number): boolean {
+  return (
+    u.ownerId === ownerId &&
+    u.kind === UnitKind.Settler &&
+    u.assignedBuilding === null &&
+    u.constructionRole === null &&
+    u.carrying === null &&
+    u.recruitBarracksIndex === null &&
+    (u.logisticsTargetItemId !== null || u.logisticsTargetBuildingIndex !== null)
+  );
+}
+
+/** True if a Settler can be ordered into Castle recruitment (idle first, or empty-handed carrier). */
+export function isEligibleSettlerForRecruit(u: Unit, ownerId: number): boolean {
+  return isFreeSettlerForRecruit(u, ownerId) || isEmptyHandedCarrierForRecruit(u, ownerId);
+}
+
 function isValidCastle(castle: BuildingData | undefined, ownerId: number): castle is BuildingData {
   return Boolean(
     castle &&
@@ -163,7 +180,7 @@ export function getCastleRecruitStatus(
       }
     }
 
-    if (!hasFreeSettler && isFreeSettlerForRecruit(u, castle.ownerId)) {
+    if (!hasFreeSettler && isEligibleSettlerForRecruit(u, castle.ownerId)) {
       hasFreeSettler = true;
     }
   }
@@ -202,7 +219,8 @@ export function getCastleRecruitStatus(
 export const getBarracksStatus = getCastleRecruitStatus;
 
 /**
- * Order the closest reachable free Settler to walk to the Castle doorway for military training.
+ * Order the closest reachable free Settler (or empty-handed carrier if none are idle)
+ * to walk to the Castle doorway for military training.
  * Requires at least 1 unreserved Weapon already stored inside the Castle warehouse and free garrison space.
  */
 export function orderCastleRecruit(
@@ -227,14 +245,23 @@ export function orderCastleRecruit(
   }
 
   const door = getCastleDoor(map, castle);
+  const releaseCarrierAssignment = (settler: Unit): void => {
+    if (settler.logisticsTargetItemId !== null) {
+      economy.logistics.unreserveItem(settler.logisticsTargetItemId);
+    }
+    settler.logisticsTargetItemId = null;
+    settler.logisticsTargetBuildingIndex = null;
+    settler.isRetreatingHome = false;
+  };
   const candidates = unitManager
     .getAliveUnits()
-    .filter((u) => isFreeSettlerForRecruit(u, ownerId))
-    .sort(
-      (a, b) =>
-        Math.hypot(a.x - door.x, a.y - door.y) -
-        Math.hypot(b.x - door.x, b.y - door.y),
-    );
+    .filter((u) => isEligibleSettlerForRecruit(u, ownerId))
+    .sort((a, b) => {
+      const aIdle = isFreeSettlerForRecruit(a, ownerId) ? 0 : 1;
+      const bIdle = isFreeSettlerForRecruit(b, ownerId) ? 0 : 1;
+      if (aIdle !== bIdle) return aIdle - bIdle;
+      return Math.hypot(a.x - door.x, a.y - door.y) - Math.hypot(b.x - door.x, b.y - door.y);
+    });
 
   if (candidates.length === 0) {
     return { ok: false, reason: 'no_settler' };
@@ -242,6 +269,7 @@ export function orderCastleRecruit(
 
   for (const settler of candidates) {
     if (isAtCastleDoor(settler.x, settler.y, castle, door)) {
+      releaseCarrierAssignment(settler);
       settler.recruitBarracksIndex = castle.index;
       settler.recruitTargetKind = targetKind;
       settler.recruitPhase = 'walking';
@@ -263,6 +291,7 @@ export function orderCastleRecruit(
         territoryOwner,
       );
     if (path) {
+      releaseCarrierAssignment(settler);
       settler.recruitBarracksIndex = castle.index;
       settler.recruitTargetKind = targetKind;
       settler.recruitPhase = 'walking';

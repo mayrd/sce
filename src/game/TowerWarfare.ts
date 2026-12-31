@@ -1112,6 +1112,92 @@ function dispatchFromNearestReserve(
   return true;
 }
 
+function dispatchEmergencyRebalanceFromRearTower(
+  preferredKind: UnitKind.Swordsman | UnitKind.Bowman,
+  target: BuildingData,
+  economy: Economy,
+  unitManager: UnitManager,
+  map: GameMap,
+  alive: Unit[],
+  pausedIndices: ReadonlySet<number>,
+  staffingOrder: TowerStaffingOrder = 'strongest',
+): boolean {
+  const castle = findOwnerCastle(economy, target.ownerId);
+  const hostileBuildings = economy.buildings.filter(
+    (hb) =>
+      hb.hp > 0 &&
+      hb.destructionTimer == null &&
+      hb.ownerId !== 0 &&
+      hb.ownerId !== target.ownerId,
+  );
+  const candidates: Array<{
+    source: BuildingData;
+    soldier: Unit;
+    total: number;
+    safetyScore: number;
+    dist: number;
+  }> = [];
+
+  for (const src of economy.buildings) {
+    if (
+      src.index === target.index ||
+      src.ownerId !== target.ownerId ||
+      src.hp <= 0 ||
+      src.destructionTimer != null ||
+      src.constructionProgress < 1.0 ||
+      !isTowerBuilding(src.kind)
+    ) {
+      continue;
+    }
+    if (pausedIndices.has(src.index)) continue;
+    const hasActiveDuelist = alive.some(
+      (u) => u.ownerId === src.ownerId && u.duelBuildingIndex === src.index && !u.isGarrisoned(),
+    );
+    if (hasActiveDuelist) continue;
+    const hasNearbyHostile = alive.some(
+      (u) =>
+        u.ownerId !== 0 &&
+        u.ownerId !== src.ownerId &&
+        u.canFight() &&
+        !u.isGarrisoned() &&
+        Math.hypot(u.x - src.x, u.y - src.y) <= TOWER_CONTEST_RADIUS,
+    );
+    if (hasNearbyHostile) continue;
+
+    const br = getBuildingGarrisonBreakdown(src, unitManager);
+    if (br.total <= MIN_MILITARY_GARRISON) continue;
+    const primaryPool = preferredKind === UnitKind.Swordsman ? br.swordsmen : br.bowmen;
+    const fallbackPool = br.swordsmen.length > 0 ? br.swordsmen : br.bowmen;
+    const soldier =
+      pickSoldierByDoctrine(primaryPool, staffingOrder) ??
+      pickSoldierByDoctrine(fallbackPool, staffingOrder);
+    if (!soldier) continue;
+    const safetyScore =
+      hostileBuildings.length > 0
+        ? Math.min(...hostileBuildings.map((hb) => Math.hypot(src.x - hb.x, src.y - hb.y)))
+        : castle
+          ? -Math.hypot(src.x - castle.x, src.y - castle.y)
+          : 0;
+    candidates.push({
+      source: src,
+      soldier,
+      total: br.total,
+      safetyScore,
+      dist: Math.hypot(src.x - target.x, src.y - target.y),
+    });
+  }
+
+  candidates.sort((a, b) => {
+    if (b.total !== a.total) return b.total - a.total;
+    if (b.safetyScore !== a.safetyScore) return b.safetyScore - a.safetyScore;
+    return a.dist - b.dist;
+  });
+  const pick = candidates[0];
+  if (!pick) return false;
+  dispatchSoldierBetweenBuildings(pick.source, pick.soldier, target, economy, unitManager, map, false);
+  return true;
+}
+
 /** Auto-staff GuardTowers/Fortresses from nearest friendly surplus or Castle and keep idle soldiers garrisoned. */
 export function tickTowerStaffing(
   economy: Economy,
@@ -1217,14 +1303,33 @@ export function tickTowerStaffing(
           doctrine.staffingOrder,
         );
         if (!bwFromReserve) {
-          dispatchLooseFallback('any');
+          dispatched = dispatchLooseFallback('any');
+        } else {
+          dispatched = true;
         }
+      }
+      if (
+        !dispatched &&
+        br.total === 0 &&
+        br.enRouteSwordsmen === 0 &&
+        br.enRouteBowmen === 0
+      ) {
+        dispatchEmergencyRebalanceFromRearTower(
+          UnitKind.Swordsman,
+          b,
+          economy,
+          unitManager,
+          map,
+          alive,
+          pausedIndices,
+          doctrine.staffingOrder,
+        );
       }
     }
 
     // Pull missing Bowmen from nearest surplus tower/Fortress or Castle (fallback to loose idle Bowman)
     if (br.bowmen.length + br.enRouteBowmen < br.desiredBowmen) {
-      const dispatched = dispatchFromNearestReserve(
+      let dispatched = dispatchFromNearestReserve(
         UnitKind.Bowman,
         b,
         economy,
@@ -1235,7 +1340,24 @@ export function tickTowerStaffing(
         doctrine.staffingOrder,
       );
       if (!dispatched) {
-        dispatchLooseFallback(UnitKind.Bowman);
+        dispatched = dispatchLooseFallback(UnitKind.Bowman);
+      }
+      if (
+        !dispatched &&
+        br.total === 0 &&
+        br.enRouteSwordsmen === 0 &&
+        br.enRouteBowmen === 0
+      ) {
+        dispatchEmergencyRebalanceFromRearTower(
+          UnitKind.Bowman,
+          b,
+          economy,
+          unitManager,
+          map,
+          alive,
+          pausedIndices,
+          doctrine.staffingOrder,
+        );
       }
     }
 

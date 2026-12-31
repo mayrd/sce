@@ -222,8 +222,8 @@ export class ConstructionManager {
       }
       economy.addResource(item.resource, item.amount, building.ownerId);
       for (let i = 0; i < item.amount; i++) {
-        if (!economy.logistics.spawnItem(item.resource, dropX, dropY, false, building.ownerId)) {
-          economy.logistics.spawnItem(item.resource, dropX, dropY, true, building.ownerId);
+        if (!economy.logistics.spawnItem(item.resource, dropX, dropY, false, building.ownerId, building.index)) {
+          economy.logistics.spawnItem(item.resource, dropX, dropY, true, building.ownerId, building.index);
         }
       }
     }
