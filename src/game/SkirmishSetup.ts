@@ -248,6 +248,14 @@ function carveSkirmishGeography(map: GameMap): void {
   // Second forest near enemy
   paintCircle(map, ex + 7, ey - 6, 4, Terrain.Forest, 0);
 
+  // Guaranteed starting ponds inside initial Castle territory for Fisherman & Waterworks
+  const p1PondX = Math.max(4, Math.min(map.width - 5, px - 6));
+  const p1PondY = Math.max(4, Math.min(map.height - 5, py - 6));
+  const p2PondX = Math.max(4, Math.min(map.width - 5, ex + 6));
+  const p2PondY = Math.max(4, Math.min(map.height - 5, ey + 6));
+  paintCircle(map, p1PondX, p1PondY, 2.2, Terrain.Water, -1);
+  paintCircle(map, p2PondX, p2PondY, 2.2, Terrain.Water, -1);
+
   // Accessible surface stone boulder clusters for Stonecutters near both clearings
   const boulderOffsets: Array<[number, number, 'rock_0' | 'rock_1']> = [
     [0, 0, 'rock_1'],
@@ -303,11 +311,13 @@ function paintCircle(
   terrain: Terrain,
   elevation: number,
 ): void {
-  for (let dy = -radius; dy <= radius; dy++) {
-    for (let dx = -radius; dx <= radius; dx++) {
-      if (dx * dx + dy * dy > radius * radius) continue;
-      const x = cx + dx;
-      const y = cy + dy;
+  const maxR = Math.ceil(radius);
+  const r2 = radius * radius;
+  for (let dy = -maxR; dy <= maxR; dy++) {
+    for (let dx = -maxR; dx <= maxR; dx++) {
+      if (dx * dx + dy * dy > r2) continue;
+      const x = Math.round(cx) + dx;
+      const y = Math.round(cy) + dy;
       const tile = map.get(x, y);
       if (!tile) continue;
       tile.terrain = terrain;

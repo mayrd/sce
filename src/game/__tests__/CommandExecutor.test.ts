@@ -42,7 +42,8 @@ describe('CommandExecutor', () => {
       payload: { kind: BuildingType.Woodcutter, x, y },
     });
     expect(duplicate.ok).toBe(false);
-    expect(duplicate.resultCode).toBe('rejected:cannot_build');
+    expect(duplicate.resultCode).toBe('rejected:too_close_building');
+    expect(duplicate.data?.reasonCode).toBe('too_close_building');
 
     // Toggle construction pause on & off
     const pauseRes = executeGameCommand(loop, 1, {

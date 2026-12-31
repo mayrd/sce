@@ -319,6 +319,7 @@ const BUILDING_STATUS_KEYS: Record<BuildingHealthStatus, TranslationKey> = {
   no_garrison: 'eco.status.noGarrison',
   full: 'eco.status.full',
   no_inputs: 'eco.status.noInputs',
+  no_work_site: 'eco.status.noWorkSite',
   working: 'eco.status.working',
 };
 
@@ -537,6 +538,11 @@ export function tGameAlert(
           hp: p.hp ?? 0,
           maxHp: p.maxHp ?? 0,
         }),
+      };
+    case 'building_destroyed':
+      return {
+        title: tLocale(locale, 'alert.buildingDestroyed.title', { building }),
+        detail: tLocale(locale, 'alert.buildingDestroyed.detail', { building, x, y }),
       };
     case 'output_full':
       return {

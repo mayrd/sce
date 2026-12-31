@@ -663,7 +663,7 @@ export class Economy {
         refunded.push({ resource: c.resource, amount: refundAmt });
         this.addResource(c.resource, refundAmt, building.ownerId);
         for (let i = 0; i < refundAmt; i++) {
-          this.logistics.spawnItem(c.resource, drop.x, drop.y, false, building.ownerId);
+          this.logistics.spawnItem(c.resource, drop.x, drop.y, false, building.ownerId, building.index);
         }
       }
     }
@@ -727,7 +727,7 @@ export class Economy {
     if (this.isStorageBuilding(hub.kind) && (hub.inputBuffer[disc] ?? 0) > 0) {
       hub.inputBuffer[disc]--;
       const drop = this.getBuildingDropPoint(hub);
-      this.logistics.spawnItem(resource, drop.x, drop.y, false, ownerId);
+      this.logistics.spawnItem(resource, drop.x, drop.y, false, ownerId, hub.index);
       return true;
     }
 
@@ -744,7 +744,7 @@ export class Economy {
 
     if ((allowVirtualStockpile && virtualAvailable > 0) || forcePaidDispatch) {
       const drop = this.getBuildingDropPoint(hub);
-      this.logistics.spawnItem(resource, drop.x, drop.y, false, ownerId);
+      this.logistics.spawnItem(resource, drop.x, drop.y, false, ownerId, hub.index);
       return true;
     }
 
@@ -932,7 +932,7 @@ export class Economy {
           const distSq = (drop.x - castle.x) ** 2 + (drop.y - castle.y) ** 2;
           if (distSq < 13) continue;
           yard.inputBuffer[disc]--;
-          this.logistics.spawnItem(r, drop.x, drop.y, false, castle.ownerId);
+          this.logistics.spawnItem(r, drop.x, drop.y, false, castle.ownerId, yard.index);
           break;
         }
       }
@@ -1047,7 +1047,7 @@ export class Economy {
         const transferred = this.addResource(out.resource, 1, building.ownerId);
         if (transferred > 0) {
           building.outputBuffer[disc]--;
-          this.logistics.spawnItem(out.resource, dropX, dropY, false, building.ownerId);
+          this.logistics.spawnItem(out.resource, dropX, dropY, false, building.ownerId, building.index);
           flushed++;
         } else {
           break; // Global storage full — remain strictly capped inside outputBuffer
@@ -1513,6 +1513,7 @@ export class Economy {
         x: it.x,
         y: it.y,
         ...(it.ownerId !== undefined ? { ownerId: it.ownerId } : {}),
+        ...(it.sourceBuildingIndex !== undefined ? { sourceBuildingIndex: it.sourceBuildingIndex } : {}),
       })),
       nextBuildingIndex: this.nextBuildingIndex,
       storageCapacity: this.storageCapacity,
@@ -1676,6 +1677,9 @@ export class Economy {
             it.y,
             false,
             typeof it.ownerId === 'number' && Number.isFinite(it.ownerId) ? it.ownerId : undefined,
+            typeof it.sourceBuildingIndex === 'number' && Number.isFinite(it.sourceBuildingIndex)
+              ? it.sourceBuildingIndex
+              : undefined,
           );
         }
       }

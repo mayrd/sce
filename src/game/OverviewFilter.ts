@@ -11,6 +11,7 @@ export type OverviewFilterId = 'all' | 'issues' | 'working' | 'paused';
 
 const ISSUE_STATUSES = new Set<BuildingHealthStatus>([
   'no_inputs',
+  'no_work_site',
   'no_worker',
   'no_tool',
   'no_garrison',

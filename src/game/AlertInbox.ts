@@ -17,6 +17,7 @@ export type AlertMessageCode =
   | 'ceasefire_expired'
   | 'building_complete'
   | 'building_under_attack'
+  | 'building_destroyed'
   | 'output_full'
   | 'vein_discovered'
   | 'tower_captured'

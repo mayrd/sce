@@ -28,7 +28,18 @@ export type BuildingHealthStatus =
   | 'no_garrison'
   | 'full'
   | 'no_inputs'
+  | 'no_work_site'
   | 'working';
+
+export type BuildPlacementErrorCode =
+  | 'outside_territory'
+  | 'tile_blocked'
+  | 'too_close_building'
+  | 'requires_mountain'
+  | 'requires_coast'
+  | 'requires_water';
+
+export const WATERWORKS_WATER_RADIUS = 7;
 
 export interface SimpleBuildingRef {
   x: number;
@@ -212,6 +223,27 @@ export function isTileCoastal(map: GameMap, x: number, y: number): boolean {
   return false;
 }
 
+/** Check whether a tile is within `radius` tiles (Euclidean) of Water or DeepWater. */
+export function isTileNearWater(
+  map: GameMap,
+  x: number,
+  y: number,
+  radius = WATERWORKS_WATER_RADIUS,
+): boolean {
+  const r2 = radius * radius;
+  const rCeil = Math.ceil(radius);
+  for (let dy = -rCeil; dy <= rCeil; dy++) {
+    for (let dx = -rCeil; dx <= rCeil; dx++) {
+      if (dx * dx + dy * dy > r2) continue;
+      const t = map.get(x + dx, y + dy);
+      if (t && (t.terrain === Terrain.Water || t.terrain === Terrain.DeepWater)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** Check whether a tile is Mountain or immediately adjacent to Mountain slopes. */
 export function isTileMountainous(map: GameMap, x: number, y: number): boolean {
   const center = map.get(x, y);
@@ -225,6 +257,53 @@ export function isTileMountainous(map: GameMap, x: number, y: number): boolean {
     }
   }
   return false;
+}
+
+/** Diagnose why a building placement at (x, y) is valid or rejected. */
+export function diagnoseBuildingPlacement(
+  kind: BuildingType,
+  map: GameMap,
+  buildings: ReadonlyArray<SimpleBuildingRef>,
+  x: number,
+  y: number,
+  ownerId: number,
+  blockedLandmark?: BlockedLandmark | null,
+): { ok: true } | { ok: false; reasonCode: BuildPlacementErrorCode; reason: string } {
+  const tile = map.get(x, y);
+  if (!tile || tile.territory !== ownerId) {
+    return { ok: false, reasonCode: 'outside_territory', reason: 'Must place building inside your territory' };
+  }
+  if (isMineBuilding(kind)) {
+    if (
+      tile.terrain === Terrain.Water ||
+      tile.terrain === Terrain.DeepWater ||
+      tile.terrain === Terrain.Forest ||
+      map.isBlockedByBuilding(x, y)
+    ) {
+      return { ok: false, reasonCode: 'tile_blocked', reason: 'Tile is blocked or unbuildable' };
+    }
+    if (tile.terrain !== Terrain.Mountain && !isTileMountainous(map, x, y)) {
+      return { ok: false, reasonCode: 'requires_mountain', reason: 'Mines must be placed on or adjacent to mountain terrain' };
+    }
+  } else {
+    if (tile.terrain === Terrain.Mountain || !map.isBuildable(x, y) || map.isBlockedByBuilding(x, y)) {
+      return { ok: false, reasonCode: 'tile_blocked', reason: 'Tile is blocked or unbuildable' };
+    }
+  }
+  if (!hasBuildingCorridorClearance(x, y, buildings, kind, blockedLandmark)) {
+    return { ok: false, reasonCode: 'too_close_building', reason: 'Too close to an existing building' };
+  }
+  if (isCoastalBuilding(kind) && !isTileCoastal(map, x, y)) {
+    return { ok: false, reasonCode: 'requires_coast', reason: 'Must be placed on a shoreline tile next to water' };
+  }
+  if (kind === BuildingType.Waterworks && !isTileNearWater(map, x, y, WATERWORKS_WATER_RADIUS)) {
+    return {
+      ok: false,
+      reasonCode: 'requires_water',
+      reason: `Waterworks must be placed within ${WATERWORKS_WATER_RADIUS} tiles of water`,
+    };
+  }
+  return { ok: true };
 }
 
 /** Classify a tile's primary build capability (Widelands NodeCaps-inspired). */
@@ -272,6 +351,9 @@ export function isBuildingCompatibleWithTile(
   }
   if (isCoastalBuilding(kind)) {
     return cap === 'harbor';
+  }
+  if (kind === BuildingType.Waterworks) {
+    return (cap === 'flat' || cap === 'harbor') && isTileNearWater(map, x, y, WATERWORKS_WATER_RADIUS);
   }
   return cap === 'flat' || cap === 'harbor';
 }
@@ -426,6 +508,7 @@ export interface BuildingStatusSubject {
   isActive: boolean;
   targetPaused?: boolean;
   constructionPaused?: boolean;
+  noWorkSite?: boolean;
   assignedSettlers: ReadonlyArray<number>;
   inputBuffer: ReadonlyArray<number>;
   garrisonUnitIds?: ReadonlyArray<number>;
@@ -493,6 +576,8 @@ export function evaluateBuildingStatus(
       if (missingAny) return 'no_inputs';
     }
   }
+
+  if (b.noWorkSite) return 'no_work_site';
 
   return 'working';
 }

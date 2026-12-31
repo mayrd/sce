@@ -1447,7 +1447,7 @@ function depositProductionLoot(
     const toDeposit = Math.min(unit.carrying.amount, remainingRoom);
     for (let i = 0; i < toDeposit; i++) {
       if (economy.addResource(res, 1, building.ownerId) > 0) {
-        economy.logistics.spawnItem(res, drop.x, drop.y);
+        economy.logistics.spawnItem(res, drop.x, drop.y, false, building.ownerId, building.index);
       } else {
         const disc = res as number;
         building.outputBuffer[disc] = (building.outputBuffer[disc] ?? 0) + 1;

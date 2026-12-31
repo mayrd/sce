@@ -429,6 +429,201 @@ describe('SCE MCP Protocol & Solo Gameplay Loop', () => {
       }))!,
     );
   });
+
+  test('enforces FoW redaction, strict owner filter validation, ground outputPileCount, faction distribution, and temple guide', async () => {
+    const start = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 20,
+        method: 'tools/call',
+        params: { name: 'new_match', arguments: { nation: 'romans', mapSize: 72, seed: 42 } },
+      }))!,
+    );
+    const gameId = String(start.gameId);
+    const summary = start.summary as {
+      stockpile: Record<string, number>;
+      population: { recruitableSettlers: number };
+    };
+    expect(summary.stockpile.Water).toBe(0);
+    expect(summary.stockpile.Wine).toBe(0);
+    expect(summary.stockpile.Offering).toBe(0);
+    expect(summary.stockpile.Livestock).toBe(0);
+    expect(typeof summary.population.recruitableSettlers).toBe('number');
+
+    // Invalid owner filter returns error instead of silently returning enemies
+    const badUnits = await server.handleSingle({
+      jsonrpc: '2.0',
+      id: 21,
+      method: 'tools/call',
+      params: { name: 'list_units', arguments: { gameId, owner: 'mine' } },
+    });
+    expect((badUnits?.result as { isError?: boolean }).isError).toBe(true);
+
+    const badBuildings = await server.handleSingle({
+      jsonrpc: '2.0',
+      id: 22,
+      method: 'tools/call',
+      params: { name: 'list_buildings', arguments: { gameId, owner: 'player' } },
+    });
+    expect((badBuildings?.result as { isError?: boolean }).isError).toBe(true);
+
+    // Reveal enemy Castle and verify FoW redacts inputs/outputs
+    const internal = server as unknown as {
+      manager: {
+        getSession: (id: string) => {
+          loop: {
+            state: { showFullMap: boolean };
+            economy: {
+              buildings: Array<{ index: number; kind: number; ownerId: number; x: number; y: number; hp: number }>;
+              logistics: { spawnItem: (t: number, x: number, y: number, f?: boolean, o?: number, src?: number) => unknown };
+            };
+          };
+        };
+      };
+    };
+    const loop = internal.manager.getSession(gameId).loop;
+    loop.state.showFullMap = true;
+    const enemyBuildings = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 23,
+        method: 'tools/call',
+        params: { name: 'list_buildings', arguments: { gameId, owner: 'enemy' } },
+      }))!,
+    );
+    const enemyCastle = (enemyBuildings.buildings as Array<Record<string, unknown>>).find(
+      (b) => b.kind === 'Castle',
+    );
+    expect(enemyCastle).toBeDefined();
+    expect(enemyCastle?.inputs).toBeUndefined();
+    expect(enemyCastle?.outputs).toBeUndefined();
+    expect(enemyCastle?.storageCapacity).toBeUndefined();
+
+    // Friendly Castle reports storageCapacity=100
+    const myCastles = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 24,
+        method: 'tools/call',
+        params: { name: 'list_buildings', arguments: { gameId, owner: 'self', kind: 'Castle' } },
+      }))!,
+    );
+    expect((myCastles.buildings as Array<{ storageCapacity: number }>)[0].storageCapacity).toBe(100);
+
+    // Seed 8 loose Planks at a Sawmill doorway -> list_buildings reports outputPileCount=8 & status='full'
+    const ownCastle = loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === 0)!;
+    const sawRes = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 25,
+        method: 'tools/call',
+        params: { name: 'place_building', arguments: { gameId, kind: 'Sawmill', x: ownCastle.x, y: ownCastle.y - 4 } },
+      }))!,
+    );
+    expect(sawRes.ok).toBe(true);
+    const sawIdx = Number((sawRes.data as { buildingIndex: number }).buildingIndex);
+    const sawB = loop.economy.buildings.find((b) => b.index === sawIdx)!;
+    Object.assign(sawB, { constructionProgress: 1.0, isActive: true, assignedSettlers: [999] });
+    for (let i = 0; i < 8; i++) {
+      loop.economy.logistics.spawnItem(11 /* Planks */, sawB.x, sawB.y + 1, true, 1, sawB.index);
+    }
+    const sawList = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 26,
+        method: 'tools/call',
+        params: { name: 'list_buildings', arguments: { gameId, owner: 'self', kind: 'Sawmill' } },
+      }))!,
+    );
+    const sawView = (sawList.buildings as Array<Record<string, unknown>>)[0];
+    expect(sawView.outputPileCount).toBe(8);
+    expect(sawView.outputLimit).toBe(8);
+    expect(sawView.status).toBe('full');
+
+    // Faction-aware get_goods_distribution for Romans excludes PigRanch / Mead / Tequila
+    const dist = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 27,
+        method: 'tools/call',
+        params: { name: 'get_goods_distribution', arguments: { gameId } },
+      }))!,
+    );
+    expect(dist.nation).toBe('romans');
+    const distPrios = dist.priorities as Array<{ resource: string; building: string }>;
+    expect(distPrios.some((p) => p.building === 'Pig Ranch')).toBe(false);
+    expect(distPrios.some((p) => p.resource === 'Mead')).toBe(false);
+    expect(distPrios.some((p) => p.resource === 'Tequila')).toBe(false);
+    expect(distPrios.some((p) => p.building === 'Small Temple')).toBe(true);
+
+    // Production guide includes temples under decor / courage alias and housingBonus on residences
+    const courageGuide = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 28,
+        method: 'tools/call',
+        params: { name: 'get_production_guide', arguments: { gameId, category: 'courage' } },
+      }))!,
+    );
+    const templeNames = (courageGuide.buildings as Array<{ name: string }>).map((b) => b.name);
+    expect(templeNames).toEqual(expect.arrayContaining(['Small Temple', 'Large Temple']));
+
+    const settlementGuide = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 29,
+        method: 'tools/call',
+        params: { name: 'get_production_guide', arguments: { gameId, category: 'settlement' } },
+      }))!,
+    );
+    const smallRes = (settlementGuide.buildings as Array<{ name: string; housingBonus?: number }>).find(
+      (b) => b.name === 'Small Residence',
+    );
+    expect(smallRes?.housingBonus).toBe(10);
+
+    // Inland Waterworks placement returns rejected:requires_water
+    const dryRes = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 30,
+        method: 'tools/call',
+        params: { name: 'place_building', arguments: { gameId, kind: 'Waterworks', x: ownCastle.x + 12, y: ownCastle.y + 12 } },
+      }))!,
+    );
+    expect(dryRes.ok).toBe(false);
+
+    // Guaranteed pond makes Waterworks and Fisherman spots available immediately on 72x72
+    const waterSpots = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 31,
+        method: 'tools/call',
+        params: { name: 'find_build_spots', arguments: { gameId, kind: 'Waterworks', limit: 2 } },
+      }))!,
+    );
+    expect(Number(waterSpots.validSpotCount)).toBeGreaterThan(0);
+
+    // ASCII map legend includes stone boulders
+    const mapView = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 32,
+        method: 'tools/call',
+        params: { name: 'get_map_overview', arguments: { gameId, centerX: ownCastle.x + 5, centerY: ownCastle.y - 2, radius: 6 } },
+      }))!,
+    );
+    expect(String(mapView.legend)).toContain('o=stone');
+    expect(String(mapView.grid)).toContain('o');
+
+    parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 33,
+        method: 'tools/call',
+        params: { name: 'end_match', arguments: { gameId } },
+      }))!,
+    );
+  });
 });
 
 describe('SCE MCP Streamable HTTP Server', () => {

@@ -18,14 +18,17 @@ import {
   resourceName,
 } from '../economy/types';
 import {
-  BUILD_MENU_ITEMS,
   BUILD_SUBTAB_ORDER,
+  type BuildSubTab,
   getBuildMenuItems,
 } from '../economy/buildCategories';
+import type { PlayableNation } from '../app/AssetManifest';
 import {
+  WATERWORKS_WATER_RADIUS,
   evaluateBuildingStatus,
   hasOutdoorWorkArea,
   isBuildingCompatibleWithTile,
+  isCoastalBuilding,
   isMineBuilding,
 } from '../game/BuildCapabilities';
 import {
@@ -34,13 +37,23 @@ import {
   isBuildingUnlockedInCampaign,
 } from '../game/CampaignMissions';
 import { type SeatPlayerId, evaluateCouchMatchOutcome } from '../game/CouchMatchSetup';
+import { type BuildingData, Economy } from '../game/Economy';
+import {
+  getGoodsDistributionGroups,
+  getTargetResourcesForNation,
+} from '../game/EconomyDistribution';
 import type { GameLoop } from '../game/GameLoop';
+import { buildingHousingCapacity } from '../game/HousingSystem';
 import { Pathfinder } from '../game/Pathfinder';
 import {
+  COURAGE_PER_OFFERING,
   MAX_COURAGE_SCORE,
   getCourageAttackBonusPct,
   getCourageDefenseBonusPct,
+  getSmallTempleInputsForNation,
 } from '../game/TempleCourage';
+import { getMedicineResourceForNation } from '../game/TowerMedicine';
+import { resolveBuildingFlagTile } from '../game/WorkerActivity';
 import { Terrain, UnitKind, UnitState } from '../game/types';
 
 function normKey(raw: string): string {
@@ -215,6 +228,16 @@ function isTileVisibleToPlayer(loop: GameLoop, x: number, y: number): boolean {
   return Boolean(tile && tile.visibility > 0.05);
 }
 
+const VALID_OWNER_FILTERS = new Set(['self', 'ally', 'enemy', 'all']);
+
+export function parseOwnerFilter(raw: unknown): 'self' | 'ally' | 'enemy' | 'all' | null {
+  if (raw === undefined) return 'self';
+  if (typeof raw === 'string' && VALID_OWNER_FILTERS.has(raw)) {
+    return raw as 'self' | 'ally' | 'enemy' | 'all';
+  }
+  return null;
+}
+
 function isOwnerMatchingFilter(
   loop: GameLoop,
   viewerId: SeatPlayerId,
@@ -226,30 +249,35 @@ function isOwnerMatchingFilter(
   if (filter === 'ally') {
     return entityOwnerId !== viewerId && !loop.diplomacy.isHostile(viewerId, entityOwnerId);
   }
-  return entityOwnerId !== viewerId && loop.diplomacy.isHostile(viewerId, entityOwnerId);
+  if (filter === 'enemy') {
+    return entityOwnerId !== viewerId && loop.diplomacy.isHostile(viewerId, entityOwnerId);
+  }
+  return false;
 }
 
 const KEY_BASIC_RESOURCES: readonly ResourceType[] = [
   ResourceType.Wood,
   ResourceType.Planks,
   ResourceType.Stone,
+  ResourceType.Water,
   ResourceType.Coal,
   ResourceType.IronOre,
   ResourceType.IronIngots,
+  ResourceType.GoldOre,
   ResourceType.Gold,
   ResourceType.Tools,
   ResourceType.Weapons,
+  ResourceType.Grain,
+  ResourceType.Flour,
   ResourceType.Bread,
   ResourceType.Fish,
+  ResourceType.Livestock,
   ResourceType.Meat,
 ];
 
-function computeOutputPileCount(loop: GameLoop, outputBuffer: number[]): number {
-  let count = 0;
-  for (let i = 0; i < outputBuffer.length; i++) count += outputBuffer[i] ?? 0;
-  // Also count loose items if building helper not present
-  void loop;
-  return count;
+function computeOutputPileCount(loop: GameLoop, b: BuildingData): number {
+  const drop = resolveBuildingFlagTile(loop.map, b);
+  return loop.economy.getBuildingOutputTotal(b, drop.x, drop.y);
 }
 
 export interface GameSummaryMeta {
@@ -271,11 +299,16 @@ export function buildGameSummary(
     ? evaluateCampaignOutcome(loop, playerId)
     : evaluateCouchMatchOutcome(loop, playerId);
 
+  const playerNation = (loop.seatNations[playerId] ?? 'romans') as PlayableNation;
+  const alwaysShown = new Set<ResourceType>(KEY_BASIC_RESOURCES);
+  alwaysShown.add(getMedicineResourceForNation(playerNation));
+  if (playerNation === 'romans') alwaysShown.add(ResourceType.Offering);
+
   const stockpile: Record<string, number> = {};
   const toolStock = loop.economy.getResource(ResourceType.Tools, playerId);
   for (const r of ALL_RESOURCES) {
     const amt = loop.economy.getResource(r, playerId);
-    if (amt > 0 || KEY_BASIC_RESOURCES.includes(r)) {
+    if (amt > 0 || alwaysShown.has(r)) {
       stockpile[resourceName(r)] = amt;
     }
   }
@@ -318,8 +351,8 @@ export function buildGameSummary(
     } else {
       const status = evaluateBuildingStatus(
         b,
-        computeOutputPileCount(loop, b.outputBuffer),
-        8,
+        computeOutputPileCount(loop, b),
+        Economy.BUILDING_OUTPUT_LIMIT,
         toolStock,
         loop.economy.getBuildingInputsForOwner(b.kind, b.ownerId),
       );
@@ -380,6 +413,7 @@ export function buildGameSummary(
     stockpile,
     population: {
       freeSettlers: loop.getFreeSettlerCount(playerId),
+      recruitableSettlers: loop.getRecruitableSettlerCount(playerId),
       totalUnits: myUnits.length,
       housingCap: loop.getHousingCap(playerId),
       soldiers: swordsmen + bowmen,
@@ -459,12 +493,13 @@ export function listBuildingsView(
     const isFriendly = b.ownerId === playerId || !loop.diplomacy.isHostile(playerId, b.ownerId);
     if (!isFriendly && !isTileVisibleToPlayer(loop, b.x, b.y)) continue;
 
+    const outputPileCount = isFriendly ? computeOutputPileCount(loop, b) : 0;
     const status =
       b.ownerId === playerId
         ? evaluateBuildingStatus(
             b,
-            computeOutputPileCount(loop, b.outputBuffer),
-            8,
+            outputPileCount,
+            Economy.BUILDING_OUTPUT_LIMIT,
             toolStock,
             loop.economy.getBuildingInputsForOwner(b.kind, b.ownerId),
           )
@@ -475,10 +510,15 @@ export function listBuildingsView(
 
     const inputs: Record<string, number> = {};
     const outputs: Record<string, number> = {};
-    for (const r of ALL_RESOURCES) {
-      if ((b.inputBuffer[r] ?? 0) > 0) inputs[resourceName(r)] = b.inputBuffer[r];
-      if ((b.outputBuffer[r] ?? 0) > 0) outputs[resourceName(r)] = b.outputBuffer[r];
+    if (isFriendly) {
+      for (const r of ALL_RESOURCES) {
+        if ((b.inputBuffer[r] ?? 0) > 0) inputs[resourceName(r)] = b.inputBuffer[r];
+        if ((b.outputBuffer[r] ?? 0) > 0) outputs[resourceName(r)] = b.outputBuffer[r];
+      }
     }
+
+    const hasOutputs = isFriendly && buildingOutputs(b.kind).length > 0;
+    const isStorage = isFriendly && loop.economy.isStorageBuilding(b.kind);
 
     items.push({
       index: b.index,
@@ -493,11 +533,14 @@ export function listBuildingsView(
       status,
       garrisonCount: b.garrisonUnitIds?.length ?? 0,
       garrisonCap: garrisonCapacity(b.kind),
-      ...(hasOutdoorWorkArea(b.kind) && b.workCenterX !== undefined && b.workCenterY !== undefined
+      ...(isFriendly && hasOutdoorWorkArea(b.kind) && b.workCenterX !== undefined && b.workCenterY !== undefined
         ? { workCenter: { x: b.workCenterX, y: b.workCenterY } }
         : {}),
-      ...(Object.keys(inputs).length > 0 ? { inputs } : {}),
-      ...(Object.keys(outputs).length > 0 ? { outputs } : {}),
+      ...(isFriendly && b.noWorkSite ? { noWorkSite: true } : {}),
+      ...(hasOutputs ? { outputPileCount, outputLimit: Economy.BUILDING_OUTPUT_LIMIT } : {}),
+      ...(isStorage ? { storageCapacity: loop.economy.getStorageBuildingCapacity(b.kind) } : {}),
+      ...(isFriendly && Object.keys(inputs).length > 0 ? { inputs } : {}),
+      ...(isFriendly && Object.keys(outputs).length > 0 ? { outputs } : {}),
     });
   }
 
@@ -512,21 +555,30 @@ export function buildGoodsDistributionView(
   loop: GameLoop,
   playerId: SeatPlayerId,
 ): Record<string, unknown> {
-  const priorities = loop.distribution.getRules().map((r) => ({
-    resource: resourceName(r.resource),
-    building: buildingName(r.building),
-    priority: r.priority,
-  }));
-  const targetQuantities = loop.distribution.getTargetQuantities().map((t) => {
-    const currentStock = loop.economy.getResource(t.resource, playerId);
+  const nation = (loop.seatNations[playerId] ?? 'romans') as PlayableNation;
+  const groups = getGoodsDistributionGroups(nation);
+  const priorities: Array<{ resource: string; building: string; priority: number }> = [];
+  for (const g of groups) {
+    for (const item of g.items) {
+      priorities.push({
+        resource: resourceName(g.resource),
+        building: buildingName(item.building),
+        priority: loop.distribution.getPriority(g.resource, item.building),
+      });
+    }
+  }
+  const targetResources = getTargetResourcesForNation(nation);
+  const targetQuantities = targetResources.map((res) => {
+    const target = loop.distribution.getTargetQuantity(res);
+    const currentStock = loop.economy.getResource(res, playerId);
     return {
-      resource: resourceName(t.resource),
-      target: t.target,
+      resource: resourceName(res),
+      target,
       currentStock,
-      targetMet: loop.distribution.isTargetMet(t.resource, currentStock),
+      targetMet: loop.distribution.isTargetMet(res, currentStock),
     };
   });
-  return { priorities, targetQuantities };
+  return { nation, priorities, targetQuantities };
 }
 
 export interface ListUnitsFilter {
@@ -758,6 +810,19 @@ export function findBuildSpots(
           score = 45;
           note = 'mountain tile (survey with Geologist for vein bonus)';
         }
+      } else if (kind === BuildingType.Waterworks) {
+        const d = minDistToTerrain(
+          loop,
+          x,
+          y,
+          WATERWORKS_WATER_RADIUS,
+          (t) => t === Terrain.Water || t === Terrain.DeepWater,
+        );
+        score = d < Infinity ? 100 - d * 8 : 10;
+        note =
+          d < Infinity
+            ? `water ${d.toFixed(1)} tiles away`
+            : 'no nearby water';
       } else if (kind === BuildingType.Fisherman) {
         const d = minDistToTerrain(
           loop,
@@ -806,7 +871,7 @@ export function findBuildSpots(
         }
       } else if (castle) {
         const d = Math.hypot(castle.x - x, castle.y - y);
-        score = Math.max(10, 100 - Math.abs(d - 4) * 5);
+        score = Math.max(10, 100 - Math.abs(d - 5) * 5);
         note = `${d.toFixed(1)} tiles from Castle`;
       }
 
@@ -912,7 +977,11 @@ export function buildMapOverview(
           row += '%';
           break;
         default:
-          row += tile.territory === playerId ? ',' : '.';
+          if (loop.map.worldResources.getStoneAt(loop.map, x, y) !== null) {
+            row += 'o';
+          } else {
+            row += tile.territory === playerId ? ',' : '.';
+          }
       }
     }
     rows.push(row);
@@ -936,7 +1005,7 @@ export function buildMapOverview(
     mapSize: { width: w, height: h },
     origin: { x: startX, y: startY },
     step,
-    legend: 'C=own Castle, K=enemy Castle, B=friendly building, E=enemy building, *=discovered vein, T=forest, ^=mountain, ~=water, ,=own territory, .=grass, ?=unexplored',
+    legend: 'C=own Castle, K=enemy Castle, B=friendly building, E=enemy building, *=discovered vein, T=forest, ^=mountain, o=stone, ~=water, ,=own territory, .=grass, ?=unexplored',
     grid: rows.join('\n'),
     landmarks: {
       ownCastle: ownCastle ? { index: ownCastle.index, x: ownCastle.x, y: ownCastle.y } : null,
@@ -955,25 +1024,31 @@ export function buildMapOverview(
   };
 }
 
-export function buildProductionGuide(category?: string): Record<string, unknown> {
-  const tabs = BUILD_SUBTAB_ORDER.filter((t) => t !== 'decor') as Array<
-    Exclude<(typeof BUILD_SUBTAB_ORDER)[number], 'decor'>
-  >;
-  const wanted = category ? normKey(category) : null;
+export function buildProductionGuide(
+  category?: string,
+  nation: PlayableNation = 'romans',
+): Record<string, unknown> {
+  const tabs: ReadonlyArray<BuildSubTab> = BUILD_SUBTAB_ORDER;
+  const rawWanted = category ? normKey(category) : null;
+  const wanted = rawWanted === 'courage' ? 'decor' : rawWanted;
   const selectedTabs = wanted ? tabs.filter((t) => normKey(t) === wanted) : tabs;
 
   const buildings: Array<Record<string, unknown>> = [];
   const seen = new Set<BuildingType>();
 
   for (const tab of selectedTabs) {
-    for (const item of getBuildMenuItems(tab, 'romans')) {
+    for (const item of getBuildMenuItems(tab, nation)) {
       if (seen.has(item.kind)) continue;
       seen.add(item.kind);
       const cost = buildCost(item.kind).map((c) => ({
         resource: resourceName(c.resource),
         amount: c.amount,
       }));
-      const inputs = buildingInputs(item.kind).map((i) => ({
+      const rawInputs =
+        item.kind === BuildingType.SmallTemple
+          ? getSmallTempleInputsForNation(nation)
+          : buildingInputs(item.kind);
+      const inputs = rawInputs.map((i) => ({
         resource: resourceName(i.resource),
         amount: i.amount,
       }));
@@ -981,6 +1056,14 @@ export function buildProductionGuide(category?: string): Record<string, unknown>
         resource: resourceName(o.resource),
         amount: o.amount,
       }));
+      const housingBonus = buildingHousingCapacity(item.kind);
+      const placementRequirement = isMineBuilding(item.kind)
+        ? 'mountain'
+        : isCoastalBuilding(item.kind)
+          ? 'coast'
+          : item.kind === BuildingType.Waterworks
+            ? 'near_water'
+            : undefined;
       buildings.push({
         name: buildingName(item.kind),
         category: tab,
@@ -989,12 +1072,16 @@ export function buildProductionGuide(category?: string): Record<string, unknown>
         outputs,
         requiresSettler: requiresSettler(item.kind),
         garrisonCap: garrisonCapacity(item.kind),
+        ...(housingBonus > 0 ? { housingBonus } : {}),
+        ...(placementRequirement ? { placementRequirement } : {}),
+        ...(item.kind === BuildingType.LargeTemple ? { couragePerOffering: COURAGE_PER_OFFERING } : {}),
       });
     }
   }
 
   return {
-    categories: Object.keys(BUILD_MENU_ITEMS),
+    nation,
+    categories: [...BUILD_SUBTAB_ORDER],
     buildings,
   };
 }

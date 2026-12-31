@@ -8,6 +8,8 @@ export interface ResourceItem {
   isReserved: boolean; // True if a carrier is on the way to pick this up
   /** Current owner of this ground crate (used to transfer wares once on hostile takeover). */
   ownerId?: number;
+  /** Optional building index that spawned/dispatched this crate (prevents self-pickup loops). */
+  sourceBuildingIndex?: number;
 }
 
 export interface ResourceDemand {
@@ -38,7 +40,14 @@ export class LogisticsManager {
   /** Round-robin offset so equal-priority consumer buildings share carriers fairly */
   private rrCursor = 0;
 
-  spawnItem(type: ResourceType, x: number, y: number, force = false, ownerId?: number): ResourceItem | null {
+  spawnItem(
+    type: ResourceType,
+    x: number,
+    y: number,
+    force = false,
+    ownerId?: number,
+    sourceBuildingIndex?: number,
+  ): ResourceItem | null {
     // Check stack limit - if at or above limit, find adjacent tile for overflow
     if (!force) {
       const stackCount = this.getStackCountAt(x, y);
@@ -46,7 +55,7 @@ export class LogisticsManager {
         // Find adjacent tile for overflow
         const adjacentPos = this.findAdjacentEmptyTile(x, y);
         if (adjacentPos) {
-          return this.spawnItem(type, adjacentPos.x, adjacentPos.y, true, ownerId);
+          return this.spawnItem(type, adjacentPos.x, adjacentPos.y, true, ownerId, sourceBuildingIndex);
         }
         // No space available, return null (item discarded)
         return null;
@@ -60,9 +69,18 @@ export class LogisticsManager {
       y,
       isReserved: false,
       ...(ownerId !== undefined ? { ownerId } : {}),
+      ...(sourceBuildingIndex !== undefined ? { sourceBuildingIndex } : {}),
     };
     this.items.push(item);
     return item;
+  }
+
+  /** Clear reservation on a ground crate by id (used when reassigning an empty-handed carrier). */
+  unreserveItem(id: number): boolean {
+    const item = this.items.find((i) => i.id === id);
+    if (!item) return false;
+    item.isReserved = false;
+    return true;
   }
 
   removeItem(id: number): boolean {
@@ -211,7 +229,11 @@ export class LogisticsManager {
         const dx = item.x - demand.x;
         const dy = item.y - demand.y;
         const distSq = dx * dx + dy * dy;
-        if (minSq > 0 && distSq < minSq) continue;
+        if (item.sourceBuildingIndex !== undefined) {
+          if (item.sourceBuildingIndex === demand.buildingIndex) continue;
+        } else if (minSq > 0 && distSq < minSq) {
+          continue;
+        }
         if (distSq < bestDistSq) {
           bestDistSq = distSq;
           bestItem = item;
