@@ -21,7 +21,7 @@ export const SCOUT_EXPLORE_RADIUS = 20;
 /** Fog-of-war sight radius carried by an active Scout on foot. */
 export const SCOUT_VISION_RADIUS = 5;
 /** Calm lookout pause ticks between Scout moves so players can watch them inspect the fog edge. */
-export const SCOUT_LOOKOUT_TICKS = 4;
+export const SCOUT_LOOKOUT_TICKS = 8;
 /** Survey radius around the clicked mountain tile for an HQ Geologist mission. */
 export const GEOLOGIST_MISSION_RADIUS = 8;
 
@@ -300,9 +300,9 @@ export function findNextScoutTarget(
       if (map.isExplored(x, y)) continue;
       if (excludedKeys && excludedKeys.has(tileKey(x, y))) continue;
       if (!Pathfinder.isPassableFor(map, x, y, UnitKind.Scout)) continue;
-      const dist = Math.hypot(x - ux, y - uy);
-      if (!best || dist < best.dist) {
-        best = { x, y, dist };
+      const score = Math.hypot(x - ax, y - ay) * 1.5 + Math.hypot(x - ux, y - uy) * 0.5;
+      if (!best || score < best.dist) {
+        best = { x, y, dist: score };
       }
     }
   }

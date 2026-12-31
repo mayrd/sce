@@ -10,6 +10,8 @@ import {
 } from '../WorkerActivity';
 import {
   CROP_MATURE_TICKS,
+  CROP_STAGE1_TICKS,
+  CROP_STAGE2_TICKS,
   CROP_WORK_RADIUS,
   MAX_CROP_PLOTS_PER_BUILDING,
   computeCropWorkTimings,
@@ -82,11 +84,12 @@ describe('Dynamic Farm Wheat & Vineyard Grapevine Fields', () => {
     expect(cropKindForBuildingType(BuildingType.Mill)).toBeNull();
     expect(cropKindForBuildingType(BuildingType.Winery)).toBeNull();
 
+    expect(MAX_CROP_PLOTS_PER_BUILDING).toBe(18);
     expect(cropStageFromTicks(0)).toBe(0);
-    expect(cropStageFromTicks(49)).toBe(0);
-    expect(cropStageFromTicks(50)).toBe(1);
-    expect(cropStageFromTicks(100)).toBe(2);
-    expect(cropStageFromTicks(150)).toBe(3);
+    expect(cropStageFromTicks(CROP_STAGE1_TICKS - 1)).toBe(0);
+    expect(cropStageFromTicks(CROP_STAGE1_TICKS)).toBe(1);
+    expect(cropStageFromTicks(CROP_STAGE2_TICKS)).toBe(2);
+    expect(cropStageFromTicks(CROP_MATURE_TICKS)).toBe(3);
 
     const cramped = computeCropWorkTimings(1);
     const medium = computeCropWorkTimings(10);
@@ -360,5 +363,142 @@ describe('Dynamic Farm Wheat & Vineyard Grapevine Fields', () => {
     economy.demolishBuilding(farm.index);
     map.worldResources.syncCropFields(map, economy.buildings, (b) => resolveBuildingFlagTile(map, b as typeof farm), 40);
     expect(map.worldResources.getBuildingCropCount(farm.index)).toBe(0);
+  });
+
+  function runCropCycleSimulation(
+    kind: BuildingType,
+    plotCap: number,
+    ticks = 5400,
+  ): {
+    plotCount: number;
+    harvestOrder: string[];
+    waitTicks: number;
+    firstPlotStageAt18thDepart: number | null;
+  } {
+    const map = makeGrassMap(28, 1);
+    const economy = new Economy();
+    const um = new UnitManager();
+    const b = addCompletedBuilding(economy, map, kind, 14, 14, 1);
+    const flag = resolveBuildingFlagTile(map, b);
+    map.syncBuildingBlockers([{ x: b.x, y: b.y, hp: b.hp, radius: 0 }]);
+    map.worldResources.syncSingleBuildingCrops(map, b, flag, 0, true);
+
+    let plots = map.worldResources
+      .getBuildingCropPlots(b.index)
+      .sort((a, c) => Math.hypot(a.x - 14, a.y - 14) - Math.hypot(c.x - 14, c.y - 14));
+    if (plotCap < plots.length) {
+      const keepSet = new Set(plots.slice(0, plotCap).map((p) => `${p.x},${p.y}`));
+      for (let y = 7; y <= 21; y++) {
+        for (let x = 7; x <= 21; x++) {
+          if (Math.abs(x - 14) <= 1 && Math.abs(y - 14) <= 1) continue;
+          if (x === flag.x && y === flag.y) continue;
+          if (!keepSet.has(`${x},${y}`)) {
+            map.setTerrain(x, y, Terrain.Water);
+          }
+        }
+      }
+      map.worldResources.tick(map);
+      plots = map.worldResources.getBuildingCropPlots(b.index);
+    }
+
+    // Start all plots mature (stage 3)
+    for (let i = 0; i < CROP_MATURE_TICKS; i++) {
+      map.worldResources.tick(map);
+    }
+
+    const worker = assignWorker(um, b);
+    const harvestOrder: string[] = [];
+    let firstPlotCoords: { x: number; y: number } | null = null;
+    let firstPlotStageAt18thDepart: number | null = null;
+    let departCount = 0;
+    let waitTicks = 0;
+    let prevPhase = worker.workPhase;
+
+    for (let t = 1; t <= ticks; t++) {
+      map.worldResources.tick(map);
+      um.tick(map);
+      const beforeTimer = worker.workTimer;
+      tickWorkerActivity(worker, b, economy, map, [], t, 'romans');
+      if (prevPhase === 'inside' && worker.workPhase === 'opening_door_out') {
+        departCount++;
+        if (departCount === 18 && firstPlotCoords) {
+          firstPlotStageAt18thDepart = map.worldResources.getCropAt(firstPlotCoords.x, firstPlotCoords.y)?.stage ?? null;
+        }
+      }
+      if (prevPhase === 'inside' && worker.workPhase === 'inside' && beforeTimer === 0 && worker.workTimer === 4) {
+        waitTicks += 4;
+      }
+      if (prevPhase === 'working' && worker.workPhase === 'returning') {
+        if (worker.lastHarvestX !== null && worker.lastHarvestY !== null) {
+          if (!firstPlotCoords) {
+            firstPlotCoords = { x: worker.lastHarvestX, y: worker.lastHarvestY };
+          }
+          harvestOrder.push(`${worker.lastHarvestX},${worker.lastHarvestY}`);
+        }
+      }
+      for (const item of economy.logistics.getItems()) {
+        economy.logistics.removeItem(item.id);
+      }
+      prevPhase = worker.workPhase;
+    }
+
+    return { plotCount: plots.length, harvestOrder, waitTicks, firstPlotStageAt18thDepart };
+  }
+
+  test('18-plot Farm and Vineyard harvest all 18 plots once before repeating with 100% utilization', () => {
+    for (const kind of [BuildingType.Farm, BuildingType.Vineyard]) {
+      const sim = runCropCycleSimulation(kind, 18, 5400);
+      expect(sim.plotCount).toBe(18);
+      expect(sim.harvestOrder.length).toBeGreaterThanOrEqual(54);
+      expect(new Set(sim.harvestOrder.slice(0, 18)).size).toBe(18);
+      const firstRepeatIdx = sim.harvestOrder.findIndex((k, idx) => sim.harvestOrder.indexOf(k) !== idx);
+      expect(firstRepeatIdx).toBe(18);
+      expect(sim.waitTicks).toBe(0);
+      expect(sim.firstPlotStageAt18thDepart).not.toBeNull();
+      expect(sim.firstPlotStageAt18thDepart!).toBeLessThan(3);
+    }
+  });
+
+  test('12-plot Farm and Vineyard throttle with idle waiting and harvest less than 18-plot counterparts', () => {
+    for (const kind of [BuildingType.Farm, BuildingType.Vineyard]) {
+      const full = runCropCycleSimulation(kind, 18, 5400);
+      const reduced = runCropCycleSimulation(kind, 12, 5400);
+      expect(reduced.plotCount).toBe(12);
+      expect(reduced.waitTicks).toBeGreaterThan(0);
+      expect(reduced.harvestOrder.length).toBeLessThan(full.harvestOrder.length);
+    }
+  });
+
+  test('legacy mature crops stay stage 3 on load and lastHarvestOrder round-trips cleanly', () => {
+    const map = makeGrassMap(24, 1);
+    const economy = new Economy();
+    const farm = addCompletedBuilding(economy, map, BuildingType.Farm, 12, 12, 1);
+    const flag = resolveBuildingFlagTile(map, farm);
+    map.syncBuildingBlockers([{ x: farm.x, y: farm.y, hp: farm.hp, radius: 0 }]);
+    map.worldResources.syncSingleBuildingCrops(map, farm, flag, 0, true);
+    const plot = map.worldResources.getBuildingCropPlots(farm.index)[0];
+
+    // Simulate legacy save with stage 3 and old growthTicks=150
+    const legacyJson = map.toJSON() as {
+      worldResources: { crops: Array<{ x: number; y: number; kind: string; ownerBuildingIndex: number; stage: number; growthTicks: number }> };
+    };
+    const legacyPlot = legacyJson.worldResources.crops.find((c) => c.x === plot.x && c.y === plot.y)!;
+    legacyPlot.stage = 3;
+    legacyPlot.growthTicks = 150;
+
+    const restoredLegacy = GameMap.fromJSON(legacyJson);
+    expect(restoredLegacy.worldResources.getCropAt(plot.x, plot.y)?.stage).toBe(3);
+    expect(restoredLegacy.worldResources.getCropAt(plot.x, plot.y)?.growthTicks).toBe(CROP_MATURE_TICKS);
+    restoredLegacy.worldResources.tick(restoredLegacy);
+    expect(restoredLegacy.worldResources.getCropAt(plot.x, plot.y)?.stage).toBe(3);
+
+    // Harvesting stamps lastHarvestOrder and round-trips through JSON
+    const cut = restoredLegacy.worldResources.harvestCropPlot(plot.x, plot.y);
+    expect(cut).not.toBeNull();
+    const harvestedOrder = restoredLegacy.worldResources.getCropAt(plot.x, plot.y)?.lastHarvestOrder ?? 0;
+    expect(harvestedOrder).toBeGreaterThan(0);
+
+    const restoredAgain = GameMap.fromJSON(restoredLegacy.toJSON());
+    expect(restoredAgain.worldResources.getCropAt(plot.x, plot.y)?.lastHarvestOrder).toBe(harvestedOrder);
   });
 });

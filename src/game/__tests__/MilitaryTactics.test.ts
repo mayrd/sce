@@ -120,9 +120,18 @@ describe('Military Tactics & Siege Polish', () => {
     const map = makeFlatGrassMap(32);
     const loop = new GameLoop(map);
     loop.enemyAI.setDifficulty('hard'); // firstRaidTick = 1350, raidMinSquad = 5
+    loop.enemyAI.setBehaviorOptions({ allowExpand: false });
 
     // Place Player 1 Castle and Enemy Castle well beyond vision radius (14) and ALERT_RADIUS (16)
-    const addBuilding = (kind: BuildingType, x: number, y: number, ownerId: number, hp = 400) => {
+    const addBuilding = (
+      kind: BuildingType,
+      x: number,
+      y: number,
+      ownerId: number,
+      hp = 400,
+      desiredSwordsmen?: number,
+      desiredBowmen?: number,
+    ) => {
       const b = {
         index: loop.economy.nextBuildingIndex++,
         kind,
@@ -142,6 +151,8 @@ describe('Military Tactics & Siege Polish', () => {
         destructionProgress: null,
         ownerId,
         garrisonUnitIds: [],
+        desiredSwordsmen,
+        desiredBowmen,
       };
       loop.economy.buildings.push(b);
       return b;
@@ -149,10 +160,12 @@ describe('Military Tactics & Siege Polish', () => {
 
     addBuilding(BuildingType.Castle, 5, 5, 1);
     addBuilding(BuildingType.Castle, 26, 26, 2);
+    // Keep staging tower inside TOWER_ASSAULT_RANGE (25) yet safely inside fog (>14 tiles from (5, 5))
+    addBuilding(BuildingType.GuardTower, 20, 20, 2, 400, 3, 0);
 
-    // Spawn 7 enemy fighters at the enemy base (5 raiders + 2 garrison reserve per S2xS4 tower defense)
+    // Spawn 7 enemy fighters at the staging tower (in fog at ~21.2 tiles from (5, 5))
     for (let i = 0; i < 7; i++) {
-      const e = loop.unitManager.spawnUnit(UnitKind.Swordsman, 25, 25);
+      const e = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 20);
       e.ownerId = 2;
       e.stance = UnitStance.StandGround;
     }

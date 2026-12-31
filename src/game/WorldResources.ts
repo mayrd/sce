@@ -21,11 +21,11 @@ export const TREE_GROWING_TICKS = 100; // ~40s at 1×
 export const TREE_MATURE_TICKS = 150;  // ~60s at 1×
 export const STUMP_DECAY_TICKS = 45;   // ~18s at 1×
 
-export const MAX_CROP_PLOTS_PER_BUILDING = 24;
+export const MAX_CROP_PLOTS_PER_BUILDING = 18;
 export const CROP_WORK_RADIUS = 6;
-export const CROP_STAGE1_TICKS = 50;
-export const CROP_STAGE2_TICKS = 100;
-export const CROP_MATURE_TICKS = 150;
+export const CROP_STAGE1_TICKS = 520;
+export const CROP_STAGE2_TICKS = 1040;
+export const CROP_MATURE_TICKS = 1560;
 
 export const MOUNTAIN_BOULDER_AMOUNT = 6;
 export const MEADOW_BOULDER_AMOUNT = 6;
@@ -37,6 +37,7 @@ export interface CropPlot {
   ownerBuildingIndex: number;
   stage: CropStage;
   growthTicks: number;
+  lastHarvestOrder?: number;
 }
 
 export interface CropBuildingLike {
@@ -265,6 +266,7 @@ export class WorldResourceState {
   private depletedStoneTiles = new Set<number>();
   private crops = new Map<number, CropPlot>();
   private lastCropSync = new Map<number, { cx: number; cy: number; tick: number }>();
+  private cropHarvestSeq = 0;
 
   constructor(width: number, height: number) {
     this.width = width;
@@ -673,6 +675,7 @@ export class WorldResourceState {
     if (!plot || plot.stage !== 3) return null;
     plot.stage = 0;
     plot.growthTicks = 0;
+    plot.lastHarvestOrder = ++this.cropHarvestSeq;
     return { kind: plot.kind, ownerBuildingIndex: plot.ownerBuildingIndex };
   }
 
@@ -771,6 +774,9 @@ export class WorldResourceState {
       ownerBuildingIndex: c.ownerBuildingIndex,
       stage: c.stage,
       growthTicks: c.growthTicks,
+      ...(c.lastHarvestOrder && c.lastHarvestOrder > 0
+        ? { lastHarvestOrder: c.lastHarvestOrder }
+        : {}),
     }));
     return {
       trees,
@@ -788,6 +794,7 @@ export class WorldResourceState {
     this.depletedStoneTiles.clear();
     this.crops.clear();
     this.lastCropSync.clear();
+    this.cropHarvestSeq = 0;
     if (!data || typeof data !== 'object') return;
     const raw = data as Partial<SerializedWorldResources>;
 
@@ -846,11 +853,21 @@ export class WorldResourceState {
         const kind: CropKind = VALID_CROP_KINDS.has(c.kind) ? c.kind : 'wheat';
         const ownerBuildingIndex = Math.floor(Number(c.ownerBuildingIndex));
         if (!Number.isFinite(ownerBuildingIndex)) continue;
-        const growthTicks = Math.max(0, Math.min(CROP_MATURE_TICKS, Math.floor(Number(c.growthTicks) || 0)));
+        const rawGrowth = Math.max(0, Math.min(CROP_MATURE_TICKS, Math.floor(Number(c.growthTicks) || 0)));
+        const growthTicks = c.stage === 3 ? CROP_MATURE_TICKS : rawGrowth;
         const stage: CropStage =
           c.stage === 0 || c.stage === 1 || c.stage === 2 || c.stage === 3
             ? c.stage
             : cropStageFromTicks(growthTicks);
+        const lastHarvestOrder =
+          typeof c.lastHarvestOrder === 'number' &&
+          Number.isFinite(c.lastHarvestOrder) &&
+          c.lastHarvestOrder > 0
+            ? Math.floor(c.lastHarvestOrder)
+            : 0;
+        if (lastHarvestOrder > this.cropHarvestSeq) {
+          this.cropHarvestSeq = lastHarvestOrder;
+        }
         this.crops.set(this.key(x, y), {
           x,
           y,
@@ -858,6 +875,7 @@ export class WorldResourceState {
           ownerBuildingIndex,
           stage,
           growthTicks,
+          ...(lastHarvestOrder > 0 ? { lastHarvestOrder } : {}),
         });
       }
     }

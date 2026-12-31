@@ -86,11 +86,16 @@ export function scorePlacementTile(
   const distHub = Math.hypot(x - hub.x, y - hub.y);
   let score = 100 - Math.abs(distHub - 7.5) * 4.0;
 
-  // Prefer tiles already inside own territory, small penalty for neutral frontier
+  const isMilitaryTower = kind === BuildingType.GuardTower || kind === BuildingType.Fortress;
+  // Prefer tiles already inside own territory, small penalty for neutral frontier;
+  // when chaining forward military towers from an owned hub, stay strictly inside own territory.
+  const hubOwned = map.get(Math.round(hub.x), Math.round(hub.y))?.territory === ownerId;
   if (tile.territory === ownerId) {
     score += 18;
   } else if (tile.territory !== 0) {
     return -Infinity; // never build inside enemy territory
+  } else if (isMilitaryTower && hubOwned) {
+    return -Infinity;
   }
 
   if (kind === BuildingType.Woodcutter || kind === BuildingType.Forester) {
@@ -108,7 +113,7 @@ export function scorePlacementTile(
     score += meadow * 6;
   } else if (mine) {
     score += 45 + tile.elevation * 6;
-  } else if (kind === BuildingType.GuardTower) {
+  } else if (isMilitaryTower) {
     // Favor forward elevated defensive positions facing the enemy base
     score += tile.elevation * 7;
     if (enemyAnchor) {
@@ -119,7 +124,11 @@ export function scorePlacementTile(
     }
     // Space towers out for wider border coverage
     for (const b of buildings) {
-      if (b.hp > 0 && b.ownerId === ownerId && b.kind === BuildingType.GuardTower) {
+      if (
+        b.hp > 0 &&
+        b.ownerId === ownerId &&
+        (b.kind === BuildingType.GuardTower || b.kind === BuildingType.Fortress)
+      ) {
         const d = Math.hypot(b.x - x, b.y - y);
         if (d < 8) score -= (8 - d) * 9;
       }
@@ -173,6 +182,7 @@ export function findBestPlacement(
 export function pickNextAIBuilding(
   ownBuildings: ReadonlyArray<{ kind: BuildingType; hp: number }>,
   hasNearbyMountain = false,
+  difficulty: 'easy' | 'normal' | 'hard' = 'normal',
 ): BuildingType | null {
   const alive = ownBuildings.filter((b) => b.hp > 0);
   const count = (k: BuildingType) => alive.filter((b) => b.kind === k).length;
@@ -190,6 +200,17 @@ export function pickNextAIBuilding(
   if (count(BuildingType.IronSmelter) < 1) return BuildingType.IronSmelter;
   if (count(BuildingType.Mill) < 1) return BuildingType.Mill;
   if (count(BuildingType.Bakery) < 1) return BuildingType.Bakery;
-  if (count(BuildingType.GuardTower) < 3) return BuildingType.GuardTower;
+  if (difficulty === 'easy') return null;
+
+  const targetTowers = difficulty === 'hard' ? 5 : 4;
+  if (count(BuildingType.GuardTower) < targetTowers) return BuildingType.GuardTower;
+
+  if (difficulty === 'hard') {
+    if (hasNearbyMountain && count(BuildingType.GoldMine) < 1) return BuildingType.GoldMine;
+    if (count(BuildingType.GoldSmelter) < 1) return BuildingType.GoldSmelter;
+    if (count(BuildingType.SmallResidence) < 2) return BuildingType.SmallResidence;
+    if (count(BuildingType.Fortress) < 1) return BuildingType.Fortress;
+    if (count(BuildingType.GuardTower) < 6) return BuildingType.GuardTower;
+  }
   return null;
 }

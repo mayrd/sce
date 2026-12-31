@@ -10,13 +10,16 @@ import {
 import { executeGameCommand } from '../CommandExecutor';
 import { createCouchMatch } from '../CouchMatchSetup';
 import { Economy, type BuildingData } from '../Economy';
-import { DIFFICULTY_TUNING } from '../EnemyAI';
+import { EconomyDistribution } from '../EconomyDistribution';
+import { DIFFICULTY_TUNING, EnemyAI } from '../EnemyAI';
 import { GameLoop } from '../GameLoop';
+import { SCOUT_LOOKOUT_TICKS, findNextScoutTarget } from '../HQSpecialists';
 import { Map as GameMap } from '../Map';
 import { isIssueStatus } from '../OverviewFilter';
 import { createRomanSkirmish, ENEMY_ID, PLAYER_ID } from '../SkirmishSetup';
 import { tickTowerStaffing } from '../TowerWarfare';
-import { Terrain, UnitKind } from '../types';
+import { Terrain, UnitKind, UnitStance } from '../types';
+import { resolveBuildingFlagTile } from '../WorkerActivity';
 import { findBuildSpots } from '../../mcp/GameStateView';
 
 function makeFlatMap(size = 32, ownerId = 1): GameMap {
@@ -300,5 +303,234 @@ describe('Live MCP Playtest Fixes (P0–P2)', () => {
     expect(promoted.resultCode).toBe('ok:rank1');
     expect(promoted.data?.newRank).toBe(1);
     expect(promoted.data?.newLevel).toBe(2);
+  });
+
+  test('P0.1: GuardTower placed on south tip of tower territory avoids isolated peninsula flag and finishes building', () => {
+    const map = makeFlatMap(64, 0);
+    const loop = new GameLoop(map);
+    loop.disableEnemyAI = true;
+    loop.state.isPaused = false;
+
+    // Seed Castle at (20, 12), GuardTower at (20, 22) (territory radius 10 reaches (20, 32) as a 1-tile peninsula)
+    const castle = loop.economy.tryPlaceBuilding(BuildingType.Castle, 20, 12, map, 1);
+    expect(castle).toBeNull(); // neutral territory before first update
+    map.get(20, 12)!.territory = 1;
+    const c = loop.economy.tryPlaceBuilding(BuildingType.Castle, 20, 12, map, 1)!;
+    c.constructionProgress = 1.0;
+    c.isActive = true;
+    loop.territoryManager.updateTerritory();
+
+    const southTower = loop.economy.tryPlaceBuilding(BuildingType.GuardTower, 20, 22, map, 1)!;
+    southTower.constructionProgress = 1.0;
+    southTower.isActive = true;
+    const guard = loop.unitManager.spawnUnit(UnitKind.Swordsman, 20, 22);
+    guard.ownerId = 1;
+    guard.stance = UnitStance.StandGround;
+    loop.economy.garrisonUnit(southTower.index, guard.id);
+    guard.garrison(southTower.index);
+    loop.territoryManager.updateTerritory();
+
+    // Place frontier GuardTower at exact y = 22 + 9 = 31 (so (20, 32) is owned while (19,32)/(21,32)/(20,33) are neutral)
+    expect(map.get(20, 32)?.territory).toBe(1);
+    expect(map.get(19, 32)?.territory).toBe(0);
+    expect(map.get(21, 32)?.territory).toBe(0);
+    const tipTower = loop.economy.tryPlaceBuilding(BuildingType.GuardTower, 20, 31, map, 1)!;
+    loop.constructionManager.registerSite(tipTower.index, BuildingType.GuardTower, 20, 31, 1, map);
+    loop.map.syncBuildingBlockers(
+      loop.economy.buildings.map((b) => ({ x: b.x, y: b.y, hp: b.hp, radius: b.kind === BuildingType.Castle ? 1 : 0 })),
+    );
+
+    const flag = resolveBuildingFlagTile(map, tipTower);
+    expect(flag).not.toEqual({ x: 20, y: 32 });
+    expect(map.get(flag.x, flag.y)?.territory).toBe(1);
+
+    // Supply stockpile and carriers so the frontier site actually receives materials and completes
+    loop.economy.resources[ResourceType.Planks] = 10;
+    loop.economy.resources[ResourceType.Stone] = 10;
+    for (let i = 0; i < 6; i++) {
+      const s = loop.unitManager.spawnUnit(UnitKind.Settler, 20, 14);
+      s.ownerId = 1;
+    }
+    const builder = loop.unitManager.spawnUnit(UnitKind.Worker, 20, 14);
+    builder.ownerId = 1;
+
+    for (let t = 0; t < 450 && tipTower.constructionProgress < 1.0; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+    }
+    expect(tipTower.constructionProgress).toBe(1.0);
+  });
+
+  test('P1.1: hard AI queues GoldMine/GoldSmelter/Fortress and chains GuardTowers beyond 14 tiles while easy stays local', () => {
+    const mid = [
+      { kind: BuildingType.Castle, hp: 500 },
+      { kind: BuildingType.Woodcutter, hp: 100 },
+      { kind: BuildingType.Sawmill, hp: 100 },
+      { kind: BuildingType.GuardTower, hp: 150 },
+      { kind: BuildingType.GuardTower, hp: 150 },
+      { kind: BuildingType.GuardTower, hp: 150 },
+      { kind: BuildingType.GuardTower, hp: 150 },
+      { kind: BuildingType.GuardTower, hp: 150 },
+      { kind: BuildingType.SmallResidence, hp: 100 },
+      { kind: BuildingType.Farm, hp: 100 },
+      { kind: BuildingType.IronOreMine, hp: 150 },
+      { kind: BuildingType.Weaponsmith, hp: 150 },
+      { kind: BuildingType.Stonecutter, hp: 100 },
+      { kind: BuildingType.CoalMine, hp: 150 },
+      { kind: BuildingType.IronSmelter, hp: 150 },
+      { kind: BuildingType.Mill, hp: 100 },
+      { kind: BuildingType.Bakery, hp: 100 },
+    ];
+    expect(pickNextAIBuilding(mid, true, 'easy')).toBeNull();
+    expect(pickNextAIBuilding(mid, true, 'hard')).toBe(BuildingType.GoldMine);
+    expect(pickNextAIBuilding([...mid, { kind: BuildingType.GoldMine, hp: 150 }], true, 'hard')).toBe(
+      BuildingType.GoldSmelter,
+    );
+    expect(
+      pickNextAIBuilding(
+        [
+          ...mid,
+          { kind: BuildingType.GoldMine, hp: 150 },
+          { kind: BuildingType.GoldSmelter, hp: 150 },
+          { kind: BuildingType.SmallResidence, hp: 100 },
+        ],
+        true,
+        'hard',
+      ),
+    ).toBe(BuildingType.Fortress);
+
+    // On a 96x96 map, hard AI chains GuardTowers outward beyond 14 tiles from its Castle toward enemy
+    const map = makeFlatMap(96, 0);
+    const loop = new GameLoop(map);
+    loop.diplomacy.setTeam(1, 1);
+    loop.diplomacy.setTeam(2, 2);
+    const addComplete = (kind: BuildingType, x: number, y: number, ownerId: number) => {
+      const b: BuildingData = {
+        index: loop.economy.nextBuildingIndex++,
+        kind,
+        x,
+        y,
+        hp: 300,
+        maxHp: 300,
+        constructionProgress: 1.0,
+        isActive: true,
+        productionProgress: 0,
+        productionCounter: 0,
+        inputBuffer: new Array(RESOURCE_COUNT).fill(0),
+        outputBuffer: new Array(RESOURCE_COUNT).fill(0),
+        assignedSettlers: [],
+        maxSettlers: 0,
+        destructionTimer: null,
+        destructionProgress: null,
+        ownerId,
+        garrisonUnitIds: [],
+      };
+      loop.economy.buildings.push(b);
+      return b;
+    };
+    addComplete(BuildingType.Castle, 77, 77, 1);
+    const aiCastle = addComplete(BuildingType.Castle, 18, 18, 2);
+    // Pre-seed early economy buildings so AI enters forward tower expansion quickly
+    for (const k of [
+      BuildingType.Woodcutter,
+      BuildingType.Sawmill,
+      BuildingType.SmallResidence,
+      BuildingType.Farm,
+      BuildingType.Weaponsmith,
+      BuildingType.Stonecutter,
+      BuildingType.IronSmelter,
+      BuildingType.Mill,
+      BuildingType.Bakery,
+    ]) {
+      addComplete(k, aiCastle.x - 4, aiCastle.y - 4, 2);
+    }
+    const ai = new EnemyAI(map, loop.economy, loop.unitManager, 'hard', (a, b) => loop.diplomacy.isHostile(a, b), 2, {
+      allowRaids: false,
+      allowInterceptorDispatch: false,
+    });
+    for (let t = 0; t < DIFFICULTY_TUNING.hard.expandInterval * 6; t++) {
+      for (const b of loop.economy.buildings) {
+        if (b.ownerId === 2 && b.kind === BuildingType.GuardTower && (b.garrisonUnitIds?.length ?? 0) === 0) {
+          const g = loop.unitManager.spawnUnit(UnitKind.Swordsman, b.x, b.y);
+          g.ownerId = 2;
+          g.stance = UnitStance.StandGround;
+          loop.economy.garrisonUnit(b.index, g.id);
+          g.garrison(b.index);
+        }
+      }
+      loop.territoryManager.updateTerritory();
+      ai.tick();
+    }
+    const maxTowerDist = Math.max(
+      ...loop.economy.buildings
+        .filter((b) => b.ownerId === 2 && b.kind === BuildingType.GuardTower)
+        .map((b) => Math.hypot(b.x - aiCastle.x, b.y - aiCastle.y)),
+    );
+    expect(maxTowerDist).toBeGreaterThan(14);
+  });
+
+  test('P1.2: balances Toolsmith defaults, applies empty-input fairness, and emits deduplicated no_tool alert', () => {
+    const dist = new EconomyDistribution();
+    expect(dist.getDefaultPriority(ResourceType.IronIngots, BuildingType.Toolsmith)).toBe(4);
+    expect(dist.getDefaultPriority(ResourceType.Coal, BuildingType.Toolsmith)).toBe(4);
+
+    // Empty-input fairness: well-fed GoldMine (Fish=2) drops priority below starving IronOreMine (0 food)
+    const map = makeFlatMap(32, 1);
+    map.setTerrain(10, 10, Terrain.Mountain);
+    map.setTerrain(16, 10, Terrain.Mountain);
+    const economy = new Economy();
+    const goldMine = economy.tryPlaceBuilding(BuildingType.GoldMine, 10, 10, map, 1)!;
+    goldMine.constructionProgress = 1.0;
+    goldMine.isActive = true;
+    goldMine.inputBuffer[ResourceType.Fish] = 2;
+
+    const ironMine = economy.tryPlaceBuilding(BuildingType.IronOreMine, 16, 10, map, 1)!;
+    ironMine.constructionProgress = 1.0;
+    ironMine.isActive = true;
+
+    economy.tick(1.0, new Set(), (r, b) => dist.getPriority(r, b));
+    const demands = economy.logistics.getDemands().filter((d) => d.type === ResourceType.Fish);
+    const goldFish = demands.find((d) => d.buildingIndex === goldMine.index)!;
+    const ironFish = demands.find((d) => d.buildingIndex === ironMine.index)!;
+    // GoldMine: raw 4 -> buffered>=2 => 3; IronOreMine: raw (3-1=2) -> empty => 3 (no starvation!)
+    expect(ironFish.priority).toBeGreaterThanOrEqual(goldFish.priority!);
+
+    // no_tool alert fires deduplicated when Tools === 0 and an active workshop has 0 settlers
+    const loop = new GameLoop(makeFlatMap(32, 1));
+    loop.disableEnemyAI = true;
+    loop.state.isPaused = false;
+    loop.economy.resources[ResourceType.Tools] = 0;
+    const castle = loop.economy.tryPlaceBuilding(BuildingType.Castle, 8, 8, loop.map, 1)!;
+    castle.constructionProgress = 1.0;
+    castle.isActive = true;
+    const winery = loop.economy.tryPlaceBuilding(BuildingType.Winery, 14, 10, loop.map, 1)!;
+    winery.constructionProgress = 1.0;
+    winery.isActive = true;
+    const sawmill = loop.economy.tryPlaceBuilding(BuildingType.Sawmill, 20, 10, loop.map, 1)!;
+    sawmill.constructionProgress = 1.0;
+    sawmill.isActive = true;
+    for (let t = 0; t < 100; t++) {
+      loop.update(GameLoop.BASE_TICK_INTERVAL);
+    }
+    const noToolAlerts = loop.alertInbox.getAlerts().filter((a) => a.code === 'no_tool');
+    expect(noToolAlerts).toHaveLength(1);
+  });
+
+  test('P2.2: Scout pauses longer and explores anchor-proximal tiles before distant rim tiles', () => {
+    expect(SCOUT_LOOKOUT_TICKS).toBe(8);
+    const map = new GameMap(48, 48);
+    for (let y = 0; y < 48; y++) {
+      for (let x = 0; x < 48; x++) {
+        const t = map.get(x, y)!;
+        t.terrain = Terrain.Grass;
+        t.elevation = 0;
+        map.explored[y][x] = true;
+      }
+    }
+    // Near anchor (20,20): (22,20) is dist 2 from anchor, dist 8 from unit (30,20)
+    // Near unit rim: (29,20) is dist 9 from anchor, dist 1 from unit (30,20)
+    map.explored[20][22] = false;
+    map.explored[20][29] = false;
+    const target = findNextScoutTarget(map, 30, 20, 20, 20);
+    expect(target).toEqual({ x: 22, y: 20 });
   });
 });

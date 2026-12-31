@@ -19,6 +19,7 @@ export type AlertMessageCode =
   | 'building_under_attack'
   | 'building_destroyed'
   | 'output_full'
+  | 'no_tool'
   | 'vein_discovered'
   | 'tower_captured'
   | 'tower_lost';

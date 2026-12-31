@@ -25,6 +25,7 @@ import {
 import { executeAllyResourceGift } from './CouchCoopActions';
 import type { SeatPlayerId } from './CouchMatchSetup';
 import type { DecorationTier } from './Decorations';
+import type { BuildingData } from './Economy';
 import type { GameLoop } from './GameLoop';
 import { orderCastleRecruit } from './BarracksRecruitment';
 import {
@@ -38,10 +39,12 @@ import { Pathfinder } from './Pathfinder';
 import { promoteCastleSoldier } from './SoldierRanks';
 import {
   MIN_MILITARY_GARRISON,
+  TOWER_ASSAULT_RANGE,
   type MilitaryDoctrineConfig,
   type TowerFillPreset,
   applyAllTowersFillPreset,
   callCastleSoldierToTower,
+  isMilitaryGarrisonBuilding,
   launchTowerAssault,
   recallWoundedSoldiersToCastle,
   sendTowerSoldierToCastle,
@@ -72,25 +75,47 @@ const FORMATION_OFFSETS: ReadonlyArray<readonly [number, number]> = [
   [-1, -1],
 ];
 
-function executeRecruitCommand(
+function resolveOwnerCastle(
   loop: GameLoop,
   ownerId: SeatPlayerId,
-  role: string,
-  buildingIndex: number,
-): CommandOutcome {
-  const isMilitary = role === 'swordsman' || role === 'archer' || role === 'bowman';
-
-  if (isMilitary) {
-    const target = loop.economy.getBuilding(buildingIndex);
-    const validCastle =
+  rawIndex: unknown,
+): BuildingData | null {
+  if (rawIndex !== undefined && rawIndex !== null && Number.isFinite(Number(rawIndex))) {
+    const target = loop.economy.getBuilding(Number(rawIndex));
+    if (
       target &&
       target.ownerId === ownerId &&
       target.kind === BuildingType.Castle &&
       target.constructionProgress >= 1.0 &&
       target.hp > 0 &&
       target.destructionTimer === null
-        ? target
-        : null;
+    ) {
+      return target;
+    }
+    return null;
+  }
+  return (
+    loop.economy.buildings.find(
+      (b) =>
+        b.ownerId === ownerId &&
+        b.kind === BuildingType.Castle &&
+        b.constructionProgress >= 1.0 &&
+        b.hp > 0 &&
+        b.destructionTimer === null,
+    ) ?? null
+  );
+}
+
+function executeRecruitCommand(
+  loop: GameLoop,
+  ownerId: SeatPlayerId,
+  role: string,
+  buildingIndex?: number,
+): CommandOutcome {
+  const isMilitary = role === 'swordsman' || role === 'archer' || role === 'bowman';
+
+  if (isMilitary) {
+    const validCastle = resolveOwnerCastle(loop, ownerId, buildingIndex);
     if (!validCastle) {
       return {
         ok: false,
@@ -131,7 +156,8 @@ function executeRecruitCommand(
     };
   }
   const kind = role === 'scout' ? UnitKind.Scout : UnitKind.Geologist;
-  const res = recruitHQSpecialist(loop, ownerId, kind, buildingIndex);
+  const castleIdx = buildingIndex !== undefined && Number.isFinite(buildingIndex) ? buildingIndex : undefined;
+  const res = recruitHQSpecialist(loop, ownerId, kind, castleIdx);
   if (!res.ok) {
     return {
       ok: false,
@@ -345,7 +371,10 @@ export function executeGameCommand(
 
     case 'recruit_unit': {
       const role = String(p.role);
-      const buildingIndex = Number(p.buildingIndex);
+      const buildingIndex =
+        p.buildingIndex !== undefined && p.buildingIndex !== null && Number.isFinite(Number(p.buildingIndex))
+          ? Number(p.buildingIndex)
+          : undefined;
       return executeRecruitCommand(loop, ownerId, role, buildingIndex);
     }
 
@@ -716,14 +745,21 @@ export function executeGameCommand(
     }
 
     case 'promote_castle_soldier': {
-      const castleIdx = Number(p.buildingIndex);
+      const castle = resolveOwnerCastle(loop, ownerId, p.buildingIndex);
+      if (!castle) {
+        return {
+          ok: false,
+          resultCode: 'rejected:invalid_castle',
+          reason: 'Promotions require a completed starting Castle',
+        };
+      }
       const kind = p.kind === 'bowman' || p.kind === 'archer' ? UnitKind.Bowman : UnitKind.Swordsman;
       const fromRank = Number(p.fromRank);
       const nation = loop.seatNations[ownerId] ?? 'romans';
       const res = promoteCastleSoldier(
         loop.economy,
         loop.unitManager,
-        castleIdx,
+        castle.index,
         ownerId,
         kind,
         fromRank,
@@ -733,13 +769,13 @@ export function executeGameCommand(
         return {
           ok: true,
           resultCode: `ok:rank${res.newRank}`,
-          data: { buildingIndex: castleIdx, newRank: res.newRank, newLevel: res.newRank + 1 },
+          data: { buildingIndex: castle.index, newRank: res.newRank, newLevel: res.newRank + 1 },
         };
       }
       return {
         ok: false,
         resultCode: 'rejected:promote_failed',
-        reason: 'promote_failed',
+        reason: res.reason ?? 'promote_failed',
       };
     }
 
@@ -766,10 +802,38 @@ export function executeGameCommand(
           },
         };
       }
+      const target = loop.economy.getBuilding(targetIdx);
+      if (
+        !target ||
+        target.hp <= 0 ||
+        target.destructionTimer !== null ||
+        !loop.diplomacy.isHostile(ownerId, target.ownerId)
+      ) {
+        return {
+          ok: false,
+          resultCode: 'rejected:invalid_target',
+          reason: 'Target is not a valid hostile building',
+        };
+      }
+      const hasAnyInRange = loop.economy.buildings.some(
+        (b) =>
+          b.ownerId === ownerId &&
+          b.hp > 0 &&
+          b.constructionProgress >= 1.0 &&
+          isMilitaryGarrisonBuilding(b.kind) &&
+          Math.hypot(b.x - target.x, b.y - target.y) <= TOWER_ASSAULT_RANGE,
+      );
+      if (!hasAnyInRange) {
+        return {
+          ok: false,
+          resultCode: 'rejected:out_of_range',
+          reason: `No friendly military building within ${TOWER_ASSAULT_RANGE} tiles of target`,
+        };
+      }
       return {
         ok: false,
         resultCode: 'rejected:no_attackers',
-        reason: 'no_attackers',
+        reason: 'No spare Swordsmen available in range (at least 1 defender must remain per tower)',
       };
     }
 

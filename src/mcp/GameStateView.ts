@@ -537,6 +537,9 @@ export function listBuildingsView(
         ? { workCenter: { x: b.workCenterX, y: b.workCenterY } }
         : {}),
       ...(isFriendly && b.noWorkSite ? { noWorkSite: true } : {}),
+      ...(isFriendly && b.constructionProgress < 1.0
+        ? { constructionPhase: loop.constructionManager.getConstructionPhase(b.index) }
+        : {}),
       ...(hasOutputs ? { outputPileCount, outputLimit: Economy.BUILDING_OUTPUT_LIMIT } : {}),
       ...(isStorage ? { storageCapacity: loop.economy.getStorageBuildingCapacity(b.kind) } : {}),
       ...(isFriendly && Object.keys(inputs).length > 0 ? { inputs } : {}),
@@ -775,17 +778,51 @@ export function findBuildSpots(
         score = d < Infinity ? 100 - d * 8 : 20;
         note = d < Infinity ? `forest ${d.toFixed(1)} tiles away` : 'no nearby forest';
       } else if (kind === BuildingType.Stonecutter) {
-        const d = minDistToTerrain(
+        const dBoulder = minDistToTerrain(
           loop,
           x,
           y,
           8,
-          (t, tx, ty) =>
-            t === Terrain.Mountain ||
-            loop.map.worldResources.getStoneAt(loop.map, tx, ty) !== null,
+          (_t, tx, ty) => loop.map.worldResources.getStoneAt(loop.map, tx, ty) !== null,
         );
-        score = d < Infinity ? 100 - d * 8 : 20;
-        note = d < Infinity ? `stone/rock ${d.toFixed(1)} tiles away` : 'no nearby stone';
+        if (dBoulder < Infinity) {
+          score = 110 - dBoulder * 8;
+          note = `stone boulder ${dBoulder.toFixed(1)} tiles away`;
+        } else {
+          const dMtn = minDistToTerrain(loop, x, y, 8, (t) => t === Terrain.Mountain);
+          score = dMtn < Infinity ? 75 - dMtn * 8 : 20;
+          note = dMtn < Infinity ? `mountain rock ${dMtn.toFixed(1)} tiles away` : 'no nearby stone';
+        }
+      } else if (
+        kind === BuildingType.Farm ||
+        kind === BuildingType.TrojanFarm ||
+        kind === BuildingType.Vineyard ||
+        kind === BuildingType.SheepRanch ||
+        kind === BuildingType.PigRanch ||
+        kind === BuildingType.GoatRanch ||
+        kind === BuildingType.GooseRanch ||
+        kind === BuildingType.AgaveFarm ||
+        kind === BuildingType.Apiary ||
+        kind === BuildingType.MushroomFarm
+      ) {
+        let openMeadow = 0;
+        for (let dy = -4; dy <= 4; dy++) {
+          for (let dx = -4; dx <= 4; dx++) {
+            if (dx * dx + dy * dy > 16) continue;
+            if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) continue;
+            const nx = x + dx;
+            const ny = y + dy;
+            const nt = loop.map.get(nx, ny);
+            if (!nt || nt.terrain !== Terrain.Grass || nt.territory !== playerId) continue;
+            if (loop.map.isBlockedByBuilding(nx, ny) || loop.map.isNearBuildingEaves(nx, ny)) continue;
+            if (loop.map.worldResources.getTreeAt(loop.map, nx, ny) !== null) continue;
+            if (loop.map.worldResources.getStoneAt(loop.map, nx, ny) !== null) continue;
+            openMeadow++;
+          }
+        }
+        const castlePenalty = castle ? Math.abs(Math.hypot(castle.x - x, castle.y - y) - 9) * 1.2 : 0;
+        score = 50 + openMeadow * 1.6 - castlePenalty;
+        note = `${openMeadow} open meadow tiles nearby`;
       } else if (isMine) {
         const targetRes =
           kind === BuildingType.CoalMine
@@ -955,7 +992,10 @@ export function buildMapOverview(
         continue;
       }
       const tile = loop.map.get(x, y);
-      if (!tile || (!loop.state.showFullMap && tile.visibility <= 0.05)) {
+      const explored = Boolean(
+        tile && (loop.state.showFullMap || loop.map.isExplored(x, y) || tile.visibility > 0.05),
+      );
+      if (!tile || !explored) {
         row += '?';
         continue;
       }

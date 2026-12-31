@@ -552,6 +552,11 @@ export function tGameAlert(
         }),
         detail: tLocale(locale, 'alert.outputFull.detail'),
       };
+    case 'no_tool':
+      return {
+        title: tLocale(locale, 'alert.noTool.title', { building }),
+        detail: tLocale(locale, 'alert.noTool.detail'),
+      };
     case 'vein_discovered':
       return {
         title: tLocale(locale, 'alert.veinDiscovered.title', { resource }),

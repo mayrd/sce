@@ -1,3 +1,6 @@
+import { BuildingType, ResourceType } from '../../economy/types';
+import type { GameLoop } from '../../game/GameLoop';
+import { Terrain } from '../../game/types';
 import { startMcpHttpServer, type RunningMcpHttpServer } from '../HttpServer';
 import { MCP_PROTOCOL_VERSION, SceMcpServer } from '../McpProtocol';
 
@@ -619,6 +622,169 @@ describe('SCE MCP Protocol & Solo Gameplay Loop', () => {
       (await server.handleSingle({
         jsonrpc: '2.0',
         id: 33,
+        method: 'tools/call',
+        params: { name: 'end_match', arguments: { gameId } },
+      }))!,
+    );
+  });
+
+  test('P2.1/P2.3/P3.1/P3.2: keeps explored terrain, marks StorageYard requiresSettler=false, improves spot scoring, and supports optional buildingIndex + constructionPhase', async () => {
+    const created = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 40,
+        method: 'tools/call',
+        params: { name: 'new_match', arguments: { nation: 'romans', mapSize: 72, seed: 42 } },
+      }))!,
+    );
+    const gameId = String(created.gameId);
+    const internal = server as unknown as {
+      manager: { getSession: (id: string) => { loop: GameLoop } };
+    };
+    const loop = internal.manager.getSession(gameId).loop;
+    const ownCastle = loop.economy.buildings.find((b) => b.ownerId === 1 && b.kind === BuildingType.Castle)!;
+    const enemyCastle = loop.economy.buildings.find((b) => b.ownerId !== 1 && b.kind === BuildingType.Castle)!;
+
+    // P2.1: Explored tile stays rendered (not '?') even when live visibility drops to 0, while enemy Castle stays hidden
+    loop.map.explored[enemyCastle.y][enemyCastle.x] = true;
+    loop.map.get(enemyCastle.x, enemyCastle.y)!.visibility = 0;
+    const exploredSlice = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 41,
+        method: 'tools/call',
+        params: { name: 'get_map_overview', arguments: { gameId, centerX: enemyCastle.x, centerY: enemyCastle.y, radius: 4 } },
+      }))!,
+    );
+    expect(String(exploredSlice.grid)).not.toContain('K');
+    const centerRow = String(exploredSlice.grid).split('\n')[4];
+    expect(centerRow[4]).not.toBe('?');
+
+    // P2.3: StorageYard requiresSettler is false in production guide
+    const settlementGuide = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 42,
+        method: 'tools/call',
+        params: { name: 'get_production_guide', arguments: { category: 'settlement', nation: 'romans' } },
+      }))!,
+    );
+    const yardInfo = (settlementGuide.buildings as Array<{ name: string; requiresSettler: boolean }>).find(
+      (b) => b.name === 'Storage Yard',
+    );
+    expect(yardInfo?.requiresSettler).toBe(false);
+
+    // P3.1: Stonecutter prefers actual surface boulders over plain mountain slope
+    const boulderX = ownCastle.x + 6;
+    const boulderY = ownCastle.y;
+    loop.map.setTerrain(boulderX, boulderY, Terrain.Grass);
+    loop.map.worldResources.placeStoneDeposit(boulderX, boulderY, 6, 'rock_0');
+    const stoneSpots = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 43,
+        method: 'tools/call',
+        params: { name: 'find_build_spots', arguments: { gameId, kind: 'Stonecutter', limit: 3 } },
+      }))!,
+    );
+    const topStone = (stoneSpots.spots as Array<{ note: string }>)[0];
+    expect(topStone.note).toContain('stone boulder');
+
+    // P3.1: Farm/Vineyard/SheepRanch score by open meadow tiles
+    for (const kind of ['Farm', 'Vineyard', 'SheepRanch']) {
+      const res = parseToolJson(
+        (await server.handleSingle({
+          jsonrpc: '2.0',
+          id: 44,
+          method: 'tools/call',
+          params: { name: 'find_build_spots', arguments: { gameId, kind, limit: 1 } },
+        }))!,
+      );
+      expect((res.spots as Array<{ note: string }>)[0].note).toContain('open meadow');
+    }
+
+    // P3.2: recruit_unit & promote_castle_soldier default to own Castle without buildingIndex
+    ownCastle.inputBuffer[ResourceType.Weapons] = 2;
+    ownCastle.inputBuffer[ResourceType.Gold] = 2;
+    loop.economy.resources[ResourceType.Weapons] = 2;
+    loop.economy.resources[ResourceType.Gold] = 2;
+    const rec = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 45,
+        method: 'tools/call',
+        params: { name: 'recruit_unit', arguments: { gameId, role: 'swordsman' } },
+      }))!,
+    );
+    expect(rec.ok).toBe(true);
+    const promo = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 46,
+        method: 'tools/call',
+        params: { name: 'promote_castle_soldier', arguments: { gameId, kind: 'swordsman', fromRank: 0 } },
+      }))!,
+    );
+    expect(promo.ok).toBe(true);
+    expect(promo.resultCode).toBe('ok:rank1');
+
+    // P3.2: promote failure returns detailed reason; launch_tower_assault distinguishes out_of_range
+    const promoFail = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 47,
+        method: 'tools/call',
+        params: { name: 'promote_castle_soldier', arguments: { gameId, kind: 'swordsman', fromRank: 3 } },
+      }))!,
+    );
+    expect(promoFail.ok).toBe(false);
+    expect(String(promoFail.reason)).not.toBe('promote_failed');
+
+    const assaultOutOfRange = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 48,
+        method: 'tools/call',
+        params: { name: 'launch_tower_assault', arguments: { gameId, buildingIndex: enemyCastle.index, count: 2 } },
+      }))!,
+    );
+    expect(assaultOutOfRange.resultCode).toBe('rejected:out_of_range');
+
+    // P3.2: list_buildings exposes constructionPhase for incomplete friendly sites
+    const spots = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 49,
+        method: 'tools/call',
+        params: { name: 'find_build_spots', arguments: { gameId, kind: 'SmallResidence', limit: 1 } },
+      }))!,
+    );
+    const siteSpot = (spots.spots as Array<{ x: number; y: number }>)[0];
+    const placed = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 50,
+        method: 'tools/call',
+        params: { name: 'place_building', arguments: { gameId, kind: 'SmallResidence', x: siteSpot.x, y: siteSpot.y } },
+      }))!,
+    );
+    const listed = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 51,
+        method: 'tools/call',
+        params: { name: 'list_buildings', arguments: { gameId, owner: 'self', kind: 'SmallResidence' } },
+      }))!,
+    );
+    const siteEntry = (listed.buildings as Array<{ index: number; constructionPhase?: string }>).find(
+      (b) => b.index === (placed.data as { buildingIndex: number }).buildingIndex,
+    );
+    expect(['digging', 'materials']).toContain(siteEntry?.constructionPhase);
+
+    parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 52,
         method: 'tools/call',
         params: { name: 'end_match', arguments: { gameId } },
       }))!,

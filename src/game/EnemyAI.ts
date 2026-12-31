@@ -58,19 +58,19 @@ export const DIFFICULTY_TUNING: Record<DifficultyLevel, DifficultyTuning> = {
     firstRaidTick: 2100, // 14 min @ 1× (3.5 min @ 4×)
     raidInterval: 1200,
     raidMinSquad: 6,
-    maxGarrison: 10,
-    maxBuildings: 12,
+    maxGarrison: 12,
+    maxBuildings: 14,
     towerDamage: 12,
   },
   hard: {
     reinforceInterval: 340,
     barracksReinforceInterval: 240,
-    expandInterval: 140,
+    expandInterval: 130,
     firstRaidTick: 1350, // 9 min @ 1× (2.25 min @ 4×)
     raidInterval: 900,
     raidMinSquad: 5,
-    maxGarrison: 16,
-    maxBuildings: 15,
+    maxGarrison: 18,
+    maxBuildings: 20,
     towerDamage: 16,
   },
 };
@@ -217,7 +217,7 @@ export class EnemyAI {
       const castle = enemyBuildings.find((b) => b.kind === BuildingType.Castle);
       if (castle) {
         const hasMountain = this.hasMountainNearby(castle.x, castle.y, 12);
-        const nextKind = pickNextAIBuilding(enemyBuildings, hasMountain);
+        const nextKind = pickNextAIBuilding(enemyBuildings, hasMountain, this.difficulty);
         if (nextKind !== null) {
           this.expandSettlement(castle, nextKind);
         }
@@ -226,6 +226,7 @@ export class EnemyAI {
 
     // 4. Reinforce soldiers directly inside the AI Castle HQ (never loose on the meadow)
     const hasWeaponsmith = enemyBuildings.some((b) => b.kind === BuildingType.Weaponsmith);
+    const hasGoldSmelter = enemyBuildings.some((b) => b.kind === BuildingType.GoldSmelter);
     const reinforceEvery = hasWeaponsmith ? tuning.barracksReinforceInterval : tuning.reinforceInterval;
     if (this.tickCount % reinforceEvery === 0 && enemyFighters.length < maxGarrison) {
       const castle = enemyBuildings.find((b) => b.kind === BuildingType.Castle);
@@ -240,6 +241,10 @@ export class EnemyAI {
         const u = this.unitManager.spawnUnit(kind, castle.x, castle.y);
         u.ownerId = this.ownerId;
         u.stance = UnitStance.StandGround;
+        if (this.difficulty === 'hard' && hasGoldSmelter && this.recruitToggle % 2 === 0) {
+          u.rank = 1;
+          u.hp = u.getMaxHp();
+        }
         if (this.economy.garrisonUnit(castle.index, u.id)) {
           u.garrison(castle.index);
         }
@@ -312,22 +317,63 @@ export class EnemyAI {
   }
 
   private expandSettlement(castle: { x: number; y: number }, kind: BuildingType): void {
-    const hostileCastle = this.economy.buildings.find(
+    const hostileBuildings = this.economy.buildings.filter(
       (b) => b.ownerId !== this.ownerId && b.hp > 0 && this.isHostile(this.ownerId, b.ownerId),
     );
-    const spot = findBestPlacement(
-      this.map,
-      this.economy.buildings,
-      kind,
-      castle,
-      14,
-      this.ownerId,
-      hostileCastle ? { x: hostileCastle.x, y: hostileCastle.y } : null,
-    );
+    const hostileCastles = hostileBuildings.filter((b) => b.kind === BuildingType.Castle);
+    const anchorPool = hostileCastles.length > 0 ? hostileCastles : hostileBuildings;
+    let hostileAnchor: { x: number; y: number } | null = null;
+    let bestHostileDist = Infinity;
+    for (const h of anchorPool) {
+      const d = Math.hypot(h.x - castle.x, h.y - castle.y);
+      if (d < bestHostileDist) {
+        bestHostileDist = d;
+        hostileAnchor = { x: h.x, y: h.y };
+      }
+    }
+
+    const isTower = kind === BuildingType.GuardTower || kind === BuildingType.Fortress;
+    let spot: { x: number; y: number; score: number } | null = null;
+    if (isTower && this.difficulty !== 'easy' && hostileAnchor) {
+      const ownMilitary = this.economy.buildings.filter(
+        (b) =>
+          b.ownerId === this.ownerId &&
+          b.hp > 0 &&
+          b.constructionProgress >= 1.0 &&
+          isMilitaryGarrisonBuilding(b.kind),
+      );
+      ownMilitary.sort(
+        (a, b) =>
+          Math.hypot(a.x - hostileAnchor!.x, a.y - hostileAnchor!.y) -
+          Math.hypot(b.x - hostileAnchor!.x, b.y - hostileAnchor!.y),
+      );
+      const forwardHub = ownMilitary[0];
+      if (forwardHub) {
+        spot = findBestPlacement(
+          this.map,
+          this.economy.buildings,
+          kind,
+          forwardHub,
+          10,
+          this.ownerId,
+          hostileAnchor,
+        );
+      }
+    }
+    if (!spot) {
+      spot = findBestPlacement(
+        this.map,
+        this.economy.buildings,
+        kind,
+        castle,
+        14,
+        this.ownerId,
+        hostileAnchor,
+      );
+    }
     if (!spot) return;
 
     const hp = maxHp(kind);
-    const isTower = kind === BuildingType.GuardTower || kind === BuildingType.Fortress;
     const targetSw = this.difficulty === 'hard' ? 3 : this.difficulty === 'normal' ? 2 : 1;
     const targetBw = this.difficulty === 'hard' ? 2 : 1;
     this.economy.buildings.push({

@@ -200,6 +200,19 @@ describe('Game notifications and error toast localization', () => {
       read: false,
     },
     {
+      id: 11,
+      category: 'economy',
+      code: 'no_tool',
+      params: { buildingKind: BuildingType.Winery },
+      title: 'Winery needs a Tool',
+      detail: 'Fallback detail',
+      x: 14,
+      y: 35,
+      tick: 75,
+      dedupeKey: 'no_tool_global',
+      read: false,
+    },
+    {
       id: 7,
       category: 'geologist',
       code: 'vein_discovered',
@@ -240,7 +253,7 @@ describe('Game notifications and error toast localization', () => {
     },
   ];
 
-  test('all 10 AlertMessageCode types translate across EN, DE, FR, ES with no uninterpolated tokens', () => {
+  test('all 11 AlertMessageCode types translate across EN, DE, FR, ES with no uninterpolated tokens', () => {
     const expectedCodes: AlertMessageCode[] = [
       'mine_depleted',
       'enemy_raid',
@@ -249,6 +262,7 @@ describe('Game notifications and error toast localization', () => {
       'building_under_attack',
       'building_destroyed',
       'output_full',
+      'no_tool',
       'vein_discovered',
       'tower_captured',
       'tower_lost',

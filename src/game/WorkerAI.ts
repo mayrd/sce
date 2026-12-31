@@ -334,9 +334,11 @@ export class WorkerAI {
       const pool = idleCarriers.filter(
         (c) => c.ownerId === ownerId && !(hasOpenSites && ownerHasAnySettler && c.kind === UnitKind.Worker),
       );
-      let safety = pool.length * 2;
+      const unreachableBuildings = new Set<number>();
+      let safety = pool.length * 2 + 8;
       while (pool.length > 0 && safety-- > 0) {
         const match = this.economy.logistics.matchDemand((d) => {
+          if (unreachableBuildings.has(d.buildingIndex)) return false;
           const b = this.economy.getBuilding(d.buildingIndex);
           if (!b || b.ownerId !== ownerId) return false;
           if (!this.economy.isBuildingConnectedToCastle(b)) return false;
@@ -355,6 +357,11 @@ export class WorkerAI {
         if (!match) break;
 
         const { demand, item } = match;
+        const targetB = this.economy.getBuilding(demand.buildingIndex);
+        if (!targetB) {
+          unreachableBuildings.add(demand.buildingIndex);
+          continue;
+        }
 
         // Strictly prefer dedicated Settler carriers over Worker builders; pick closest in preferred tier
         const hasIdleSettlerInPool = pool.some((c) => c.kind === UnitKind.Settler);
@@ -397,6 +404,26 @@ export class WorkerAI {
           // Item is unreachable from this carrier — skip without locking the item or carrier
           pool.splice(bestIdx, 1);
           continue;
+        }
+
+        // Verify the building's front flag tile is reachable from the crate so carriers never loop pick-up/drop
+        const flagTile = resolveBuildingFlagTile(this.map, targetB);
+        const targetAllowMountain =
+          allowMountain ||
+          isMineBuilding(targetB.kind) ||
+          Pathfinder.isMountainTile(this.map, targetB.x, targetB.y);
+        if (Math.hypot(ix - flagTile.x, iy - flagTile.y) > 1.05) {
+          const deliveryPath = Pathfinder.findPath(
+            this.map,
+            { x: ix, y: iy },
+            flagTile,
+            targetAllowMountain,
+            ownerId > 0 ? ownerId : undefined,
+          );
+          if (!deliveryPath) {
+            unreachableBuildings.add(demand.buildingIndex);
+            continue;
+          }
         }
 
         // Reserve item and dispatch nearest carrier
