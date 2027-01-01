@@ -990,6 +990,14 @@ export class Economy {
       const cap = this.getStorageBuildingCapacity(building.kind);
       return Math.max(0, cap - (building.inputBuffer[resource as number] ?? 0));
     }
+    if (isFoodMine(building.kind)) {
+      if (!MINE_FOODS.includes(resource)) return 0;
+      const totalFood = MINE_FOODS.reduce(
+        (sum, f) => sum + (building.inputBuffer[f as number] ?? 0),
+        0,
+      );
+      return Math.max(0, Economy.BUILDING_INPUT_LIMIT - totalFood);
+    }
     const cap = this.getBuildingInputCap(building, resource);
     return Math.max(0, cap - (building.inputBuffer[resource as number] ?? 0));
   }

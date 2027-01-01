@@ -1,6 +1,7 @@
 import { BuildingType, ResourceType } from '../../economy/types';
+import { C1_WAYSTONE_X, C1_WAYSTONE_Y } from '../../game/CampaignMissions';
 import type { GameLoop } from '../../game/GameLoop';
-import { Terrain } from '../../game/types';
+import { Terrain, UnitKind } from '../../game/types';
 import { startMcpHttpServer, type RunningMcpHttpServer } from '../HttpServer';
 import { MCP_PROTOCOL_VERSION, SceMcpServer } from '../McpProtocol';
 
@@ -787,6 +788,206 @@ describe('SCE MCP Protocol & Solo Gameplay Loop', () => {
         id: 52,
         method: 'tools/call',
         params: { name: 'end_match', arguments: { gameId } },
+      }))!,
+    );
+  });
+
+  test('campaign & hardening: enriched summary, param validation, DecorSmall/gate spots, gate overview & >16 veins, stopOnStageAdvance, and Castle no_garrison suppression', async () => {
+    const createdC1 = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 60,
+        method: 'tools/call',
+        params: { name: 'new_match', arguments: { campaignMissionId: 'c1_beginning' } },
+      }))!,
+    );
+    const c1Id = String(createdC1.gameId);
+    const internal = server as unknown as {
+      manager: { getSession: (id: string) => { loop: GameLoop } };
+    };
+    const loop1 = internal.manager.getSession(c1Id).loop;
+    const castle1 = loop1.economy.buildings.find((b) => b.ownerId === 1 && b.kind === BuildingType.Castle)!;
+
+    // 1. Enriched campaign summary with mode: 'campaign'
+    const summary1 = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 61,
+        method: 'tools/call',
+        params: { name: 'get_game_summary', arguments: { gameId: c1Id } },
+      }))!,
+    );
+    expect(summary1.mode).toBe('campaign');
+    const camp1 = summary1.campaign as Record<string, unknown>;
+    expect(camp1.missionId).toBe('c1_beginning');
+    expect(camp1.missionOrder).toBe(1);
+    expect(camp1.stageCount).toBe(7);
+    expect(camp1.speakerId).toBe('octavius');
+    expect(typeof camp1.storyKey).toBe('string');
+    expect(typeof camp1.directionKey).toBe('string');
+    expect(typeof camp1.hintKey).toBe('string');
+    expect(typeof camp1.gateDistanceTiles).toBe('number');
+    expect(Array.isArray(camp1.objectives)).toBe(true);
+    expect(Array.isArray(camp1.unlockedBuildings)).toBe(true);
+    expect(Array.isArray(camp1.triggeredEventIds)).toBe(true);
+
+    // 2. promote_castle_soldier: missing fromRank defaults to 0 (no crash); out-of-range returns rejected:invalid_rank
+    const promoDefault = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 62,
+        method: 'tools/call',
+        params: { name: 'promote_castle_soldier', arguments: { gameId: c1Id, kind: 'swordsman' } },
+      }))!,
+    );
+    expect(promoDefault.ok).toBe(true);
+    expect(promoDefault.resultCode).toBe('ok:rank1');
+
+    const promoBadRank = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 63,
+        method: 'tools/call',
+        params: { name: 'promote_castle_soldier', arguments: { gameId: c1Id, kind: 'swordsman', fromRank: 99 } },
+      }))!,
+    );
+    expect(promoBadRank.ok).toBe(false);
+    expect(promoBadRank.resultCode).toBe('rejected:invalid_rank');
+
+    // 3. set_tower_garrison_target: missing numeric params returns rejected:invalid_params
+    const badTowerTarget = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 64,
+        method: 'tools/call',
+        params: { name: 'set_tower_garrison_target', arguments: { gameId: c1Id, buildingIndex: castle1.index } },
+      }))!,
+    );
+    expect(badTowerTarget.ok).toBe(false);
+    expect(badTowerTarget.resultCode).toBe('rejected:invalid_params');
+
+    // 4. get_map_overview shows 'G', legend entry, landmarks.portalGate, and >16 discovered veins (capped at 48)
+    const gate1 = loop1.portalGate!;
+    loop1.map.computeVisibility([{ x: gate1.x, y: gate1.y, radius: 4 }]);
+    for (let i = 0; i < 20; i++) {
+      const vx = 30 + (i % 5);
+      const vy = 26 + Math.floor(i / 5);
+      loop1.geologist.ensureVein(vx, vy, ResourceType.Coal, 2).discovered = true;
+    }
+    const overview1 = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 65,
+        method: 'tools/call',
+        params: { name: 'get_map_overview', arguments: { gameId: c1Id, centerX: gate1.x, centerY: gate1.y, radius: 4 } },
+      }))!,
+    );
+    expect(String(overview1.legend)).toContain('G=Ancient Gate');
+    expect(String(overview1.grid)).toContain('G');
+    const lm1 = overview1.landmarks as { portalGate?: { x: number; y: number }; discoveredVeins: unknown[] };
+    expect(lm1.portalGate).toEqual({ x: gate1.x, y: gate1.y, ownerId: 0, captured: false });
+    expect(lm1.discoveredVeins.length).toBeGreaterThan(16);
+    expect(lm1.discoveredVeins.length).toBeLessThanOrEqual(48);
+
+    // 5. advance_ticks stops early on campaign_story_event when waystone is explored
+    loop1.map.computeVisibility([{ x: C1_WAYSTONE_X, y: C1_WAYSTONE_Y, radius: 3 }]);
+    const adv = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 66,
+        method: 'tools/call',
+        params: { name: 'advance_ticks', arguments: { gameId: c1Id, ticks: 20, stopOnStageAdvance: true } },
+      }))!,
+    );
+    expect(adv.stoppedEarlyReason).toBe('campaign_story_event');
+    expect(Number(adv.ticksAdvanced)).toBeLessThan(20);
+
+    // 6. Castle no_garrison is suppressed in summary.buildings.stalled when soldiers exist elsewhere
+    for (const id of [...(castle1.garrisonUnitIds ?? [])]) {
+      loop1.economy.ungarrisonUnit(castle1.index, id);
+      loop1.unitManager.ungarrisonUnit(id);
+    }
+    const towerIdx = loop1.economy.nextBuildingIndex++;
+    loop1.economy.buildings.push({
+      index: towerIdx,
+      kind: BuildingType.GuardTower,
+      x: castle1.x + 5,
+      y: castle1.y,
+      hp: 400,
+      maxHp: 400,
+      constructionProgress: 1.0,
+      isActive: true,
+      productionProgress: 0,
+      productionCounter: 0,
+      inputBuffer: new Array(29).fill(0),
+      outputBuffer: new Array(29).fill(0),
+      assignedSettlers: [],
+      maxSettlers: 0,
+      destructionTimer: null,
+      destructionProgress: null,
+      ownerId: 1,
+      garrisonUnitIds: [],
+    });
+    const guard = loop1.unitManager.spawnUnit(UnitKind.Swordsman, castle1.x + 5, castle1.y);
+    guard.ownerId = 1;
+    loop1.economy.garrisonUnit(towerIdx, guard.id);
+    guard.garrison(towerIdx);
+    const summaryNoCastleGarr = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 67,
+        method: 'tools/call',
+        params: { name: 'get_game_summary', arguments: { gameId: c1Id } },
+      }))!,
+    );
+    const stalled = ((summaryNoCastleGarr.buildings as { stalled: Array<{ kind: string; status: string }> }).stalled);
+    expect(stalled.some((b) => b.kind === 'Castle' && b.status === 'no_garrison')).toBe(false);
+
+    // 7. find_build_spots in c2_neighbor_gate works for DecorSmall and scores GuardTower toward Ancient Gate
+    const createdC2 = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 68,
+        method: 'tools/call',
+        params: { name: 'new_match', arguments: { campaignMissionId: 'c2_neighbor_gate' } },
+      }))!,
+    );
+    const c2Id = String(createdC2.gameId);
+    const decorSpots = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 69,
+        method: 'tools/call',
+        params: { name: 'find_build_spots', arguments: { gameId: c2Id, kind: 'DecorSmall', limit: 3 } },
+      }))!,
+    );
+    expect((decorSpots.spots as unknown[]).length).toBeGreaterThan(0);
+
+    const towerSpots = parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 70,
+        method: 'tools/call',
+        params: { name: 'find_build_spots', arguments: { gameId: c2Id, kind: 'GuardTower', limit: 3 } },
+      }))!,
+    );
+    expect((towerSpots.spots as Array<{ note: string }>).length).toBeGreaterThan(0);
+    expect((towerSpots.spots as Array<{ note: string }>)[0].note).toContain('Ancient Gate');
+
+    parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 71,
+        method: 'tools/call',
+        params: { name: 'end_match', arguments: { gameId: c1Id } },
+      }))!,
+    );
+    parseToolJson(
+      (await server.handleSingle({
+        jsonrpc: '2.0',
+        id: 72,
+        method: 'tools/call',
+        params: { name: 'end_match', arguments: { gameId: c2Id } },
       }))!,
     );
   });

@@ -64,8 +64,14 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
     return '';
   };
 
+  const recommendedSet = state.campaign
+    ? new Set(state.campaign.recommendedBuildings)
+    : null;
+  const recommendDecor = Boolean(state.campaign?.recommendedDecor);
+
   const renderBuildingCard = (opt: (typeof list)[number]) => {
     const locked = isBuildingLocked(opt.kind);
+    const recommended = !locked && Boolean(recommendedSet?.has(opt.kind));
     const unlockStage =
       locked && state.campaign
         ? getBuildingUnlockStage(opt.kind, state.campaign.missionId)
@@ -88,7 +94,7 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
       <button
         type="button"
         key={opt.kind}
-        class={`m-build-card ${locked ? 'locked' : ''}`}
+        class={`m-build-card ${locked ? 'locked' : ''} ${recommended ? 'is-campaign-rec' : ''}`}
         data-testid={`build-btn-${opt.kind}`}
         data-building-kind={opt.kind}
         data-locked={locked ? 'true' : 'false'}
@@ -108,7 +114,18 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
           locked={locked}
         />
         <div class="m-build-body">
-          <span class="m-build-name">{name}</span>
+          <span class="m-build-name">
+            {name}
+            {recommended && (
+              <span
+                class="m-campaign-rec-badge"
+                data-testid={`build-rec-${opt.kind}`}
+                title={t('m.campaign.recBadge')}
+              >
+                ★
+              </span>
+            )}
+          </span>
           {locked ? (
             <div class="m-cost-row">
               <span class="m-lock-chip">
@@ -232,7 +249,18 @@ export function BuildPanel({ state, store }: { state: GameStoreState; store: Gam
                   locked={decorLocked}
                 />
                 <div class="m-build-body">
-                  <span class="m-build-name">{decorName}</span>
+                  <span class="m-build-name">
+                    {decorName}
+                    {!decorLocked && recommendDecor && d.tier === 'small' && (
+                      <span
+                        class="m-campaign-rec-badge"
+                        data-testid={`build-rec-${kind}`}
+                        title={t('m.campaign.recBadge')}
+                      >
+                        ★
+                      </span>
+                    )}
+                  </span>
                   {decorLocked ? (
                     <div class="m-cost-row">
                       <span class="m-lock-chip">{t('m.campaign.lockedStage', { stage: unlockStage })}</span>

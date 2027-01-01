@@ -1,11 +1,22 @@
 import { useState } from 'preact/hooks';
 import { GameStore, GameStoreState } from '../app/GameStore';
+import {
+  SPEAKER_KEY_BY_ID,
+  type CampaignSpeakerId,
+} from '../game/CampaignMissions';
 import { useTranslation } from '../i18n/i18n';
 import { tBuildingName } from '../i18n/gameNames';
 import type { TranslationKey } from '../i18n/translations';
 import { CloseIcon } from './MenuIcons';
 
 const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
+const SPEAKER_ICON: Record<CampaignSpeakerId, string> = {
+  octavius: '⚔️',
+  livia: '🔨',
+  marcus: '🧭',
+  bjorn: '🛡️',
+};
 
 export function CampaignDrawer({ state, store }: { state: GameStoreState; store: GameStore }) {
   const { locale, t } = useTranslation();
@@ -14,12 +25,13 @@ export function CampaignDrawer({ state, store }: { state: GameStoreState; store:
   if (!c) return null;
 
   const isEnemyHeld = c.gateOwnerId !== 0 && !c.gateCaptured && c.gateOwnerId !== state.localPlayerId;
-  const currentEntry = c.chronicleEntries[c.chronicleEntries.length - 1] ?? null;
+  const currentStageEntry =
+    c.chronicleEntries.find((e) => !e.isDiscoveryEvent && e.stageNumber === c.stageIndex + 1) ?? null;
   const reversedLog = [...c.chronicleEntries].reverse();
-  const unlockedNames = currentEntry
+  const unlockedNames = currentStageEntry
     ? [
-        ...currentEntry.newlyUnlocked.map((kind) => tBuildingName(kind, locale)),
-        ...(currentEntry.unlocksDecorations ? [t('m.build.tab.decor')] : []),
+        ...currentStageEntry.newlyUnlocked.map((kind) => tBuildingName(kind, locale)),
+        ...(currentStageEntry.unlocksDecorations ? [t('m.build.tab.decor')] : []),
       ]
     : [];
 
@@ -87,9 +99,14 @@ export function CampaignDrawer({ state, store }: { state: GameStoreState; store:
 
       {subTab === 'current' ? (
         <div class="m-campaign-body">
-          <article class="m-campaign-story-card" data-testid="campaign-story">
+          <article
+            class={`m-campaign-story-card speaker-${c.speakerId}`}
+            data-testid="campaign-story"
+          >
             <div class="m-campaign-eyebrow">
-              <span>📜 {t(c.speakerKey as TranslationKey)}</span>
+              <span class="m-speaker-badge">
+                {SPEAKER_ICON[c.speakerId]} {t(c.speakerKey as TranslationKey)}
+              </span>
               <span>· {t('m.campaign.entryLabel', { n: c.stageIndex + 1 })}</span>
             </div>
             <h3 class="m-campaign-story-title" data-testid="campaign-stage-title">
@@ -112,18 +129,35 @@ export function CampaignDrawer({ state, store }: { state: GameStoreState; store:
           <div class="m-campaign-hint">{t(c.hintKey as TranslationKey)}</div>
 
           <div class="m-campaign-objs">
-            {c.objectives.map((obj) => (
-              <span
-                key={obj.id}
-                class={`m-obj-pill ${obj.done ? 'done' : ''}`}
-                data-testid={`campaign-obj-${obj.id}`}
-              >
-                {obj.done ? '✓' : '○'} {t(obj.labelKey as TranslationKey)}{' '}
-                <b>
-                  {obj.current}/{obj.target}
-                </b>
-              </span>
-            ))}
+            {c.objectives.map((obj) =>
+              !obj.done && obj.focusTarget ? (
+                <button
+                  type="button"
+                  key={obj.id}
+                  class="m-obj-pill is-clickable"
+                  data-testid={`campaign-obj-${obj.id}`}
+                  title={t('m.campaign.focusObjectiveTitle')}
+                  onClick={() => store.commands.focusCampaignObjective(obj.focusTarget!)}
+                >
+                  ○ {t(obj.labelKey as TranslationKey)}{' '}
+                  <b>
+                    {obj.current}/{obj.target}
+                  </b>
+                  <span class="m-obj-jump" aria-hidden="true">⌖</span>
+                </button>
+              ) : (
+                <span
+                  key={obj.id}
+                  class={`m-obj-pill ${obj.done ? 'done' : ''}`}
+                  data-testid={`campaign-obj-${obj.id}`}
+                >
+                  {obj.done ? '✓' : '○'} {t(obj.labelKey as TranslationKey)}{' '}
+                  <b>
+                    {obj.current}/{obj.target}
+                  </b>
+                </span>
+              ),
+            )}
           </div>
 
           {unlockedNames.length > 0 && (
@@ -132,30 +166,52 @@ export function CampaignDrawer({ state, store }: { state: GameStoreState; store:
               <span class="m-campaign-unlocks-list">{unlockedNames.join(' · ')}</span>
             </div>
           )}
+
+          <button
+            type="button"
+            class="m-cta-btn m-campaign-go-btn"
+            data-testid="btn-campaign-go"
+            onClick={() => store.update({ activeTab: 'none' })}
+          >
+            {t('m.campaign.goCta')}
+          </button>
         </div>
       ) : (
         <div class="m-campaign-log" data-testid="campaign-chronicle-log">
-          {reversedLog.map((entry) => (
-            <article
-              key={entry.stageNumber}
-              class={`m-campaign-log-entry ${entry.completed ? 'completed' : 'current'}`}
-              data-testid={`campaign-log-entry-${entry.stageNumber}`}
-            >
-              <div class="m-campaign-log-head">
-                <span class="m-chapter-seal" aria-hidden="true">
-                  {ROMAN_NUMERALS[entry.stageNumber - 1] ?? String(entry.stageNumber)}
-                </span>
-                <b>{t(entry.titleKey as TranslationKey)}</b>
-                <span class={`m-obj-pill ${entry.completed ? 'done' : ''}`}>
-                  {entry.completed ? '✓' : '●'}
-                </span>
-              </div>
-              <p class="m-campaign-story-text">{t(entry.storyKey as TranslationKey)}</p>
-              <div class="m-campaign-log-dir">
-                🧭 {t(entry.directionKey as TranslationKey)}
-              </div>
-            </article>
-          ))}
+          {reversedLog.map((entry) => {
+            const entryKey = entry.eventId ?? `stage-${entry.stageNumber}`;
+            const testId = entry.isDiscoveryEvent
+              ? `campaign-log-event-${entry.eventId}`
+              : `campaign-log-entry-${entry.stageNumber}`;
+            return (
+              <article
+                key={entryKey}
+                class={`m-campaign-log-entry speaker-${entry.speakerId} ${entry.completed ? 'completed' : 'current'} ${entry.isDiscoveryEvent ? 'is-discovery' : ''}`}
+                data-testid={testId}
+              >
+                <div class="m-campaign-log-head">
+                  <span class="m-chapter-seal" aria-hidden="true">
+                    {entry.isDiscoveryEvent
+                      ? '✦'
+                      : (ROMAN_NUMERALS[entry.stageNumber - 1] ?? String(entry.stageNumber))}
+                  </span>
+                  <div class="m-log-head-titles">
+                    <b>{t(entry.titleKey as TranslationKey)}</b>
+                    <small class="m-log-speaker">
+                      {SPEAKER_ICON[entry.speakerId]} {t(SPEAKER_KEY_BY_ID[entry.speakerId] as TranslationKey)}
+                    </small>
+                  </div>
+                  <span class={`m-obj-pill ${entry.completed ? 'done' : ''}`}>
+                    {entry.completed ? '✓' : '●'}
+                  </span>
+                </div>
+                <p class="m-campaign-story-text">{t(entry.storyKey as TranslationKey)}</p>
+                <div class="m-campaign-log-dir">
+                  🧭 {t(entry.directionKey as TranslationKey)}
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </section>

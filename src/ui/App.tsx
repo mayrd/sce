@@ -13,6 +13,7 @@ import { CampaignDrawer } from './CampaignDrawer';
 import { CastleIcon } from './MenuIcons';
 import { i18n, useTranslation } from '../i18n/i18n';
 import { tGameAlert } from '../i18n/gameNames';
+import type { TranslationKey } from '../i18n/translations';
 
 export class AppErrorBoundary extends Component<
   { store: GameStore; children: ComponentChildren },
@@ -56,6 +57,7 @@ export class AppErrorBoundary extends Component<
 export function App({ store }: { store: GameStore }) {
   const { locale, t } = useTranslation();
   const [state, setState] = useState<GameStoreState>(store.state);
+  const [dismissedGoalKey, setDismissedGoalKey] = useState<string | null>(null);
 
   useEffect(() => store.subscribe(setState), [store]);
 
@@ -80,10 +82,47 @@ export function App({ store }: { store: GameStore }) {
   const isTowerCapturedAlert = topAlert?.code === 'tower_captured';
   const isTowerLostAlert = topAlert?.code === 'tower_lost';
   const isTowerOutcomeAlert = isTowerCapturedAlert || isTowerLostAlert;
+  const camp = state.campaign;
+  const goalStageKey = camp ? `${camp.missionId}:${camp.stageIndex}` : null;
+  const showGoalBar = Boolean(
+    camp &&
+      state.activeTab !== 'campaign' &&
+      !isPlacing &&
+      state.outcome === 'playing' &&
+      dismissedGoalKey !== goalStageKey,
+  );
 
   return (
     <div class="m-root m-playing">
       <TopBar state={state} store={store} />
+
+      {/* Compact 1-line Campaign Goal Tracker */}
+      {showGoalBar && camp && (
+        <div class="m-campaign-goal-bar" data-testid="campaign-goal-bar">
+          <button
+            type="button"
+            class="m-campaign-goal-main"
+            onClick={() => store.update({ activeTab: 'campaign', campaignUnreadCount: 0 })}
+          >
+            <span class="m-goal-stage">
+              📜 {camp.stageIndex + 1}/{camp.stageCount}
+            </span>
+            <span class="m-goal-items">
+              {camp.objectives
+                .map((o) => `${o.done ? '✓' : '○'} ${t(o.labelKey as TranslationKey)} ${o.current}/${o.target}`)
+                .join(' · ')}
+            </span>
+          </button>
+          <button
+            type="button"
+            class="m-goal-dismiss"
+            aria-label={t('m.sel.close')}
+            onClick={() => setDismissedGoalKey(goalStageKey)}
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Right-Edge One-Handed Zoom & Castle Focus Rail */}
       <div class="m-zoom-rail" aria-label={t('m.zoom.controls')}>

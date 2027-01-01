@@ -237,6 +237,7 @@ export function getNextRankPromotionCost(
   currentRank: number,
   nation?: PlayableNation,
 ): SoldierPromotionCost | null {
+  if (!Number.isFinite(currentRank)) return null;
   const next = Math.floor(currentRank) + 1;
   if (next < 1 || next > MAX_SOLDIER_RANK) return null;
   const cost = SOLDIER_RANK_SPECS[next].upgradeCostFromPrev;

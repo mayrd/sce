@@ -20,7 +20,10 @@ import {
   evaluateCouchMatchOutcome,
 } from '../game/CouchMatchSetup';
 import {
+  C2_VIKING_TOWER_X,
+  C2_VIKING_TOWER_Y,
   CampaignMissionId,
+  type CampaignObjectiveFocus,
   createCampaignMatch,
   evaluateCampaignOutcome,
   evaluateCampaignProgress,
@@ -1769,6 +1772,115 @@ export class IsoGameSession {
     this.camera.focusTile(x, y, elev, false);
   }
 
+  reinforceFrontTower(towerIndex: number): void {
+    const b = this.loop.economy.getBuilding(towerIndex);
+    if (!b || b.ownerId !== this.loop.localPlayerId || !isTowerBuilding(b.kind)) return;
+    this.setTowerGarrisonTargetFor(towerIndex, 3, 1);
+    this.store.showToast(i18n.t('m.attack.reinforcedToast'), 3200);
+  }
+
+  focusCampaignObjective(target: CampaignObjectiveFocus): void {
+    const localId = this.loop.localPlayerId;
+    const castle = this.loop.economy.buildings.find(
+      (b) => b.ownerId === localId && b.kind === BuildingType.Castle && b.hp > 0,
+    );
+    const originX = castle?.x ?? Math.floor(this.loop.map.width / 2);
+    const originY = castle?.y ?? Math.floor(this.loop.map.height / 2);
+
+    const findNearestTile = (pred: (x: number, y: number, terrain: Terrain) => boolean): { x: number; y: number } | null => {
+      let best: { x: number; y: number; d: number } | null = null;
+      const w = this.loop.map.width;
+      const h = this.loop.map.height;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const tile = this.loop.map.get(x, y);
+          if (!tile) continue;
+          if (!pred(x, y, tile.terrain)) continue;
+          const d = Math.hypot(x - originX, y - originY);
+          if (!best || d < best.d) best = { x, y, d };
+        }
+      }
+      return best ? { x: best.x, y: best.y } : null;
+    };
+
+    if (target === 'castle' || target === 'castle_military') {
+      if (castle) {
+        this.focusBuilding(castle.index);
+        if (target === 'castle_military') {
+          this.store.update({ activeTab: 'army' });
+        }
+      } else {
+        this.focusCastle();
+      }
+      return;
+    }
+
+    if (target === 'gate' && this.loop.portalGate) {
+      this.focusTile(this.loop.portalGate.x, this.loop.portalGate.y);
+      this.store.update({ activeTab: 'none' });
+      return;
+    }
+
+    if (target === 'enemy_tower') {
+      const enemyTower =
+        this.loop.economy.buildings.find(
+          (b) => b.ownerId !== localId && b.hp > 0 && b.kind === BuildingType.GuardTower && b.x === C2_VIKING_TOWER_X && b.y === C2_VIKING_TOWER_Y,
+        ) ??
+        this.loop.economy.buildings.find(
+          (b) => b.ownerId !== localId && b.hp > 0 && this.loop.diplomacy.isHostile(localId, b.ownerId) && isTowerBuilding(b.kind),
+        );
+      if (enemyTower) {
+        this.focusBuilding(enemyTower.index);
+      } else if (this.loop.portalGate) {
+        this.focusTile(this.loop.portalGate.x, this.loop.portalGate.y);
+        this.store.update({ activeTab: 'none' });
+      }
+      return;
+    }
+
+    if (target === 'front_tower') {
+      const gate = this.loop.portalGate;
+      const towers = this.loop.economy.buildings.filter(
+        (b) => b.ownerId === localId && b.hp > 0 && isTowerBuilding(b.kind),
+      );
+      if (towers.length > 0 && gate) {
+        towers.sort(
+          (a, b) => Math.hypot(a.x - gate.x, a.y - gate.y) - Math.hypot(b.x - gate.x, b.y - gate.y),
+        );
+        this.focusBuilding(towers[0].index);
+        return;
+      }
+      if (gate) {
+        this.focusTile(
+          Math.round((originX + gate.x) * 0.5),
+          Math.round((originY + gate.y) * 0.5),
+        );
+      } else {
+        this.focusCastle();
+      }
+      this.store.update({ activeTab: 'none' });
+      return;
+    }
+
+    let spot: { x: number; y: number } | null = null;
+    if (target === 'forest') {
+      spot = findNearestTile((x, y, t) => t === Terrain.Forest && this.loop.map.get(x, y)?.territory === localId);
+    } else if (target === 'stone') {
+      spot = findNearestTile((x, y) => this.loop.map.worldResources.getStoneAt(this.loop.map, x, y) !== null);
+    } else if (target === 'water') {
+      spot = findNearestTile((x, y, t) => (t === Terrain.Water || t === Terrain.DeepWater) && this.loop.map.get(x, y)?.territory === localId)
+        ?? findNearestTile((_x, _y, t) => t === Terrain.Water || t === Terrain.DeepWater);
+    } else if (target === 'ridge') {
+      spot = findNearestTile((_x, _y, t) => t === Terrain.Mountain);
+    }
+    if (spot) {
+      this.focusTile(spot.x, spot.y);
+      this.store.update({ activeTab: 'none' });
+    } else {
+      this.focusCastle();
+    }
+  }
+
   setZoom(z: number): void {
     this.camera.setZoomCentered(z);
     this.store.update({ zoom: this.camera.zoom });
@@ -2427,7 +2539,12 @@ export class IsoGameSession {
           castleGoldStored,
           castleDrinkStored,
           assaultPlan: rawPlan
-            ? { sourceTowerCount: rawPlan.sourceTowerCount, maxAttackers: rawPlan.maxAttackers }
+            ? {
+                sourceTowerCount: rawPlan.sourceTowerCount,
+                maxAttackers: rawPlan.maxAttackers,
+                nearestFriendlyTowerIndex: rawPlan.nearestFriendlyTowerIndex ?? null,
+                nearestFriendlyTowerSwordsmen: rawPlan.nearestFriendlyTowerSwordsmen ?? 0,
+              }
             : null,
           castleRecruitStatus:
             b.ownerId === localId && b.kind === BuildingType.Castle && b.constructionProgress >= 1.0
@@ -2568,12 +2685,16 @@ export class IsoGameSession {
 
     const campaignProg = evaluateCampaignProgress(this.loop);
     let nextCampaignUnread = this.store.state.campaignUnreadCount;
+    const hasNewDiscovery = Boolean(campaignProg && campaignProg.newEvents.length > 0);
     if (!campaignProg) {
       nextCampaignUnread = 0;
     } else if (this.store.state.activeTab === 'campaign') {
       nextCampaignUnread = 0;
-    } else if (campaignProg.stageAdvanced) {
-      nextCampaignUnread = this.store.state.campaignUnreadCount + 1;
+    } else if (campaignProg.stageAdvanced || hasNewDiscovery) {
+      nextCampaignUnread =
+        this.store.state.campaignUnreadCount +
+        (campaignProg.stageAdvanced ? 1 : 0) +
+        campaignProg.newEvents.length;
     }
     if (campaignProg?.stageAdvanced) {
       this.sound.play('complete', 0.78);
@@ -2594,6 +2715,15 @@ export class IsoGameSession {
           3800,
         );
       }
+    } else if (hasNewDiscovery && campaignProg) {
+      const latestEv = campaignProg.newEvents[campaignProg.newEvents.length - 1];
+      this.sound.play('complete', 0.74);
+      this.store.showToast(
+        i18n.t('m.campaign.newDispatchToast', {
+          title: i18n.t(latestEv.titleKey as Parameters<typeof i18n.t>[0]),
+        }),
+        4200,
+      );
     }
 
     const outcome = this.loop.campaignState

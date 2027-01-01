@@ -466,6 +466,8 @@ store.commands = {
   focusTower: () => session?.focusTower(),
   focusBuilding: (buildingIndex) => session?.focusBuilding(buildingIndex),
   focusTile: (x, y) => session?.focusTile(x, y),
+  focusCampaignObjective: (target) => session?.focusCampaignObjective(target),
+  reinforceFrontTower: (towerIndex) => session?.reinforceFrontTower(towerIndex),
   togglePause: () => {
     if (!session) return;
     session.loop.togglePause();

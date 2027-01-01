@@ -82,6 +82,8 @@ export interface TowerAssaultPlan {
   maxAttackers: number;
   sourceTowerCount: number;
   sources: AssaultSourceContribution[];
+  nearestFriendlyTowerIndex?: number | null;
+  nearestFriendlyTowerSwordsmen?: number;
 }
 
 export interface TowerAssaultResult {
@@ -331,6 +333,9 @@ export function setTowerGarrisonTarget(
   desiredSwordsmen: number,
   desiredBowmen: number,
 ): boolean {
+  if (!Number.isFinite(desiredSwordsmen) || !Number.isFinite(desiredBowmen)) {
+    return false;
+  }
   const b = economy.getBuilding(buildingIndex);
   if (!b || b.ownerId !== ownerId || b.hp <= 0 || !isTowerBuilding(b.kind)) {
     return false;
@@ -627,12 +632,20 @@ export function planTowerAssault(
   }
 
   const sources: AssaultSourceContribution[] = [];
+  let nearestTowerIdx: number | null = null;
+  let nearestTowerSwordsmen = 0;
+  let nearestTowerDist = Infinity;
   for (const b of economy.buildings) {
     if (b.ownerId !== attackerOwnerId || b.hp <= 0 || b.constructionProgress < 1.0) continue;
     if (!isMilitaryGarrisonBuilding(b.kind)) continue;
     const dist = Math.hypot(b.x - target.x, b.y - target.y);
     if (dist > TOWER_ASSAULT_RANGE) continue;
     const br = getBuildingGarrisonBreakdown(b, unitManager);
+    if (isTowerBuilding(b.kind) && dist < nearestTowerDist) {
+      nearestTowerDist = dist;
+      nearestTowerIdx = b.index;
+      nearestTowerSwordsmen = br.swordsmen.length;
+    }
     // Always preserve at least 1 defender inside every attacking tower/castle
     const avail = Math.max(0, Math.min(br.swordsmen.length, br.total - 1));
     if (avail <= 0) continue;
@@ -655,6 +668,8 @@ export function planTowerAssault(
     maxAttackers,
     sourceTowerCount: sources.length,
     sources,
+    nearestFriendlyTowerIndex: nearestTowerIdx,
+    nearestFriendlyTowerSwordsmen: nearestTowerSwordsmen,
   };
 }
 
@@ -1207,6 +1222,7 @@ export function tickTowerStaffing(
   autoGarrisonPausedUntil?: ReadonlyMap<number, number>,
   currentTick = 0,
   ownerDoctrines?: Readonly<Record<number, MilitaryDoctrineConfig>>,
+  skipTowerStaffingOwners?: ReadonlySet<number>,
 ): boolean {
   let territoryChanged = false;
   const alive = unitManager.getAliveUnits();
@@ -1220,6 +1236,7 @@ export function tickTowerStaffing(
   // 1. Fulfill desired Swordsmen/Bowmen targets on every completed GuardTower/Fortress
   for (const b of economy.buildings) {
     if (b.hp <= 0 || b.constructionProgress < 1.0 || !isTowerBuilding(b.kind)) continue;
+    if (skipTowerStaffingOwners?.has(b.ownerId)) continue;
     const doctrine = sanitizeMilitaryDoctrine(ownerDoctrines?.[b.ownerId]);
     if (b.desiredSwordsmen === undefined && b.desiredBowmen === undefined) {
       const def = getDesiredForTowerPreset(b.kind, doctrine.defaultTowerFill);

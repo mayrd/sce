@@ -38,7 +38,9 @@ export function OutcomeModal({ state, store }: { state: GameStoreState; store: G
         <div class="m-ornament-rule" aria-hidden="true" />
 
         {win && state.campaign && (
-          <p class="m-campaign-victory-desc">{t('m.campaign.victoryDesc')}</p>
+          <p class="m-campaign-victory-desc m-campaign-epilogue" data-testid="campaign-epilogue">
+            📜 {t(state.campaign.epilogueKey as TranslationKey)}
+          </p>
         )}
 
         <div class="m-outcome-summary">

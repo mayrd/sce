@@ -335,6 +335,7 @@ export function buildGameSummary(
   const underConstruction: Array<Record<string, unknown>> = [];
   const stalled: Array<Record<string, unknown>> = [];
 
+  const playerTotalSoldiers = swordsmen + bowmen;
   for (const b of loop.economy.buildings) {
     if (b.ownerId !== playerId || b.hp <= 0) continue;
     const name = buildingName(b.kind);
@@ -357,6 +358,9 @@ export function buildGameSummary(
         loop.economy.getBuildingInputsForOwner(b.kind, b.ownerId),
       );
       if (status !== 'working' && status !== 'building') {
+        if (b.kind === BuildingType.Castle && status === 'no_garrison' && playerTotalSoldiers > 0) {
+          continue;
+        }
         stalled.push({ index: b.index, kind: name, x: b.x, y: b.y, status });
       }
     }
@@ -400,9 +404,10 @@ export function buildGameSummary(
     }));
 
   const courageScore = loop.economy.getCourage(playerId);
+  const resolvedMode = loop.campaignState ? 'campaign' : meta?.mode;
   const out: Record<string, unknown> = {
     ...(meta?.gameId ? { gameId: meta.gameId } : {}),
-    ...(meta?.mode ? { mode: meta.mode } : {}),
+    ...(resolvedMode ? { mode: resolvedMode } : {}),
     ...(meta?.roomCode ? { roomCode: meta.roomCode } : {}),
     tick: loop.state.ticks,
     gameTimeSec: Math.round(loop.state.gameTime * 10) / 10,
@@ -447,11 +452,27 @@ export function buildGameSummary(
       stageIndex: loop.campaignState.stageIndex,
       ...(progress
         ? {
+            missionOrder: progress.snapshot.missionOrder,
             stageAdvanced: progress.stageAdvanced,
             stageCount: progress.snapshot.stageCount,
             stageTitleKey: progress.snapshot.stageTitleKey,
+            speakerId: progress.snapshot.speakerId,
+            storyKey: progress.snapshot.storyKey,
+            hintKey: progress.snapshot.hintKey,
             directionKey: progress.snapshot.directionKey,
             gateDistanceTiles: progress.snapshot.gateDistanceTiles,
+            gateExplored: progress.snapshot.gateExplored,
+            gateCaptured: progress.snapshot.gateCaptured,
+            gateOwnerId: progress.snapshot.gateOwnerId,
+            ...(progress.snapshot.gateExplored || progress.snapshot.gateCaptured
+              ? { gatePosition: { x: progress.snapshot.gateX, y: progress.snapshot.gateY } }
+              : {}),
+            objectives: progress.snapshot.objectives,
+            unlockedBuildings: progress.snapshot.unlockedBuildings
+              ? progress.snapshot.unlockedBuildings.map((k) => buildingName(k))
+              : null,
+            decorationsUnlocked: progress.snapshot.decorationsUnlocked,
+            triggeredEventIds: progress.snapshot.triggeredEventIds,
           }
         : {}),
     };
@@ -714,7 +735,7 @@ export function findBuildSpots(
   let fogCenterX = mapCenterX;
   let fogCenterY = mapCenterY;
 
-  if (!enemyAnchor && isMilitaryExpansion) {
+  if (!enemyAnchor && isMilitaryExpansion && !(loop.portalGate && !loop.portalGate.captured)) {
     unexploredPrefix = new Int32Array((w + 1) * (h + 1));
     let fogSumX = 0;
     let fogSumY = 0;
@@ -888,6 +909,10 @@ export function findBuildSpots(
           const dEnemy = Math.hypot(enemyAnchor.x - x, enemyAnchor.y - y);
           score += Math.max(0, 1 - dEnemy / mapDiag) * 30;
           note = onBorder ? `border expansion (${dEnemy.toFixed(0)} tiles to enemy)` : 'interior defense';
+        } else if (loop.portalGate && !loop.portalGate.captured) {
+          const dGate = Math.hypot(loop.portalGate.x - x, loop.portalGate.y - y);
+          score += Math.max(0, 1 - dGate / mapDiag) * 30;
+          note = onBorder ? 'border expansion (toward Ancient Gate)' : 'interior defense';
         } else {
           const localFogRatio = Math.min(1, Math.max(0, queryUnexploredBox(x, y, 14) / (29 * 29)));
           if (!centerExplored || unexploredCount === 0) {
@@ -965,6 +990,16 @@ export function buildMapOverview(
     } else if (!buildingOverlay.has(key)) {
       buildingOverlay.set(key, isFriendly ? 'B' : 'E');
     }
+  }
+
+  const gate = loop.portalGate;
+  const gateExploredOrCaptured = Boolean(
+    gate && (loop.state.showFullMap || loop.map.isExplored(gate.x, gate.y) || gate.captured),
+  );
+  if (gate && gateExploredOrCaptured) {
+    const gx = Math.floor((gate.x - startX) / step);
+    const gy = Math.floor((gate.y - startY) / step);
+    buildingOverlay.set(`${gx},${gy}`, 'G');
   }
 
   const veinOverlay = new Set<string>();
@@ -1045,15 +1080,18 @@ export function buildMapOverview(
     mapSize: { width: w, height: h },
     origin: { x: startX, y: startY },
     step,
-    legend: 'C=own Castle, K=enemy Castle, B=friendly building, E=enemy building, *=discovered vein, T=forest, ^=mountain, o=stone, ~=water, ,=own territory, .=grass, ?=unexplored',
+    legend: `${gate ? 'G=Ancient Gate, ' : ''}C=own Castle, K=enemy Castle, B=friendly building, E=enemy building, *=discovered vein, T=forest, ^=mountain, o=stone, ~=water, ,=own territory, .=grass, ?=unexplored`,
     grid: rows.join('\n'),
     landmarks: {
       ownCastle: ownCastle ? { index: ownCastle.index, x: ownCastle.x, y: ownCastle.y } : null,
       visibleEnemyCastles,
+      ...(gate && gateExploredOrCaptured
+        ? { portalGate: { x: gate.x, y: gate.y, ownerId: gate.ownerId, captured: gate.captured } }
+        : {}),
       discoveredVeins: loop.geologist
         .getDiscoveredVeins()
         .filter((v) => v.remaining > 0)
-        .slice(0, 16)
+        .slice(0, 48)
         .map((v) => ({
           x: v.x,
           y: v.y,
