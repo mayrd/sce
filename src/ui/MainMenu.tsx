@@ -349,6 +349,23 @@ export function MainMenu({ state, store }: { state: GameStoreState; store: GameS
 
         {modeTab === 'solo' && (
           <div class="m-menu-body">
+            {state.completedCampaigns.length === 0 && !state.hasSave && (
+              <div class="m-welcome-banner" data-testid="first-time-campaign-banner">
+                <div class="m-welcome-copy">
+                  <b>📜 {t('m.campaign.welcomeTitle')}</b>
+                  <small>{t('m.campaign.welcomeDesc')}</small>
+                </div>
+                <button
+                  type="button"
+                  class="m-cta-btn m-welcome-btn"
+                  data-testid="btn-welcome-campaign"
+                  onClick={() => store.commands.startCampaignMission('c1_beginning')}
+                >
+                  <PlayIcon size={14} />
+                  <span>{t('m.campaign.welcomeCta')}</span>
+                </button>
+              </div>
+            )}
             <div>
               <label class="m-field-label">{t('m.menu.faction')}</label>
               <div class="m-nation-grid">

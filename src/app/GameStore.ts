@@ -23,6 +23,7 @@ import { CouchNation, CouchSeatConfig, SeatPlayerId } from '../game/CouchMatchSe
 import {
   CampaignHudSnapshot,
   CampaignMissionId,
+  type CampaignObjectiveFocus,
   loadCompletedCampaignIds,
 } from '../game/CampaignMissions';
 import { MatchStatsData } from '../game/MatchStats';
@@ -105,6 +106,8 @@ export interface CastlePromotionGroup {
 export interface TowerAssaultSummary {
   sourceTowerCount: number;
   maxAttackers: number;
+  nearestFriendlyTowerIndex: number | null;
+  nearestFriendlyTowerSwordsmen: number;
 }
 
 export interface SelectedBuildingSnapshot {
@@ -319,6 +322,8 @@ export interface GameCommands {
   focusTower: () => void;
   focusBuilding: (buildingIndex: number) => void;
   focusTile: (x: number, y: number) => void;
+  focusCampaignObjective: (target: CampaignObjectiveFocus) => void;
+  reinforceFrontTower: (towerIndex: number) => void;
   togglePause: () => void;
   cycleGameSpeed: () => void;
 

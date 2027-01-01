@@ -98,6 +98,7 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
         ticks: { type: 'number', description: 'Number of ticks to advance (1..1000, default: 25).' },
         stopOnAlert: { type: 'boolean', description: 'Stop early when a new alert arrives (default: true).' },
         stopOnOutcome: { type: 'boolean', description: 'Stop early on victory/defeat (default: true).' },
+        stopOnStageAdvance: { type: 'boolean', description: 'Stop early when campaign stage advances or a story event triggers (default: true in campaign).' },
       },
     },
   },
@@ -554,9 +555,9 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
           description: 'Optional completed Castle building index (defaults to your Castle).',
         },
         kind: { type: 'string', enum: ['swordsman', 'bowman', 'archer'] },
-        fromRank: { type: 'number', description: 'Current rank (0..3).' },
+        fromRank: { type: 'number', description: 'Optional current rank (0..3, default: 0).' },
       },
-      required: ['kind', 'fromRank'],
+      required: ['kind'],
     },
   },
   {
@@ -629,6 +630,8 @@ export async function callMcpTool(
         const res = manager.advanceTicks(gameId, ticks, {
           stopOnAlert: typeof args.stopOnAlert === 'boolean' ? args.stopOnAlert : undefined,
           stopOnOutcome: typeof args.stopOnOutcome === 'boolean' ? args.stopOnOutcome : undefined,
+          stopOnStageAdvance:
+            typeof args.stopOnStageAdvance === 'boolean' ? args.stopOnStageAdvance : undefined,
         });
         return okJson(res);
       }
@@ -943,17 +946,20 @@ export async function callMcpTool(
           }),
         );
 
-      case 'set_tower_garrison_target':
+      case 'set_tower_garrison_target': {
+        const rawSw = args.desiredSwordsmen ?? args.swordsmen;
+        const rawBw = args.desiredBowmen ?? args.bowmen;
         return okJson(
           manager.dispatchAction(gameId, {
             type: 'set_tower_garrison_target',
             payload: {
-              buildingIndex: Number(args.buildingIndex),
-              desiredSwordsmen: Number(args.desiredSwordsmen),
-              desiredBowmen: Number(args.desiredBowmen),
+              buildingIndex: args.buildingIndex !== undefined ? Number(args.buildingIndex) : NaN,
+              desiredSwordsmen: rawSw !== undefined ? Number(rawSw) : NaN,
+              desiredBowmen: rawBw !== undefined ? Number(rawBw) : NaN,
             },
           }),
         );
+      }
 
       case 'set_military_doctrine': {
         const results: Record<string, unknown> = { ok: true };
@@ -1004,8 +1010,8 @@ export async function callMcpTool(
             type: 'promote_castle_soldier',
             payload: {
               ...(args.buildingIndex !== undefined ? { buildingIndex: Number(args.buildingIndex) } : {}),
-              kind: String(args.kind),
-              fromRank: Number(args.fromRank),
+              kind: String(args.kind ?? args.role ?? ''),
+              fromRank: args.fromRank === undefined ? 0 : Number(args.fromRank),
             },
           }),
         );

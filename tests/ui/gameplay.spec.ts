@@ -2517,6 +2517,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
 
     await page.goto('/');
     await expect(page.getByTestId('main-menu')).toBeVisible();
+    await expect(page.getByTestId('first-time-campaign-banner')).toBeVisible();
     await page.getByTestId('tab-campaign').click();
     await expect(page.getByTestId('campaign-card-c1_beginning')).toBeVisible();
     await expect(page.getByTestId('campaign-card-c2_neighbor_gate')).toBeVisible();
@@ -2528,6 +2529,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await expect(page.getByTestId('campaign-story')).toBeVisible();
     await expect(page.getByTestId('campaign-direction')).toBeVisible();
     await expect(page.getByTestId('btn-focus-gate')).toBeVisible();
+    await expect(page.getByTestId('btn-campaign-go')).toBeVisible();
 
     // Verify 6-tab bottom dock fits cleanly without horizontal overflow on 390x844
     const dockMetrics = await page.evaluate(() => {
@@ -2552,10 +2554,16 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('campaign-tab-current').click();
     await expect(page.getByTestId('campaign-story')).toBeVisible();
 
-    // Woodcutter is unlocked at Stage 1, GuardTower (Stage 3), Weaponsmith (Stage 5) & Decor (Stage 6) locked
+    // Go CTA closes Chronicle and displays compact 1-line campaign goal bar above map
+    await page.getByTestId('btn-campaign-go').click();
+    await expect(page.getByTestId('campaign-hud')).not.toBeVisible();
+    await expect(page.getByTestId('campaign-goal-bar')).toBeVisible();
+
+    // Woodcutter is unlocked at Stage 1 with ★ recommendation badge, GuardTower/Weaponsmith/Decor locked
     await page.getByTestId('dock-build').click();
     await expect(page.getByTestId('campaign-hud')).not.toBeVisible();
     await expect(page.getByTestId('build-btn-12')).toHaveAttribute('data-locked', 'false');
+    await expect(page.getByTestId('build-rec-12')).toBeVisible();
     await page.getByTestId('build-subtab-military').click();
     await expect(page.getByTestId('build-btn-18')).toHaveAttribute('data-locked', 'true');
     await page.getByTestId('build-btn-18').click();
@@ -2565,7 +2573,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     await page.getByTestId('dock-campaign').click();
     await expect(page.getByTestId('campaign-hud')).toBeVisible();
 
-    // Claim Ancient Portal Gate inside Chapter I to trigger victory & Continue CTA
+    // Claim Ancient Portal Gate inside Chapter I to trigger victory, epilogue & Continue CTA
     await page.evaluate(() => {
       const s = (window as unknown as {
         s4wnSession?: {
@@ -2624,9 +2632,10 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
     });
 
     await expect(page.getByTestId('outcome-modal')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId('campaign-epilogue')).toBeVisible();
     await expect(page.getByTestId('btn-next-campaign')).toBeVisible();
 
-    // Advance directly to Chapter II — all buildings unlocked, gate starts in Viking territory
+    // Advance directly to Chapter II — 6 narrative stages, all buildings unlocked, gate starts in Viking territory
     await page.getByTestId('btn-next-campaign').click();
     await expect
       .poll(
@@ -2659,6 +2668,7 @@ test.describe('S4WN v3 — Mobile Isometric Settlers IV (Portrait & Desktop E2E)
 
     await expect(page.getByTestId('dock-campaign')).toBeVisible();
     await expect(page.getByTestId('campaign-hud')).toBeVisible();
+    await expect(page.getByTestId('campaign-hud')).toContainText('1/6');
     await expect(page.getByTestId('campaign-story')).toBeVisible();
     await page.getByTestId('dock-build').click();
     await page.getByTestId('build-subtab-military').click();

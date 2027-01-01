@@ -7,6 +7,7 @@ import {
   isDecorationBuilding,
 } from '../economy/types';
 import { hasOutdoorWorkArea } from '../game/BuildCapabilities';
+import { isFoodMine } from '../game/Economy';
 import { mineKindForMineral } from '../game/GeologistSystem';
 import { buildingHousingCapacity, isResidenceBuilding } from '../game/HousingSystem';
 import { isMilitaryGarrisonBuilding, isTowerBuilding } from '../game/TowerWarfare';
@@ -272,6 +273,55 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                   : t('m.temple.courageYield', { pts: 10, sec: 60 })}
               </div>
             )}
+            {isOwn && b.status === 'no_inputs' && (() => {
+              const missing = prod.inputs.filter((slot) => slot.stored < slot.requiredPerCycle);
+              if (b.kind === BuildingType.Bakery && missing.some((s) => s.resource === ResourceType.Water)) {
+                return (
+                  <div class="m-vein-hint m-smart-tip" data-testid="smart-status-tip">
+                    💡 {t('m.sel.tipBakeryWater')}
+                  </div>
+                );
+              }
+              if (isFoodMine(b.kind) && prod.inputs.every((s) => s.stored < 1)) {
+                return (
+                  <div class="m-vein-hint m-smart-tip" data-testid="smart-status-tip">
+                    💡 {t('m.sel.tipMineFood')}
+                  </div>
+                );
+              }
+              if (missing.length > 0) {
+                const items = missing.map((s) => tResourceName(s.resource, locale)).join(', ');
+                return (
+                  <div class="m-vein-hint m-smart-tip" data-testid="smart-status-tip">
+                    💡 {t('m.sel.tipMissingInputs', { items })}
+                  </div>
+                );
+              }
+              return null;
+            })()}
+            {isOwn && b.status === 'no_work_site' && (
+              <div class="m-vein-hint m-smart-tip" data-testid="smart-status-tip">
+                💡{' '}
+                {b.kind === BuildingType.Stonecutter
+                  ? t('m.sel.tipStoneDepleted')
+                  : b.kind === BuildingType.Woodcutter
+                    ? t('m.sel.tipForestDepleted')
+                    : t('m.sel.tipWaterNeeded')}
+              </div>
+            )}
+            {isOwn &&
+              ((b.kind === BuildingType.Toolsmith && (state.resources[ResourceType.Tools] ?? 0) >= 20) ||
+                (b.kind === BuildingType.Weaponsmith && (state.resources[ResourceType.Weapons] ?? 0) >= 20)) && (
+                <div class="m-vein-hint m-smart-tip" data-testid="overproduction-tip">
+                  📦{' '}
+                  {t('m.sel.tipAbundantStock', {
+                    count:
+                      b.kind === BuildingType.Toolsmith
+                        ? state.resources[ResourceType.Tools] ?? 0
+                        : state.resources[ResourceType.Weapons] ?? 0,
+                  })}
+                </div>
+              )}
           </div>
         )}
 
@@ -566,6 +616,24 @@ export function SelectionPanel({ state, store }: { state: GameStoreState; store:
                   onClick={() => store.commands.attackSelectedBuilding(attackCount)}
                 >
                   ⚔️ {t('m.attack.launch', { count: attackCount })}
+                </button>
+              </div>
+            ) : b.assaultPlan.nearestFriendlyTowerIndex !== null ? (
+              <div class="m-reinforce-wrap">
+                <div class="m-vein-hint m-smart-tip">
+                  {t('m.attack.needFrontReinforce', {
+                    sw: b.assaultPlan.nearestFriendlyTowerSwordsmen,
+                  })}
+                </div>
+                <button
+                  type="button"
+                  class="m-action-btn m-attack-launch-btn"
+                  data-testid="btn-reinforce-front-tower"
+                  onClick={() =>
+                    store.commands.reinforceFrontTower(b.assaultPlan!.nearestFriendlyTowerIndex!)
+                  }
+                >
+                  🛡️ {t('m.attack.reinforceFrontBtn')}
                 </button>
               </div>
             ) : (

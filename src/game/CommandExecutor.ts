@@ -612,6 +612,13 @@ export function executeGameCommand(
       const bIdx = Number(p.buildingIndex);
       const desSw = Number(p.desiredSwordsmen);
       const desBw = Number(p.desiredBowmen);
+      if (!Number.isFinite(bIdx) || !Number.isFinite(desSw) || !Number.isFinite(desBw)) {
+        return {
+          ok: false,
+          resultCode: 'rejected:invalid_params',
+          reason: 'buildingIndex, desiredSwordsmen, and desiredBowmen must be valid numbers',
+        };
+      }
       const ok = setTowerGarrisonTarget(
         loop.economy,
         loop.unitManager,
@@ -753,8 +760,23 @@ export function executeGameCommand(
           reason: 'Promotions require a completed starting Castle',
         };
       }
-      const kind = p.kind === 'bowman' || p.kind === 'archer' ? UnitKind.Bowman : UnitKind.Swordsman;
-      const fromRank = Number(p.fromRank);
+      const rawKind = String(p.kind ?? p.role ?? 'swordsman').toLowerCase();
+      if (rawKind !== 'swordsman' && rawKind !== 'bowman' && rawKind !== 'archer' && rawKind !== 'soldier') {
+        return {
+          ok: false,
+          resultCode: 'rejected:invalid_role',
+          reason: 'invalid_role',
+        };
+      }
+      const kind = rawKind === 'bowman' || rawKind === 'archer' ? UnitKind.Bowman : UnitKind.Swordsman;
+      const fromRank = p.fromRank === undefined ? 0 : Number(p.fromRank);
+      if (!Number.isInteger(fromRank) || fromRank < 0 || fromRank >= 4) {
+        return {
+          ok: false,
+          resultCode: 'rejected:invalid_rank',
+          reason: 'Invalid fromRank (expected integer 0..3)',
+        };
+      }
       const nation = loop.seatNations[ownerId] ?? 'romans';
       const res = promoteCastleSoldier(
         loop.economy,

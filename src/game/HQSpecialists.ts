@@ -562,9 +562,9 @@ function tickHQGeologist(loop: GameLoop, u: Unit, reservedMountainTargets: Set<s
           x: first.x,
           y: first.y,
           tick: loop.state.ticks,
-          dedupeKey: `vein:${first.x},${first.y}`,
+          dedupeKey: `vein_region:${first.resource}:${Math.floor(first.x / 6)},${Math.floor(first.y / 6)}`,
         },
-        200,
+        400,
       );
     }
   }

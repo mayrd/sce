@@ -256,7 +256,7 @@ describe('Strict Building Input & Output Caps', () => {
     expect(economy.logistics.getItems().filter((i) => i.type === ResourceType.Wood)).toHaveLength(3);
   });
 
-  test('all 5 mine types accept and demand Bread/Fish/Meat up to 8 per food, prioritizing favorite', () => {
+  test('all 5 mine types accept and demand Bread/Fish/Meat up to 8 total combined food, prioritizing favorite', () => {
     const allMineTypes: BuildingType[] = [
       BuildingType.CoalMine,
       BuildingType.IronOreMine,
@@ -296,14 +296,14 @@ describe('Strict Building Input & Output Caps', () => {
         }
       }
 
-      // Place 10 crates of every food near the mine (more than the 8-per-food cap)
+      // Place 10 crates of every food near the mine (more than the shared 8-food total cap)
       for (const food of MINE_FOODS) {
         for (let k = 0; k < 10; k++) {
           economy.logistics.spawnItem(food, 11 + (k % 3), 13);
         }
       }
 
-      // Spawn 30 idle carriers — each food must still obey stored + inFlight <= 8
+      // Spawn 30 idle carriers — total stored + inFlight across ALL mine foods must obey <= 8
       for (let i = 0; i < 30; i++) {
         const c = um.spawnUnit(UnitKind.Settler, 11 + (i % 3), 14);
         c.ownerId = 1;
@@ -313,10 +313,11 @@ describe('Strict Building Input & Output Caps', () => {
       for (let t = 0; t < 40; t++) {
         economy.tick(1.0);
         ai.logisticsTick();
+        let totalStored = 0;
+        let totalEnRoute = 0;
         for (const food of MINE_FOODS) {
-          const stored = mine.inputBuffer[food] ?? 0;
-          expect(stored).toBeLessThanOrEqual(Economy.BUILDING_INPUT_LIMIT);
-          const enRoute = um.units.filter((u) => {
+          totalStored += mine.inputBuffer[food] ?? 0;
+          totalEnRoute += um.units.filter((u) => {
             if (u.logisticsTargetBuildingIndex !== mine.index) return false;
             if (u.carrying) return u.carrying.resource === food;
             if (u.logisticsTargetItemId !== null) {
@@ -325,8 +326,17 @@ describe('Strict Building Input & Output Caps', () => {
             }
             return false;
           }).length;
-          expect(stored + enRoute).toBeLessThanOrEqual(Economy.BUILDING_INPUT_LIMIT);
         }
+        expect(totalStored).toBeLessThanOrEqual(Economy.BUILDING_INPUT_LIMIT);
+        expect(totalStored + totalEnRoute).toBeLessThanOrEqual(Economy.BUILDING_INPUT_LIMIT);
+      }
+
+      // Explicit regression: 4 Bread + 4 Fish leaves 0 room for Bread, Fish, or Meat
+      mine.inputBuffer[ResourceType.Bread] = 4;
+      mine.inputBuffer[ResourceType.Fish] = 4;
+      mine.inputBuffer[ResourceType.Meat] = 0;
+      for (const food of MINE_FOODS) {
+        expect(economy.getRemainingInputRoom(mine, food)).toBe(0);
       }
     }
   });

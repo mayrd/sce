@@ -20,6 +20,7 @@ import {
   type CampaignMissionId,
   createCampaignMatch,
   evaluateCampaignOutcome,
+  evaluateCampaignProgress,
 } from '../game/CampaignMissions';
 import { type CommandOutcome, executeGameCommand } from '../game/CommandExecutor';
 import {
@@ -310,7 +311,7 @@ export class GameSessionManager {
   advanceTicks(
     gameId: string | undefined,
     ticks = 25,
-    opts: { stopOnAlert?: boolean; stopOnOutcome?: boolean } = {},
+    opts: { stopOnAlert?: boolean; stopOnOutcome?: boolean; stopOnStageAdvance?: boolean } = {},
   ): Record<string, unknown> {
     const session = this.getSession(gameId);
     if (session.mode === 'couch_mp') {
@@ -320,8 +321,11 @@ export class GameSessionManager {
     const count = Math.max(1, Math.min(1000, Math.round(ticks)));
     const stopOnAlert = opts.stopOnAlert ?? true;
     const stopOnOutcome = opts.stopOnOutcome ?? true;
+    const stopOnStageAdvance = opts.stopOnStageAdvance ?? Boolean(loop.campaignState);
 
     const prevAlertIds = new Set(loop.alertInbox.getAlerts().map((a) => a.id));
+    const prevStageIndex = loop.campaignState?.stageIndex ?? -1;
+    const prevEventCount = loop.campaignState?.triggeredEventIds?.length ?? 0;
     let ticksAdvanced = 0;
     let stoppedEarlyReason: string | null = null;
     let outcome = loop.campaignState
@@ -339,6 +343,18 @@ export class GameSessionManager {
       if (stopOnOutcome && outcome !== 'playing') {
         stoppedEarlyReason = `outcome:${outcome}`;
         break;
+      }
+
+      if (stopOnStageAdvance && loop.campaignState) {
+        evaluateCampaignProgress(loop);
+        if (loop.campaignState.stageIndex > prevStageIndex) {
+          stoppedEarlyReason = 'campaign_stage_advanced';
+          break;
+        }
+        if ((loop.campaignState.triggeredEventIds?.length ?? 0) > prevEventCount) {
+          stoppedEarlyReason = 'campaign_story_event';
+          break;
+        }
       }
 
       if (stopOnAlert) {

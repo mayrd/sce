@@ -820,7 +820,7 @@ export class GameLoop {
             tick,
             dedupeKey: `full:${b.index}`,
           },
-          900,
+          2400,
         );
       }
 
@@ -903,9 +903,9 @@ export class GameLoop {
                 x: first.x,
                 y: first.y,
                 tick: this.state.ticks,
-                dedupeKey: `vein:${first.x},${first.y}`,
+                dedupeKey: `vein_region:${first.resource}:${Math.floor(first.x / 6)},${Math.floor(first.y / 6)}`,
               },
-              200,
+              400,
             );
           }
 
@@ -1198,6 +1198,9 @@ export class GameLoop {
     );
 
     // 3. Auto-staff towers from Castle HQ & route loose idle soldiers back inside
+    const skipStaffingOwners = this.campaignState?.passiveAi
+      ? new Set<number>(this.aiControllers.map((ai) => ai.ownerId))
+      : undefined;
     const staffingChanged =
       this.state.ticks % 2 === 0
         ? tickTowerStaffing(
@@ -1208,6 +1211,7 @@ export class GameLoop {
             this.autoGarrisonPausedUntil,
             this.state.ticks,
             this.militaryDoctrines,
+            skipStaffingOwners,
           )
         : false;
 

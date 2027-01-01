@@ -279,9 +279,19 @@ export class WorkerAI {
     }
 
     const inFlightCounts = new Map<string, number>();
+    const inFlightMineFoodByBuilding = new Map<number, number>();
     const bumpInFlight = (buildingIndex: number, res: number) => {
       const key = `${buildingIndex}:${res}`;
       inFlightCounts.set(key, (inFlightCounts.get(key) ?? 0) + 1);
+      if (MINE_FOODS.includes(res as ResourceType)) {
+        const b = this.economy.getBuilding(buildingIndex);
+        if (b && isFoodMine(b.kind)) {
+          inFlightMineFoodByBuilding.set(
+            buildingIndex,
+            (inFlightMineFoodByBuilding.get(buildingIndex) ?? 0) + 1,
+          );
+        }
+      }
     };
 
     for (const u of this.unitManager.getAliveUnits()) {
@@ -347,6 +357,10 @@ export class WorkerAI {
           if (room <= 0) return false;
           const key = `${d.buildingIndex}:${d.type as number}`;
           const alreadyEnRoute = inFlightCounts.get(key) ?? 0;
+          if (isFoodMine(b.kind) && MINE_FOODS.includes(d.type)) {
+            const totalFoodEnRoute = inFlightMineFoodByBuilding.get(d.buildingIndex) ?? 0;
+            if (totalFoodEnRoute >= room) return false;
+          }
           return alreadyEnRoute < Math.min(d.amount, room);
         }, (item) => {
           // Carriers only fetch crates lying on their own nation's land — never walk
